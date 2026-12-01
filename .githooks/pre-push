@@ -10,7 +10,6 @@ LIB_PREFIX=pre-push
 # shellcheck source=scripts/lib.sh
 . "$root/scripts/lib.sh"
 
-remote=$1 # the remote's name, or its URL when pushing to one directly
 zero=0000000000000000000000000000000000000000
 while read -r _local_ref local_sha remote_ref remote_sha; do
   if [[ $local_sha == "$zero" ]]; then
@@ -19,11 +18,11 @@ while read -r _local_ref local_sha remote_ref remote_sha; do
   fi
   [[ $remote_sha == "$zero" ]] && remote_sha=""
   [[ $remote_ref != refs/heads/main ]] || "$root/scripts/plan.sh" check-range "$remote_sha" "$local_sha"
-  # Only what this remote does not have yet. Another remote having a commit says nothing about
-  # this one; for a push to a bare URL, the pattern matches no ref and everything is scanned.
-  if [[ -n $remote_sha ]]; then
-    secret_scan --log-opts="$remote_sha..$local_sha"
-  else
-    secret_scan --log-opts="$local_sha --not --remotes=$remote"
-  fi
+  # Scan only the update when the old tip is known here; otherwise (a new ref, or a base this
+  # clone lacks) scan the full history: tracking refs are not proof of what the remote holds.
+  range=$local_sha
+  if [[ -n $remote_sha ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then range=$remote_sha..$local_sha; fi
+  # gitleaks exits 0 on a range git cannot walk, so check the range first.
+  git rev-list --quiet "$range" || die "cannot walk $range"
+  secret_scan --log-opts="$range"
 done

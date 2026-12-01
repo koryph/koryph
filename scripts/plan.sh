@@ -98,19 +98,20 @@ git_with_main_signers() {
 # The approval is the plan's last change on main; it must carry a signature from a key in
 # allowed_signers as committed on main, so an unsigned edit after approval also fails here.
 require_signed_approval() {
-  local slug=$1 commit status
+  local slug=$1 commit status key
   commit=$(git log -1 --format=%H "$MAIN" -- "plans/$slug.md")
   # Without a trust list nothing can be verified, so nothing is approved.
   has_main_signers || die "no allowed_signers on main: no approval can be verified"
-  status=$(git_with_main_signers log -1 --format=%G? "$commit")
-  # For an SSH signature, G means its key is in main's allowed_signers. G alone would also
-  # accept an OpenPGP signature trusted by the local keyring, so the signature must be SSH.
-  if [[ $status != G ]] || ! git cat-file commit "$commit" | grep -Eq '^gpgsig(-sha256)? -----BEGIN SSH SIGNATURE-----$'; then
+  # For an SSH signature, G means git verified its key against main's allowed_signers. G alone
+  # would also accept an OpenPGP signature trusted by the local keyring; the verified key's
+  # fingerprint shows the kind (SSH: SHA256:..., OpenPGP: a hex key id).
+  read -r status key < <(git_with_main_signers log -1 --format='%G? %GK' "$commit")
+  if [[ $status != G || $key != SHA256:* ]]; then
     die "plans/$slug.md was last changed by ${commit:0:7}, which is not signed by a key in allowed_signers; the owner runs make approve P=$slug"
   fi
 }
 
-# Check a list of paths (stdin) against the approved plan for SLUG.
+# Check NUL-separated paths (stdin) against the approved plan for SLUG.
 check_paths() {
   local slug=$1 plan status path bad=0
   plan=$(plan_on_main "$slug")
@@ -120,7 +121,7 @@ check_paths() {
   local -a globs=()
   while IFS= read -r path; do globs+=("$path"); done < <(field '.files[]' <<<"$plan")
   ((${#globs[@]})) || die "plans/$slug.md lists no files"
-  while IFS= read -r path; do
+  while IFS= read -r -d '' path; do
     [[ -n $path ]] || continue
     if ! matches "$path" "${globs[@]}"; then
       echo "plan: $path is outside plans/$slug.md files:" >&2
@@ -132,8 +133,9 @@ check_paths() {
 
 # Set a plan's status in its frontmatter and stage it.
 set_status() {
-  yq --front-matter=process -i ".status = \"$2\"" "plans/$1.md"
-  git add "plans/$1.md"
+  # Explicit returns: callers test this in a condition, where errexit does not apply.
+  yq --front-matter=process -i ".status = \"$2\"" "plans/$1.md" || return 1
+  git add "plans/$1.md" || return 1
 }
 
 # A range may reach main only as a fast-forward of the remote tip, with no merge commits.
@@ -176,7 +178,7 @@ cmd_check() {
       done
       ((bad == 0)) || die "on main only specs/, plans/ and docs/ change directly; everything else goes through a plan/<slug> branch"
       ;;
-    plan/*) printf '%s\n' "${PATHS[@]}" | check_paths "${b#plan/}" ;;
+    plan/*) printf '%s\0' "${PATHS[@]}" | check_paths "${b#plan/}" ;;
     *) die "commits are only allowed on main or plan/<slug> branches (on '$b')" ;;
   esac
 }
@@ -187,13 +189,19 @@ cmd_trailers() {
   [[ $b == plan/* ]] || return 0
   slug=${b#plan/}
   issue=$(plan_on_main "$slug" | field '.issue')
-  # The hook owns these keys: drop every earlier one, since --if-exists replace keeps all but one.
-  local tmp
-  tmp=$(mktemp)
-  grep -vE '^(Plan|Issue): ' "$msg" >"$tmp" || true
-  cat "$tmp" >"$msg"
-  rm -f "$tmp"
-  git interpret-trailers --in-place --if-exists replace \
+  # The plan decides these trailers. Any already present (as git parses the trailer block, in
+  # any spelling) must agree; an amend keeps the ones this hook added.
+  local line key value want
+  while IFS= read -r line; do
+    key=${line%%:*} value=${line#*: }
+    case ${key,,} in
+      plan) want="plans/$slug.md" ;;
+      issue) want=$issue ;;
+      *) continue ;;
+    esac
+    [[ $value == "$want" ]] || die "'$line' disagrees: Plan and Issue trailers come from the branch's plan ($want)"
+  done < <(git interpret-trailers --parse "$msg")
+  git interpret-trailers --in-place --if-exists doNothing \
     --trailer "Plan: plans/$slug.md" --trailer "Issue: $issue" "$msg"
 }
 
@@ -257,11 +265,12 @@ cmd_merge() {
     die "plan/$slug was rebased onto main. Re-run its verify commands, then make merge again."
   fi
   # Every commit lands on main, so every commit's files must fit the plan, not just the net diff.
-  git log --format= --name-only --no-renames "$base..$tip" | sort -u | check_paths "$slug"
+  read_paths git log --format= --name-only -z --no-renames "$base..$tip"
+  printf '%s\0' "${PATHS[@]}" | check_paths "$slug"
   linear "$base..$tip" || die "plan/$slug contains merge commits; rebase it onto main"
-  git --no-pager log --format='  %h %s' "$base..$tip"
+  git --no-pager log --abbrev=12 --format='  %h %s' "$base..$tip"
   git --no-pager diff --stat "$base...$tip"
-  confirmed "${tip:0:7}" "Fast-forward main to plan/$slug?"
+  confirmed "${tip:0:12}" "Fast-forward main to plan/$slug?"
   # The confirmed commit, not whatever the branch points at by now.
   git merge --quiet --ff-only "$tip"
   if ! { set_status "$slug" "done" && git commit --quiet -m "docs(plans): mark $slug done" -- "plans/$slug.md"; }; then
@@ -285,8 +294,8 @@ cmd_push() {
   }
   check_range "$remote" "$head"
   echo "Commits to push (signature: G good, N none):"
-  git_with_main_signers --no-pager log --format='  %h %G? %s' "$range" 2>/dev/null
-  confirmed "${head:0:7}" "Push these to origin/main?"
+  git_with_main_signers --no-pager log --abbrev=12 --format='  %h %G? %s' "$range" 2>/dev/null
+  confirmed "${head:0:12}" "Push these to origin/main?"
   # The confirmed commit, not whatever main points at by now.
   git push origin "$head:refs/heads/main"
 }

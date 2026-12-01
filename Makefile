@@ -50,8 +50,8 @@ plan-status: ## List plans and their status on main
 approve: ## Owner only: approve plans/$(P).md in a signed commit (P=slug)
 	scripts/plan.sh approve $(P)
 
-merge: ## Owner only: fast-forward main to plan/$(P) (P=slug [CONFIRM=slug])
+merge: ## Owner only: fast-forward main to plan/$(P) (P=slug [CONFIRM=<commit>])
 	CONFIRM=$(CONFIRM) scripts/plan.sh merge $(P)
 
-push: ## Owner approves: push main as a fast-forward ([CONFIRM=<head sha>])
+push: ## Owner approves: push main as a fast-forward ([CONFIRM=<commit>])
 	CONFIRM=$(CONFIRM) scripts/plan.sh push
