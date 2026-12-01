@@ -35,8 +35,14 @@ configuration (machine assets, [0002](0002-orca-layer-outline.md)) joins the sam
 later.
 
 **Scope.** The CLI sets up and upgrades assets across koryph and Orca versions, and nothing
-else. It never wraps an Orca command. Registering repositories, installing plugins and adding
-accounts stay Orca's own commands, run by the user.
+else.
+
+- **Facade, allowed.** A koryph command may call the Orca CLI as one step of a larger setup or
+  upgrade it owns. For example, machine setup installs the plugin version that matches koryph.
+- **Wrapper, refused.** A koryph command that maps one-to-one to an Orca command (`koryph repo add` for `orca repo add`) is a wrapper. The user runs Orca's own command instead.
+
+This plan calls no Orca command; the first facade arrives with machine assets
+([0002](0002-orca-layer-outline.md)).
 
 Owner decisions (2026-12-01):
 
@@ -165,5 +171,5 @@ The reviewer compares this with the diffstat.
 - **Second copy of the asset list.** The manifest is the only list of managed files. Its asset entries carry a scope (`project`
   now; `machine` with 0002) so machine assets need no second mechanism. The lock
   is derived from it, and nothing else enumerates them.
-- **Scope.** A plugin system, remote asset sources, downgrades and any command that calls Orca
-  to act are out of scope; the reviewer flags any of them.
+- **Scope.** A plugin system, remote asset sources, downgrades and any koryph command that
+  wraps a single Orca command are out of scope; the reviewer flags any of them.
