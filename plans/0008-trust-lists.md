@@ -15,17 +15,18 @@ files:
 verify:
   - make lint
   - make test-workflow
+  - make remote T=test PLATFORM=x86_64-linux
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# 0007: Separate approvers from authors
+# 0008: Separate approvers from authors
 
 A few contributors will join. Committing and approving are different rights, so the single
 `allowed_signers` becomes `trust/approvers` and `trust/authors`. Covers AC13 of the
-[spec](../specs/project-assets.md). Follows [0006](0006-project-config.md).
+[spec](../specs/project-assets.md). Follows [0007](0007-project-config.md).
 
 ## Why koryph, not Orca
 

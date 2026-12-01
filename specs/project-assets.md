@@ -19,6 +19,22 @@ koryph is a scaffolding tool. A versioned `koryph` CLI carries the workflow file
 version. It installs them into a project, upgrades them later, and checks them. A project never
 needs koryph or its repository to check out, build, test or commit.
 
+### Platforms
+
+koryph, its CLI and everything it installs work the same on macOS and Linux:
+`aarch64-darwin`, `x86_64-linux` and `aarch64-linux`. Windows is a later goal, so nothing may
+make it needlessly harder.
+
+- **Scripts use only the dev shell's tools.** The installed tool list provides bash, the GNU
+  core utilities, sed, grep, awk, find, diff, git and OpenSSH, so a script never meets the
+  host's own (older or BSD) versions. A script started outside the dev shell stops with one
+  line saying so.
+- **Checksums are over exact bytes.** Installed files are stored without line-ending
+  conversion, contain no symbolic links, and no two installed paths differ only by letter
+  case.
+- **The CLI is one static binary per platform** and handles paths through the standard
+  library, never by joining strings with `/`.
+
 ### Three kinds of file
 
 | Kind      | Where                                                                        | Who changes it                                                                 |
@@ -208,39 +224,59 @@ a plan that the project's owner approves.
 
 - [ ] AC1: from `git init`, the new-project flow reaches a commit that the scope guard refuses
   for being out of scope, using only the commands in the flow.
+
 - [ ] AC2: `koryph init` over existing files changes none of them and lists each one kept.
+
 - [ ] AC3: with `koryph` absent from `PATH`, a project with installed assets passes `make lint`,
   `make doctor` and a guarded commit.
+
 - [ ] AC4: `koryph update` adds, replaces and removes installed files to match its version, and
   `--dry-run` writes nothing.
+
 - [ ] AC5: `koryph update` writes nothing and names the cause for each refusal: a dirty tree, a
   drifted installed file, a CLI older than the lock.
+
 - [ ] AC6: `koryph update --plan` across two versions writes one plan containing both versions'
   upgrade notes in order.
+
 - [ ] AC7: `koryph check` fails on an edited, missing or extra installed file, and on a file
   edited together with `SHA256SUMS` when the versions match.
+
 - [ ] AC8: `make release` refuses when `assets/` differs from the previous tag and `VERSION` does
   not.
+
 - [ ] AC9: `make doctor` changes nothing, reports a crashing check as `FAIL`, and its verdict and
   exit status agree.
+
 - [ ] AC10: every refusal exercised in the workflow suite matches the refusal form.
+
 - [ ] AC11: an edit to `koryph.toml` that is not on `main` changes no guard's behaviour; a
   missing file gives the defaults; an unknown key is a doctor `FAIL`.
+
 - [ ] AC12: doctor reports a missing baseline permission rule, and stops reporting it once it is
   waived with a reason.
+
 - [ ] AC13: an approval signed by a key outside `trust/approvers` is refused, and an author
   outside both lists cannot commit. A key trusted in one project is refused in another whose
   lists do not name it.
+
 - [ ] AC14: an edit to an installed file is refused at commit on a branch whose plan does not
   list it, and `make merge` refuses a branch whose installed files do not match `SHA256SUMS`.
+
 - [ ] AC15: doctor fails on a `-dev` lock and `make merge` refuses it.
+
 - [ ] AC16: a `[[format]]` entry makes the pre-commit hook and `make fmt` cover that glob.
+
 - [ ] AC17: `make repair` restores an edited and a deleted installed file and removes a stray
   one after confirmation, changes nothing without it, and leaves every other file untouched.
   `koryph repair` restores a committed edit at the lock's version and refuses at any other.
 
+- [ ] AC18: the whole test suite passes on `aarch64-darwin` and on `x86_64-linux`, with `PATH`
+  reduced to the dev shell's own tools, and no test's outcome depends on the host.
+
 ## Out of scope
 
+- Windows support, beyond not blocking it.
 - Wrapping Orca commands; anything Orca's plugin, settings or CLI already does.
 - Machine-level assets (Orca settings, account pinning): decided after the Orca spike.
 - Downgrades, three-way merges, managed blocks inside project files, coded migrations of

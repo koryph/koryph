@@ -17,17 +17,18 @@ verify:
   - make doctor
   - make lint
   - make test
+  - make remote T=test PLATFORM=x86_64-linux
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# 0013: koryph runs on its own release
+# 0014: koryph runs on its own release
 
 koryph becomes a project like any other: its guard rails are the installed `v0.1.0`, not the
 working copy under `assets/`. Starts after the owner has released `v0.1.0`
-([0012](0012-release.md)) and installed that CLI.
+([0013](0013-release.md)) and installed that CLI.
 
 ## Why koryph, not Orca
 

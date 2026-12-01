@@ -14,17 +14,18 @@ files:
 verify:
   - make lint
   - make test-workflow
+  - make remote T=test PLATFORM=x86_64-linux
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# 0008: Doctor and one form for refusals
+# 0009: Doctor and one form for refusals
 
 A blocked agent must be able to tell policy from breakage. This plan adds `make doctor` and
 makes every refusal say what to do next. Covers AC9 and AC10 of the
-[spec](../specs/project-assets.md). Follows [0007](0007-trust-lists.md).
+[spec](../specs/project-assets.md). Follows [0008](0008-trust-lists.md).
 
 ## Why koryph, not Orca
 
@@ -35,7 +36,8 @@ trust lists.
 
 1. **Refusal form.** `lib.sh` gains `refuse WHAT WHY NEXT WHO`, which prints
    `koryph <where>: refused <what>: <why>. Next: <one action> (owner|you)` and exits.
-   - Every `die` that is a policy refusal in `plan.sh` and the hooks becomes a `refuse`.
+   - Every `die` that is a policy refusal in `plan.sh`, `remote.sh` and the hooks becomes a
+     `refuse`.
    - `die` remains for unexpected failures and ends with `Next: make doctor`, as does an `ERR`
      trap in each hook.
 2. **Messages fixed along the way.**
@@ -79,6 +81,6 @@ About 320 lines added and 70 removed: doctor about 150, tests about 120.
 ## Risks
 
 - Checks that need installed files (`SHA256SUMS`, the lock, harness baselines) arrive with
-  [0009](0009-cli-install.md) and [0011](0011-governance-assets.md), as does `make repair`.
+  [0010](0010-cli-install.md) and [0012](0012-governance-assets.md), as does `make repair`.
   Doctor itself never writes.
 - Doctor's check names become an interface, because `[[doctor.skip]]` refers to them.

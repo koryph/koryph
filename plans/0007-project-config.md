@@ -12,17 +12,18 @@ files:
 verify:
   - make lint
   - make test-workflow
+  - make remote T=test PLATFORM=x86_64-linux
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# 0006: Project configuration in `koryph.toml`
+# 0007: Project configuration in `koryph.toml`
 
 Projects override workflow behaviour by declaring settings in `koryph.toml`, never by editing
 installed files. This plan adds the file and the settings today's scripts need. Covers AC11 and
-AC16 of the [spec](../specs/project-assets.md). Follows [0005](0005-asset-layout.md).
+AC16 of the [spec](../specs/project-assets.md). Follows [0006](0006-compute-asset.md).
 
 ## Why koryph, not Orca
 
@@ -37,7 +38,7 @@ Orca's settings describe Orca and its plugins, not a repository's git policy.
      `format`, `harness.waive` and `doctor.skip` as arrays of inline tables, and say so in the
      config reference.
 2. **One key list.** `lib.sh` holds the single list of known keys. `config-check` prints every
-   unknown key found on `main`; doctor ([0008](0008-doctor.md)) calls it.
+   unknown key found on `main`; doctor ([0009](0009-doctor.md)) calls it.
 3. **Settings wired in.**
    - `workflow.direct_on_main` replaces the hard-coded `specs/*`, `plans/*`, `docs/*` in
      `plan.sh check`.

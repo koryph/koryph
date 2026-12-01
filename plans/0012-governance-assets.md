@@ -21,17 +21,18 @@ files:
 verify:
   - make lint
   - make test
+  - make remote T=test PLATFORM=x86_64-linux
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# 0011: Shared rules, roles, docs and harness permissions as assets
+# 0012: Shared rules, roles, docs and harness permissions as assets
 
 The agent rules, role instructions, workflow docs and permission baselines are hand-copied
 between koryph and the first project. This plan makes them installed assets with one source. Covers
-AC12 of the [spec](../specs/project-assets.md). Follows [0010](0010-cli-update.md).
+AC12 of the [spec](../specs/project-assets.md). Follows [0011](0011-cli-update.md).
 
 ## Why koryph, not Orca
 
@@ -65,7 +66,8 @@ its per-project allow, ask and deny lists.
 
    - `claude/settings.json`: the baseline allow, ask and deny rules, including deny for
      edits under `.koryph/` and ask for `make repair`, so the owner confirms a repair an agent
-     starts. Grok reads the same file.
+     starts. With the `compute` group: ask before `make remote`, deny `make host` and
+     reading the host pool. Grok reads the same file.
    - `codex/`: the implementer and reviewer profiles, lifted from the first project's
      `agents/codex/first-project-impl.config.toml` and `first-project-review.config.toml` with generic
      names.
@@ -89,7 +91,7 @@ its per-project allow, ask and deny lists.
    - Removing the pointer line, the include or the import is a `FAIL`.
    - The docs index check passes with the moved pages.
 
-7. **Upgrade note** (`upgrade/pending/0011-governance-assets.md`): how a project that copied
+7. **Upgrade note** (`upgrade/pending/0012-governance-assets.md`): how a project that copied
    these by hand replaces its copies with pointers.
 
 ## Expected size

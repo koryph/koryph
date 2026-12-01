@@ -13,17 +13,18 @@ files:
 verify:
   - make lint
   - make test
+  - make remote T=test PLATFORM=x86_64-linux
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# 0014: Size checks
+# 0015: Size checks
 
 Unchecked growth is what ended the previous codebase. Large agent-built projects cap change and
 file size mechanically (Codex: modules near 500 lines, changes near 800). This plan adds two
-cheap size signals. First plan of `v0.2.0`; follows [0013](0013-self-host.md).
+cheap size signals. First plan of `v0.2.0`; follows [0014](0014-self-host.md).
 
 ## Why koryph, not Orca
 

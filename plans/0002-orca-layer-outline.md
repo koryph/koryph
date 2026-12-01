@@ -62,7 +62,7 @@ A project never requires koryph or Orca: a fresh clone builds and tests with `ni
 | 3. Plugin             | `orca plugin install koryph/koryph-plugin@<tag>`, then approve it in Orca               | Orca's own command                                                    |
 | 4. Accounts           | `orca account add` per subscription                                                     | Orca's own command; each contributor's own subscriptions              |
 | 5. Project            | `orca repo add --path <path>`, then pin its accounts in the plugin's settings           | Orca's own command                                                    |
-| 6. Compute (optional) | edit `~/.config/koryph/hosts`                                                           | the installed compute runner reads it ([0015](0015-compute-asset.md)) |
+| 6. Compute (optional) | edit `~/.config/koryph/hosts`                                                           | the installed compute runner reads it ([0006](0006-compute-asset.md)) |
 
 The `koryph host`, `koryph trust` and `koryph tracker` commands sketched below are not CLI
 commands ([decision 0003](../docs/decisions/0003-project-assets.md)). When this outline becomes

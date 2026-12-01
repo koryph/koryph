@@ -15,6 +15,7 @@ files:
 verify:
   - make lint
   - make test
+  - make remote T=test PLATFORM=x86_64-linux
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -26,7 +27,7 @@ verify:
 Every guard today runs on the pusher's machine, where hooks can be off. Once contributors push,
 a second check that does not depend on local setup is needed. It detects; it cannot prevent,
 because the free private plan has no branch protection. Last plan of `v0.2.0`; follows
-[0015](0015-compute-asset.md).
+[0015](0015-size-checks.md).
 
 ## Why koryph, not Orca
 
@@ -48,11 +49,12 @@ Orca does not see what reaches a repository's `main`.
    it). It:
    - runs on pushes to `main` and on pull requests;
    - has read-only permissions and uses no secrets;
-   - enters the project's dev shell through a Nix installer action pinned to a commit hash;
+   - runs on a Linux runner and enters the project's dev shell through a Nix installer action
+     pinned to a commit hash;
    - runs `make ci-check`.
 4. **CLI.** `init`, `update` and `check` handle an installed path outside `.koryph/`.
 5. **Remove the trust fallback.** The scripts stop reading `allowed_signers`
-   ([0007](0007-trust-lists.md)); doctor reports a leftover file.
+   ([0008](0008-trust-lists.md)); doctor reports a leftover file.
 6. **Tests** (local, in the workflow suite; nothing calls GitHub).
    - `verify-range` passes a range of properly merged plans and direct docs commits.
    - It fails, naming the commit, on: a merge commit; a commit outside its plan's files; a plan

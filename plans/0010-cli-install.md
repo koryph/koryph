@@ -23,18 +23,20 @@ files:
 verify:
   - make lint
   - make test
-  - nix build .#koryph
+  - make package
+  - make remote T=test PLATFORM=x86_64-linux
+  - make remote T=package PLATFORM=x86_64-linux
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# 0009: The `koryph` CLI: install, check, version
+# 0010: The `koryph` CLI: install, check, version
 
 The first half of the CLI: it installs the assets into a project and checks them. Updating is
-[0010](0010-cli-update.md). Covers AC1, AC2, AC3, AC7, AC14, AC15 and the `make repair` half of AC17 of the
-[spec](../specs/project-assets.md). Follows [0008](0008-doctor.md).
+[0011](0011-cli-update.md). Covers AC1, AC2, AC3, AC7, AC14, AC15 and the `make repair` half of AC17 of the
+[spec](../specs/project-assets.md). Follows [0009](0009-doctor.md).
 
 ## Why koryph, not Orca
 
@@ -47,7 +49,9 @@ governance files.
     - `cmd/koryph/` is the entry point; `internal/` holds the packages.
     - `assets/embed.go` and `seeds/embed.go` export the embedded file trees.
     - One dependency: a TOML parser. Everything else is the standard library.
-02. **Toolchain.** The flake adds Go and builds `packages.<system>.koryph`. koryph's
+02. **Toolchain.** The flake adds Go and builds `packages.<system>.koryph` as a static binary
+    for `aarch64-darwin`, `x86_64-linux` and `aarch64-linux`. A `package` target runs
+    `nix build .#koryph`, so a compute host can build it too. Paths go through `path/filepath`. koryph's
     `koryph.toml` gains a `[[format]]` entry for `*.go` (`gofmt`). `make lint` runs `go vet`;
     `make test` is `test-workflow` plus `test-cli` (`go test ./...`).
 03. **Version.** `VERSION` holds `0.1.0-dev` and `ORCA_MIN` holds `none`; both are embedded.
@@ -92,7 +96,10 @@ governance files.
       - init twice is refused;
       - check on an edited, missing and extra file;
       - check on a file edited together with `SHA256SUMS`;
-      - `--dry-run` writes nothing.
+      - `--dry-run` writes nothing;
+    - the embedded assets contain no symbolic link and no two paths that differ only by
+      letter case;
+    - installed files keep their modes (hooks and scripts executable) and exact bytes.
     - Workflow suite:
       - its clone is now created by `koryph init` from the working tree's build;
       - a run from `git init` through the printed steps reaches a commit the scope guard

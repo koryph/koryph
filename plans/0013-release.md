@@ -16,17 +16,19 @@ files:
 verify:
   - make lint
   - make test
-  - nix build .#koryph
+  - make package
+  - make remote T=test PLATFORM=x86_64-linux
+  - make remote T=package PLATFORM=x86_64-linux
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# 0012: Release koryph
+# 0013: Release koryph
 
 How a vetted koryph becomes a version projects can install. Covers AC8 of the
-[spec](../specs/project-assets.md). Follows [0011](0011-governance-assets.md). When it merges,
+[spec](../specs/project-assets.md). Follows [0012](0012-governance-assets.md). When it merges,
 the owner releases `v0.1.0`.
 
 ## Why koryph, not Orca
@@ -41,7 +43,8 @@ Releasing koryph is koryph's own business.
    - the checkout is `main`, clean, and equal to `origin/main`;
    - `VERSION` is exactly `x.y.z`;
    - `upgrade/x.y.z.md` exists and `upgrade/pending/` is empty;
-   - `make lint` and `make test` pass.
+   - `make lint`, `make test` and `make package` pass here and, through `make remote`, on one
+     enabled host of each other platform in the owner's pool.
 
    It then creates an SSH-signed tag `vx.y.z`, shows it, asks for confirmation as `make push`
    does, and pushes only that tag.
@@ -59,6 +62,7 @@ Releasing koryph is koryph's own business.
      - delete the copied scripts, hooks and their tests;
      - include `.koryph/workflow.mk` and import `.koryph/nix/tools.nix`;
      - point `AGENTS.md` at the shared rules;
+     - replace an own compute runner with the `compute` group, and move the pool file (owner);
      - set `user.signingkey` and run `make setup` (owner).
 
 4. **Permissions.** Deny `make release` and `git tag` to agents, in koryph's settings and in

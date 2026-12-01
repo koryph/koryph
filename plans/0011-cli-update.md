@@ -12,18 +12,19 @@ files:
 verify:
   - make lint
   - make test
-  - nix build .#koryph
+  - make package
+  - make remote T=test PLATFORM=x86_64-linux
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# 0010: The `koryph` CLI: update
+# 0011: The `koryph` CLI: update
 
 The second half of the CLI: moving a project from the version in its lock to the CLI's version.
 Covers AC4, AC5, AC6 and the `koryph repair` half of AC17 of the [spec](../specs/project-assets.md). Follows
-[0009](0009-cli-install.md).
+[0010](0010-cli-install.md).
 
 ## Why koryph, not Orca
 
