@@ -276,8 +276,9 @@ expect_ok "a # line between trailers is kept" bash -c 'git log -1 --format=%B | 
 # shellcheck disable=SC2329 # invoked through expect_ok
 trailer_case() { # subject message-body
   printf '%s\n\n%b' "$1" "$2" >"$work/msg"
-  echo "$1" >"docs/user/$RANDOM.md"
-  git add docs/user
+  local file="docs/user/${1##* }.md" # one file per case, named after the subject's last word
+  echo "$1" >"$file"
+  git add "$file"
   if git commit -q -F "$work/msg" 2>"$work/err"; then
     local body t
     body=$(git log -1 --format=%B)
@@ -285,6 +286,7 @@ trailer_case() { # subject message-body
     [[ $(git log -1 --format=%s) == "$1" ]] && grep -qx "Plan: plans/x.md" <<<"$t" && grep -qx "Issue: none" <<<"$t" &&
       while IFS= read -r line; do grep -qxF -- "$line" <<<"$body" || return 1; done < <(printf '%b' "$2")
   else
+    git reset -q -- "$file" # a refused case leaves nothing staged for the next one
     grep -q "add the trailers yourself" "$work/err"
   fi
 }
