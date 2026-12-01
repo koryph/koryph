@@ -31,7 +31,10 @@
       "Bash(git worktree *)",
       "Bash(make push)",
       "Bash(make push *)",
-      "Bash(*plan.sh push*)"
+      "Bash(*plan.sh push*)",
+      "Bash(make remote)",
+      "Bash(make remote *)",
+      "Bash(*remote.sh run*)"
     ],
     "deny": [
       "Bash(git push)",
@@ -66,7 +69,12 @@
       "Bash(git update-ref)",
       "Bash(git update-ref *)",
       "Bash(git commit -n*)",
-      "Bash(git commit * -n*)"
+      "Bash(git commit * -n*)",
+      "Bash(make host)",
+      "Bash(make host *)",
+      "Bash(make hosts*)",
+      "Bash(*remote.sh host*)",
+      "Bash(*.config/koryph/hosts*)"
     ]
   }
 }
