@@ -482,7 +482,7 @@ expect_ok "make setup points core.hooksPath at .koryph/hooks" \
   bash -c 'make -s setup >/dev/null && [[ $(git config core.hooksPath) == .koryph/hooks ]]'
 # koryph's own checkout keeps .githooks until it self-hosts; -n only prints the commands.
 expect_ok "koryph's make setup keeps core.hooksPath at .githooks" \
-  bash -c 'make -n -C "$0" setup | grep -qx "git config core.hooksPath '.githooks'"' "$src"
+  bash -c 'make -n -C "$0" setup | grep -qxF -- "$1"' "$src" "git config core.hooksPath '.githooks'"
 
 echo
 echo "$pass passed, $fail failed"
