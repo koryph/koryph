@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+# SPDX-License-Identifier: Apache-2.0
+#
+# Format or check files with the pinned formatters.
+#   fmt.sh check|write [FILE...]   (no files: every tracked or new, non-ignored file)
+set -euo pipefail
+LIB_PREFIX=fmt
+# shellcheck source=scripts/lib.sh
+. "$(dirname "$0")/lib.sh"
+
+mode=${1:?usage: fmt.sh check|write [FILE...]}
+shift
+if (($# == 0)); then
+  files=()
+  while IFS= read -r f; do files+=("$f"); done < <(git ls-files --cached --others --exclude-standard)
+else
+  files=("$@")
+fi
+
+sh_files=() nix_files=() md_files=()
+for f in "${files[@]}"; do
+  [[ -f $f ]] || continue
+  case $f in
+    *.sh | .githooks/*) sh_files+=("$f") ;;
+    *.nix) nix_files+=("$f") ;;
+    *.md) md_files+=("$f") ;;
+  esac
+done
+
+status=0
+if ((${#sh_files[@]})); then
+  require shfmt
+  if [[ $mode == write ]]; then shfmt -i 2 -ci -w "${sh_files[@]}"; else shfmt -i 2 -ci -d "${sh_files[@]}" || status=1; fi
+fi
+if ((${#nix_files[@]})); then
+  require nixfmt
+  if [[ $mode == write ]]; then nixfmt "${nix_files[@]}"; else nixfmt --check "${nix_files[@]}" || status=1; fi
+fi
+if ((${#md_files[@]})); then
+  require mdformat
+  if [[ $mode == write ]]; then mdformat --wrap keep --number "${md_files[@]}"; else mdformat --wrap keep --number --check "${md_files[@]}" || status=1; fi
+fi
+((status == 0)) || echo "fmt: run 'make fmt' to fix" >&2
+exit $status

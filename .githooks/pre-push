@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+# SPDX-License-Identifier: Apache-2.0
+#
+# Pushes to main must be fast-forwards with linear history; every pushed range is scanned
+# for secrets (budget: under 10 seconds).
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+LIB_PREFIX=pre-push
+# shellcheck source=scripts/lib.sh
+. "$root/scripts/lib.sh"
+
+zero=0000000000000000000000000000000000000000
+while read -r _local_ref local_sha remote_ref remote_sha; do
+  [[ $local_sha == "$zero" ]] && continue # branch deletion
+  [[ $remote_sha == "$zero" ]] && remote_sha=""
+  [[ $remote_ref != refs/heads/main ]] || "$root/scripts/plan.sh" check-range "$remote_sha" "$local_sha"
+  secret_scan --log-opts="${remote_sha:+$remote_sha..}$local_sha"
+done

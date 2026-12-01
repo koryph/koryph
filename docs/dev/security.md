@@ -1,0 +1,61 @@
+<!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
+
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# Secrets and permissions
+
+## Vault
+
+Secrets live in Proton Pass. They reach a process only through `pass-cli run`, with a
+`pass://<vault>/<item>/<field>` reference the owner gives:
+
+```sh
+TOKEN=pass://<vault>/<item>/<field> pass-cli run -- <command>
+```
+
+- Agents never run `pass-cli`. Every harness profile denies it. The owner runs commands that
+  need secrets.
+- Never print, copy or store a secret value: no `.env` files, no config files, no logs, no
+  transcripts.
+- A command that needs a secret takes it from its environment or stdin, never from an argument.
+
+**Status:** planned. Access will later be limited to a named set of vaults.
+
+## Hosts
+
+Compute hosts hold no keys and no credentials, and run no agents; they receive code only as
+git bundles over SSH. The laptop's SSH keys stay on the laptop; agents cannot read `~/.ssh`.
+
+## Agent permissions
+
+Each harness is restricted in its own configuration (`.claude/settings.json`, which Claude and
+Grok both read, and the Codex profiles). The git hooks are
+the backstop that applies to every harness and every person:
+
+| Action                                                       | Who may                                         |
+| ------------------------------------------------------------ | ----------------------------------------------- |
+| Commit on `plan/<slug>` within the plan's files              | implementers, owner                             |
+| Commit `specs/`, `plans/`, `docs/` on `main`                 | owner (and planning sessions the owner runs)    |
+| Approve a plan (`make approve`, signed)                      | owner only                                      |
+| Merge, change git config, enable hooks, change the host pool | owner only                                      |
+| Push (`make push`)                                           | agents may start it; the owner approves it      |
+| Edit `AGENTS.md`, hooks, harness settings                    | through an approved plan; agents must ask first |
+| Run `pass-cli`                                               | owner only                                      |
+
+## Signing
+
+Plan approvals are SSH-signed with the owner's key, and `allowed_signers` (as committed on
+`main`) lists the keys that count. `make approve` signs with git's `user.signingkey` for this
+repository, unless `PLAN_SIGNING_KEY` names another key for one run. The key stays on disk for now, so a signature shows the owner's deliberate act,
+not proof against a rogue local process.
+
+## Commit identity
+
+Every commit's author email must be a principal in `allowed_signers` on `main`; the pre-commit
+hook refuses any other. Set it per clone with `git config user.email`. Agents commit with the
+clone's identity and are credited in `Co-Authored-By` trailers.
+
+## Secret scanning
+
+`gitleaks` scans staged changes on every commit and the pushed range on every push. A finding
+blocks the commit. Never bypass it. Remove the secret and rotate it.

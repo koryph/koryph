@@ -1,0 +1,10 @@
+<!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
+
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# User guides
+
+**Status:** planned. Each feature adds its guide here when it ships.
+
+| Guide | Read when |
+| ----- | --------- |

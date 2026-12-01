@@ -1,0 +1,95 @@
+<!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
+
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# Development workflow
+
+Every change, by a person or an agent, goes through the same loop. It exists so that the owner
+knows, before any code is written, exactly which files will change and how the result is
+proven.
+
+```mermaid
+flowchart LR
+  S[Spec<br/>specs/slug.md] --> P[Plan<br/>plans/slug.md<br/>files + verify]
+  P -->|owner signs<br/>make approve| I[Tracker issue<br/>becomes ready]
+  I -->|supervisor claims,<br/>assigns worktree| W[Implementer<br/>branch plan/slug]
+  W -->|hooks: scope, secrets,<br/>format, message; under 2 s| W
+  W --> V[Supervisor runs<br/>verify commands]
+  V --> R[Reviewer on a<br/>different harness]
+  R --> H[Owner reviews diff,<br/>make merge: fast-forward]
+  H -->|make push,<br/>owner approves| M[origin/main]
+```
+
+## Steps
+
+1. **Spec.** The owner and a planning session write `specs/<slug>.md`: the behaviour and its
+   acceptance criteria ([format](../../specs/README.md)).
+2. **Plan.** The same session writes `plans/<slug>.md`: the files that may change, the order of
+   work and the `verify:` commands ([format](../../plans/README.md)), normally inside one
+   component; a change that crosses components becomes a contract plan plus one plan per
+   component ([architecture](architecture.md)). It commits each on `main`
+   as `draft`. The owner reads it and runs `make approve P=<slug>`, which commits
+   `status: approved` signed with the owner's key; the scope guard accepts no other approval.
+   When the project has a tracker, an issue points at the plan.
+3. **Implement.** The supervisor claims the issue and assigns an implementer in a fresh
+   worktree on branch `plan/<slug>`. The implementer changes only the
+   plan's files and runs the local verify commands.
+4. **Verify.** The supervisor runs every `verify:` command, locally or on compute hosts once
+   koryph's compute runner exists (plan 0002).
+5. **Review.** A reviewer on a different harness checks the diff against the spec and plan.
+6. **Merge.** The owner reads the diff and runs `make merge P=<slug>`. It re-checks the scope
+   and the signed approval. If the branch is on top of `main`, it shows the commits, asks for
+   confirmation and fast-forwards `main`, then marks the plan `done`. If `main` has moved, it
+   rebases the branch and stops: the verify commands run again before the next `make merge`.
+   A rebase conflict stops for the owner to resolve. `main` never gets merge commits.
+7. **Push.** `make push` (an agent may start it; Claude asks the owner first) shows the
+   commits that would reach `origin/main` and pushes only a fast-forward with no merge
+   commits. A diverged `origin/main` stops for the owner.
+
+Without a terminal (for example `!` inside a harness), confirm `make merge` with
+`CONFIRM=<slug>` and `make push` with `CONFIRM=<head sha>`, which it prints.
+
+## Guard rails
+
+| Guard               | Where                                                         | What it stops                                                                                                                   |
+| ------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Scope guard         | `.githooks/pre-commit` → `scripts/plan.sh check`              | Committing a file the approved plan does not list; committing code directly on `main`; committing on any other branch           |
+| Secret scan         | `.githooks/pre-commit`, `.githooks/pre-push`                  | Credentials in a commit or a push                                                                                               |
+| Format check        | `.githooks/pre-commit` → `scripts/fmt.sh`                     | Unformatted staged files                                                                                                        |
+| Commit messages     | `.githooks/commit-msg`                                        | Subjects that are not Conventional Commits (`type(scope)!: subject`, 72 characters); adds `Plan:` and `Issue:` on plan branches |
+| Author identity     | `.githooks/pre-commit`                                        | Commits whose author email is not in `allowed_signers` (for example a global work address)                                      |
+| Signed approval     | `scripts/plan.sh`, `allowed_signers`                          | Implementing or merging a plan whose approval is not signed by a key in `allowed_signers` on `main`                             |
+| Linear history      | `scripts/plan.sh merge`/`push`, `.githooks/pre-push`          | Merge commits on `main`; pushes to `main` that are not fast-forwards                                                            |
+| Harness permissions | `.claude/settings.json`, `.grok/config.toml`, `agents/codex/` | Approve, merge, raw push, git config, hook bypass, vault access, host pool changes                                              |
+
+Hooks never run tests. Tests run where the plan's `verify:` says, so a commit stays fast.
+`make setup` enables the hooks once per clone. GitHub cannot protect branches on this free
+private repository, so these local checks and the owner's confirmation are the enforcement
+([decision 0001](../decisions/0001-reboot.md)).
+
+## Adding a check
+
+Checks accumulate silently; that is how the previous codebase ended up with validation
+dominating every change ([decision 0001](../decisions/0001-reboot.md)). So:
+
+- Add a check only to prevent a failure that has happened or would be costly or irreversible,
+  and only when the cause cannot be removed instead (delete the duplicate, change the design).
+- A check runs where its trigger is: in the `verify:` of plans whose `files:` touch what it
+  guards. Only checks that any commit can trip (secrets, scope, identity) run in hooks, within
+  the 2-second budget.
+- The plan is the selector: the planner lists the relevant checks, the owner reviews them when
+  signing. No automatic selection layer.
+- A check's script names the paths it guards in a comment, so planners know when to list it.
+
+## The shared workflow is a reference copy
+
+The hooks, `scripts/plan.sh`, `scripts/lib.sh`, `scripts/fmt.sh`, `scripts/docs-index.sh` and
+the `Makefile` workflow targets are koryph's copy and the reference projects adopt. Each project
+owns its own copy and takes updates through its own signed plan; nothing in a project calls
+koryph at run time. Keep these files generic: a change that only one project needs belongs in
+that project's copy.
+
+## Changing the rules
+
+The guard rails, `AGENTS.md` and the harness settings change through the same loop, in a plan
+that lists them. Agent permissions ask the owner before editing them.

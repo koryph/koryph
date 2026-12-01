@@ -12,15 +12,15 @@ An outline only; it becomes a full plan once spike 0000 has a result.
 
 ## Repository: `koryph/koryph` (new; the old code stays in `koryph/koryph-old`)
 
-| Path | Purpose |
-|---|---|
-| `AGENTS.md`, `CLAUDE.md`, `README.md` | the same discipline as the first project |
-| `.githooks/`, `scripts/plan.sh`, `scripts/fmt.sh`, `scripts/lib.sh`, `allowed_signers` | the shared development workflow, koryph's own copy; also the reference copy a skill installs into projects |
-| `plugin/` | the Orca plugin (TypeScript worker and panels): policy guards, account pinning, compute and harness panels |
-| `compute/` | the SSH job runner, from the first project's `scripts/remote.sh`: host pool, slots, bundles; later detached jobs, warm caches, test instances, logs |
-| `skills/` | agent skills: set up a project for Orca and koryph, run compute jobs, install or update the shared workflow |
-| `docs/` (dev, user, decisions), `plans/`, `specs/` | indexed docs; decision 0001 records the reboot and the koryph-old lessons; decision 0002 the spike's verdict on Orca |
-| `flake.nix` | Node and TypeScript tooling, shellcheck, gitleaks |
+| Path                                                                                   | Purpose                                                                                                                                    |
+| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AGENTS.md`, `CLAUDE.md`, `README.md`                                                  | the same discipline as the first project                                                                                                            |
+| `.githooks/`, `scripts/plan.sh`, `scripts/fmt.sh`, `scripts/lib.sh`, `allowed_signers` | the shared development workflow, koryph's own copy; also the reference copy a skill installs into projects                                 |
+| `plugin/`                                                                              | the Orca plugin (TypeScript worker and panels): policy guards, account pinning, compute and harness panels                                 |
+| `compute/`                                                                             | the SSH job runner, from the first project's `scripts/remote.sh`: host pool, slots, bundles; later detached jobs, warm caches, test instances, logs |
+| `skills/`                                                                              | agent skills: set up a project for Orca and koryph, run compute jobs, install or update the shared workflow                                |
+| `docs/` (dev, user, decisions), `plans/`, `specs/`                                     | indexed docs; decision 0001 records the reboot and the koryph-old lessons; decision 0002 the spike's verdict on Orca                       |
+| `flake.nix`                                                                            | Node and TypeScript tooling, shellcheck, gitleaks                                                                                          |
 
 Per-project settings (pinned accounts, hosts, verify-command mapping) live in
 `~/.config/koryph/`, never in a project repository.
@@ -54,14 +54,14 @@ The plugin runs each agent inside its project's dev shell by rewriting the launc
 A project never requires koryph or Orca: a fresh clone builds and tests with `nix develop` and
 `make`. koryph is how a contributor works with agents in parallel.
 
-| Step | Command | Notes |
-|---|---|---|
-| 1. Orca | install the desktop app from its GitHub release | koryph states the tested Orca version range; `koryph doctor` checks it |
-| 2. koryph | `nix profile install github:koryph/koryph/<tag>` | Nix, like the rest of the toolchain; an npm package only if non-Nix users appear |
-| 3. Machine setup | `koryph setup` | safe Orca settings (permissions `own`, telemetry off), installs the plugin with `orca plugin install koryph/koryph@<tag>`, installs the skills, creates `~/.config/koryph/` |
-| 4. Accounts | `orca account add` per subscription | each contributor's own subscriptions; nothing shared |
-| 5. Project | `koryph project add <path> --claude-account <label> …` | registers with Orca, pins accounts, checks readiness |
-| 6. Compute (optional) | `koryph host add <alias> <platform>` | own machines, or shared boxes the owner grants SSH and tailnet access to; `local` otherwise |
+| Step                  | Command                                                | Notes                                                                                                                                                                       |
+| --------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Orca               | install the desktop app from its GitHub release        | koryph states the tested Orca version range; `koryph doctor` checks it                                                                                                      |
+| 2. koryph             | `nix profile install github:koryph/koryph/<tag>`       | Nix, like the rest of the toolchain; an npm package only if non-Nix users appear                                                                                            |
+| 3. Machine setup      | `koryph setup`                                         | safe Orca settings (permissions `own`, telemetry off), installs the plugin with `orca plugin install koryph/koryph@<tag>`, installs the skills, creates `~/.config/koryph/` |
+| 4. Accounts           | `orca account add` per subscription                    | each contributor's own subscriptions; nothing shared                                                                                                                        |
+| 5. Project            | `koryph project add <path> --claude-account <label> …` | registers with Orca, pins accounts, checks readiness                                                                                                                        |
+| 6. Compute (optional) | `koryph host add <alias> <platform>`                   | own machines, or shared boxes the owner grants SSH and tailnet access to; `local` otherwise                                                                                 |
 
 ### Each contributor's own compute farm
 
@@ -80,10 +80,10 @@ Hosts belong to the person, not the project: `~/.config/koryph/hosts` on each de
 
 ### Two roles, two lists (in each project, read from `main`)
 
-| File | Grants | Checked by |
-|---|---|---|
-| `trust/approvers` | approving plans (signed approval commit) | scope guard, `make merge` |
-| `trust/authors` | committing to the project (author identity) | pre-commit author check, CI |
+| File              | Grants                                      | Checked by                  |
+| ----------------- | ------------------------------------------- | --------------------------- |
+| `trust/approvers` | approving plans (signed approval commit)    | scope guard, `make merge`   |
+| `trust/authors`   | committing to the project (author identity) | pre-commit author check, CI |
 
 An approver is also an author. the first project's current `allowed_signers` becomes `trust/approvers`
 plus `trust/authors` in its phase-2 plan.
@@ -102,12 +102,12 @@ plus `trust/authors` in its phase-2 plan.
 
 ### Signing method per project
 
-| | Private project | Public project |
-|---|---|---|
-| Method | SSH signing keys (`gpg.format ssh`) | Sigstore keyless signing (`gitsign`) |
-| Identity in the trust lists | public key per person | OIDC identity (email + issuer) per person |
-| Record | signature in the commit only | also a public transparency-log entry (Rekor) |
-| Why | nothing about the project is published | anyone can verify without exchanging keys |
+|                             | Private project                        | Public project                               |
+| --------------------------- | -------------------------------------- | -------------------------------------------- |
+| Method                      | SSH signing keys (`gpg.format ssh`)    | Sigstore keyless signing (`gitsign`)         |
+| Identity in the trust lists | public key per person                  | OIDC identity (email + issuer) per person    |
+| Record                      | signature in the commit only           | also a public transparency-log entry (Rekor) |
+| Why                         | nothing about the project is published | anyone can verify without exchanging keys    |
 
 The method is set once per project (`trust/method`). Sigstore would publish identities and
 commit metadata to a public log, which is wrong for a private project. GitHub shows SSH-signed
@@ -120,12 +120,12 @@ listed identities.
 
 ## Private and public projects
 
-| Concern | Private | Public |
-|---|---|---|
-| Signing | SSH keys | Sigstore |
-| Compute | only hosts the project allows | contributors' own hosts |
-| Tracker | shared server on the owner's network, or none | public issues or a public tracker repo |
-| Orca relay, telemetry | off | contributor's choice |
+| Concern               | Private                                       | Public                                 |
+| --------------------- | --------------------------------------------- | -------------------------------------- |
+| Signing               | SSH keys                                      | Sigstore                               |
+| Compute               | only hosts the project allows                 | contributors' own hosts                |
+| Tracker               | shared server on the owner's network, or none | public issues or a public tracker repo |
+| Orca relay, telemetry | off                                           | contributor's choice                   |
 
 ## Trackers
 
@@ -172,12 +172,12 @@ project assigns work through the owner or pull requests instead.
 The links stay one-way, as today: a plan's `issue:` names its issue; commits carry `Issue:`
 trailers; docs and code never cite ids. koryph keeps the two sides consistent without new hooks:
 
-| Event | Tracker update |
-|---|---|
-| plan drafted | an issue exists, linked from the plan's `issue:` (koryph creates it if asked) |
-| plan approved (signed) | the issue becomes ready |
-| `plan/<slug>` branch created | the issue is claimed by that worker's actor |
-| merged | the issue is closed with the merged commits listed; GitHub Issues close through `Fixes #n` |
+| Event                        | Tracker update                                                                             |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| plan drafted                 | an issue exists, linked from the plan's `issue:` (koryph creates it if asked)              |
+| plan approved (signed)       | the issue becomes ready                                                                    |
+| `plan/<slug>` branch created | the issue is claimed by that worker's actor                                                |
+| merged                       | the issue is closed with the merged commits listed; GitHub Issues close through `Fixes #n` |
 
 `koryph tracker sync` reconciles both sides and reports drift (a done plan with an open issue,
 an issue pointing at a missing plan); it changes the tracker only, never the repository. The

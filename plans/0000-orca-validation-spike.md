@@ -42,23 +42,23 @@ A development plugin loaded with `orca plugin dev watch .`, about a hundred line
 
 ## Checks
 
-| # | Check | How | Must pass |
-|---|---|---|---|
-| 1 | Two projects run agents concurrently | one Claude agent in each project at once | yes |
-| 2 | Each project's agent uses its pinned Claude account | `/status` in each session shows the expected account | yes |
-| 3 | Usage meters and pause-and-resume follow the pinned account, not the globally active one | usage panel after a turn in each project | finding |
-| 4 | Pinning holds for Codex | same as 2 with two Codex homes, if a second Codex login exists | finding |
-| 5 | Grok: one account works; note whether several are possible | `grok` session in a worktree | finding |
-| 6 | No bypass flag on any agent | `ps -o args` on each agent process | yes |
-| 7 | The launch guard fails closed | make the hook throw: the launch is refused | yes |
-| 8 | Branch `plan/<slug>` exactly; a wrong name is refused | create two workspaces | yes |
-| 9 | the first project's hooks run in an Orca worktree; trailers added | commit in the worktree | yes |
-| 10 | Codex commits from its worktree under its sandbox | Codex task with a commit | yes |
-| 11 | Grok applies the first project's `.claude/settings.json` in a worktree | the denied-read test | yes |
-| 12 | the first project needs no `orca.yaml`: the plugin rewrites each launch to `direnv exec <worktree> <command>`, so agents get the dev shell's tools and `BEADS_DIR` | in an agent: `which bd`, `echo $BEADS_DIR`; afterwards `git status` in the first project is clean | yes |
-| 15 | Registration is scriptable | `orca repo add --path … --json`, `orca repo set-base-ref`, `orca repo list --json` | yes |
-| 13 | A local fast-forward merge of an Orca branch works | `make merge` on the spike branch | yes |
-| 14 | Writes to personal config are what the code review found, nothing more | diff `~/.claude`, `~/.claude.json`, `~/.codex`, `~/.grok` before and after | finding |
+| #   | Check                                                                                                                                                     | How                                                                                      | Must pass |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | --------- |
+| 1   | Two projects run agents concurrently                                                                                                                      | one Claude agent in each project at once                                                 | yes       |
+| 2   | Each project's agent uses its pinned Claude account                                                                                                       | `/status` in each session shows the expected account                                     | yes       |
+| 3   | Usage meters and pause-and-resume follow the pinned account, not the globally active one                                                                  | usage panel after a turn in each project                                                 | finding   |
+| 4   | Pinning holds for Codex                                                                                                                                   | same as 2 with two Codex homes, if a second Codex login exists                           | finding   |
+| 5   | Grok: one account works; note whether several are possible                                                                                                | `grok` session in a worktree                                                             | finding   |
+| 6   | No bypass flag on any agent                                                                                                                               | `ps -o args` on each agent process                                                       | yes       |
+| 7   | The launch guard fails closed                                                                                                                             | make the hook throw: the launch is refused                                               | yes       |
+| 8   | Branch `plan/<slug>` exactly; a wrong name is refused                                                                                                     | create two workspaces                                                                    | yes       |
+| 9   | the first project's hooks run in an Orca worktree; trailers added                                                                                                  | commit in the worktree                                                                   | yes       |
+| 10  | Codex commits from its worktree under its sandbox                                                                                                         | Codex task with a commit                                                                 | yes       |
+| 11  | Grok applies the first project's `.claude/settings.json` in a worktree                                                                                             | the denied-read test                                                                     | yes       |
+| 12  | the first project needs no `orca.yaml`: the plugin rewrites each launch to `direnv exec <worktree> <command>`, so agents get the dev shell's tools and `BEADS_DIR` | in an agent: `which bd`, `echo $BEADS_DIR`; afterwards `git status` in the first project is clean | yes       |
+| 15  | Registration is scriptable                                                                                                                                | `orca repo add --path … --json`, `orca repo set-base-ref`, `orca repo list --json`       | yes       |
+| 13  | A local fast-forward merge of an Orca branch works                                                                                                        | `make merge` on the spike branch                                                         | yes       |
+| 14  | Writes to personal config are what the code review found, nothing more                                                                                    | diff `~/.claude`, `~/.claude.json`, `~/.codex`, `~/.grok` before and after               | finding   |
 
 ## Result
 

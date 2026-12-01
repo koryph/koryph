@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+# SPDX-License-Identifier: Apache-2.0
+#
+# Fast checks only (budget: under 2 seconds). Tests never run in hooks.
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+LIB_PREFIX=pre-commit
+# shellcheck source=scripts/lib.sh
+. "$root/scripts/lib.sh"
+
+"$root/scripts/plan.sh" check
+"$root/scripts/plan.sh" check-author
+secret_scan --staged
+
+staged=()
+while IFS= read -r f; do staged+=("$f"); done < <(git diff --cached --name-only --diff-filter=ACMR)
+((${#staged[@]} == 0)) || "$root/scripts/fmt.sh" check "${staged[@]}"

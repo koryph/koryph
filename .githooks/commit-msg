@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+# SPDX-License-Identifier: Apache-2.0
+#
+# Enforce Conventional Commits and add Plan:/Issue: trailers on plan/<slug> branches.
+set -euo pipefail
+msg=$1
+subject=$(grep -v '^#' "$msg" | head -n1)
+
+# git's own autosquash markers are rewritten away before they reach main.
+if [[ ! $subject =~ ^(fixup|squash|amend)!\  ]]; then
+  types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+  if [[ ! $subject =~ ^($types)(\([a-z0-9][a-z0-9._/-]*\))?!?:\ [^\ ] ]]; then
+    echo "commit-msg: subject must be Conventional Commits: <type>(<scope>)!: <subject>" >&2
+    echo "  types: ${types//|/, }   got: $subject" >&2
+    exit 1
+  fi
+  ((${#subject} <= 72)) || {
+    echo "commit-msg: subject is ${#subject} characters; keep it to 72" >&2
+    exit 1
+  }
+fi
+
+exec "$(git rev-parse --show-toplevel)/scripts/plan.sh" trailers "$msg"
