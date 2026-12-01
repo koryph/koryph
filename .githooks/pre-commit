@@ -13,6 +13,14 @@ LIB_PREFIX=pre-commit
 "$root/scripts/plan.sh" check-author
 secret_scan --staged
 
+# Check what is being committed, not the working tree: copy each staged blob to a scratch tree
+# with the same paths and check that. -z keeps unusual names intact.
 staged=()
-while IFS= read -r f; do staged+=("$f"); done < <(git diff --cached --name-only --diff-filter=ACMR)
-((${#staged[@]} == 0)) || "$root/scripts/fmt.sh" check "${staged[@]}"
+index=$(mktemp -d)
+trap 'rm -rf "$index"' EXIT
+while IFS= read -r -d '' f; do
+  mkdir -p "$index/$(dirname "$f")"
+  git show ":$f" >"$index/$f"
+  staged+=("$f")
+done < <(git diff --cached --name-only -z --no-renames --diff-filter=ACMRT)
+((${#staged[@]} == 0)) || (cd "$index" && "$root/scripts/fmt.sh" check "${staged[@]}")

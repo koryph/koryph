@@ -12,8 +12,12 @@ LIB_PREFIX=pre-push
 
 zero=0000000000000000000000000000000000000000
 while read -r _local_ref local_sha remote_ref remote_sha; do
-  [[ $local_sha == "$zero" ]] && continue # branch deletion
+  if [[ $local_sha == "$zero" ]]; then
+    [[ $remote_ref != refs/heads/main ]] || die "deleting main on the remote is refused"
+    continue # deleting another branch
+  fi
   [[ $remote_sha == "$zero" ]] && remote_sha=""
   [[ $remote_ref != refs/heads/main ]] || "$root/scripts/plan.sh" check-range "$remote_sha" "$local_sha"
-  secret_scan --log-opts="${remote_sha:+$remote_sha..}$local_sha"
+  # Only commits the remote does not have yet; history already there was scanned when it arrived.
+  secret_scan --log-opts="${remote_sha:+$remote_sha..}$local_sha --not --remotes"
 done

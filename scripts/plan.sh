@@ -24,9 +24,12 @@ require git yq
 
 branch() { git symbolic-ref --quiet --short HEAD || echo "(detached)"; }
 
+# Policy is read from the main branch by its full name: a tag called main must not stand in.
+MAIN=refs/heads/main
+
 # Print the plan file for SLUG as committed on main.
 plan_on_main() {
-  git show "main:plans/$1.md" 2>/dev/null || die "no plans/$1.md on main; the owner commits and approves the plan first"
+  git show "$MAIN:plans/$1.md" 2>/dev/null || die "no plans/$1.md on main; the owner commits and approves the plan first"
 }
 
 field() { yq --front-matter=extract "$1" -; }
@@ -45,6 +48,10 @@ matches() {
 require_clean_main() {
   [[ $(branch) == main ]] || die "run from main"
   if ! git diff --quiet || ! git diff --cached --quiet; then die "working tree is not clean"; fi
+  local state
+  for state in rebase-merge rebase-apply; do
+    [[ ! -e $(git rev-parse --git-path "$state") ]] || die "a rebase is in progress; finish or abort it first"
+  done
 }
 
 # Succeed when the owner confirms: CONFIRM must equal $1, or the owner answers y on a terminal.
@@ -63,8 +70,22 @@ confirmed() {
 
 # allowed_signers as committed on main is the one trust source: for approvals, commit authors
 # and the push listing, whatever this clone's config or directory. A branch cannot change it.
-has_main_signers() { git cat-file -e main:allowed_signers 2>/dev/null; }
-main_signers() { git show main:allowed_signers 2>/dev/null || true; }
+has_main_signers() { git cat-file -e "$MAIN:allowed_signers" 2>/dev/null; }
+main_signers() { git show "$MAIN:allowed_signers" 2>/dev/null || true; }
+
+# Fingerprints of the keys main's allowed_signers lists. A key may follow principals and options,
+# so take the field that names a key type and the one after it.
+signer_fingerprints() {
+  main_signers | awk '!/^#/ { for (i = 1; i < NF; i++) if ($i ~ /^(ssh-|ecdsa-|sk-)/) { print $i, $(i + 1); break } }' |
+    while read -r type key; do printf '%s %s\n' "$type" "$key" | ssh-keygen -lf - 2>/dev/null | awk '{print $2}'; done
+}
+
+# Succeed when every commit in RANGE has no merge commits; a range git cannot walk fails.
+linear() {
+  local out
+  out=$(git rev-list --merges "$1") || die "cannot walk $1"
+  [[ -z $out ]]
+}
 
 # Run git with signatures verified against main's allowed_signers.
 git_with_main_signers() {
@@ -79,17 +100,17 @@ git_with_main_signers() {
 # The approval is the plan's last change on main; it must carry a signature from a key in
 # allowed_signers as committed on main, so an unsigned edit after approval also fails here.
 require_signed_approval() {
-  local slug=$1 commit status
-  commit=$(git log -1 --format=%H main -- "plans/$slug.md")
-  # Bootstrap only: until the plan that introduces allowed_signers reaches main there is no
-  # key to check against. Removing the file later needs a signed plan (root files never
-  # change directly on main).
-  if ! has_main_signers; then
-    echo "plan: warning: no allowed_signers on main yet; approval signature not checked" >&2
-    return 0
-  fi
+  local slug=$1 commit status key
+  commit=$(git log -1 --format=%H "$MAIN" -- "plans/$slug.md")
+  # Without a trust list nothing can be verified, so nothing is approved.
+  has_main_signers || die "no allowed_signers on main: no approval can be verified"
   status=$(git_with_main_signers log -1 --format=%G? "$commit")
-  [[ $status == G ]] || die "plans/$slug.md was last changed by ${commit:0:7}, which is not signed by an allowed signer; the owner runs make approve P=$slug"
+  # G alone would also accept an OpenPGP signature from the local keyring; the key itself must
+  # be one of main's listed SSH keys.
+  key=$(git_with_main_signers log -1 --format=%GK "$commit")
+  if [[ $status != G ]] || ! signer_fingerprints | grep -Fxq -- "$key"; then
+    die "plans/$slug.md was last changed by ${commit:0:7}, which is not signed by a key in allowed_signers; the owner runs make approve P=$slug"
+  fi
 }
 
 # Check a list of paths (stdin) against the approved plan for SLUG.
@@ -122,18 +143,19 @@ set_status() {
 # FROM is the remote tip (empty for a first push); TO is the commit being pushed.
 check_range() {
   local from=$1 to=$2 range=$2
+  git rev-parse --verify --quiet "$to^{commit}" >/dev/null || die "no commit $to"
   if [[ -n $from ]]; then
     git merge-base --is-ancestor "$from" "$to" ||
       die "not a fast-forward of origin/main; this needs an owner decision"
     range=$from..$to
   fi
-  [[ -z $(git rev-list --merges "$range") ]] || die "the range contains merge commits; main stays linear (make merge rebases)"
+  linear "$range" || die "the range contains merge commits; main stays linear (make merge rebases)"
 }
 
 # The author must be a principal in main's allowed_signers, so a global identity (for example a
 # work address) never enters history. git exports --author to the hook's environment.
 cmd_check_author() {
-  has_main_signers || return 0
+  has_main_signers || die "no allowed_signers on main: no author can be checked"
   local author
   author=$(git var GIT_AUTHOR_IDENT | sed -E 's/.*<([^>]*)>.*/\1/')
   main_signers | awk '!/^#/ && NF {n = split($1, p, ","); for (i = 1; i <= n; i++) print p[i]}' |
@@ -143,7 +165,8 @@ cmd_check_author() {
 cmd_check() {
   local b staged
   b=$(branch)
-  staged=$(git diff --cached --name-only)
+  # --no-renames: a rename must show its source too, or moving a protected file looks like an add.
+  staged=$(git diff --cached --name-only --no-renames)
   [[ -n $staged ]] || return 0
   case $b in
     main)
@@ -167,14 +190,14 @@ cmd_trailers() {
   [[ $b == plan/* ]] || return 0
   slug=${b#plan/}
   issue=$(plan_on_main "$slug" | field '.issue')
-  git interpret-trailers --in-place --if-exists doNothing \
+  git interpret-trailers --in-place --if-exists replace \
     --trailer "Plan: plans/$slug.md" --trailer "Issue: $issue" "$msg"
 }
 
 cmd_status() {
   local f
-  for f in $(git ls-tree --name-only main plans/ | grep -E '\.md$' | grep -v README); do
-    printf '%-10s %s\n' "$(git show "main:$f" | field '.status')" "$f"
+  for f in $(git ls-tree --name-only "$MAIN" plans/ | grep -E '\.md$' | grep -v README); do
+    printf '%-10s %s\n' "$(git show "$MAIN:$f" | field '.status')" "$f"
   done
 }
 
@@ -187,10 +210,15 @@ cmd_approve() {
   [[ $(branch) == main ]] || die "run from main"
   [[ -f $file ]] || die "no $file"
   # Only the plan itself may differ from HEAD, so the signed commit approves nothing else.
-  if git status --porcelain | grep -v " $file\$" | grep -q .; then die "only $file may have changes"; fi
+  if {
+    git diff --name-only
+    git diff --cached --name-only
+  } | grep -vxF -- "$file" | grep -q .; then
+    die "only $file may have changes"
+  fi
   [[ -n $key && -r $key ]] || die "no readable signing key: set user.signingkey in this repository (or PLAN_SIGNING_KEY)"
   set_status "$slug" "approved"
-  git -c gpg.format=ssh -c user.signingkey="$key" commit -S -m "docs(plans): approve $slug"
+  git -c gpg.format=ssh -c user.signingkey="$key" commit -S -m "docs(plans): approve $slug" -- "$file"
   require_signed_approval "$slug"
   echo "approved: $file (signed)"
 }
@@ -204,7 +232,9 @@ rebase_onto_main() {
     git worktree add --quiet "$tmp/wt" "plan/$slug"
     wt=$tmp/wt
   fi
-  if ! git -C "$wt" rebase --quiet main; then
+  [[ ! -e $(git -C "$wt" rev-parse --git-path rebase-merge) && ! -e $(git -C "$wt" rev-parse --git-path rebase-apply) ]] ||
+    die "plan/$slug has a rebase in progress in $wt; finish or abort it there"
+  if ! git -C "$wt" rebase --quiet "$MAIN"; then
     git -C "$wt" rebase --abort 2>/dev/null || true # the rebase may not have started (dirty worktree)
     [[ -z $tmp ]] || git worktree remove --force "$wt"
     die "plan/$slug conflicts with main; resolve it on the branch (owner decision), then make merge again"
@@ -213,41 +243,50 @@ rebase_onto_main() {
 }
 
 cmd_merge() {
-  local slug=${1:?usage: plan.sh merge SLUG}
+  local slug=${1:?usage: plan.sh merge SLUG} base tip
   require_clean_main
-  git rev-parse --verify --quiet "plan/$slug" >/dev/null || die "no branch plan/$slug"
-  git diff --name-only "main...plan/$slug" | check_paths "$slug"
+  tip=$(git rev-parse --verify --quiet "refs/heads/plan/$slug^{commit}") || die "no branch plan/$slug"
+  base=$(git rev-parse --verify "$MAIN^{commit}")
   # Verification ran against the branch's base. If main has moved since, the result proves
   # nothing about the combined code, so rebase and stop until the checks run again.
-  if ! git merge-base --is-ancestor main "plan/$slug"; then
+  if ! git merge-base --is-ancestor "$base" "$tip"; then
     rebase_onto_main "$slug"
     die "plan/$slug was rebased onto main. Re-run its verify commands, then make merge again."
   fi
-  git --no-pager log --format='  %h %s' "main..plan/$slug"
-  git --no-pager diff --stat "main...plan/$slug"
+  # Every commit lands on main, so every commit's files must fit the plan, not just the net diff.
+  git log --format= --name-only --no-renames "$base..$tip" | sort -u | check_paths "$slug"
+  linear "$base..$tip" || die "plan/$slug contains merge commits; rebase it onto main"
+  git --no-pager log --format='  %h %s' "$base..$tip"
+  git --no-pager diff --stat "$base...$tip"
   confirmed "$slug" "Fast-forward main to plan/$slug?"
-  git merge --quiet --ff-only "plan/$slug"
+  # The confirmed commit, not whatever the branch points at by now.
+  git merge --quiet --ff-only "$tip"
   set_status "$slug" "done"
-  git commit --quiet -m "docs(plans): mark $slug done"
+  if ! git commit --quiet -m "docs(plans): mark $slug done" -- "plans/$slug.md"; then
+    git restore --staged --worktree "plans/$slug.md"
+    die "main is fast-forwarded to plan/$slug, but marking it done failed; fix the cause, then commit plans/$slug.md with status done"
+  fi
   echo "merged. Push when ready: make push"
 }
 
 cmd_push() {
-  local remote range head
+  local remote range head pending
   require_clean_main
   git fetch --quiet origin 2>/dev/null || die "cannot reach origin"
-  remote=$(git rev-parse --verify --quiet origin/main || true) # empty before the first push
-  range=${remote:+$remote..}main
-  [[ -n $(git rev-list "$range") ]] || {
+  remote=$(git rev-parse --verify --quiet refs/remotes/origin/main || true) # empty before the first push
+  head=$(git rev-parse --verify "$MAIN^{commit}")
+  range=${remote:+$remote..}$head
+  pending=$(git rev-list "$range") || die "cannot walk $range"
+  [[ -n $pending ]] || {
     echo "nothing to push"
     return 0
   }
-  check_range "$remote" main
-  head=$(git rev-parse --short main)
+  check_range "$remote" "$head"
   echo "Commits to push (signature: G good, N none):"
   git_with_main_signers --no-pager log --format='  %h %G? %s' "$range" 2>/dev/null
-  confirmed "$head" "Push these to origin/main?"
-  git push origin main
+  confirmed "${head:0:7}" "Push these to origin/main?"
+  # The confirmed commit, not whatever main points at by now.
+  git push origin "$head:refs/heads/main"
 }
 
 case ${1:-} in

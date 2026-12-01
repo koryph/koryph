@@ -181,6 +181,7 @@ git push -q origin main 2>/dev/null
 git reset -q --hard HEAD~1 && git commit -q --allow-empty --no-verify -m "chore: other"
 expect_fail "make push refuses a diverged origin/main" make -s push CONFIRM="$(git rev-parse --short main)"
 expect_fail "pre-push refuses a non-fast-forward" git push -q origin +main
+expect_fail "pre-push refuses deleting main on the remote" git push -q origin :main
 
 # --- 15. docs index, including review finding 22 -----------------------------------------
 echo "# orphan" >docs/dev/orphan.md

@@ -46,7 +46,9 @@ the backstop that applies to every harness and every person:
 ## Signing
 
 Plan approvals are SSH-signed with the owner's key, and `allowed_signers` (as committed on
-`main`) lists the keys that count. `make approve` signs with git's `user.signingkey` for this
+`main`) lists the keys that count: the signing key's fingerprint must be one of them, so an
+OpenPGP signature trusted by the local keyring does not count. Without `allowed_signers` on
+`main`, nothing is approved and no commit is accepted. `make approve` signs with git's `user.signingkey` for this
 repository, unless `PLAN_SIGNING_KEY` names another key for one run. The key stays on disk for now, so a signature shows the owner's deliberate act,
 not proof against a rogue local process.
 
@@ -60,3 +62,14 @@ clone's identity and are credited in `Co-Authored-By` trailers.
 
 `gitleaks` scans staged changes on every commit and the pushed range on every push. A finding
 blocks the commit. Never bypass it. Remove the secret and rotate it.
+
+## Known limits
+
+- **Hooks run from the worktree they check.** A commit on a plan branch that changes
+  `.githooks/` or `scripts/` (when the plan lists them) runs the changed hooks on the next
+  commit. `make merge` re-checks every commit's files against the plan on `main`, from `main`'s
+  scripts.
+- **gitleaks does not scan merge commits' diffs.** `main` has none, and `make merge` refuses a
+  branch that contains one.
+
+The owner's review of each merge and push is the backstop for both.
