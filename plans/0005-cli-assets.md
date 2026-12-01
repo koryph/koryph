@@ -148,6 +148,8 @@ commits the result under its own signed plan.
    - `docs/user/workflow.md` (indexed): install the CLI, `init`, `update`, `doctor`, the tools
      a project's dev shell must provide, and the interface a project may use (`workflow.mk`
      targets; `lib.sh` `die` and `require`).
+   - `docs/dev/architecture.md`: the CLI writes assets and never drives Orca; redraw the
+     diagram without a CLI-to-Orca arrow.
    - README status line.
 
 ## Expected size
