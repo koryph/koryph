@@ -271,8 +271,9 @@ for issue in none kv-1; do
     expect_fail "[$issue] an Issue trailer that disagrees with the plan is refused" "come from the branch" \
       git commit -q -F "$work/msg"
   fi
-  # The hook's placement settings win over the clone's, including per-key ones.
+  # The hook's settings win over the clone's, including per-key ones and a renaming alias.
   git config trailer.ifMissing doNothing
+  git config trailer.plan.key "Workflow-Plan: "
   git config trailer.plan.ifMissing doNothing
   git config trailer.issue.ifMissing doNothing
   printf 'docs(user): add x\n\nbody\n\nReviewed-by: Alice\n' >"$work/msg"

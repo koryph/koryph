@@ -200,8 +200,10 @@ cmd_trailers() {
   [[ $b == plan/* ]] || return 0
   slug=${b#plan/}
   issue=$(plan_on_main "$slug" | field '.issue')
-  # Fixed settings, so no clone or per-key trailer configuration changes what is read or added.
-  local trailers=(git -c trailer.separators=: interpret-trailers --no-divider)
+  # Fixed settings: outside any repository and without system, global or -c configuration, no
+  # trailer alias or per-key setting can rename or suppress what is read or added.
+  local trailers=(env -u GIT_CONFIG_PARAMETERS -u GIT_CONFIG_COUNT GIT_CONFIG_NOSYSTEM=1
+    GIT_CONFIG_GLOBAL=/dev/null GIT_DIR=/nonexistent git -c trailer.separators=: interpret-trailers --no-divider)
   # The plan decides these trailers; any already present, in any spelling, must agree.
   while IFS= read -r line; do
     key=${line%%:*}
