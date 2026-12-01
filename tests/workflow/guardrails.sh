@@ -10,7 +10,6 @@
 # shellcheck disable=SC2016 # single-quoted checks are evaluated by the bash -c they are passed to
 set -euo pipefail
 
-src=$(git rev-parse --show-toplevel)
 # Only the dev shell's own tools: a script that reaches for a host tool fails alike on every host.
 nix_path=()
 IFS=: read -ra entries <<<"$PATH"
@@ -28,9 +27,12 @@ trap 'rm -rf "$work"' EXIT
 # A setup step that fails would make later results meaningless, so it stops the suite.
 trap 'echo "ABORT setup failed at line $LINENO"; exit 2' ERR
 
-# The owner's global git settings (signing, hooks, aliases) must not change outcomes.
+# The owner's git settings (signing, hooks, aliases), global or passed by -c, must not change
+# outcomes.
 : >"$work/gitconfig"
+unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
 export GIT_CONFIG_GLOBAL=$work/gitconfig GIT_CONFIG_NOSYSTEM=1
+src=$(git rev-parse --show-toplevel)
 
 pass=0 fail=0
 ok() {
@@ -435,6 +437,17 @@ expect_fail "a script under bash 3 stops with the dev-shell message" "bash 3\.2\
 cp "$work/out" "$work/bash3.out"
 expect_ok "in one line" bash -c '[[ $(wc -l <"$0") == 1 ]]' "$work/bash3.out"
 
+# A missing tool must stop the script with the dev-shell message, not look like "no files".
+mkdir -p "$work/nogit"
+for t in bash dirname; do ln -s "$(command -v "$t")" "$work/nogit/$t"; done
+expect_fail "fmt.sh check without git stops with the dev-shell message" "git not found.*dev shell" \
+  env PATH="$work/nogit" .koryph/scripts/fmt.sh check
+expect_fail "docs-index.sh without git stops with the dev-shell message" "git not found.*dev shell" \
+  env PATH="$work/nogit" .koryph/scripts/docs-index.sh
+printf 'docs(user): add z\n' >"$work/msg"
+expect_fail "commit-msg without grep stops with the dev-shell message" "grep not found.*dev shell" \
+  env PATH="$work/nogit" .koryph/hooks/commit-msg "$work/msg"
+
 # --- 20. fmt.sh leaves installed files to their release ----------------------------------
 fresh
 printf '# Title\n\n* bullet\n' >docs/user/unformatted.md
@@ -443,6 +456,12 @@ expect_fail "fmt.sh check finds an unformatted project file" "make fmt" .koryph/
 expect_ok "fmt.sh check ignores an unformatted file under .koryph/" .koryph/scripts/fmt.sh check .koryph/unformatted.md
 expect_ok "fmt.sh write leaves it as it is" \
   bash -c '.koryph/scripts/fmt.sh write .koryph/unformatted.md && grep -qx "\* bullet" .koryph/unformatted.md'
+for spelling in ./.koryph/unformatted.md "$PWD/.koryph/unformatted.md"; do
+  cp docs/user/unformatted.md .koryph/unformatted.md
+  expect_ok "fmt.sh check ignores it spelled $spelling" .koryph/scripts/fmt.sh check "$spelling"
+  expect_ok "fmt.sh write leaves it spelled $spelling" \
+    bash -c '.koryph/scripts/fmt.sh write "$0" && grep -qx "\* bullet" .koryph/unformatted.md' "$spelling"
+done
 
 # --- 21. hooks run from .koryph/hooks with the scripts beside them -----------------------
 fresh
@@ -454,9 +473,16 @@ done
 echo "h" >docs/user/h.md
 git add docs/user/h.md
 expect_ok "hooks use .koryph/scripts, not the project's scripts/" git commit -q -m "docs(user): add h"
+echo "h2" >docs/user/h2.md
+git add docs/user/h2.md
+# With CDPATH, a relative cd may search elsewhere and print the directory it reached.
+expect_ok "hooks find their scripts with CDPATH set" env CDPATH="$PWD" git commit -q -m "docs(user): add h2"
 git config --unset core.hooksPath
 expect_ok "make setup points core.hooksPath at .koryph/hooks" \
   bash -c 'make -s setup >/dev/null && [[ $(git config core.hooksPath) == .koryph/hooks ]]'
+# koryph's own checkout keeps .githooks until it self-hosts; -n only prints the commands.
+expect_ok "koryph's make setup keeps core.hooksPath at .githooks" \
+  bash -c 'make -n -C "$0" setup | grep -qx "git config core.hooksPath .githooks"' "$src"
 
 echo
 echo "$pass passed, $fail failed"

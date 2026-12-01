@@ -86,12 +86,12 @@ dominating every change ([decision 0001](../decisions/0001-reboot.md)). So:
 
 ## The shared workflow is a reference copy
 
-`assets/` holds the shared workflow exactly as a project installs it in `.koryph/`: `hooks/`,
-`scripts/`, `workflow.mk` (the workflow `make` targets) and `nix/tools.nix` (the tools the
-scripts run). koryph's `Makefile` includes `assets/workflow.mk` and `flake.nix` imports
-`assets/nix/tools.nix`; `.githooks/` forwards to `assets/hooks/`. Each project owns its own copy
-and takes updates through its own signed plan; nothing in a project calls koryph at run time.
-Keep these files generic: a change that only one project needs belongs in that project's copy.
+`assets/` holds the shared workflow exactly as a project installs it in `.koryph/`; the
+installed layout and how a project overrides it are in the
+[project assets spec](../../specs/project-assets.md). koryph's `Makefile` includes
+`assets/workflow.mk` and sets `KORYPH_HOOKS` so `make setup` keeps `core.hooksPath` at
+`.githooks/`, which forwards to `assets/hooks/`; `flake.nix` imports `assets/nix/tools.nix`.
+Keep these files generic.
 
 ## Changing the rules
 

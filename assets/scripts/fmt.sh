@@ -9,26 +9,36 @@ LIB_PREFIX=fmt
 # shellcheck source=assets/scripts/lib.sh
 . "$(dirname "$0")/lib.sh"
 
+require git realpath
 mode=${1:?usage: fmt.sh check|write [FILE...]}
 shift
 if (($# == 0)); then
-  files=()
-  while IFS= read -r f; do files+=("$f"); done < <(git ls-files --cached --others --exclude-standard)
+  read_paths git ls-files -z --cached --others --exclude-standard
+  files=("${PATHS[@]}")
 else
   files=("$@")
+fi
+# Paths relative to the repository root, however they were spelled. The pre-commit hook checks
+# a scratch copy of the index, outside any repository: its root is the current directory.
+root=$(git rev-parse --show-toplevel 2>/dev/null) || root=$PWD
+rel=()
+if ((${#files[@]})); then
+  read_paths realpath -m -z --relative-to="$root" -- "${files[@]}"
+  rel=("${PATHS[@]}")
 fi
 
 # Hooks have no extension; a shell shebang marks them.
 shell_shebang() {
   local line=""
-  IFS= read -r line <"$1" || true
+  IFS= read -r -n 128 line <"$1" || true
   [[ $line =~ ^\#!.*[/\ ](ba)?sh$ ]]
 }
 
 sh_files=() nix_files=() md_files=()
-for f in "${files[@]}"; do
+for i in "${!files[@]}"; do
+  f=${files[i]}
   [[ -f $f ]] || continue
-  case $f in
+  case ${rel[i]} in
     .koryph/*) ;; # installed files: the project's formatter versions may differ from the release's
     *.sh) sh_files+=("$f") ;;
     *.nix) nix_files+=("$f") ;;

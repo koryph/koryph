@@ -5,7 +5,7 @@
 # Fast checks only (budget: under 2 seconds). Tests never run in hooks.
 set -euo pipefail
 # The scripts installed beside the hooks, absolute because the format check runs elsewhere.
-scripts=$(cd "$(dirname "$0")/../scripts" && pwd)
+scripts=$(CDPATH='' cd -- "$(dirname "$0")/../scripts" && pwd)
 LIB_PREFIX=pre-commit
 # shellcheck source=assets/scripts/lib.sh
 . "$scripts/lib.sh"

@@ -4,6 +4,10 @@
 #
 # Enforce Conventional Commits and add Plan:/Issue: trailers on plan/<slug> branches.
 set -euo pipefail
+LIB_PREFIX=commit-msg
+# shellcheck source=assets/scripts/lib.sh
+. "$(dirname "$0")/../scripts/lib.sh"
+require grep
 msg=$1
 # grep -m1 stops at the first subject line itself: a pipe into head could die on SIGPIPE
 # under pipefail when the message is long.

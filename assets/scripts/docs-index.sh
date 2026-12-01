@@ -6,7 +6,12 @@
 # own directory, each directory's README.md from its parent's. Agents load indexes, not
 # directories, so an unlisted page is invisible to them. See docs/dev/context.md.
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)/docs"
+LIB_PREFIX=docs-index
+# shellcheck source=assets/scripts/lib.sh
+. "$(dirname "$0")/lib.sh"
+require git awk grep sed find sort dirname basename
+top=$(git rev-parse --show-toplevel)
+cd "$top/docs"
 
 # The links in an index, outside code (fenced blocks and inline spans), where a link-shaped text
 # is only an example.

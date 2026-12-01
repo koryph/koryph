@@ -3,6 +3,8 @@
 #
 # The workflow targets come from assets/workflow.mk; this file holds koryph's own.
 
+# core.hooksPath is shared by every worktree, and main's worktrees have only .githooks/.
+KORYPH_HOOKS := .githooks
 include assets/workflow.mk
 
 .PHONY: lint-shell test test-unit test-workflow
