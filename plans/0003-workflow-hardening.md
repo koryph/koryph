@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: none
-status: approved
+status: done
 files:
   - scripts/plan.sh
   - scripts/lib.sh
