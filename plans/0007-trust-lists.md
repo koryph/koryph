@@ -31,6 +31,17 @@ A few contributors will join. Committing and approving are different rights, so 
 
 Orca has accounts, not a repository's list of who may approve or commit.
 
+## Per project
+
+Each project has its own two lists, committed in its own repository and read from its own
+`main`. They are project configuration:
+
+- koryph ships no list and shares none between projects. Being trusted in one project grants
+  nothing in another.
+- `koryph init` creates the two files empty when they are absent. `koryph update` never reads,
+  writes or replaces them.
+- A project changes its lists only through its own approved plan.
+
 ## Steps
 
 1. **Two lists**, both in git's allowed-signers format, both read from `refs/heads/main`.
@@ -52,6 +63,8 @@ Orca has accounts, not a repository's list of who may approve or commit.
    - A plan that adds a contributor to `trust/authors` lets that contributor commit after it
      merges, not before.
    - With no `trust/` on `main`, `allowed_signers` still works.
+   - Two throwaway projects with different lists: a key that approves in the first is refused
+     in the second.
 6. **Docs.** `docs/dev/security.md`: the two lists, how a contributor is added (a plan the
    owner approves), and how one is removed (a `valid-before` date, so older signatures still
    verify).

@@ -62,6 +62,8 @@ Covers AC4, AC5 and AC6 of the [spec](../specs/project-assets.md). Follows
      not overwritten.
    - A group removed from `koryph.toml` has its files removed; a group added has them
      installed.
+   - Update leaves `koryph.toml`, the trust lists and every other project-owned file
+     byte-for-byte unchanged.
 5. **Docs.** `docs/user/upgrade.md` (indexed): the upgrade flow and what the reviewer of an
    upgrade plan checks (the version and the three verify results). `docs/dev/workflow.md`: how
    a plan records a pending upgrade note.

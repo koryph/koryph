@@ -166,7 +166,9 @@ Two lists on `main`, in git's allowed-signers format:
 - `trust/approvers` may approve plans;
 - `trust/authors` may commit.
 
-An approver is also an author. A contributor is added through a plan that the owner approves.
+An approver is also an author. The lists are per project: each repository holds its own, koryph
+ships and shares none, and `koryph update` never touches them. A contributor is added through
+a plan that the project's owner approves.
 
 ### Releases and self-hosting
 
@@ -214,7 +216,8 @@ An approver is also an author. A contributor is added through a plan that the ow
 - [ ] AC12: doctor reports a missing baseline permission rule, and stops reporting it once it is
   waived with a reason.
 - [ ] AC13: an approval signed by a key outside `trust/approvers` is refused, and an author
-  outside both lists cannot commit.
+  outside both lists cannot commit. A key trusted in one project is refused in another whose
+  lists do not name it.
 - [ ] AC14: an edit to an installed file is refused at commit on a branch whose plan does not
   list it, and `make merge` refuses a branch whose installed files do not match `SHA256SUMS`.
 - [ ] AC15: doctor fails on a `-dev` lock and `make merge` refuses it.
