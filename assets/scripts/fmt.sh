@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 # SPDX-License-Identifier: Apache-2.0
 #
-# Format or check files with the pinned formatters.
+# Format or check files with the pinned formatters. Files under .koryph/ are skipped.
 #   fmt.sh check|write [FILE...]   (no files: every tracked or new, non-ignored file)
 set -euo pipefail
 LIB_PREFIX=fmt
@@ -29,6 +29,7 @@ sh_files=() nix_files=() md_files=()
 for f in "${files[@]}"; do
   [[ -f $f ]] || continue
   case $f in
+    .koryph/*) ;; # installed files: the project's formatter versions may differ from the release's
     *.sh) sh_files+=("$f") ;;
     *.nix) nix_files+=("$f") ;;
     *.md) md_files+=("$f") ;;

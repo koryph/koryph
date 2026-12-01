@@ -435,6 +435,29 @@ expect_fail "a script under bash 3 stops with the dev-shell message" "bash 3\.2\
 cp "$work/out" "$work/bash3.out"
 expect_ok "in one line" bash -c '[[ $(wc -l <"$0") == 1 ]]' "$work/bash3.out"
 
+# --- 20. fmt.sh leaves installed files to their release ----------------------------------
+fresh
+printf '# Title\n\n* bullet\n' >docs/user/unformatted.md
+cp docs/user/unformatted.md .koryph/unformatted.md
+expect_fail "fmt.sh check finds an unformatted project file" "make fmt" .koryph/scripts/fmt.sh check docs/user/unformatted.md
+expect_ok "fmt.sh check ignores an unformatted file under .koryph/" .koryph/scripts/fmt.sh check .koryph/unformatted.md
+expect_ok "fmt.sh write leaves it as it is" \
+  bash -c '.koryph/scripts/fmt.sh write .koryph/unformatted.md && grep -qx "\* bullet" .koryph/unformatted.md'
+
+# --- 21. hooks run from .koryph/hooks with the scripts beside them -----------------------
+fresh
+mkdir -p scripts # decoys where the scripts lived before they were installed
+for s in plan lib fmt; do
+  printf '#!/usr/bin/env bash\necho "wrong scripts/%s.sh" >&2\nexit 1\n' "$s" >"scripts/$s.sh"
+  chmod +x "scripts/$s.sh"
+done
+echo "h" >docs/user/h.md
+git add docs/user/h.md
+expect_ok "hooks use .koryph/scripts, not the project's scripts/" git commit -q -m "docs(user): add h"
+git config --unset core.hooksPath
+expect_ok "make setup points core.hooksPath at .koryph/hooks" \
+  bash -c 'make -s setup >/dev/null && [[ $(git config core.hooksPath) == .koryph/hooks ]]'
+
 echo
 echo "$pass passed, $fail failed"
 exit $((fail > 0))
