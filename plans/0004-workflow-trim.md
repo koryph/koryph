@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: none
-status: draft
+status: approved
 files:
   - scripts/plan.sh
   - tests/workflow/*
