@@ -85,3 +85,8 @@ names the first project except decision 0001's history and links.
   point at koryph's architecture and decision 0001, which records the inherited workflow.
 - The owner signs with `user.signingkey` set in this repository: run
   `git config user.signingkey ~/.ssh/first-project_git_signing` once.
+- Added after an owner review of the scaffold against koryph-old's failure modes:
+  `docs/dev/review.md` (evidence over claims, five runaway checks, quality criteria, verdict
+  format), harness-neutral `agents/roles/implementer.md` and `reviewer.md`, the parallel-work
+  principle in `docs/dev/architecture.md`, and "Why koryph, not Orca" and "Expected size"
+  sections in the plan format.

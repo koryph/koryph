@@ -11,3 +11,4 @@
 | [context.md](context.md)           | adding docs, indexes, rules or memory               |
 | [testing.md](testing.md)           | writing or running tests                            |
 | [security.md](security.md)         | secrets, signing, permissions, who may do what      |
+| [review.md](review.md)             | reviewing any change, merge or push                 |

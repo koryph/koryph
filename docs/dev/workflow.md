@@ -36,7 +36,9 @@ flowchart LR
    plan's files and runs the local verify commands.
 4. **Verify.** The supervisor runs every `verify:` command, locally or on compute hosts once
    koryph's compute runner exists (plan 0002).
-5. **Review.** A reviewer on a different harness checks the diff against the spec and plan.
+5. **Review.** A reviewer on a different harness checks the diff against the spec, the plan and
+   [review.md](review.md), including its runaway checks. The owner applies the same page at
+   merge and push.
 6. **Merge.** The owner reads the diff and runs `make merge P=<slug>`. It re-checks the scope
    and the signed approval. If the branch is on top of `main`, it shows the commits, asks for
    confirmation and fast-forwards `main`, then marks the plan `done`. If `main` has moved, it

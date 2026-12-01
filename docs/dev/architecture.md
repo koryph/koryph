@@ -29,5 +29,8 @@ flowchart LR
    bundles over SSH and run build, test and service jobs; they hold no keys and run no agents.
 5. **Components talk through contracts.** The plugin, the configurator and the compute runner
    are separate components with versioned interfaces; none reads another's state.
-6. **Small and replaceable.** Before adding anything, check [decision 0001](../decisions/0001-reboot.md):
+6. **Built for parallel work.** One component per concern; components talk only through
+   contracts and own their state; no shared hotspot file that every feature edits; a change
+   that crosses components is a contract plan, then one plan per component.
+7. **Small and replaceable.** Before adding anything, check [decision 0001](../decisions/0001-reboot.md):
    the previous koryph grew to about 400 thousand lines.

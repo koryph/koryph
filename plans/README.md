@@ -30,6 +30,12 @@ verify:                   # run by the implementer, then by the supervisor
 ## Steps
 1. ...
 
+## Why koryph, not Orca
+What Orca, a harness or git lacks that this plan adds (a feature plan only).
+
+## Expected size
+Roughly how many lines are added and removed; the reviewer compares the diffstat.
+
 ## Risks
 - ...
 ```
@@ -43,4 +49,4 @@ commit.
 A plan should stay inside one component. Split a cross-component change into a contract plan
 and one plan per component, ordered in the tracker; the component plans then run in parallel.
 Plans whose `files:` overlap never run at the same time. See
-[architecture](../docs/dev/architecture.md#designed-for-parallel-work).
+[architecture](../docs/dev/architecture.md).
