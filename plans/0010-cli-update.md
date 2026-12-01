@@ -22,7 +22,7 @@ verify:
 # 0010: The `koryph` CLI: update
 
 The second half of the CLI: moving a project from the version in its lock to the CLI's version.
-Covers AC4, AC5 and AC6 of the [spec](../specs/project-assets.md). Follows
+Covers AC4, AC5, AC6 and the `koryph repair` half of AC17 of the [spec](../specs/project-assets.md). Follows
 [0009](0009-cli-install.md).
 
 ## Why koryph, not Orca
@@ -53,7 +53,14 @@ Covers AC4, AC5 and AC6 of the [spec](../specs/project-assets.md). Follows
    - `verify:` is `koryph check`, `make doctor` and `make lint`;
    - the body is the notes of every version after the lock's, up to the CLI's, in order;
    - it is refused when that plan file already exists.
-4. **Tests** (`go test`, built from fixture asset trees for two fake versions).
+4. **`koryph repair [DIR] [--dry-run]`.** For a damaged installed file that git cannot supply.
+   - It works only when the CLI's version equals the lock's, and says which CLI to install
+     otherwise.
+   - It lists each file that differs from the embedded copy with its diff, asks for
+     confirmation (or `--yes` after a `--dry-run`), then rewrites those files with the same
+     writer `update` uses.
+   - It never commits; the result goes through a plan that lists the installed paths.
+5. **Tests** (`go test`, built from fixture asset trees for two fake versions).
    - Update adds, replaces and removes files; the lock and sums match afterwards.
    - `--dry-run` writes nothing.
    - Each refusal writes nothing and names its cause.
@@ -64,13 +71,15 @@ Covers AC4, AC5 and AC6 of the [spec](../specs/project-assets.md). Follows
      installed.
    - Update leaves `koryph.toml`, the trust lists and every other project-owned file
      byte-for-byte unchanged.
-5. **Docs.** `docs/user/upgrade.md` (indexed): the upgrade flow and what the reviewer of an
+   - Repair restores a committed edit at the lock's version, writes nothing without
+     confirmation, and refuses at another version.
+6. **Docs.** `docs/user/upgrade.md` (indexed): the upgrade flow and what the reviewer of an
    upgrade plan checks (the version and the three verify results). `docs/dev/workflow.md`: how
    a plan records a pending upgrade note.
 
 ## Expected size
 
-About 300 lines of Go, 300 of Go tests, 60 of docs.
+About 340 lines of Go, 330 of Go tests, 60 of docs.
 
 ## Risks
 

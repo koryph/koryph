@@ -105,6 +105,7 @@ its `Makefile` adds targets, and its `flake.nix` adds tools.
 | `koryph update --plan` | writes `plans/koryph-<version>.md`: files, checks, and the upgrade notes of every version between the lock and the CLI                   |
 | `koryph check`         | installed files match `SHA256SUMS`; when the CLI and lock versions match, also byte-for-byte with the CLI's own copy                     |
 | `koryph doctor`        | runs the installed `make doctor`, then adds what only the CLI knows (lock older or newer than the CLI, content differs from the release) |
+| `koryph repair`        | restores installed files from the CLI's own copy, after showing what it discards and asking; only at the lock's version                  |
 | `koryph version`       | CLI version, commit, minimum Orca                                                                                                        |
 
 `init` and `update` write files only. They never commit, push or change git config.
@@ -149,6 +150,18 @@ and a check that crashes is a `FAIL`, not an abort. The last line is the verdict
 
 Doctor never fixes, fetches, changes git config, reads key contents, runs lint or tests,
 judges scope (`make plan-check` does) or touches Orca.
+
+Repair is a separate, confirmed step that doctor names when an installed file does not match
+its checksum:
+
+- `make repair` (installed, no CLI needed) restores uncommitted damage from git. It shows the
+  diff it will discard and asks for confirmation; without a terminal it needs the
+  `CONFIRM=<token>` a dry run prints. It restores a file only when the result matches
+  `SHA256SUMS`, removes stray files under `.koryph/` on the same confirmation, and touches
+  nothing else.
+- `koryph repair` restores from the CLI's own copy when a damaged file was committed and git
+  has no good one. It works only at the lock's version, and its result is committed through a
+  plan.
 
 Every refusal by a hook or script follows one form:
 
@@ -222,6 +235,9 @@ a plan that the project's owner approves.
   list it, and `make merge` refuses a branch whose installed files do not match `SHA256SUMS`.
 - [ ] AC15: doctor fails on a `-dev` lock and `make merge` refuses it.
 - [ ] AC16: a `[[format]]` entry makes the pre-commit hook and `make fmt` cover that glob.
+- [ ] AC17: `make repair` restores an edited and a deleted installed file and removes a stray
+  one after confirmation, changes nothing without it, and leaves every other file untouched.
+  `koryph repair` restores a committed edit at the lock's version and refuses at any other.
 
 ## Out of scope
 

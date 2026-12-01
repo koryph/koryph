@@ -79,5 +79,6 @@ About 320 lines added and 70 removed: doctor about 150, tests about 120.
 ## Risks
 
 - Checks that need installed files (`SHA256SUMS`, the lock, harness baselines) arrive with
-  [0009](0009-cli-install.md) and [0011](0011-governance-assets.md).
+  [0009](0009-cli-install.md) and [0011](0011-governance-assets.md), as does `make repair`.
+  Doctor itself never writes.
 - Doctor's check names become an interface, because `[[doctor.skip]]` refers to them.

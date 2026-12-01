@@ -64,7 +64,8 @@ its per-project allow, ask and deny lists.
 3. **`harness` group.** `assets/harness/`:
 
    - `claude/settings.json`: the baseline allow, ask and deny rules, including deny for
-     edits under `.koryph/`. Grok reads the same file.
+     edits under `.koryph/` and ask for `make repair`, so the owner confirms a repair an agent
+     starts. Grok reads the same file.
    - `codex/`: the implementer and reviewer profiles, lifted from the first project's
      `agents/codex/first-project-impl.config.toml` and `first-project-review.config.toml` with generic
      names.
