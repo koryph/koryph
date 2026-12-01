@@ -30,8 +30,13 @@ verify:
 
 koryph is a scaffolding tool. A versioned `koryph` CLI installs its assets into a project,
 moves them from one version to the next, and checks them. The first assets are the shared
-workflow (hooks, `plan.sh`, `lib.sh`, `fmt.sh`, `docs-index.sh`, `workflow.mk`). The Orca
-assets and commands from [0002](0002-orca-layer-outline.md) join the same CLI later.
+workflow (hooks, `plan.sh`, `lib.sh`, `fmt.sh`, `docs-index.sh`, `workflow.mk`). Orca
+configuration (machine assets, [0002](0002-orca-layer-outline.md)) joins the same mechanism
+later.
+
+**Scope.** The CLI sets up and upgrades assets across koryph and Orca versions, and nothing
+else. It never wraps an Orca command. Registering repositories, installing plugins and adding
+accounts stay Orca's own commands, run by the user.
 
 Owner decisions (2026-12-01):
 
@@ -43,9 +48,8 @@ Owner decisions (2026-12-01):
 
 ## Why koryph, not Orca
 
-Orca has no git policy and no notion of project scaffolding. This CLI is the "small CLI" that
-[0002](0002-orca-layer-outline.md) already plans; this plan builds its foundation first, because
-the workflow assets do not depend on the Orca spike.
+Orca has no git policy and no notion of project scaffolding. The workflow assets do not depend
+on the Orca spike, so this plan comes first.
 
 ## Design
 
@@ -156,7 +160,8 @@ The reviewer compares this with the diffstat.
 - **The interface.** `workflow.mk` targets, hook arguments, `lib.sh` and the `koryph.toml`
   schema become an interface. A breaking change needs a migration step and a note in the
   release.
-- **Second copy of the asset list.** The manifest is the only list of managed files. The lock
+- **Second copy of the asset list.** The manifest is the only list of managed files. Its asset entries carry a scope (`project`
+  now; `machine` with 0002) so machine assets need no second mechanism. The lock
   is derived from it, and nothing else enumerates them.
-- **Scope.** A plugin system, remote asset sources and downgrades are out of scope; the
-  reviewer flags any of them.
+- **Scope.** A plugin system, remote asset sources, downgrades and any command that calls Orca
+  to act are out of scope; the reviewer flags any of them.

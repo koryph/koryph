@@ -24,25 +24,20 @@ Settings that belong to a person or machine (pinned accounts, hosts, paths) live
 
 ## Two roles
 
-koryph **extends Orca** (the plugin: guards, account pinning, panels, events) and **configures
-projects** (a small CLI plus skills). Orca runs one runtime for all projects; registration is
-Orca's own (`orca repo add --path`, `orca repo set-base-ref`), so koryph calls it rather than
-reimplementing it.
+koryph **extends Orca** (the plugin: guards, account pinning, panels, events) and **sets up and
+upgrades assets** (the `koryph` CLI from [0005](0005-cli-assets.md)). The CLI never wraps an
+Orca command: whatever Orca does itself (registering repositories, installing plugins, adding
+accounts) the user runs with Orca's own command, as the user guide shows. The CLI only writes
+files and moves them from one koryph or Orca version to the next:
 
-`koryph project add <path>` (sketch):
+- **project assets:** the workflow files and `koryph.toml`, in the project repository;
+- **machine assets:** the Orca settings koryph requires (permissions `own`, telemetry off), the
+  plugin's configuration, and `~/.config/koryph/` (pinned accounts per project, the command that
+  enters each project's dev shell). A machine lock records the Orca and koryph versions they
+  were written for, so an Orca or koryph upgrade runs the needed migrations.
 
-1. Register the project with Orca (`orca repo add`, base ref `origin/main`), or find it if it is
-   already registered.
-2. Write its entry in `~/.config/koryph/projects.json`: pinned accounts per harness, compute
-   hosts, the command that enters its dev shell.
-3. Check that the project's koryph assets are installed and current (`koryph check`); installing
-   or updating them is `koryph init` or `koryph update` ([0005](0005-cli-assets.md)), committed
-   through the project's own plan workflow.
-4. Check readiness: hooks enabled, `allowed_signers` present, the dev shell loads, Orca sees the
-   project. Report anything missing; change nothing in the project outside step 3.
-
-`koryph project list|show|remove` read and edit the same config; `remove` unregisters from Orca
-and leaves the project repository untouched.
+`koryph doctor` reads Orca's version and settings to report problems; it changes nothing in
+Orca.
 
 The plugin runs each agent inside its project's dev shell by rewriting the launch command to
 `direnv exec <worktree> <command>`, so projects need no `orca.yaml`.
@@ -52,14 +47,19 @@ The plugin runs each agent inside its project's dev shell by rewriting the launc
 A project never requires koryph or Orca: a fresh clone builds and tests with `nix develop` and
 `make`. koryph is how a contributor works with agents in parallel.
 
-| Step                  | Command                                                | Notes                                                                                                                                                                       |
-| --------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Orca               | install the desktop app from its GitHub release        | koryph states the tested Orca version range; `koryph doctor` checks it                                                                                                      |
-| 2. koryph             | `nix profile install github:koryph/koryph/<tag>`       | Nix, like the rest of the toolchain; an npm package only if non-Nix users appear                                                                                            |
-| 3. Machine setup      | `koryph setup`                                         | safe Orca settings (permissions `own`, telemetry off), installs the plugin with `orca plugin install koryph/koryph@<tag>`, installs the skills, creates `~/.config/koryph/` |
-| 4. Accounts           | `orca account add` per subscription                    | each contributor's own subscriptions; nothing shared                                                                                                                        |
-| 5. Project            | `koryph project add <path> --claude-account <label> …` | registers with Orca, pins accounts, checks readiness                                                                                                                        |
-| 6. Compute (optional) | `koryph host add <alias> <platform>`                   | own machines, or shared boxes the owner grants SSH and tailnet access to; `local` otherwise                                                                                 |
+| Step                  | Command                                          | Notes                                                                            |
+| --------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------- |
+| 1. Orca               | install the desktop app from its GitHub release  | koryph states the tested Orca version range; `koryph doctor` reports a mismatch  |
+| 2. koryph             | `nix profile install github:koryph/koryph/<tag>` | Nix, like the rest of the toolchain; an npm package only if non-Nix users appear |
+| 3. Machine assets     | `koryph init --machine`                          | writes the Orca settings, plugin configuration and `~/.config/koryph/`           |
+| 4. Plugin             | `orca plugin install koryph/koryph@<tag>`        | Orca's own command                                                               |
+| 5. Accounts           | `orca account add` per subscription              | Orca's own command; each contributor's own subscriptions                         |
+| 6. Project            | `orca repo add --path <path>`                    | Orca's own command; pin its accounts in `~/.config/koryph/` (a machine asset)    |
+| 7. Compute (optional) | see below                                        | own machines, or shared boxes the owner grants SSH and tailnet access to         |
+
+The `koryph host`, `koryph trust` and `koryph tracker` commands sketched below are outside the
+CLI's scope ([0005](0005-cli-assets.md)). When this outline becomes a plan, each moves to the
+component that owns it (compute runner, plugin) or to a documented manual step.
 
 ### Each contributor's own compute farm
 
@@ -140,7 +140,7 @@ prefix = "<prefix>"
 access = "docs/dev/tracking.md#access"   # how a contributor gets access
 ```
 
-`koryph project add` reads it and connects the contributor: for Beads it clones the tracker
+Connecting a contributor to the tracker (owner to be decided, not the asset CLI): for Beads it clones the tracker
 repository beside the project, points `BEADS_DIR` at it through the dev shell, and uses the
 shared server when one is declared and reachable; for GitHub Issues it needs nothing beyond
 repository access; for Linear it asks for the contributor's own token through their vault. If
