@@ -49,3 +49,6 @@ merge: ## Owner only: fast-forward main to plan/$(P) (P=slug [CONFIRM=<commit>])
 
 push: ## Owner approves: push main as a fast-forward ([CONFIRM=<commit>])
 	CONFIRM=$(CONFIRM) $(KORYPH_DIR)scripts/plan.sh push
+
+# Optional groups add their targets when installed.
+-include $(KORYPH_DIR)compute.mk

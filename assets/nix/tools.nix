@@ -13,6 +13,7 @@ pkgs: [
   pkgs.diffutils
   pkgs.git
   pkgs.openssh
+  pkgs.flock
   pkgs.gnumake
   pkgs.gitleaks
   pkgs.jq

@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+# SPDX-License-Identifier: Apache-2.0
+#
+# Run a make target on a compute host. See .koryph/docs/compute.md.
+#
+#   remote.sh run TARGET [HOST|auto] [PLATFORM|any]   run `make TARGET` on the committed HEAD
+#   remote.sh hosts                                   show the host pool
+#   remote.sh host NAME on|off                        enable or disable a host
+#
+# The pool lives outside the repository in $KORYPH_HOSTS
+# (default ~/.config/koryph/hosts), one host per line:
+#   <ssh-alias|local> <platform> <on|off> <slots>
+# e.g. "build1 x86_64-linux on 3". `local` means this machine.
+#
+# Only committed work is tested: HEAD travels as a git bundle (over ssh stdin
+# for remote hosts) into a fresh job directory that is removed afterwards.
+# Hosts receive no keys and no credentials.
+set -euo pipefail
+LIB_PREFIX=remote
+# shellcheck source=assets/scripts/lib.sh
+. "$(dirname "$0")/lib.sh"
+
+hosts_file=${KORYPH_HOSTS:-$HOME/.config/koryph/hosts}
+lock_dir=${XDG_CACHE_HOME:-$HOME/.cache}/koryph/slots
+
+pool() {
+  [[ -r $hosts_file ]] || die "no host pool at $hosts_file (see .koryph/docs/compute.md)"
+  grep -Ev '^[[:space:]]*(#|$)' "$hosts_file" || true
+}
+
+# Job script run on the host: receive the bundle on stdin, build, clean up.
+job_script() {
+  cat <<'JOB'
+set -eu
+command -v nix >/dev/null || PATH=/nix/var/nix/profiles/default/bin:$HOME/.nix-profile/bin:$PATH
+target=$1
+jobs="$HOME/koryph-jobs"
+mkdir -p "$jobs"
+dir=$(mktemp -d "$jobs/job.XXXXXX")
+trap 'rm -rf "$dir"' EXIT
+trap 'exit 143' TERM INT HUP
+cat >"$dir/head.bundle"
+git -c advice.detachedHead=false clone --quiet "$dir/head.bundle" "$dir/src"
+cd "$dir/src"
+nix develop --command make "$target"
+JOB
+}
+
+# Run TARGET on HOST while holding slot lock FD 9.
+run_on() {
+  local host=$1 target=$2
+  echo "remote: make $target on $host ($(git rev-parse --short HEAD))" >&2
+  if [[ $host == local ]]; then
+    git bundle create - HEAD 2>/dev/null | bash -c "$(job_script)" job "$target"
+  else
+    # base64 keeps the script intact whatever the remote login shell is.
+    local b64
+    b64=$(job_script | base64 | tr -d '\n')
+    # Expanding $b64 and $target on this side is intended (both are validated).
+    # shellcheck disable=SC2029
+    git bundle create - HEAD 2>/dev/null |
+      ssh "$host" "bash -c \"\$(echo $b64 | base64 -d)\" job $target"
+  fi
+}
+
+# Try to take a free slot on HOST; on success FD 9 holds the lock.
+take_slot() {
+  local host=$1 slots=$2 n
+  for ((n = 1; n <= slots; n++)); do
+    exec 9>"$lock_dir/$host.$n.lock"
+    flock -n 9 && return 0
+  done
+  exec 9>&-
+  return 1
+}
+
+cmd_run() {
+  local target=${1:?usage: remote.sh run TARGET [HOST|auto] [PLATFORM|any]} want=${2:-auto} platform=${3:-any}
+  [[ $target =~ ^[A-Za-z0-9_.-]+$ ]] || die "bad target name '$target'"
+  require flock git base64
+  # Read first: a missing pool must stop here, not look like an empty one.
+  local hosts host plat state slots first=
+  hosts=$(pool)
+  mkdir -p "$lock_dir"
+  while read -r host plat state slots; do
+    [[ $state == on ]] || continue
+    [[ $want == auto || $want == "$host" ]] || continue
+    [[ $platform == any || $platform == "$plat" ]] || continue
+    if take_slot "$host" "${slots:-1}"; then
+      run_on "$host" "$target"
+      return
+    fi
+    first=${first:-$host}
+  done <<<"$hosts"
+  [[ -n $first ]] || die "no enabled host matches host '$want', platform '$platform'"
+  # Every slot is busy: block on the first matching host's first slot until its job ends.
+  echo "remote: every slot is busy; waiting for $first" >&2
+  exec 9>"$lock_dir/$first.1.lock"
+  flock 9
+  run_on "$first" "$target"
+}
+
+cmd_host() {
+  local name=${1:?usage: remote.sh host NAME on|off} state=${2:?usage: remote.sh host NAME on|off}
+  [[ $state == on || $state == off ]] || die "state must be on or off"
+  local hosts
+  hosts=$(pool)
+  awk -v n="$name" '$1==n {f=1} END {exit !f}' <<<"$hosts" || die "no host '$name' in $hosts_file"
+  awk -v n="$name" -v s="$state" '$1==n {$3=s} {print}' "$hosts_file" >"$hosts_file.tmp"
+  mv "$hosts_file.tmp" "$hosts_file"
+  echo "remote: $name is $state"
+}
+
+case ${1:-} in
+  run) cmd_run "${@:2}" ;;
+  hosts) pool ;;
+  host) cmd_host "${2:-}" "${3:-}" ;;
+  *) die "usage: remote.sh run TARGET [HOST|auto] [PLATFORM|any] | hosts | host NAME on|off" ;;
+esac

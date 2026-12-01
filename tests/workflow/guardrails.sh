@@ -487,6 +487,62 @@ expect_ok "make setup points core.hooksPath at .koryph/hooks" \
 expect_ok "koryph's make setup keeps core.hooksPath at .githooks" \
   bash -c 'make -n -C "$0" setup | grep -qxF -- "$1"' "$src" "git config core.hooksPath '.githooks'"
 
+# --- 22. compute runner: a throwaway pool, a stub nix and ssh, no network ---------------
+fresh
+unset HOST PLATFORM T XDG_CACHE_HOME
+export HOME=$work/home KORYPH_HOSTS=$work/hosts PROBE=$work/probe
+mkdir -p "$HOME" "$PROBE" "$work/stub"
+printf '#!/usr/bin/env bash\n[[ $1 == develop && $2 == --command ]] || exit 64\nshift 2\nexec "$@"\n' >"$work/stub/nix"
+printf '#!/usr/bin/env bash\necho "$1" >%q/ssh-host\ncat >/dev/null\n' "$work" >"$work/stub/ssh"
+chmod +x "$work/stub/nix" "$work/stub/ssh"
+PATH=$work/stub:$PATH
+printf '\nprobe:\n\tgit rev-parse HEAD >$$PROBE/head; git status --porcelain >$$PROBE/status; pwd >$$PROBE/dir\n' >>Makefile
+printf 'broken:\n\tpwd >$$PROBE/dir; exit 3\n' >>Makefile
+git commit -q -a --no-verify -m "test: probe targets" # setup only
+printf 'local aarch64-darwin on 1\nbox-x x86_64-linux on 3\nbox-a aarch64-linux off 1\n' >"$KORYPH_HOSTS"
+
+expect_ok "make host turns a remote host off" make -s host HOST=box-x STATE=off
+expect_ok "pool shows it off" grep -q '^box-x x86_64-linux off 3' "$KORYPH_HOSTS"
+expect_fail "make host refuses an unknown host" "no host 'nope'" make -s host HOST=nope STATE=off
+
+echo "dirty" >docs/user/uncommitted.md
+expect_ok "a job on local runs the target" make -s remote T=probe HOST=local
+expect_ok "it receives exactly the committed HEAD" \
+  bash -c '[[ $(cat "$PROBE/head") == $(git rev-parse HEAD) && ! -s $PROBE/status ]]'
+expect_ok "it runs in a job directory under ~/koryph-jobs, removed on success" \
+  bash -c '[[ $(cat "$PROBE/dir") == "$HOME"/koryph-jobs/* && ! -e $(cat "$PROBE/dir") ]]'
+expect_fail "a failing target fails the job" "broken\] Error 3" make -s remote T=broken HOST=local
+expect_ok "its job directory is removed on failure too" \
+  bash -c '[[ $(cat "$PROBE/dir") == "$HOME"/koryph-jobs/* && ! -e $(cat "$PROBE/dir") ]]'
+expect_fail "a bad target name is refused" "bad target name" make -s remote T='probe;true' HOST=local
+
+# A held slot: the job says it waits, has not run, and runs once the slot is released.
+rm -f "$PROBE/head"
+mkdir -p "$HOME/.cache/koryph/slots"
+exec 8>"$HOME/.cache/koryph/slots/local.1.lock"
+flock 8
+mkfifo "$work/job.out"
+make -s remote T=probe HOST=local >"$work/job.out" 2>&1 8>&- &
+job=$!
+exec 7<"$work/job.out"
+waited=
+while read -r line <&7; do [[ $line != *waiting* ]] || {
+  waited=1
+  break
+}; done
+expect_ok "with every slot held, the job waits without running" bash -c '[[ -n $0 && ! -e $PROBE/head ]]' "$waited"
+exec 8>&-
+cat <&7 >/dev/null
+exec 7<&-
+if wait "$job"; then ok "it runs once the slot is released"; else no "it runs once the slot is released"; fi
+expect_ok "and receives the committed HEAD" bash -c '[[ $(cat "$PROBE/head") == $(git rev-parse HEAD) ]]'
+
+make -s host HOST=box-x STATE=on >/dev/null
+rm -f "$work/ssh-host" "$PROBE/head"
+expect_ok "PLATFORM=x86_64-linux runs on a host of that platform" make -s remote T=probe PLATFORM=x86_64-linux
+expect_ok "that host is box-x, not local" bash -c '[[ $(cat "$0/ssh-host") == box-x && ! -e $PROBE/head ]]' "$work"
+expect_fail "a platform with no enabled host is refused" "no enabled host" make -s remote T=probe PLATFORM=aarch64-linux
+
 echo
 echo "$pass passed, $fail failed"
 exit $((fail > 0))
