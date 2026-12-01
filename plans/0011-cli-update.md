@@ -54,6 +54,9 @@ Covers AC4, AC5, AC6 and the `koryph repair` half of AC17 of the [spec](../specs
    - `verify:` is `koryph check`, `make doctor` and `make lint`;
    - the body is the notes of every version after the lock's, up to the CLI's, in order;
    - it is refused when that plan file already exists.
+   - `koryph init` on a project with an older lock offers it: at a terminal it asks "Write the
+     upgrade plan now?" and runs `update --plan` on yes. Without a terminal it never waits; it
+     prints the same step as a `Next:` line.
 4. **`koryph repair [DIR] [--dry-run]`.** For a damaged installed file that git cannot supply.
    - It works only when the CLI's version equals the lock's, and says which CLI to install
      otherwise.
@@ -72,6 +75,8 @@ Covers AC4, AC5, AC6 and the `koryph repair` half of AC17 of the [spec](../specs
      installed.
    - Update leaves `koryph.toml`, the trust lists and every other project-owned file
      byte-for-byte unchanged.
+   - `init` on an older project writes the plan on a yes, nothing on a no, and without a
+     terminal exits at once with the `Next:` line.
    - Repair restores a committed edit at the lock's version, writes nothing without
      confirmation, and refuses at another version.
 6. **Docs.** `docs/user/upgrade.md` (indexed): the upgrade flow and what the reviewer of an

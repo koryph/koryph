@@ -114,15 +114,15 @@ its `Makefile` adds targets, and its `flake.nix` adds tools.
 
 ### Commands
 
-| Command                | Does                                                                                                                                     |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `koryph init`          | installs the groups, creates missing seeds, writes the lock, prints the remaining steps; never overwrites an existing file               |
-| `koryph update`        | replaces, adds and removes installed files to match the CLI's version; `--dry-run` lists the changes                                     |
-| `koryph update --plan` | writes `plans/koryph-<version>.md`: files, checks, and the upgrade notes of every version between the lock and the CLI                   |
-| `koryph check`         | installed files match `SHA256SUMS`; when the CLI and lock versions match, also byte-for-byte with the CLI's own copy                     |
-| `koryph doctor`        | runs the installed `make doctor`, then adds what only the CLI knows (lock older or newer than the CLI, content differs from the release) |
-| `koryph repair`        | restores installed files from the CLI's own copy, after showing what it discards and asking; only at the lock's version                  |
-| `koryph version`       | CLI version, commit, minimum Orca                                                                                                        |
+| Command                | Does                                                                                                                                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `koryph init`          | installs the groups, creates missing seeds, writes the lock, prints the remaining steps; never overwrites an existing file. On a project that is already installed it writes nothing, reports the state, and offers `update --plan` when the project is older |
+| `koryph update`        | replaces, adds and removes installed files to match the CLI's version; `--dry-run` lists the changes                                                                                                                                                          |
+| `koryph update --plan` | writes `plans/koryph-<version>.md`: files, checks, and the upgrade notes of every version between the lock and the CLI                                                                                                                                        |
+| `koryph check`         | installed files match `SHA256SUMS`; when the CLI and lock versions match, also byte-for-byte with the CLI's own copy                                                                                                                                          |
+| `koryph doctor`        | runs the installed `make doctor`, then adds what only the CLI knows (lock older or newer than the CLI, content differs from the release)                                                                                                                      |
+| `koryph repair`        | restores installed files from the CLI's own copy, after showing what it discards and asking; only at the lock's version                                                                                                                                       |
+| `koryph version`       | CLI version, commit, minimum Orca                                                                                                                                                                                                                             |
 
 `init` and `update` write files only. They never commit, push or change git config.
 `update` refuses when:
@@ -225,7 +225,9 @@ a plan that the project's owner approves.
 - [ ] AC1: from `git init`, the new-project flow reaches a commit that the scope guard refuses
   for being out of scope, using only the commands in the flow.
 
-- [ ] AC2: `koryph init` over existing files changes none of them and lists each one kept.
+- [ ] AC2: `koryph init` over existing files changes none of them and lists each one kept. On an
+  installed project it writes nothing and names the next step; without a terminal it never
+  waits for an answer.
 
 - [ ] AC3: with `koryph` absent from `PATH`, a project with installed assets passes `make lint`,
   `make doctor` and a guarded commit.

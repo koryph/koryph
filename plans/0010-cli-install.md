@@ -66,7 +66,12 @@ governance files.
       - `AGENTS.md`, `CLAUDE.md`;
       - `trust/approvers`, `trust/authors`;
       - `plans/README.md`, `specs/README.md` and the `docs/` indexes.
-    - Refuses when `.koryph/` already exists (that is `update`'s job).
+    - On a project that already has `.koryph/` it writes nothing and reports the state it
+      found, each with its next step:
+    - same version: already installed, run `koryph check`;
+    - lock older than the CLI: `koryph update --plan`;
+    - lock newer than the CLI: the CLI version to install;
+    - installed files damaged: `make repair`.
     - Prints the remaining steps in order: add your key to `trust/`, set `user.email`, make the
       first commit, run `make setup`, run `make doctor`.
     - Never commits, pushes or changes git config.
@@ -93,7 +98,8 @@ governance files.
     - `go test`, in temporary directories, no network, no clock:
       - init from an empty repository;
       - init over existing seeds keeps every one;
-      - init twice is refused;
+      - init on an installed project writes nothing and names the right next step for each of
+        the four states;
       - check on an edited, missing and extra file;
       - check on a file edited together with `SHA256SUMS`;
       - `--dry-run` writes nothing;
