@@ -68,7 +68,7 @@ git clone -q "$src" "$work/r"
 cd "$work/r"
 git switch -q -C main
 git remote remove origin
-rm -rf assets scripts .githooks .koryph .claude
+rm -rf assets scripts .githooks .koryph .claude koryph.toml # no koryph.toml: the defaults
 cp -R "$src/assets" .koryph
 cp -R "$src/.claude" .claude
 echo "include .koryph/workflow.mk" >Makefile
@@ -487,7 +487,84 @@ expect_ok "make setup points core.hooksPath at .koryph/hooks" \
 expect_ok "koryph's make setup keeps core.hooksPath at .githooks" \
   bash -c 'make -n -C "$0" setup | grep -qxF -- "$1"' "$src" "git config core.hooksPath '.githooks'"
 
-# --- 22. compute runner: a throwaway pool, a stub nix and ssh, no network ---------------
+# --- 22. koryph.toml: read from main only ---------------------------------------------
+fresh
+on_main() { # commit koryph.toml with lines "$@" on main, as the owner's merged plan would
+  printf '%s\n' "$@" >koryph.toml
+  git add koryph.toml
+  git commit -q --no-verify -m "chore: koryph.toml" # setup only
+}
+long_subject="docs(user): $(printf 'x%.0s' {1..60})" # 72 characters
+echo "d" >docs/user/d.md
+git add docs/user/d.md
+expect_fail "without koryph.toml, a subject over 72 characters is refused" "keep it to 72" git commit -q -m "${long_subject}x"
+expect_ok "and one of 72 is accepted" git commit -q -m "$long_subject"
+echo "#" >>Makefile
+git add Makefile
+expect_fail "without koryph.toml, the Makefile cannot change on main" "cannot be committed directly on main" \
+  git commit -q -m "build: touch makefile"
+expect_ok "without koryph.toml, config-check finds nothing" .koryph/scripts/config-check.sh
+
+loose=('[workflow]' 'direct_on_main = ["*"]' '[commit]' 'types = ["oops"]' 'subject_max = 10' 'typo = 1'
+  '[[format]]' 'glob = "*.bash"' 'check = "false"' 'write = "false"')
+printf '%s\n' "${loose[@]}" >koryph.toml # in the working tree only
+expect_fail "a working-tree koryph.toml does not widen direct_on_main" "cannot be committed directly on main" \
+  git commit -q -m "build: touch makefile"
+git reset -q Makefile
+git checkout -q Makefile
+printf 'echo ok\n' >docs/user/w.bash
+git add docs/user/w.bash
+expect_ok "nor change the commit rules or formatters" git commit -q -m "docs(user): a working-tree koryph.toml is ignored"
+expect_ok "nor what config-check reads" .koryph/scripts/config-check.sh
+approved_plan b
+git switch -q -c plan/b
+git add koryph.toml
+git commit -q --no-verify -m "chore: loosen koryph.toml on the branch" # setup only
+printf 'echo ok\n' >docs/user/b.bash
+git add docs/user/b.bash
+expect_ok "a koryph.toml committed on a plan branch is ignored too" \
+  git commit -q -m "docs(user): a branch koryph.toml is ignored"
+
+fresh
+on_main '[workflow]' 'direct_on_main = ["docs/*", "Makefile"]' '[commit]' 'types = ["docs", "build"]' \
+  'scopes = ["user"]' 'subject_max = 40' 'typo = 1' '[[format]]' 'glob = "*.bash"' 'check = "shfmt -i 2 -d"' \
+  'write = "shfmt -i 2 -w"' 'chek = "x"' '[[harness.waive]]' 'harness = "claude"' 'rule = "r"' 'reason = "why"'
+echo "#" >>Makefile
+git add Makefile
+expect_ok "direct_on_main on main lets the Makefile change on main" git commit -q -m "build(user): touch makefile"
+echo "s" >specs/s.md
+git add specs/s.md
+expect_fail "and specs/ no longer can" "only docs/\* Makefile change directly" git commit -q -m "docs(user): add s"
+git reset -q specs/s.md
+rm specs/s.md
+echo "e" >docs/user/e.md
+git add docs/user/e.md
+expect_fail "commit.types on main is enforced" "types: docs, build" git commit -q -m "feat(user): add e"
+expect_fail "commit.scopes on main is enforced" "not in commit.scopes: user" git commit -q -m "docs(other): add e"
+expect_fail "commit.subject_max on main is enforced" "keep it to 40" git commit -q -m "docs(user): add e with a subject over forty"
+expect_ok "a subject within all three is accepted" git commit -q -m "docs(user): add e"
+expect_fail "config-check fails on unknown keys" "unknown key" .koryph/scripts/config-check.sh
+cp "$work/out" "$work/check.out"
+expect_ok "it lists each one, and no known key" \
+  bash -c 'diff <(grep -o "unknown key .*" "$0") <(printf "unknown key %s\n" commit.typo format.chek)' "$work/check.out"
+
+printf 'if true;then\n echo x\nfi\n' >docs/user/u.bash
+git add docs/user/u.bash
+expect_fail "a [[format]] entry makes the hook refuse an unformatted file of its glob" "make fmt" \
+  git commit -q -m "docs(user): add u"
+expect_ok "make fmt formats it with the entry's write command" \
+  bash -c 'make -s fmt && [[ $(cat docs/user/u.bash) == "if true; then"* ]]'
+expect_ok "make lint-format then passes" make -s lint-format
+git add docs/user/u.bash
+expect_ok "and the hook accepts it" git commit -q -m "docs(user): add u"
+
+on_main '[commit' # unparseable
+echo "p" >docs/user/p.md
+git add docs/user/p.md
+expect_fail "an unparseable koryph.toml on main fails closed" "does not parse.*Next: make doctor" \
+  git commit -q -m "docs(user): add p"
+
+# --- 23. compute runner: a throwaway pool, a stub nix and ssh, no network ---------------
 fresh
 unset HOST PLATFORM T XDG_CACHE_HOME
 export HOME=$work/home KORYPH_HOSTS=$work/hosts PROBE=$work/probe

@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 # SPDX-License-Identifier: Apache-2.0
 #
-# Format or check files with the pinned formatters. Files under .koryph/ are skipped.
+# Format or check files with the pinned formatters and the project's [[format]] entries in
+# koryph.toml. Files under .koryph/ are skipped.
 #   fmt.sh check|write [FILE...]   (no files: every tracked or new, non-ignored file)
 set -euo pipefail
 LIB_PREFIX=fmt
@@ -34,7 +35,18 @@ shell_shebang() {
   [[ $line =~ ^\#!.*[/\ ](ba)?sh([[:space:]]|$) ]]
 }
 
-sh_files=() nix_files=() md_files=()
+# The project's own formatters: [[format]] entries on main, tried in order after the built-ins.
+globs=() checks=() writes=()
+entries=$(config_query '.format[] | [.glob // "", .check // "", .write // ""] | @tsv')
+if [[ -n $entries ]]; then
+  while IFS=$'\t' read -r glob check write; do
+    [[ -n $glob && -n $check && -n $write ]] ||
+      die "every [[format]] entry in koryph.toml on main needs glob, check and write. Next: make doctor"
+    globs+=("$glob") checks+=("$check") writes+=("$write")
+  done <<<"$entries"
+fi
+
+sh_files=() nix_files=() md_files=() entry_of=()
 for i in "${!files[@]}"; do
   f=${files[i]}
   [[ -f $f ]] || continue
@@ -43,7 +55,19 @@ for i in "${!files[@]}"; do
     *.sh) sh_files+=("$f") ;;
     *.nix) nix_files+=("$f") ;;
     *.md) md_files+=("$f") ;;
-    *) if [[ ${f##*/} != *.* ]] && shell_shebang "$f"; then sh_files+=("$f"); fi ;;
+    *)
+      if [[ ${f##*/} != *.* ]] && shell_shebang "$f"; then
+        sh_files+=("$f")
+        continue
+      fi
+      for j in "${!globs[@]}"; do
+        # shellcheck disable=SC2053 # glob match is intended; * matches across directories
+        if [[ ${rel[i]} == ${globs[j]} ]]; then
+          entry_of[i]=$j
+          break
+        fi
+      done
+      ;;
   esac
 done
 
@@ -60,5 +84,16 @@ if ((${#md_files[@]})); then
   require mdformat
   if [[ $mode == write ]]; then mdformat --wrap keep --number "${md_files[@]}"; else mdformat --wrap keep --number --check "${md_files[@]}" || status=1; fi
 fi
+for j in "${!globs[@]}"; do
+  list=()
+  for i in "${!entry_of[@]}"; do ((entry_of[i] != j)) || list+=("${files[i]}"); done
+  ((${#list[@]})) || continue
+  # The command is a shell command line from main; the files are appended as its arguments.
+  if [[ $mode == write ]]; then cmd=${writes[j]}; else cmd=${checks[j]}; fi
+  if ! bash -c "$cmd"' "$@"' "$cmd" "${list[@]}"; then
+    [[ $mode == check ]] || die "failed: $cmd"
+    status=1
+  fi
+done
 ((status == 0)) || echo "fmt: run 'make fmt' to fix" >&2
 exit $status

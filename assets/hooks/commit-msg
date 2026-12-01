@@ -14,14 +14,25 @@ msg=$1
 subject=$(grep -m1 -v '^#' "$msg" || true)
 
 # No autosquash markers: make merge fast-forwards commits as they are, so they would reach main.
-types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
-if [[ ! $subject =~ ^($types)(\([a-z0-9][a-z0-9._/-]*\))?!?:\ [^\ ] ]]; then
+types=$(config commit.types feat fix docs style refactor perf test build ci chore revert)
+scopes=$(config commit.scopes)
+max=$(config commit.subject_max 72)
+types=${types//$'\n'/|}
+# Both are spliced into a regex and an arithmetic test, so only plain words and numbers pass.
+[[ $types =~ ^[a-z0-9-]+(\|[a-z0-9-]+)*$ ]] || die "commit.types on main must be lowercase words. Next: make doctor"
+[[ $max =~ ^[0-9]+$ ]] || die "commit.subject_max on main must be a number. Next: make doctor"
+if [[ ! $subject =~ ^($types)(\(([a-z0-9][a-z0-9._/-]*)\))?!?:\ [^\ ] ]]; then
   echo "commit-msg: subject must be Conventional Commits: <type>(<scope>)!: <subject>" >&2
   echo "  types: ${types//|/, }   got: $subject" >&2
   exit 1
 fi
-((${#subject} <= 72)) || {
-  echo "commit-msg: subject is ${#subject} characters; keep it to 72" >&2
+scope=${BASH_REMATCH[3]}
+if [[ -n $scope && -n $scopes ]] && ! grep -Fxq -- "$scope" <<<"$scopes"; then
+  echo "commit-msg: scope '$scope' is not in commit.scopes: ${scopes//$'\n'/, }" >&2
+  exit 1
+fi
+((${#subject} <= max)) || {
+  echo "commit-msg: subject is ${#subject} characters; keep it to $max" >&2
   exit 1
 }
 

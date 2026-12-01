@@ -24,4 +24,6 @@ for f in "${PATHS[@]}"; do
   mkdir -p "$index/$(dirname "$f")"
   git show ":$f" >"$index/$f"
 done
-(cd "$index" && "$scripts/fmt.sh" check "${PATHS[@]}")
+# GIT_DIR lets fmt.sh read koryph.toml from main while it runs in the scratch tree.
+gitdir=$(git rev-parse --absolute-git-dir)
+(cd "$index" && GIT_DIR=$gitdir "$scripts/fmt.sh" check "${PATHS[@]}")

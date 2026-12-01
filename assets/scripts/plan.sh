@@ -180,14 +180,17 @@ cmd_check() {
   ((${#PATHS[@]})) || return 0
   case $b in
     main)
-      local bad=0 path
+      local bad=0 path direct
+      direct=$(config workflow.direct_on_main 'specs/*' 'plans/*' 'docs/*')
+      local -a globs=()
+      [[ -z $direct ]] || mapfile -t globs <<<"$direct"
       for path in "${PATHS[@]}"; do
-        matches "$path" 'specs/*' 'plans/*' 'docs/*' || {
+        matches "$path" "${globs[@]}" || {
           echo "plan: $path cannot be committed directly on main" >&2
           bad=1
         }
       done
-      ((bad == 0)) || die "on main only specs/, plans/ and docs/ change directly; everything else goes through a plan/<slug> branch"
+      ((bad == 0)) || die "on main only ${globs[*]:-nothing} change directly (workflow.direct_on_main); everything else goes through a plan/<slug> branch"
       ;;
     plan/*) printf '%s\0' "${PATHS[@]}" | check_paths "${b#plan/}" ;;
     *) die "commits are only allowed on main or plan/<slug> branches (on '$b')" ;;
