@@ -18,7 +18,7 @@ verify:
 
 An audit of the first project's copy (2026-12-01) found parts of the workflow that cost more than they
 protect. This plan trims them in the reference copy before projects install it
-([0005](0005-workflow-release.md)).
+([0005](0005-cli-assets.md)).
 
 ## Why koryph, not Orca
 

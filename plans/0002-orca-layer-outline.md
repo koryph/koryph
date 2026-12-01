@@ -35,8 +35,9 @@ reimplementing it.
    already registered.
 2. Write its entry in `~/.config/koryph/projects.json`: pinned accounts per harness, compute
    hosts, the command that enters its dev shell.
-3. Install or update the shared development workflow in the project, as a normal change through
-   the project's own plan workflow (the project owns its copy).
+3. Check that the project's koryph assets are installed and current (`koryph check`); installing
+   or updating them is `koryph init` or `koryph update` ([0005](0005-cli-assets.md)), committed
+   through the project's own plan workflow.
 4. Check readiness: hooks enabled, `allowed_signers` present, the dev shell loads, Orca sees the
    project. Report anything missing; change nothing in the project outside step 3.
 
@@ -196,7 +197,7 @@ hosts it allows) and points to koryph's docs for the rest.
 
 Each project adopts koryph through its own signed plan, kept in that project's repository: it
 drops any orchestrator-specific files, adds its `tracker.toml`, splits its trust lists, and
-takes koryph's current copy of the shared workflow. A fresh clone of the project still works
+installs koryph's assets with `koryph init`. A fresh clone of the project still works
 with no koryph installed.
 
 ## Later, each by its own plan
