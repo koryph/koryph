@@ -147,7 +147,7 @@ git commit -q -m "docs(user): change after review"
 git switch -q main
 expect_fail "make merge refuses a branch that moved after it was confirmed" "does not match" \
   make -s merge P=t CONFIRM="$seen"
-expect_ok "make merge fast-forwards" make -s merge P=t CONFIRM="$(short plan/t)"
+expect_ok "make merge fast-forwards (CONFIRM may be longer than 12)" make -s merge P=t CONFIRM="$(git rev-parse plan/t | cut -c1-16)"
 expect_ok "no merge commits on main (from make merge)" bash -c '[[ -z $(git rev-list --merges main) ]]'
 expect_ok "plan t marked done" bash -c '[[ $(yq --front-matter=extract .status plans/t.md) == done ]]'
 
@@ -252,6 +252,10 @@ git add docs/user/x.md
 printf 'docs(user): add x\n\nplan:\tplans/earlier.md\n' >"$work/msg"
 expect_fail "a Plan trailer that disagrees with the branch is refused, in any spelling" "come from the branch" \
   git commit -q -F "$work/msg"
+printf 'docs(user): add x\n\nbody\n\n---\n\nPlan: plans/wrong.md\n' >"$work/msg"
+expect_fail "a Plan trailer after a --- line is checked too" "come from the branch" git commit -q -F "$work/msg"
+printf 'docs(user): add x\n\nPlan: plans/x.md\nPlan: plans/x.md\n' >"$work/msg"
+expect_fail "a repeated Plan trailer is refused" "more than one" git commit -q -F "$work/msg"
 printf 'docs(user): add x\n\nPlan: step one stays in the body.\n\nPlan: plans/x.md\nIssue: none\n' >"$work/msg"
 expect_ok "matching trailers are accepted (an amend keeps them)" git commit -q -F "$work/msg"
 expect_ok "exactly one Plan trailer, from the branch" bash -c '[[ $(git log -1 --format=%B | grep -c "^Plan: plans/x.md$") == 1 ]]'

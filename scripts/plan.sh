@@ -59,11 +59,14 @@ require_clean_main() {
   done
 }
 
-# Succeed when the owner confirms: CONFIRM must equal $1, or the owner answers y on a terminal.
+# Succeed when the owner confirms COMMIT: CONFIRM is at least 12 characters of its id (git may
+# print more to disambiguate), or the owner answers y on a terminal.
 confirmed() {
-  local token=$1 question=$2 answer
+  local commit=$1 question=$2 answer token=${1:0:12}
   if [[ -n ${CONFIRM:-} ]]; then
-    [[ $CONFIRM == "$token" ]] || die "CONFIRM='$CONFIRM' does not match '$token'; nothing done"
+    if ((${#CONFIRM} < 12)) || [[ $commit != "$CONFIRM"* ]]; then
+      die "CONFIRM='$CONFIRM' does not match $token; nothing done"
+    fi
   elif { exec 3</dev/tty; } 2>/dev/null; then
     read -r -p "$question [y/N] " answer <&3
     exec 3<&-
@@ -189,9 +192,9 @@ cmd_trailers() {
   [[ $b == plan/* ]] || return 0
   slug=${b#plan/}
   issue=$(plan_on_main "$slug" | field '.issue')
-  # The plan decides these trailers. Any already present (as git parses the trailer block, in
-  # any spelling) must agree; an amend keeps the ones this hook added.
-  local line key value want
+  # The plan decides these trailers. Any already present (as git log reads the trailer block,
+  # in any spelling, past a --- line) must agree, once; an amend keeps the ones this hook added.
+  local line key value want seen=""
   while IFS= read -r line; do
     key=${line%%:*} value=${line#*: }
     case ${key,,} in
@@ -200,8 +203,10 @@ cmd_trailers() {
       *) continue ;;
     esac
     [[ $value == "$want" ]] || die "'$line' disagrees: Plan and Issue trailers come from the branch's plan ($want)"
-  done < <(git interpret-trailers --parse "$msg")
-  git interpret-trailers --in-place --if-exists doNothing \
+    [[ " $seen " != *" ${key,,} "* ]] || die "more than one $key trailer"
+    seen+=" ${key,,}"
+  done < <(git interpret-trailers --parse --no-divider "$msg")
+  git interpret-trailers --in-place --no-divider --if-exists doNothing \
     --trailer "Plan: plans/$slug.md" --trailer "Issue: $issue" "$msg"
 }
 
@@ -270,7 +275,7 @@ cmd_merge() {
   linear "$base..$tip" || die "plan/$slug contains merge commits; rebase it onto main"
   git --no-pager log --abbrev=12 --format='  %h %s' "$base..$tip"
   git --no-pager diff --stat "$base...$tip"
-  confirmed "${tip:0:12}" "Fast-forward main to plan/$slug?"
+  confirmed "$tip" "Fast-forward main to plan/$slug?"
   # The confirmed commit, not whatever the branch points at by now.
   git merge --quiet --ff-only "$tip"
   if ! { set_status "$slug" "done" && git commit --quiet -m "docs(plans): mark $slug done" -- "plans/$slug.md"; }; then
@@ -295,7 +300,7 @@ cmd_push() {
   check_range "$remote" "$head"
   echo "Commits to push (signature: G good, N none):"
   git_with_main_signers --no-pager log --abbrev=12 --format='  %h %G? %s' "$range" 2>/dev/null
-  confirmed "${head:0:12}" "Push these to origin/main?"
+  confirmed "$head" "Push these to origin/main?"
   # The confirmed commit, not whatever main points at by now.
   git push origin "$head:refs/heads/main"
 }
