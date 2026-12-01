@@ -453,6 +453,9 @@ fresh
 printf '# Title\n\n* bullet\n' >docs/user/unformatted.md
 cp docs/user/unformatted.md .koryph/unformatted.md
 expect_fail "fmt.sh check finds an unformatted project file" "make fmt" .koryph/scripts/fmt.sh check docs/user/unformatted.md
+printf '#!/usr/bin/env -S bash -e\nif true;then\n echo x\nfi\n' >docs/user/hook-like
+expect_fail "fmt.sh check treats an env -S bash shebang as shell" "make fmt" .koryph/scripts/fmt.sh check docs/user/hook-like
+rm docs/user/hook-like
 expect_ok "fmt.sh check ignores an unformatted file under .koryph/" .koryph/scripts/fmt.sh check .koryph/unformatted.md
 expect_ok "fmt.sh write leaves it as it is" \
   bash -c '.koryph/scripts/fmt.sh write .koryph/unformatted.md && grep -qx "\* bullet" .koryph/unformatted.md'

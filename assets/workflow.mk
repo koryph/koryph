@@ -23,12 +23,12 @@ setup: ## Enable the hooks and direnv; show signatures checked against allowed_s
 	@if command -v direnv >/dev/null; then direnv allow; else echo "direnv not installed: use 'nix develop' instead"; fi
 
 # --- quality ---------------------------------------------------------------
-fmt:: ## Format every tracked file
+fmt:: ## Format tracked and new files (installed files under .koryph/ excepted)
 	$(KORYPH_DIR)scripts/fmt.sh write
 
 lint:: lint-format lint-docs ## Run every check (formatting included)
 
-lint-format: ## Every file is formatted
+lint-format: ## Tracked and new files are formatted (.koryph/ excepted)
 	$(KORYPH_DIR)scripts/fmt.sh check
 
 lint-docs: ## Every docs page is listed in its directory index

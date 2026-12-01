@@ -31,7 +31,7 @@ fi
 shell_shebang() {
   local line=""
   IFS= read -r -n 128 line <"$1" || true
-  [[ $line =~ ^\#!.*[/\ ](ba)?sh$ ]]
+  [[ $line =~ ^\#!.*[/\ ](ba)?sh([[:space:]]|$) ]]
 }
 
 sh_files=() nix_files=() md_files=()

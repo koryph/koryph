@@ -65,9 +65,9 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
 
 ## Known limits
 
-- **Hooks run from the worktree they check.** A commit on a plan branch that changes
-  `assets/hooks/` or `assets/scripts/` (when the plan lists them) runs the changed hooks
-  from that same commit on: git loads hooks from the working tree. `make merge` re-checks every commit's files against the plan on `main`, from `main`'s
+- **Hooks run from the worktree they check.** git loads `.githooks/` (the forwarders) and the
+  `assets/hooks/` and `assets/scripts/` they call from the working tree, so an edit to any of
+  them, staged or not, takes effect at the next hook run. `make merge` re-checks every commit's files against the plan on `main`, from `main`'s
   scripts.
 
 - **gitleaks does not scan merge commits' diffs.** `main` has none, and `make merge` refuses a
