@@ -21,7 +21,9 @@ clone's `.koryph/` as in a project, so a test can fail before its fix exists. It
 a host tool fails on every host.
 
 A plan's `verify:` names the tiers that prove its spec. Each tier's target is added by the first
-plan that needs it.
+plan that needs it. Every koryph plan's `verify:` runs its tests on the owner's Mac (`make test`)
+and on a Linux host (`make remote T=test PLATFORM=x86_64-linux`, see
+[compute hosts](../../assets/docs/compute.md)).
 
 ## Rules
 
