@@ -10,6 +10,7 @@ LIB_PREFIX=pre-push
 # shellcheck source=scripts/lib.sh
 . "$root/scripts/lib.sh"
 
+url=$2
 zero=0000000000000000000000000000000000000000
 while read -r _local_ref local_sha remote_ref remote_sha; do
   if [[ $local_sha == "$zero" ]]; then
@@ -18,11 +19,20 @@ while read -r _local_ref local_sha remote_ref remote_sha; do
   fi
   [[ $remote_sha == "$zero" ]] && remote_sha=""
   [[ $remote_ref != refs/heads/main ]] || "$root/scripts/plan.sh" check-range "$remote_sha" "$local_sha"
-  # Scan only the update when the old tip is known here; otherwise (a new ref, or a base this
-  # clone lacks) scan the full history: tracking refs are not proof of what the remote holds.
+  # Scan only what the destination lacks. Tracking refs are not proof of what it holds, so a new
+  # ref asks the destination; a base this clone lacks means a full scan.
   range=$local_sha
-  if [[ -n $remote_sha ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then range=$remote_sha..$local_sha; fi
+  if [[ -n $remote_sha ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    range=$remote_sha..$local_sha
+  elif [[ -z $remote_sha ]]; then
+    # A new ref: exclude what the destination itself reports having (and this clone holds). If it
+    # cannot be asked, nothing is excluded and everything is scanned.
+    for tip in $(git ls-remote --refs "$url" </dev/null | cut -f1); do
+      git cat-file -e "$tip^{commit}" 2>/dev/null && range+=" ^$tip"
+    done
+  fi
   # gitleaks exits 0 on a range git cannot walk, so check the range first.
-  git rev-list --quiet "$range" || die "cannot walk $range"
+  # shellcheck disable=SC2086 # range is a list of revisions
+  git rev-list --quiet $range || die "cannot walk $range"
   secret_scan --log-opts="$range"
 done

@@ -206,8 +206,20 @@ cmd_trailers() {
     [[ " $seen " != *" ${key,,} "* ]] || die "more than one $key trailer"
     seen+=" ${key,,}"
   done < <(git interpret-trailers --parse --no-divider "$msg")
-  git interpret-trailers --in-place --no-divider --if-exists doNothing \
-    --trailer "Plan: plans/$slug.md" --trailer "Issue: $issue" "$msg"
+  # Append only what is missing, never rewriting the message: git's own "exists" test treats
+  # longer keys (Plan-Note) as matches, and a rewrite can drop lines.
+  local -a add=()
+  [[ " $seen " == *" plan "* ]] || add+=("Plan: plans/$slug.md")
+  [[ " $seen " == *" issue "* ]] || add+=("Issue: $issue")
+  ((${#add[@]})) || return 0
+  local block body
+  block=$(git interpret-trailers --parse --no-divider "$msg")
+  body=$(<"$msg") # without trailing newlines
+  {
+    printf '%s\n' "$body"
+    [[ -n $block ]] || echo # start a trailer block unless one ends the message
+    printf '%s\n' "${add[@]}"
+  } >"$msg"
 }
 
 cmd_status() {

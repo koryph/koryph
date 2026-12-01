@@ -261,6 +261,16 @@ expect_ok "matching trailers are accepted (an amend keeps them)" git commit -q -
 expect_ok "exactly one Plan trailer, from the branch" bash -c '[[ $(git log -1 --format=%B | grep -c "^Plan: plans/x.md$") == 1 ]]'
 expect_ok "exactly one Issue trailer, from the plan" bash -c '[[ $(git log -1 --format=%B | grep -c "^Issue: ") == 1 ]]'
 expect_ok "body prose that starts with Plan: is kept" bash -c 'git log -1 --format=%B | grep -qx "Plan: step one stays in the body."'
+printf 'docs(user): add x2\n\nbody\n\n---\n\nPlan-Note: a\nIssue-Link: b\n' >"$work/msg"
+echo "x2" >docs/user/x2.md
+git add docs/user/x2.md
+expect_ok "longer keys such as Plan-Note do not stand in for Plan" git commit -q -F "$work/msg"
+expect_ok "the Plan and Issue trailers were added" bash -c 't=$(git log -1 --format="%(trailers:only)") && grep -qx "Plan: plans/x.md" <<<"$t" && grep -qx "Issue: none" <<<"$t"'
+printf 'docs(user): add x3\n\nPlan: plans/x.md\n# Release notes context\nIssue: none\n' >"$work/msg"
+echo "x3" >docs/user/x3.md
+git add docs/user/x3.md
+expect_ok "a complete message is committed unchanged" git commit -q -F "$work/msg"
+expect_ok "a # line between trailers is kept" bash -c 'git log -1 --format=%B | grep -qx "# Release notes context"'
 echo "y" >docs/user/y.md
 git add docs/user/y.md
 {
@@ -298,8 +308,9 @@ git commit -q --no-verify -m "docs(user): leak" # setup only
 git push -q --no-verify origin leak             # setup only
 expect_fail "pre-push scans commits new to this remote, even if another has them" "leaks found" \
   git push -q other leak
-expect_fail "a new ref is scanned in full, whatever tracking refs say" "leaks found" \
-  git push -q origin leak:refs/heads/leak2
+expect_ok "a new ref is not refused for history the remote already has" git push -q origin leak:refs/heads/leak2
+git update-ref refs/remotes/other/leak leak # a stale tracking ref: other never received it
+expect_fail "tracking refs are not taken as proof of what the remote has" "leaks found" git push -q other leak
 expect_fail "a base the clone does not have means a full scan" "leaks found" \
   bash -c 'printf "refs/heads/leak %s refs/heads/leak %s\n" "$(git rev-parse leak)" 1111111111111111111111111111111111111111 |
     .githooks/pre-push other "$0"' "$work/other.git"
