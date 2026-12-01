@@ -84,16 +84,6 @@ approved_plan() { # slug: a draft committed on main, then a signed approval
   git commit -q -m "docs(plans): add $1"
   make -s approve P="$1" >/dev/null
 }
-add_file() { # name: stage a new in-scope file
-  echo "$1" >"docs/user/$1.md"
-  git add "docs/user/$1.md"
-}
-plan_branch() { # slug: plan/SLUG with one in-scope commit, then back on main
-  git switch -q -c "plan/$1"
-  add_file "$1"
-  git commit -q -m "docs(user): add $1"
-  git switch -q main
-}
 clean_main() {
   git switch -q -f main
   git reset -q --hard
@@ -110,124 +100,137 @@ fresh() {
   for r in $(git remote); do git remote remove "$r"; done
 }
 
-# --- 1. commit-msg: Conventional Commits ------------------------------------------------
+# --- 1. Conventional Commits ----------------------------------------------------------
 fresh
-add_file conv
+echo "x" >docs/user/a.md
+git add docs/user/a.md
 expect_fail "commit-msg refuses a non-conventional subject" "Conventional Commits" git commit -q -m "added a file"
-expect_ok "commit-msg accepts docs(user): ..." git commit -q -m "docs(user): add conv"
-add_file long
-{
-  echo "docs(user): add long"
-  echo
-  yes "body line" | head -n 50000 || true
-} >"$work/long"
-expect_ok "a very long message is accepted" git commit -q -F "$work/long"
+expect_ok "commit-msg accepts docs(user): ..." git commit -q -m "docs(user): add a"
 
-# --- 2. scope guard: an unsigned approval is refused -------------------------------------
+# --- 2. unsigned approval is refused ---------------------------------------------------
 fresh
-plan unsigned approved
-git add plans/unsigned.md
-git commit -q -m "docs(plans): add unsigned"
-git switch -q -c plan/unsigned
-add_file unsigned
-expect_fail "scope guard refuses work under an unsigned approval" "not signed" git commit -q -m "docs(user): add unsigned"
+plan n approved
+git add plans/n.md
+git commit -q -m "docs(plans): add n unsigned"
+git switch -q -c plan/n
+echo "n" >docs/user/n.md
+git add docs/user/n.md
+expect_fail "scope guard refuses work under an unsigned approval" "not signed" git commit -q -m "docs(user): add n"
 
-# --- 3. scope guard: a signed approval admits the plan's files, and only those ------------
+# --- 3. signed approval is accepted ------------------------------------------------------
 fresh
-plan signed draft
-git add plans/signed.md
-git commit -q -m "docs(plans): add signed"
-expect_ok "make approve signs the approval" make -s approve P=signed
+plan t draft
+git add plans/t.md
+git commit -q -m "docs(plans): add t"
+expect_ok "make approve signs the approval" make -s approve P=t
 expect_ok "approval commit verifies as G" bash -c "[[ \$(git -c gpg.ssh.allowedSignersFile=allowed_signers log -1 --format=%G?) == G ]]"
-git switch -q -c plan/signed
-add_file signed
-expect_ok "scope guard accepts work under a signed approval" git commit -q -m "docs(user): add signed"
+git switch -q -c plan/t
+echo "t" >docs/user/t.md
+git add docs/user/t.md
+expect_ok "scope guard accepts work under a signed approval" git commit -q -m "docs(user): add t"
 echo "x" >>Makefile
 git add Makefile
 expect_fail "scope guard still refuses files outside the plan" "Makefile is outside" git commit -q -m "build: touch makefile"
 
 # --- 4. make approve: only a key in allowed_signers approves -----------------------------
 fresh
-plan stranger draft
-git add plans/stranger.md
-git commit -q -m "docs(plans): add stranger"
+plan k draft
+git add plans/k.md
+git commit -q -m "docs(plans): add k"
 expect_fail "approval signed by an unlisted SSH key is refused" "not signed by a key" \
-  env PLAN_SIGNING_KEY="$work/stranger" make -s approve P=stranger
+  env PLAN_SIGNING_KEY="$work/stranger" make -s approve P=k
 
-# --- 5. make merge: fast-forwards only the confirmed commit ------------------------------
+# --- 5. make merge fast-forwards only the confirmed commit -------------------------------
 fresh
-approved_plan confirm
-plan_branch confirm
-expect_fail "make merge with the plan name as CONFIRM refuses" "does not match" make -s merge P=confirm CONFIRM=confirm
-seen=$(short plan/confirm)
-git switch -q plan/confirm
-add_file late
+approved_plan c
+git switch -q -c plan/c
+echo "c" >docs/user/c.md
+git add docs/user/c.md
+git commit -q -m "docs(user): add c"
+git switch -q main
+expect_fail "make merge with the plan name as CONFIRM refuses" "does not match" make -s merge P=c CONFIRM=c
+seen=$(short plan/c)
+git switch -q plan/c
+echo "late" >docs/user/late.md
+git add docs/user/late.md
 git commit -q -m "docs(user): change after review"
 git switch -q main
 expect_fail "make merge refuses a branch that moved after it was confirmed" "does not match" \
-  make -s merge P=confirm CONFIRM="$seen"
-expect_ok "make merge fast-forwards (CONFIRM may be longer than 12)" \
-  make -s merge P=confirm CONFIRM="$(git rev-parse plan/confirm | cut -c1-16)"
+  make -s merge P=c CONFIRM="$seen"
+expect_ok "make merge fast-forwards (CONFIRM may be longer than 12)" make -s merge P=c CONFIRM="$(git rev-parse plan/c | cut -c1-16)"
 expect_ok "no merge commits on main (from make merge)" bash -c '[[ -z $(git rev-list --merges main) ]]'
-expect_ok "the merged plan is marked done" bash -c '[[ $(yq --front-matter=extract .status plans/confirm.md) == done ]]'
+expect_ok "plan c marked done" bash -c '[[ $(yq --front-matter=extract .status plans/c.md) == done ]]'
 
-# --- 6. make merge: a branch behind main is rebased, then merged on the second run --------
+# --- 6. a branch behind main is rebased, then merged on the second run -----------------
 fresh
-approved_plan stale
-plan_branch stale
-add_file ahead
-git commit -q -m "docs(user): add ahead"
-expect_fail "make merge rebases a stale branch and stops" "was rebased onto main" make -s merge P=stale CONFIRM=x
-expect_ok "branch is now on top of main" git merge-base --is-ancestor main plan/stale
-expect_ok "second make merge fast-forwards" make -s merge P=stale CONFIRM="$(short plan/stale)"
+approved_plan u
+git switch -q -c plan/u
+echo "u" >docs/user/u.md
+git add docs/user/u.md
+git commit -q -m "docs(user): add u"
+git switch -q main
+echo "more" >>docs/user/a.md
+git add docs/user/a.md
+git commit -q -m "docs(user): extend a"
+expect_fail "make merge rebases a stale branch and stops" "was rebased onto main" make -s merge P=u CONFIRM=x
+expect_ok "branch is now on top of main" git merge-base --is-ancestor main plan/u
+expect_ok "second make merge fast-forwards" make -s merge P=u CONFIRM="$(short plan/u)"
 
-# --- 7. make merge: a failed done step leaves main fast-forwarded and clean --------------
+# --- 7. a failed done step leaves main fast-forwarded and clean -------------------------
 fresh
-approved_plan failed
-plan_branch failed
+approved_plan d
+git switch -q -c plan/d
+echo "d" >docs/user/d.md
+git add docs/user/d.md
+git commit -q -m "docs(user): add d"
+git switch -q main
 mkdir -p "$work/bin" # a yq that fails only when editing in place, to fail the done step
 # It also empties the file first, as a crash mid-write would.
 printf '#!/usr/bin/env bash\nfor a; do [[ $a == -i ]] && { : >"${@: -1}"; exit 73; }; done\nexec %q "$@"\n' "$(command -v yq)" >"$work/bin/yq"
 chmod +x "$work/bin/yq"
 expect_fail "make merge reports a failed done step" "marking it done failed" \
-  env PATH="$work/bin:$PATH" make -s merge P=failed CONFIRM="$(short plan/failed)"
-expect_ok "main is at the confirmed tip" bash -c '[[ $(git rev-parse main) == $(git rev-parse plan/failed) ]]'
+  env PATH="$work/bin:$PATH" make -s merge P=d CONFIRM="$(short plan/d)"
+expect_ok "main is at the confirmed tip" bash -c '[[ $(git rev-parse main) == $(git rev-parse plan/d) ]]'
 expect_ok "the index and working tree are clean" bash -c 'git diff --quiet && git diff --cached --quiet'
-expect_ok "the plan on main is intact, still approved" bash -c '[[ $(yq --front-matter=extract .status plans/failed.md) == approved ]]'
+expect_ok "the plan on main is intact, still approved" bash -c '[[ $(yq --front-matter=extract .status plans/d.md) == approved ]]'
 
-# --- 8. scope guard: a rename cannot hide a protected file --------------------------------
+# --- 8. scope guard: a rename cannot hide a protected file -------------------------------
 fresh
-approved_plan rename
-git switch -q -c plan/rename
+approved_plan r
+git switch -q -c plan/r
 git mv allowed_signers docs/user/moved
 expect_fail "scope guard sees the source of a rename" "allowed_signers is outside" git commit -q -m "docs(user): move signers"
 
 # --- 9. scope guard: a missing trust file fails closed -----------------------------------
 fresh
-approved_plan trust
+approved_plan m
 git rm -q allowed_signers
 git commit -q --no-verify -m "test: drop signers" # setup only
-git switch -q -c plan/trust
-add_file trust
-expect_fail "no allowed_signers on main: work is refused" "no allowed_signers on main" git commit -q -m "docs(user): add trust"
+git switch -q -c plan/m
+echo "m" >docs/user/m.md
+git add docs/user/m.md
+expect_fail "no allowed_signers on main: work is refused" "no allowed_signers on main" git commit -q -m "docs(user): add m"
 
-# --- 10. policy reads: a tag named main does not stand in for the branch -----------------
+# --- 10. policy reads: a tag named main does not replace the branch ----------------------
 fresh
-approved_plan tag
-git tag main "$base" # the setup commit, before the plan existed
-git switch -q -c plan/tag
-add_file tag
-expect_ok "policy reads use the main branch, not a main tag" git commit -q -m "docs(user): add tag"
+approved_plan g
+git tag main "$base" # the setup commit, before the plan
+git switch -q -c plan/g
+echo "g" >docs/user/g.md
+git add docs/user/g.md
+expect_ok "policy reads use the main branch, not a main tag" git commit -q -m "docs(user): add g"
 git switch -q main
-add_file tag-main
-expect_ok "with a main tag, committing on the main branch still works" git commit -q -m "docs(user): add tag on main"
+echo "g" >docs/user/g-main.md
+git add docs/user/g-main.md
+expect_ok "with a main tag, committing on the main branch still works" git commit -q -m "docs(user): add g on main"
 
-# --- 11. make merge: every commit on the branch is checked, not the net diff --------------
+# --- 11. make merge checks every commit on the branch, not the net diff -----------------
 fresh
-approved_plan every
-git switch -q -c plan/every
-add_file every
-git commit -q -m "docs(user): add every"
+approved_plan w
+git switch -q -c plan/w
+echo "w" >docs/user/w.md
+git add docs/user/w.md
+git commit -q -m "docs(user): add w"
 echo "#" >>Makefile
 git add Makefile
 git commit -q --no-verify -m "build: sneak" # setup only
@@ -235,51 +238,61 @@ git revert --no-commit HEAD
 git commit -q --no-verify -m "build: unsneak" # setup only
 git switch -q main
 expect_fail "make merge refuses an out-of-scope commit even when reverted" "Makefile is outside" \
-  make -s merge P=every CONFIRM="$(short plan/every)"
+  make -s merge P=w CONFIRM="$(short plan/w)"
 
-# --- 12. make approve: commits only the plan ---------------------------------------------
+# --- 12. make approve commits only the plan ----------------------------------------------
 fresh
-plan only draft
-git add plans/only.md
-git commit -q -m "docs(plans): add only"
-echo "x" >plans/onlyXmd
-git add plans/onlyXmd
-expect_fail "make approve refuses when anything else is staged" "only plans/only.md may have changes" make -s approve P=only
-expect_ok "nothing but the plan was committed" bash -c 'files=$(git show --name-only --format= HEAD) && ! grep -qx plans/onlyXmd <<<"$files"'
+plan a draft
+git add plans/a.md
+git commit -q -m "docs(plans): add a"
+echo "x" >plans/aXmd
+git add plans/aXmd
+expect_fail "make approve refuses when anything else is staged" "only plans/a.md may have changes" make -s approve P=a
+expect_ok "nothing but the plan was committed" bash -c 'files=$(git show --name-only --format= HEAD) && ! grep -qx plans/aXmd <<<"$files"'
 
-# --- 13. check-range: a range git cannot walk is not "linear" -----------------------------
+# --- 13. check-range: a range git cannot walk is not "linear" ----------------------------
 fresh
 expect_fail "check-range refuses a range git cannot walk" "no commit" \
   scripts/plan.sh check-range "" 0000000000000000000000000000000000000000
 
-# --- 14. commit-msg: Plan and Issue trailers come from the branch's plan ------------------
+# --- 14. commit-msg: Plan and Issue trailers come from the branch's plan -----------------
 fresh
-approved_plan trailers
-git switch -q -c plan/trailers
-has_plan_trailer='git log -1 --format="%(trailers:only)" | grep -qx "Plan: plans/trailers.md"'
-add_file refused
-printf 'docs(user): add refused\n\nplan:\tplans/earlier.md\n' >"$work/msg"
+approved_plan x
+git switch -q -c plan/x
+echo "x" >docs/user/x.md
+git add docs/user/x.md
+printf 'docs(user): add x\n\nplan:\tplans/earlier.md\n' >"$work/msg"
 expect_fail "a Plan trailer that disagrees with the branch is refused, in any spelling" "come from the branch" \
   git commit -q -F "$work/msg"
 git config trailer.ifMissing doNothing # the hook's placement settings win over the clone's
-printf 'docs(user): add refused\n\nbody\n' >"$work/msg"
+printf 'docs(user): add x\n\nbody\n' >"$work/msg"
 expect_ok "a missing Plan trailer is added" git commit -q -F "$work/msg"
 git config --unset trailer.ifMissing
-expect_ok "the added trailer names the branch's plan" bash -c "$has_plan_trailer"
+expect_ok "it names the branch's plan" bash -c 'git log -1 --format="%(trailers:only)" | grep -qx "Plan: plans/x.md"'
 expect_ok "no Issue trailer when the plan has none" bash -c '! git log -1 --format=%B | grep -q "^Issue:"'
-add_file kept
-printf 'docs(user): add kept\n\nPlan: plans/trailers.md\n' >"$work/msg"
-expect_ok "a matching Plan trailer is kept, not repeated" \
-  bash -c 'git commit -q -F "$0" && [[ $(git log -1 --format=%B | grep -c "^Plan: ") == 1 ]]' "$work/msg"
-add_file verbose
-printf 'docs(user): add verbose\n\nbody\n' >"$work/msg"
-expect_ok "git commit -v: the trailer lands above the cut line" \
-  bash -c "GIT_EDITOR=true git commit -q -v -e -F \"\$0\" && $has_plan_trailer" "$work/msg"
+printf 'docs(user): add x2\n\nPlan: plans/x.md\n' >"$work/msg"
+echo "x2" >docs/user/x2.md
+git add docs/user/x2.md
+expect_ok "a matching Plan trailer is accepted" git commit -q -F "$work/msg"
+expect_ok "and kept as the only one" bash -c '[[ $(git log -1 --format=%B | grep -c "^Plan: ") == 1 ]]'
+printf 'docs(user): add x5\n\nbody\n' >"$work/msg"
+echo "x5" >docs/user/x5.md
+git add docs/user/x5.md
+expect_ok "git commit -v: trailers land above the cut line" env GIT_EDITOR=true git commit -q -v -e -F "$work/msg"
+expect_ok "and git sees it" bash -c 'git log -1 --format="%(trailers:only)" | grep -qx "Plan: plans/x.md"'
+echo "y" >docs/user/y.md
+git add docs/user/y.md
+{
+  echo "docs(user): add y"
+  echo
+  yes "body line" | head -n 50000 || true
+} >"$work/long"
+expect_ok "a very long message is accepted" git commit -q -F "$work/long"
 
-# --- 15. format check: reads staged content; paths with unusual names ---------------------
+# --- 15. the format check reads staged content; unusual names ---------------------------
 fresh
-approved_plan fmt
-git switch -q -c plan/fmt
+approved_plan f
+git switch -q -c plan/f
 printf '# Title\n\n* bullet\n' >docs/user/fmt.md
 git add docs/user/fmt.md
 printf '# Title\n\n- bullet\n' >docs/user/fmt.md # working tree formatted, index not
@@ -289,8 +302,8 @@ rm -f docs/user/fmt.md
 printf '# Tab\n' >"docs/user/tab	name.md"
 git add "docs/user/tab	name.md"
 expect_ok "a path with a tab is checked by its real name" git commit -q -m "docs(user): add a tab name"
-git switch -q main
-expect_ok "make merge checks a tab-named path by its real name" make -s merge P=fmt CONFIRM="$(short plan/fmt)"
+clean_main
+expect_ok "make merge checks a tab-named path by its real name" make -s merge P=f CONFIRM="$(short plan/f)"
 
 # --- 16. push: fast-forward only, linear only, secrets per destination -----------------
 fresh
@@ -326,9 +339,11 @@ expect_fail "a base the clone does not have means a full scan" "leaks found" \
   bash -c 'printf "refs/heads/leak %s refs/heads/leak %s\n" "$(git rev-parse leak)" 1111111111111111111111111111111111111111 |
     .githooks/pre-push other "$0"' "$work/other.git"
 git switch -q main
+git branch -q -D leak
 git switch -q -c side
-add_file side
-git commit -q --no-verify -m "docs(user): side" # setup only
+echo s >docs/user/s.md
+git add docs/user/s.md
+git commit -q --no-verify -m "docs(user): s" # setup only
 git switch -q main
 git merge -q --no-ff --no-verify -m "chore: merge side" side
 expect_fail "make push refuses merge commits" "merge commits" make -s push CONFIRM="$(short main)"
