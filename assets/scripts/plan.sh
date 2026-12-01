@@ -18,8 +18,11 @@
 # A glob's * matches across directories.
 set -euo pipefail
 LIB_PREFIX=plan
+# Parameter expansion, not dirname: lib.sh must load before any tool is known to exist.
+here=.
+[[ $0 != */* ]] || here=${0%/*}
 # shellcheck source=assets/scripts/lib.sh
-. "$(dirname "$0")/lib.sh"
+. "$here/lib.sh"
 require git yq
 
 # The full ref, shortened by hand: --short would print heads/main when a tag is named main.

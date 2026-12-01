@@ -4,8 +4,11 @@
 #
 # Fast checks only (budget: under 2 seconds). Tests never run in hooks.
 set -euo pipefail
+# Parameter expansion, not dirname: lib.sh must load before any tool is known to exist.
+here=.
+[[ $0 != */* ]] || here=${0%/*}
 # The scripts installed beside the hooks, absolute because the format check runs elsewhere.
-scripts=$(CDPATH='' cd -- "$(dirname "$0")/../scripts" && pwd)
+scripts=$(CDPATH='' cd -- "$here/../scripts" && pwd)
 LIB_PREFIX=pre-commit
 # shellcheck source=assets/scripts/lib.sh
 . "$scripts/lib.sh"
@@ -24,4 +27,5 @@ for f in "${PATHS[@]}"; do
   mkdir -p "$index/$(dirname "$f")"
   git show ":$f" >"$index/$f"
 done
-(cd "$index" && "$scripts/fmt.sh" check "${PATHS[@]}")
+# The scratch tree is its own root: inside the work tree, git would find the enclosing repository.
+(cd "$index" && "$scripts/fmt.sh" check --root "$index" "${PATHS[@]}")

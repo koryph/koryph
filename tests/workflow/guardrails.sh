@@ -429,24 +429,29 @@ git worktree prune
 
 # --- 19. a script started outside the dev shell stops with one line ----------------------
 fresh
-mkdir -p "$work/bash3" # bash 3 as a script sees it: the version lib.sh reads
-printf '#!%s\nexec %q -c %q "$@"\n' "$(command -v bash)" "$(command -v bash)" 'BASH_VERSION=3.2.57; . "$0" "$@"' >"$work/bash3/bash"
-chmod +x "$work/bash3/bash"
-expect_fail "a script under bash 3 stops with the dev-shell message" "bash 3\.2\.57 is older than 4.*dev shell" \
-  env PATH="$work/bash3:$PATH" .koryph/scripts/plan.sh status
+# bash3 is a real bash 3.2 build from the dev shell, the version macOS ships as /bin/bash.
+expect_fail "a script under bash 3 stops with the dev-shell message" "bash 3\.2\.[^ ]* is older than 4.*dev shell" \
+  bash3 .koryph/scripts/plan.sh status
 cp "$work/out" "$work/bash3.out"
 expect_ok "in one line" bash -c '[[ $(wc -l <"$0") == 1 ]]' "$work/bash3.out"
 
 # A missing tool must stop the script with the dev-shell message, not look like "no files".
+# Only bash is left: even dirname is missing.
 mkdir -p "$work/nogit"
-for t in bash dirname; do ln -s "$(command -v "$t")" "$work/nogit/$t"; done
+ln -s "$(command -v bash)" "$work/nogit/bash"
 expect_fail "fmt.sh check without git stops with the dev-shell message" "git not found.*dev shell" \
   env PATH="$work/nogit" .koryph/scripts/fmt.sh check
 expect_fail "docs-index.sh without git stops with the dev-shell message" "git not found.*dev shell" \
   env PATH="$work/nogit" .koryph/scripts/docs-index.sh
+expect_fail "plan.sh without git stops with the dev-shell message" "git not found.*dev shell" \
+  env PATH="$work/nogit" .koryph/scripts/plan.sh status
 printf 'docs(user): add z\n' >"$work/msg"
 expect_fail "commit-msg without grep stops with the dev-shell message" "grep not found.*dev shell" \
   env PATH="$work/nogit" .koryph/hooks/commit-msg "$work/msg"
+mkdir -p "$work/nomktemp"
+for t in bash git realpath xargs head tr; do ln -s "$(command -v "$t")" "$work/nomktemp/$t"; done
+expect_fail "fmt.sh listing files without mktemp stops with the dev-shell message" "mktemp not found.*dev shell" \
+  env PATH="$work/nomktemp" .koryph/scripts/fmt.sh check
 
 # --- 20. fmt.sh leaves installed files to their release ----------------------------------
 fresh
@@ -462,6 +467,52 @@ for spelling in ./.koryph/unformatted.md "$PWD/.koryph/unformatted.md"; do
   expect_ok "fmt.sh write leaves it spelled $spelling" \
     bash -c '.koryph/scripts/fmt.sh write "$0" && grep -qx "\* bullet" .koryph/unformatted.md' "$spelling"
 done
+
+# Excluded by name or by target; the formatter follows the name given, not the link's target.
+printf '# Title\n\n* bullet\n' >docs/user/guide.txt
+ln -s guide.txt docs/user/guide.md
+expect_fail "fmt.sh check formats a .md link to a .txt file as Markdown" "make fmt" \
+  .koryph/scripts/fmt.sh check docs/user/guide.md
+ln -s ../docs/user/unformatted.md .koryph/link.md
+expect_ok "fmt.sh check ignores a link under .koryph/ to a project file" .koryph/scripts/fmt.sh check .koryph/link.md
+ln -s ../../.koryph/unformatted.md docs/user/link.md
+expect_ok "fmt.sh check ignores a project link into .koryph/" .koryph/scripts/fmt.sh check docs/user/link.md
+rm docs/user/guide.md docs/user/guide.txt .koryph/link.md docs/user/link.md
+
+# A shebang counts only on a complete first line within the first 128 bytes.
+{
+  head -c 200 /dev/zero
+  printf '#!/bin/sh\nif true; then\necho x\nfi\n'
+} >docs/user/nulls
+expect_ok "fmt.sh check reads no shebang past leading NUL bytes" .koryph/scripts/fmt.sh check docs/user/nulls
+{
+  printf '#!/x/%s/sh' "$(printf 'a%.0s' {1..120})"
+  printf -- '-not-a-shell\nif true; then\necho x\nfi\n'
+} >docs/user/long
+expect_ok "fmt.sh check ignores a first line cut at 128 bytes" .koryph/scripts/fmt.sh check docs/user/long
+rm docs/user/nulls docs/user/long
+
+# More untracked names than one command line holds: paths must not go through one argument list.
+rm docs/user/unformatted.md # only the generated names are left to list
+long=$(printf 'd%.0s' {1..200})
+mkdir -p "docs/user/$long"
+for i in {1..40000}; do : >"docs/user/$long/$i.txt"; done
+expect_ok "fmt.sh check handles more paths than one argument list holds" .koryph/scripts/fmt.sh check
+rm -rf "docs/user/$long"
+
+# The pre-commit hook checks a scratch copy; a scratch directory inside the work tree must not
+# make the copy look like a project file.
+plan k draft
+sed -i 's|^  - docs/user/\*$|  - docs/user/*\n  - .koryph/*|' plans/k.md
+git add plans/k.md
+git commit -q -m "docs(plans): add k"
+make -s approve P=k >/dev/null
+git switch -q -c plan/k
+printf '# Title\n\n* bullet\n' >.koryph/unformatted.md
+git add .koryph/unformatted.md
+mkdir -p tmp
+expect_ok "pre-commit ignores .koryph/ with TMPDIR inside the work tree" \
+  env TMPDIR="$PWD/tmp" git commit -q -m "chore(koryph): add an unformatted installed file"
 
 # --- 21. hooks run from .koryph/hooks with the scripts beside them -----------------------
 fresh
@@ -480,9 +531,12 @@ expect_ok "hooks find their scripts with CDPATH set" env CDPATH="$PWD" git commi
 git config --unset core.hooksPath
 expect_ok "make setup points core.hooksPath at .koryph/hooks" \
   bash -c 'make -s setup >/dev/null && [[ $(git config core.hooksPath) == .koryph/hooks ]]'
+expect_ok "make setup keeps a hooks override with a space as one path" \
+  bash -c 'make -s setup KORYPH_HOOKS="local hooks" >/dev/null && [[ $(git config core.hooksPath) == "local hooks" ]]'
+git config core.hooksPath .koryph/hooks
 # koryph's own checkout keeps .githooks until it self-hosts; -n only prints the commands.
 expect_ok "koryph's make setup keeps core.hooksPath at .githooks" \
-  bash -c 'make -n -C "$0" setup | grep -qx "git config core.hooksPath .githooks"' "$src"
+  bash -c 'make -n -C "$0" setup | grep -qx "git config core.hooksPath '"'"'.githooks'"'"'"' "$src"
 
 echo
 echo "$pass passed, $fail failed"

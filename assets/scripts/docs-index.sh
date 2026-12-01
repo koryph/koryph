@@ -7,8 +7,11 @@
 # directories, so an unlisted page is invisible to them. See docs/dev/context.md.
 set -euo pipefail
 LIB_PREFIX=docs-index
+# Parameter expansion, not dirname: lib.sh must load before any tool is known to exist.
+here=.
+[[ $0 != */* ]] || here=${0%/*}
 # shellcheck source=assets/scripts/lib.sh
-. "$(dirname "$0")/lib.sh"
+. "$here/lib.sh"
 require git awk grep sed find sort dirname basename
 top=$(git rev-parse --show-toplevel)
 cd "$top/docs"

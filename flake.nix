@@ -26,7 +26,9 @@
           # Node and TypeScript are added by the plan that
           # introduces the first code in that language.
           default = pkgs.mkShell {
-            packages = import ./assets/nix/tools.nix pkgs;
+            packages = import ./assets/nix/tools.nix pkgs ++ [
+              (pkgs.callPackage ./tests/workflow/bash3.nix { })
+            ];
           };
         }
       );

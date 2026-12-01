@@ -5,8 +5,11 @@
 # Enforce Conventional Commits and add Plan:/Issue: trailers on plan/<slug> branches.
 set -euo pipefail
 LIB_PREFIX=commit-msg
+# Parameter expansion, not dirname: lib.sh must load before any tool is known to exist.
+here=.
+[[ $0 != */* ]] || here=${0%/*}
 # shellcheck source=assets/scripts/lib.sh
-. "$(dirname "$0")/../scripts/lib.sh"
+. "$here/../scripts/lib.sh"
 require grep
 msg=$1
 # grep -m1 stops at the first subject line itself: a pipe into head could die on SIGPIPE
@@ -25,4 +28,4 @@ fi
   exit 1
 }
 
-exec "$(dirname "$0")/../scripts/plan.sh" trailers "$msg"
+exec "$here/../scripts/plan.sh" trailers "$msg"
