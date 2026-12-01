@@ -17,11 +17,12 @@
     ],
     "ask": [
       "Edit(/.githooks/**)",
+      "Edit(/assets/hooks/**)",
       "Edit(/.claude/**)",
       "Edit(/.codex/**)",
       "Edit(/.grok/**)",
       "Edit(/AGENTS.md)",
-      "Edit(/scripts/plan.sh)",
+      "Edit(/assets/scripts/plan.sh)",
       "Bash(git checkout)",
       "Bash(git checkout *)",
       "Bash(git switch)",

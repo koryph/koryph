@@ -53,17 +53,18 @@ after you looked is refused.
 
 ## Guard rails
 
-| Guard               | Where                                                | What it stops                                                                                                                                  |
-| ------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Scope guard         | `.githooks/pre-commit` → `scripts/plan.sh check`     | Committing a file the approved plan does not list (both paths of a rename); committing code directly on `main`; committing on any other branch |
-| Secret scan         | `.githooks/pre-commit`, `.githooks/pre-push`         | Credentials in a commit or a push                                                                                                              |
-| Format check        | `.githooks/pre-commit` → `scripts/fmt.sh`            | Unformatted staged content (what is committed, not the working tree)                                                                           |
-| Commit messages     | `.githooks/commit-msg`                               | Subjects that are not Conventional Commits (`type(scope)!: subject`, 72 characters); adds `Plan:` and `Issue:` (when set) on plan branches     |
-| Author identity     | `.githooks/pre-commit`                               | Commits whose author email is not in `allowed_signers` (for example a global work address)                                                     |
-| Signed approval     | `scripts/plan.sh`, `allowed_signers`                 | Implementing or merging a plan whose approval is not signed by a key in `allowed_signers` on `main`                                            |
-| Linear history      | `scripts/plan.sh merge`/`push`, `.githooks/pre-push` | Merge commits on `main`; pushes to `main` that are not fast-forwards; deleting `main` on the remote                                            |
-| Harness permissions | `.claude/settings.json` (Claude and Grok read it)    | Approve, merge, raw push, git config, hook bypass, vault access                                                                                |
+| Guard               | Where                                             | What it stops                                                                                                                                  |
+| ------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scope guard         | `hooks/pre-commit` → `scripts/plan.sh check`      | Committing a file the approved plan does not list (both paths of a rename); committing code directly on `main`; committing on any other branch |
+| Secret scan         | `hooks/pre-commit`, `hooks/pre-push`              | Credentials in a commit or a push                                                                                                              |
+| Format check        | `hooks/pre-commit` → `scripts/fmt.sh`             | Unformatted staged content (what is committed, not the working tree)                                                                           |
+| Commit messages     | `hooks/commit-msg`                                | Subjects that are not Conventional Commits (`type(scope)!: subject`, 72 characters); adds `Plan:` and `Issue:` (when set) on plan branches     |
+| Author identity     | `hooks/pre-commit`                                | Commits whose author email is not in `allowed_signers` (for example a global work address)                                                     |
+| Signed approval     | `scripts/plan.sh`, `allowed_signers`              | Implementing or merging a plan whose approval is not signed by a key in `allowed_signers` on `main`                                            |
+| Linear history      | `scripts/plan.sh merge`/`push`, `hooks/pre-push`  | Merge commits on `main`; pushes to `main` that are not fast-forwards; deleting `main` on the remote                                            |
+| Harness permissions | `.claude/settings.json` (Claude and Grok read it) | Approve, merge, raw push, git config, hook bypass, vault access                                                                                |
 
+`hooks/` and `scripts/` are under `assets/` here and under `.koryph/` in a project.
 Hooks never run tests. Tests run where the plan's `verify:` says, so a commit stays fast.
 `make setup` enables the hooks once per clone. GitHub cannot protect branches on this free
 private repository, so these local checks and the owner's confirmation are the enforcement
@@ -85,11 +86,12 @@ dominating every change ([decision 0001](../decisions/0001-reboot.md)). So:
 
 ## The shared workflow is a reference copy
 
-The hooks, `scripts/plan.sh`, `scripts/lib.sh`, `scripts/fmt.sh`, `scripts/docs-index.sh` and
-the `Makefile` workflow targets are koryph's copy and the reference projects adopt. Each project
-owns its own copy and takes updates through its own signed plan; nothing in a project calls
-koryph at run time. Keep these files generic: a change that only one project needs belongs in
-that project's copy.
+`assets/` holds the shared workflow exactly as a project installs it in `.koryph/`: `hooks/`,
+`scripts/`, `workflow.mk` (the workflow `make` targets) and `nix/tools.nix` (the tools the
+scripts run). koryph's `Makefile` includes `assets/workflow.mk` and `flake.nix` imports
+`assets/nix/tools.nix`; `.githooks/` forwards to `assets/hooks/`. Each project owns its own copy
+and takes updates through its own signed plan; nothing in a project calls koryph at run time.
+Keep these files generic: a change that only one project needs belongs in that project's copy.
 
 ## Changing the rules
 

@@ -15,8 +15,10 @@
 
 The shared workflow's own guard rails have `make test-workflow`: a throwaway clone with a
 throwaway SSH key and a local fake origin runs every hook and the workflow `make` targets
-(approve, merge, push, lint-docs) against this working
-tree's scripts, so a test can fail before its fix exists.
+(approve, merge, push, lint-docs) against this working tree's `assets/`, installed in the
+clone's `.koryph/` as in a project, so a test can fail before its fix exists. It runs with
+`PATH` reduced to the dev shell's own entries (under `/nix/store`), so a script that reaches for
+a host tool fails on every host.
 
 A plan's `verify:` names the tiers that prove its spec. Each tier's target is added by the first
 plan that needs it.

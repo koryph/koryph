@@ -66,7 +66,7 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
 ## Known limits
 
 - **Hooks run from the worktree they check.** A commit on a plan branch that changes
-  `.githooks/` or `scripts/` (when the plan lists them) runs the changed hooks
+  `assets/hooks/` or `assets/scripts/` (when the plan lists them) runs the changed hooks
   from that same commit on: git loads hooks from the working tree. `make merge` re-checks every commit's files against the plan on `main`, from `main`'s
   scripts.
 
