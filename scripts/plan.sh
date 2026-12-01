@@ -206,20 +206,22 @@ cmd_trailers() {
     [[ " $seen " != *" ${key,,} "* ]] || die "more than one $key trailer"
     seen+=" ${key,,}"
   done < <(git interpret-trailers --parse --no-divider "$msg")
-  # Append only what is missing, never rewriting the message: git's own "exists" test treats
-  # longer keys (Plan-Note) as matches, and a rewrite can drop lines.
+  # Add only what is missing; git's own "exists" test would treat longer keys (Plan-Note) as
+  # matches. git places them (above a commit -v cut line, inside the trailer block); a placement
+  # that would drop any line of the message is refused rather than written.
   local -a add=()
-  [[ " $seen " == *" plan "* ]] || add+=("Plan: plans/$slug.md")
-  [[ " $seen " == *" issue "* ]] || add+=("Issue: $issue")
+  [[ " $seen " == *" plan "* ]] || add+=(--trailer "Plan: plans/$slug.md")
+  [[ " $seen " == *" issue "* ]] || add+=(--trailer "Issue: $issue")
   ((${#add[@]})) || return 0
-  local block body
-  block=$(git interpret-trailers --parse --no-divider "$msg")
-  body=$(<"$msg") # without trailing newlines
-  {
-    printf '%s\n' "$body"
-    [[ -n $block ]] || echo # start a trailer block unless one ends the message
-    printf '%s\n' "${add[@]}"
-  } >"$msg"
+  local out
+  out=$(mktemp)
+  git interpret-trailers --no-divider --if-exists add "${add[@]}" "$msg" >"$out"
+  if diff "$msg" "$out" | grep -q '^<'; then
+    rm -f "$out"
+    die "cannot place the trailers without changing the message; add the trailers yourself: Plan: plans/$slug.md, Issue: $issue"
+  fi
+  cat "$out" >"$msg"
+  rm -f "$out"
 }
 
 cmd_status() {

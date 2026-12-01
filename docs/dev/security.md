@@ -77,4 +77,10 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
   (for example `-n` grouped with other short options). A commit made that way is still checked
   at `make merge` (every commit's files against the plan) and at push (secrets).
 
-The owner's review of each merge and push is the backstop for all three.
+- **A new branch's secret scan can be wider than needed.** The pre-push hook skips only commits
+  the destination's branch and tag tips reach, if this clone has those tips. History reachable
+  only through an annotated tag the clone lacks is scanned again. A remote with tens of
+  thousands of refs makes the scan command too long, and the push fails. Both err toward
+  refusing, never toward skipping a secret.
+
+The owner's review of each merge and push is the backstop for all of these.

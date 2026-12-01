@@ -271,6 +271,18 @@ echo "x3" >docs/user/x3.md
 git add docs/user/x3.md
 expect_ok "a complete message is committed unchanged" git commit -q -F "$work/msg"
 expect_ok "a # line between trailers is kept" bash -c 'git log -1 --format=%B | grep -qx "# Release notes context"'
+printf 'docs(user): add x4\n\nPlan: plans/x.md\n\n# footer\n' >"$work/msg"
+echo "x4" >docs/user/x4.md
+git add docs/user/x4.md
+git commit -q -F "$work/msg" 2>"$work/err" || true
+expect_ok "after a blank line and a # footer, both trailers are git trailers (or the commit is refused)" bash -c \
+  'grep -q "add the trailers" "$0" || { t=$(git log -1 --format="%(trailers:only)") && grep -qx "Plan: plans/x.md" <<<"$t" && grep -qx "Issue: none" <<<"$t"; }' "$work/err"
+git reset -q
+printf 'docs(user): add x5\n\nbody\n' >"$work/msg"
+echo "x5" >docs/user/x5.md
+git add docs/user/x5.md
+expect_ok "git commit -v: trailers land above the cut line" env GIT_EDITOR=true git commit -q -v -e -F "$work/msg"
+expect_ok "and git sees both" bash -c 't=$(git log -1 --format="%(trailers:only)") && grep -qx "Plan: plans/x.md" <<<"$t" && grep -qx "Issue: none" <<<"$t"'
 echo "y" >docs/user/y.md
 git add docs/user/y.md
 {
@@ -311,6 +323,13 @@ expect_fail "pre-push scans commits new to this remote, even if another has them
 expect_ok "a new ref is not refused for history the remote already has" git push -q origin leak:refs/heads/leak2
 git update-ref refs/remotes/other/leak leak # a stale tracking ref: other never received it
 expect_fail "tracking refs are not taken as proof of what the remote has" "leaks found" git push -q other leak
+git init -q --bare dest.git # a push URL spelled like a remote name, which points elsewhere
+git remote add dest.git "$work/origin.git"
+git remote add x dest.git
+expect_fail "a push URL that is also a remote name is not used to skip commits" "leaks found" git push -q x leak
+git remote remove x
+git remote remove dest.git
+rm -rf dest.git
 expect_fail "a base the clone does not have means a full scan" "leaks found" \
   bash -c 'printf "refs/heads/leak %s refs/heads/leak %s\n" "$(git rev-parse leak)" 1111111111111111111111111111111111111111 |
     .githooks/pre-push other "$0"' "$work/other.git"

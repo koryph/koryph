@@ -24,9 +24,10 @@ while read -r _local_ref local_sha remote_ref remote_sha; do
   range=$local_sha
   if [[ -n $remote_sha ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
     range=$remote_sha..$local_sha
-  elif [[ -z $remote_sha ]]; then
+  elif [[ -z $remote_sha ]] && ! git config --get "remote.$url.url" >/dev/null; then
     # A new ref: exclude what the destination itself reports having (and this clone holds). If it
-    # cannot be asked, nothing is excluded and everything is scanned.
+    # cannot be asked, or its URL is spelled like a remote name (ls-remote would ask that remote
+    # instead), nothing is excluded and everything is scanned.
     for tip in $(git ls-remote --refs "$url" </dev/null | cut -f1); do
       git cat-file -e "$tip^{commit}" 2>/dev/null && range+=" ^$tip"
     done
