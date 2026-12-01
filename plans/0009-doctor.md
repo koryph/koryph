@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/project-assets.md
-status: approved
+status: draft
 files:
   - assets/scripts/*
   - assets/hooks/*
@@ -46,6 +46,9 @@ trust lists.
    - A dirty tree names the files.
    - A plan that is not approved names `make approve P=<slug>` (owner).
    - A secret finding says what was found and that the owner decides.
+   - The commit-message hook reads the subject only above the `git commit -v` cut line, so a
+     line below it can never stand in for a missing subject. A test covers a comment-only
+     message with a subject-like line below the cut line.
 3. **`assets/scripts/doctor.sh`** and a `doctor` target in `workflow.mk`.
    - It only reads: no fixes, fetches, git config changes, key contents, lint or tests.
    - It reuses the guards' own functions (`require`, `config-check`, the signature and author
