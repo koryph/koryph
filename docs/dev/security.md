@@ -86,7 +86,9 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
 
 - **The trailer hook rewrites messages with `git interpret-trailers`.** Adding a trailer to a
   `git commit -F` message may drop a `#` line that sits between existing trailers. Clones with
-  a non-default `trailer.separators` or comment-character setting are unsupported. The trailers
-  label commits; no guard depends on them.
+  their own trailer configuration (`trailer.*`, including `trailer.separators`) or a
+  non-default comment character are unsupported; in such a clone a disagreeing `Plan:` mixed
+  into a footer may be kept as text instead of refused. The trailers label commits; no guard
+  depends on them.
 
 The owner's review of each merge and push is the backstop for all of these.
