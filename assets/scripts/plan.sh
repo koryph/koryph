@@ -18,7 +18,7 @@
 # A glob's * matches across directories.
 set -euo pipefail
 LIB_PREFIX=plan
-# shellcheck source=scripts/lib.sh
+# shellcheck source=assets/scripts/lib.sh
 . "$(dirname "$0")/lib.sh"
 require git yq
 

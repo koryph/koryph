@@ -1,0 +1,49 @@
+# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+# SPDX-License-Identifier: Apache-2.0
+#
+# The workflow's make targets. A project's Makefile includes this file first, then adds its own
+# targets and its own recipes for the double-colon targets fmt and lint. Every target runs inside
+# the dev shell. Add a target with a `## help` comment.
+
+# This file's directory, read before a later include changes MAKEFILE_LIST.
+KORYPH_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
+SHELL := bash
+
+.PHONY: help setup fmt lint lint-format lint-docs plan-check plan-status approve merge push
+
+help: ## List targets
+	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
+
+# --- setup -----------------------------------------------------------------
+setup: ## Enable the hooks and direnv; show signatures checked against allowed_signers
+	git config core.hooksPath $(KORYPH_DIR)hooks
+	git config gpg.ssh.allowedSignersFile allowed_signers
+	@if command -v direnv >/dev/null; then direnv allow; else echo "direnv not installed: use 'nix develop' instead"; fi
+
+# --- quality ---------------------------------------------------------------
+fmt:: ## Format every tracked file
+	$(KORYPH_DIR)scripts/fmt.sh write
+
+lint:: lint-format lint-docs ## Run every check (formatting included)
+
+lint-format: ## Every file is formatted
+	$(KORYPH_DIR)scripts/fmt.sh check
+
+lint-docs: ## Every docs page is listed in its directory index
+	$(KORYPH_DIR)scripts/docs-index.sh
+
+# --- workflow --------------------------------------------------------------
+plan-check: ## Check staged files against the branch's approved plan
+	$(KORYPH_DIR)scripts/plan.sh check
+
+plan-status: ## List plans and their status on main
+	$(KORYPH_DIR)scripts/plan.sh status
+
+approve: ## Owner only: approve plans/$(P).md in a signed commit (P=slug)
+	$(KORYPH_DIR)scripts/plan.sh approve $(P)
+
+merge: ## Owner only: fast-forward main to plan/$(P) (P=slug [CONFIRM=<commit>])
+	CONFIRM=$(CONFIRM) $(KORYPH_DIR)scripts/plan.sh merge $(P)
+
+push: ## Owner approves: push main as a fast-forward ([CONFIRM=<commit>])
+	CONFIRM=$(CONFIRM) $(KORYPH_DIR)scripts/plan.sh push

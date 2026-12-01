@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # The shared workflow's guard rails, exercised end to end in a throwaway clone with throwaway
-# SSH keys and local bare remotes: never the real key, never a real remote. The clone gets this
-# working tree's scripts, hooks and Makefile, so a test can fail before its fix is written.
+# SSH keys and local bare remotes: never the real key, never a real remote. The clone is set up
+# as a project with this working tree's assets/ installed in .koryph/, so a test can fail before
+# its fix is written.
 #   make test-workflow
 # shellcheck disable=SC2016 # single-quoted checks are evaluated by the bash -c they are passed to
 set -euo pipefail
@@ -48,16 +49,16 @@ expect_fail() { # description reason-pattern command...: must fail, and for that
 }
 short() { git rev-parse "$1" | cut -c1-12; } # the token make merge and make push print
 
-# --- set up: a clone whose main carries this working tree's workflow files -------------
+# --- set up: a project whose main has this working tree's assets installed -------------
 git clone -q "$src" "$work/r"
 cd "$work/r"
 git switch -q -C main
 git remote remove origin
-for f in scripts .githooks Makefile .claude; do
-  rm -rf "./$f"
-  cp -R "$src/$f" "./$f"
-done
-git config core.hooksPath .githooks
+rm -rf assets scripts .githooks .koryph .claude
+cp -R "$src/assets" .koryph
+cp -R "$src/.claude" .claude
+echo "include .koryph/workflow.mk" >Makefile
+git config core.hooksPath .koryph/hooks
 git config user.name test
 git config user.email test@example.com # the throwaway key's principal, so the author check passes
 for k in key other1 other2 stranger; do ssh-keygen -q -t ed25519 -N "" -C "$k" -f "$work/$k"; done
@@ -253,7 +254,7 @@ expect_ok "nothing but the plan was committed" bash -c 'files=$(git show --name-
 # --- 13. check-range: a range git cannot walk is not "linear" ----------------------------
 fresh
 expect_fail "check-range refuses a range git cannot walk" "no commit" \
-  scripts/plan.sh check-range "" 0000000000000000000000000000000000000000
+  .koryph/scripts/plan.sh check-range "" 0000000000000000000000000000000000000000
 
 # --- 14. commit-msg: Plan and Issue trailers come from the branch's plan -----------------
 # Once for a plan without an issue, once for a plan that names one.
@@ -358,7 +359,7 @@ git remote remove x
 rm -rf dest.git
 expect_fail "a base the clone does not have means a full scan" "leaks found" \
   bash -c 'printf "refs/heads/leak %s refs/heads/leak %s\n" "$(git rev-parse leak)" 1111111111111111111111111111111111111111 |
-    .githooks/pre-push other "$0"' "$work/other.git"
+    .koryph/hooks/pre-push other "$0"' "$work/other.git"
 git switch -q main
 git branch -q -D leak
 git switch -q -c side

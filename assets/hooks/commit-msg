@@ -21,4 +21,4 @@ fi
   exit 1
 }
 
-exec "$(git rev-parse --show-toplevel)/scripts/plan.sh" trailers "$msg"
+exec "$(dirname "$0")/../scripts/plan.sh" trailers "$msg"

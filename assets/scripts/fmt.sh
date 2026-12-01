@@ -6,7 +6,7 @@
 #   fmt.sh check|write [FILE...]   (no files: every tracked or new, non-ignored file)
 set -euo pipefail
 LIB_PREFIX=fmt
-# shellcheck source=scripts/lib.sh
+# shellcheck source=assets/scripts/lib.sh
 . "$(dirname "$0")/lib.sh"
 
 mode=${1:?usage: fmt.sh check|write [FILE...]}
@@ -18,13 +18,21 @@ else
   files=("$@")
 fi
 
+# Hooks have no extension; a shell shebang marks them.
+shell_shebang() {
+  local line=""
+  IFS= read -r line <"$1" || true
+  [[ $line =~ ^\#!.*[/\ ](ba)?sh$ ]]
+}
+
 sh_files=() nix_files=() md_files=()
 for f in "${files[@]}"; do
   [[ -f $f ]] || continue
   case $f in
-    *.sh | .githooks/*) sh_files+=("$f") ;;
+    *.sh) sh_files+=("$f") ;;
     *.nix) nix_files+=("$f") ;;
     *.md) md_files+=("$f") ;;
+    *) if [[ ${f##*/} != *.* ]] && shell_shebang "$f"; then sh_files+=("$f"); fi ;;
   esac
 done
 

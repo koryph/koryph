@@ -5,10 +5,10 @@
 # Pushes to main must be fast-forwards with linear history; every pushed range is scanned
 # for secrets (budget: under 10 seconds).
 set -euo pipefail
-root=$(git rev-parse --show-toplevel)
+scripts=$(dirname "$0")/../scripts
 LIB_PREFIX=pre-push
-# shellcheck source=scripts/lib.sh
-. "$root/scripts/lib.sh"
+# shellcheck source=assets/scripts/lib.sh
+. "$scripts/lib.sh"
 
 url=$2
 
@@ -26,7 +26,7 @@ while read -r _local_ref local_sha remote_ref remote_sha; do
     continue # deleting another branch
   fi
   [[ $remote_sha == "$zero" ]] && remote_sha=""
-  [[ $remote_ref != refs/heads/main ]] || "$root/scripts/plan.sh" check-range "$remote_sha" "$local_sha"
+  [[ $remote_ref != refs/heads/main ]] || "$scripts/plan.sh" check-range "$remote_sha" "$local_sha"
   # Scan only what the destination lacks. Tracking refs are not proof of what it holds, so a new
   # ref asks the destination; a base this clone lacks means a full scan.
   range=$local_sha

@@ -4,13 +4,14 @@
 #
 # Fast checks only (budget: under 2 seconds). Tests never run in hooks.
 set -euo pipefail
-root=$(git rev-parse --show-toplevel)
+# The scripts installed beside the hooks, absolute because the format check runs elsewhere.
+scripts=$(cd "$(dirname "$0")/../scripts" && pwd)
 LIB_PREFIX=pre-commit
-# shellcheck source=scripts/lib.sh
-. "$root/scripts/lib.sh"
+# shellcheck source=assets/scripts/lib.sh
+. "$scripts/lib.sh"
 
-"$root/scripts/plan.sh" check
-"$root/scripts/plan.sh" check-author
+"$scripts/plan.sh" check
+"$scripts/plan.sh" check-author
 secret_scan --staged
 
 # Check what is being committed, not the working tree: copy each staged blob to a scratch tree
@@ -23,4 +24,4 @@ for f in "${PATHS[@]}"; do
   mkdir -p "$index/$(dirname "$f")"
   git show ":$f" >"$index/$f"
 done
-(cd "$index" && "$root/scripts/fmt.sh" check "${PATHS[@]}")
+(cd "$index" && "$scripts/fmt.sh" check "${PATHS[@]}")
