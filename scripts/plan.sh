@@ -200,26 +200,46 @@ cmd_trailers() {
   [[ $b == plan/* ]] || return 0
   slug=${b#plan/}
   issue=$(plan_on_main "$slug" | field '.issue')
-  # The plan decides these trailers; any already present, in any spelling, must agree. Parsed
-  # with git's default separator, whatever the clone's configuration.
+  # The plan decides these trailers; any already present, in any spelling, must agree. Read
+  # with git's default separator and with the clone's, so neither reading hides one.
   local line key value want has_plan="" has_issue=""
   while IFS= read -r line; do
-    key=${line%%:*} value=${line#*: }
+    # --parse prints "Key<separator> value"; a key is letters, digits and dashes.
+    [[ $line =~ ^([[:alnum:]-]+)[^[:alnum:][:space:]-][[:space:]]?(.*)$ ]] || continue
+    key=${BASH_REMATCH[1]} value=${BASH_REMATCH[2]}
     case ${key,,} in
       plan) want="plans/$slug.md" has_plan=1 ;;
       issue) want=$issue has_issue=1 ;;
       *) continue ;;
     esac
     [[ $value == "$want" ]] || die "'$line' disagrees: Plan and Issue trailers come from the branch's plan ($want)"
-  done < <(git -c trailer.separators=: interpret-trailers --parse --no-divider "$msg")
-  local -a add=()
-  [[ -n $has_plan ]] || add+=(--trailer "Plan: plans/$slug.md")
-  [[ -n $has_issue || $issue == none ]] || add+=(--trailer "Issue: $issue")
-  ((${#add[@]})) || return 0
-  # Fixed settings, whatever the clone's trailer.* configuration says: the options override
-  # per-key settings such as trailer.plan.ifMissing, which -c trailer.ifMissing would not.
-  git -c trailer.separators=: interpret-trailers --in-place --no-divider \
-    --where end --if-exists add --if-missing add "${add[@]}" "$msg"
+  done < <(
+    git -c trailer.separators=: interpret-trailers --parse --no-divider "$msg"
+    git interpret-trailers --parse --no-divider "$msg"
+  )
+  local add=""
+  [[ -n $has_plan ]] || add+="Plan: plans/$slug.md"$'\n'
+  [[ -n $has_issue || $issue == none ]] || add+="Issue: $issue"$'\n'
+  [[ -n $add ]] || return 0
+  # Insert the lines after the message's last line of text, above any comments and the
+  # commit -v cut line. Rewriting with interpret-trailers would drop comment lines that git
+  # commit -F keeps as text. A new paragraph only when the message has no trailer block yet.
+  local cc para=1
+  cc=$(git config core.commentString || git config core.commentChar || true)
+  [[ -n $cc && $cc != auto ]] || cc='#'
+  [[ -z $(git -c trailer.separators=: interpret-trailers --parse --no-divider "$msg") ]] || para=0
+  awk -v cc="$cc" -v add="$add" -v para="$para" '
+    { line[NR] = $0 }
+    !cut && $0 == cc " ------------------------ >8 ------------------------" { cut = NR }
+    END {
+      last = cut ? cut - 1 : NR
+      while (last > 0 && (line[last] ~ /^[[:space:]]*$/ || index(line[last], cc) == 1)) last--
+      for (i = 1; i <= NR; i++) {
+        print line[i]
+        if (i == last) printf "%s%s", (para ? "\n" : ""), add
+      }
+    }' "$msg" >"$msg.trailers"
+  mv "$msg.trailers" "$msg"
 }
 
 cmd_status() {

@@ -267,6 +267,11 @@ for issue in none kv-1; do
   printf 'docs(user): add x\n\nplan:\tplans/earlier.md\n' >"$work/msg"
   expect_fail "[$issue] a Plan trailer that disagrees with the branch is refused, in any spelling" "come from the branch" \
     git commit -q -F "$work/msg"
+  # And as the clone's separators read it: there, both lines below form the trailer block.
+  git config trailer.separators ':='
+  printf 'docs(user): add x\n\nbody\n\nReviewed-by=Alice\nPlan: plans/wrong.md\n' >"$work/msg"
+  expect_fail "[$issue] a Plan trailer only the clone's separators recognise is refused" "come from the branch" \
+    git commit -q -F "$work/msg"
   git config --unset trailer.separators
   if [[ $issue != none ]]; then
     printf 'docs(user): add x\n\nIssue: kv-2\n' >"$work/msg"
@@ -277,8 +282,11 @@ for issue in none kv-1; do
   git config trailer.ifMissing doNothing
   git config trailer.plan.ifMissing doNothing
   git config trailer.issue.ifMissing doNothing
-  printf 'docs(user): add x\n\nbody\n' >"$work/msg"
+  # A comment line inside the trailer block is message text under git commit -F.
+  printf 'docs(user): add x\n\nbody\n\nReviewed-by: Alice\n# Release notes context\nAcked-by: Bob\n' >"$work/msg"
   expect_ok "[$issue] a missing Plan trailer is added" git commit -q -F "$work/msg"
+  expect_ok "[$issue] and no line of the message is lost" \
+    bash -c 'git log -1 --format=%B | grep -qx "# Release notes context"'
   git config --remove-section trailer.plan
   git config --remove-section trailer.issue
   git config --unset trailer.ifMissing
