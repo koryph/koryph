@@ -81,6 +81,7 @@ default, and an unknown key is a doctor finding.
 [koryph]
 groups = ["agents", "harness", "docs", "devshell"]
 harnesses = ["claude", "codex", "grok"]
+pin = "0.1"        # optional: an exact version, or a release line that accepts its patches
 
 [workflow]
 direct_on_main = ["specs/*", "plans/*", "docs/*"]
@@ -133,6 +134,21 @@ its `Makefile` adds targets, and its `flake.nix` adds tools.
 
 It is a no-op at the same version.
 
+A project stays at its lock's version until an upgrade plan merges. With `pin` set, `update` and
+`update --plan` also refuse to go past the pin, and say that changing it takes a plan.
+
+### Noticing a new release
+
+- At most once a day, any `koryph` command asks the koryph repository for its latest release
+  tag (`git ls-remote`, with the user's own git access) and saves the answer under
+  `~/.cache/koryph/`. Offline or without access it stays silent and the command is unaffected.
+- When a newer release exists, the CLI ends its output with one line naming it and how to
+  install it.
+- `make doctor` and the dev shell only read the saved answer; they never use the network. Each
+  shows one `info` line when the project is behind, or says the project is pinned.
+- `KORYPH_NO_UPDATE_CHECK=1` turns the lookup off.
+- Only the version is looked up. Assets always come from the installed CLI.
+
 ### Upgrades
 
 - Installed files are replaced by the CLI.
@@ -145,7 +161,7 @@ It is a no-op at the same version.
 ### Troubleshooting
 
 `make doctor` is an installed shell script, so it works without the CLI, in a sandbox and for a
-new contributor. It only reads. Each check prints one line (`ok`, `FAIL`, `owner` or `skip`),
+new contributor. It only reads. Each check prints one line (`ok`, `FAIL`, `owner`, `skip` or `info`),
 and a check that crashes is a `FAIL`, not an abort. The last line is the verdict:
 
 - `installation OK: a refusal is policy, not breakage`, or
@@ -276,11 +292,20 @@ a plan that the project's owner approves.
 - [ ] AC18: the whole test suite passes on `aarch64-darwin` and on `x86_64-linux`, with `PATH`
   reduced to the dev shell's own tools, and no test's outcome depends on the host.
 
+- [ ] AC19: with `pin` set, `update` and `update --plan` refuse a version past the pin and name
+  the pin; a patch release inside a pinned release line is accepted; a pin edited off `main`
+  has no effect.
+
+- [ ] AC20: with a newer tag at the release source, a CLI command prints the one-line notice,
+  and a second command within a day makes no lookup. With the source unreachable the command's
+  output and exit status are unchanged. Doctor and the dev-shell notice show the saved answer
+  and make no network call. A pinned project is told it is pinned.
+
 ## Out of scope
 
 - Windows support, beyond not blocking it.
 - Wrapping Orca commands; anything Orca's plugin, settings or CLI already does.
 - Machine-level assets (Orca settings, account pinning): decided after the Orca spike.
 - Downgrades, three-way merges, managed blocks inside project files, coded migrations of
-  project-owned files, fetching assets over the network, a plugin system, commands that act
+  project-owned files, fetching assets over the network (only the latest version number is looked up), a plugin system, commands that act
   on several projects at once.

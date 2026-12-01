@@ -39,7 +39,8 @@ Orca's settings describe Orca and its plugins, not a repository's git policy.
      config reference.
 2. **One key list.** `lib.sh` holds the single list of known keys. `config-check` prints every
    unknown key found on `main`; doctor ([0009](0009-doctor.md)) calls it.
-3. **Settings wired in.**
+3. **Settings wired in.** (`koryph.pin` is only added to the key list here; the CLI enforces it
+   in [0011](0011-cli-update.md).)
    - `workflow.direct_on_main` replaces the hard-coded `specs/*`, `plans/*`, `docs/*` in
      `plan.sh check`.
    - `commit.types`, `commit.scopes` and `commit.subject_max` replace the constants in
