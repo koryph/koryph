@@ -14,7 +14,8 @@
 | Performance | scaled infrastructure, on request | varies  | separate suite          | load, scaling                  |
 
 The shared workflow's own guard rails have `make test-workflow`: a throwaway clone with a
-throwaway SSH key and a local fake origin runs every hook and `make` target against this working
+throwaway SSH key and a local fake origin runs every hook and the workflow `make` targets
+(approve, merge, push, lint-docs) against this working
 tree's scripts, so a test can fail before its fix exists.
 
 A plan's `verify:` names the tiers that prove its spec. Each tier's target is added by the first
