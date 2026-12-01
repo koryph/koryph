@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/project-assets.md
-status: draft
+status: approved
 files:
   - assets/scripts/plan.sh
   - assets/scripts/lib.sh
