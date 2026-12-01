@@ -1,11 +1,12 @@
 ---
 issue: none
 spec: none
-status: approved
+status: draft
 files:
   - scripts/plan.sh
   - tests/workflow/*
   - docs/dev/workflow.md
+  - docs/dev/security.md
 verify:
   - make lint
   - make test-workflow
@@ -44,12 +45,19 @@ These are koryph's own files; Orca has no git policy.
    - Each section starts from a clean `main` with its own plan slug; no section uses a branch
      an earlier one left behind.
    - Name what each section guards instead of citing review finding numbers.
+   - The write uses fixed settings that override per-clone and per-key trailer configuration
+     (`--if-missing add`, `--where end`), so no clone setting can suppress `Plan:`.
    - Trailer cases shrink to five: refused on disagreement, `Plan:` added when missing, kept
      when present, placed above the `commit -v` cut line, and no `Issue:` when the plan has
      none.
 
 4. **Docs.** `docs/dev/workflow.md`: the commit-message row says `Issue:` is added only when
-   set.
+   set. `docs/dev/security.md`, known limits of the trailer hook:
+
+   - adding a trailer to a `git commit -F` message may drop a `#` line that sits between
+     existing trailers;
+   - clones with a non-default `trailer.separators` or comment-character setting are
+     unsupported. The trailers label commits; no guard depends on them.
 
 ## Expected size
 
