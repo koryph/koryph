@@ -5,10 +5,7 @@
 # Pushes to main must be fast-forwards with linear history; every pushed range is scanned
 # for secrets (budget: under 10 seconds).
 set -euo pipefail
-# Parameter expansion, not dirname: lib.sh must load before any tool is known to exist.
-here=.
-[[ $0 != */* ]] || here=${0%/*}
-scripts=$here/../scripts
+scripts=$(dirname "$0")/../scripts
 LIB_PREFIX=pre-push
 # shellcheck source=assets/scripts/lib.sh
 . "$scripts/lib.sh"

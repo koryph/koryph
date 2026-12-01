@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 # SPDX-License-Identifier: Apache-2.0
-# git runs a hook by its path, so $0 names its directory.
-exec "${0%/*}/../assets/hooks/pre-push" "$@"
+exec "$(dirname "$0")/../assets/hooks/pre-push" "$@"

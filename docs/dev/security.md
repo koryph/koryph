@@ -91,4 +91,14 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
   into a footer may be kept as text instead of refused. The trailers label commits; no guard
   depends on them.
 
+- **The format check assumes ordinary paths.** `fmt.sh` skips installed files by their path
+  relative to the repository root. A symbolic link into or out of `.koryph/`, a checkout
+  reached through a symlinked directory, or a relative `TMPDIR` may put a file on the wrong
+  side of that rule. The result is a file formatted or checked when it should not be, never a
+  guard skipped.
+
+- **The bash version guard is tested by simulation.** The suite runs scripts with
+  `BASH_VERSION` set to 3.2 under the dev shell's bash; it does not prove the scripts parse
+  under a real bash 3.
+
 The owner's review of each merge and push is the backstop for all of these.

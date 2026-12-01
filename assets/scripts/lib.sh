@@ -26,7 +26,6 @@ require() {
 # instead of looking like an empty list.
 read_paths() {
   local tmp path
-  require mktemp rm
   tmp=$(mktemp)
   "$@" >"$tmp" || {
     rm -f "$tmp"
