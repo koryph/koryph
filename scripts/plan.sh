@@ -52,9 +52,11 @@ matches() {
 
 # Succeed when the checkout at DIR is in the middle of a rebase.
 rebase_in_progress() {
-  local state
+  local state path
   for state in rebase-merge rebase-apply; do
-    [[ -e $(git -C "$1" rev-parse --path-format=absolute --git-path "$state") ]] && return 0
+    path=$(git -C "$1" rev-parse --path-format=absolute --git-path "$state") ||
+      die "cannot read the rebase state of $1"
+    [[ -e $path ]] && return 0
   done
   return 1
 }
@@ -198,7 +200,8 @@ cmd_trailers() {
   [[ $b == plan/* ]] || return 0
   slug=${b#plan/}
   issue=$(plan_on_main "$slug" | field '.issue')
-  # The plan decides these trailers; any already present, in any spelling, must agree.
+  # The plan decides these trailers; any already present, in any spelling, must agree. Parsed
+  # with git's default separator, whatever the clone's configuration.
   local line key value want has_plan="" has_issue=""
   while IFS= read -r line; do
     key=${line%%:*} value=${line#*: }
@@ -208,14 +211,15 @@ cmd_trailers() {
       *) continue ;;
     esac
     [[ $value == "$want" ]] || die "'$line' disagrees: Plan and Issue trailers come from the branch's plan ($want)"
-  done < <(git interpret-trailers --parse --no-divider "$msg")
+  done < <(git -c trailer.separators=: interpret-trailers --parse --no-divider "$msg")
   local -a add=()
   [[ -n $has_plan ]] || add+=(--trailer "Plan: plans/$slug.md")
   [[ -n $has_issue || $issue == none ]] || add+=(--trailer "Issue: $issue")
   ((${#add[@]})) || return 0
-  # Fixed placement settings, whatever the clone's trailer.* configuration says.
-  git -c trailer.ifMissing=add -c trailer.where=end \
-    interpret-trailers --in-place --no-divider --if-exists add "${add[@]}" "$msg"
+  # Fixed settings, whatever the clone's trailer.* configuration says: the options override
+  # per-key settings such as trailer.plan.ifMissing, which -c trailer.ifMissing would not.
+  git -c trailer.separators=: interpret-trailers --in-place --no-divider \
+    --where end --if-exists add --if-missing add "${add[@]}" "$msg"
 }
 
 cmd_status() {

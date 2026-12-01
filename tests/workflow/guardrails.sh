@@ -75,11 +75,11 @@ git commit -q --no-verify -m "test: working-tree workflow and throwaway keys" # 
 base=$(git rev-parse HEAD)
 export PLAN_SIGNING_KEY=$work/key
 
-plan() { # slug status
-  printf -- '---\nissue: none\nspec: none\nstatus: %s\nfiles:\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "$2" "$1" >"plans/$1.md"
+plan() { # slug status [issue]
+  printf -- '---\nissue: %s\nspec: none\nstatus: %s\nfiles:\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "${3:-none}" "$2" "$1" >"plans/$1.md"
 }
-approved_plan() { # slug: a draft committed on main, then a signed approval
-  plan "$1" draft
+approved_plan() { # slug [issue]: a draft committed on main, then a signed approval
+  plan "$1" draft "${2:-none}"
   git add "plans/$1.md"
   git commit -q -m "docs(plans): add $1"
   make -s approve P="$1" >/dev/null
@@ -256,30 +256,52 @@ expect_fail "check-range refuses a range git cannot walk" "no commit" \
   scripts/plan.sh check-range "" 0000000000000000000000000000000000000000
 
 # --- 14. commit-msg: Plan and Issue trailers come from the branch's plan -----------------
-fresh
-approved_plan x
-git switch -q -c plan/x
-echo "x" >docs/user/x.md
-git add docs/user/x.md
-printf 'docs(user): add x\n\nplan:\tplans/earlier.md\n' >"$work/msg"
-expect_fail "a Plan trailer that disagrees with the branch is refused, in any spelling" "come from the branch" \
-  git commit -q -F "$work/msg"
-git config trailer.ifMissing doNothing # the hook's placement settings win over the clone's
-printf 'docs(user): add x\n\nbody\n' >"$work/msg"
-expect_ok "a missing Plan trailer is added" git commit -q -F "$work/msg"
-git config --unset trailer.ifMissing
-expect_ok "it names the branch's plan" bash -c 'git log -1 --format="%(trailers:only)" | grep -qx "Plan: plans/x.md"'
-expect_ok "no Issue trailer when the plan has none" bash -c '! git log -1 --format=%B | grep -q "^Issue:"'
-printf 'docs(user): add x2\n\nPlan: plans/x.md\n' >"$work/msg"
-echo "x2" >docs/user/x2.md
-git add docs/user/x2.md
-expect_ok "a matching Plan trailer is accepted" git commit -q -F "$work/msg"
-expect_ok "and kept as the only one" bash -c '[[ $(git log -1 --format=%B | grep -c "^Plan: ") == 1 ]]'
-printf 'docs(user): add x5\n\nbody\n' >"$work/msg"
-echo "x5" >docs/user/x5.md
-git add docs/user/x5.md
-expect_ok "git commit -v: trailers land above the cut line" env GIT_EDITOR=true git commit -q -v -e -F "$work/msg"
-expect_ok "and git sees it" bash -c 'git log -1 --format="%(trailers:only)" | grep -qx "Plan: plans/x.md"'
+# Once for a plan without an issue, once for a plan that names one.
+for issue in none kv-1; do
+  fresh
+  approved_plan x "$issue"
+  git switch -q -c plan/x
+  echo "x" >docs/user/x.md
+  git add docs/user/x.md
+  git config trailer.separators '=' # the hook reads trailers as git does by default, whatever the clone says
+  printf 'docs(user): add x\n\nplan:\tplans/earlier.md\n' >"$work/msg"
+  expect_fail "[$issue] a Plan trailer that disagrees with the branch is refused, in any spelling" "come from the branch" \
+    git commit -q -F "$work/msg"
+  git config --unset trailer.separators
+  if [[ $issue != none ]]; then
+    printf 'docs(user): add x\n\nIssue: kv-2\n' >"$work/msg"
+    expect_fail "[$issue] an Issue trailer that disagrees with the plan is refused" "come from the branch" \
+      git commit -q -F "$work/msg"
+  fi
+  # The hook's placement settings win over the clone's, including per-key ones.
+  git config trailer.ifMissing doNothing
+  git config trailer.plan.ifMissing doNothing
+  git config trailer.issue.ifMissing doNothing
+  printf 'docs(user): add x\n\nbody\n' >"$work/msg"
+  expect_ok "[$issue] a missing Plan trailer is added" git commit -q -F "$work/msg"
+  git config --remove-section trailer.plan
+  git config --remove-section trailer.issue
+  git config --unset trailer.ifMissing
+  expect_ok "[$issue] it names the branch's plan" bash -c 'git log -1 --format="%(trailers:only)" | grep -qx "Plan: plans/x.md"'
+  if [[ $issue == none ]]; then
+    expect_ok "[$issue] no Issue trailer when the plan has none" bash -c '! git log -1 --format=%B | grep -q "^Issue:"'
+  else
+    expect_ok "[$issue] the plan's Issue trailer is added" bash -c 'git log -1 --format="%(trailers:only)" | grep -qx "Issue: $0"' "$issue"
+  fi
+  printf 'docs(user): add x2\n\nPlan: plans/x.md\n' >"$work/msg"
+  [[ $issue == none ]] || printf 'Issue: %s\n' "$issue" >>"$work/msg"
+  echo "x2" >docs/user/x2.md
+  git add docs/user/x2.md
+  expect_ok "[$issue] matching trailers are accepted" git commit -q -F "$work/msg"
+  expect_ok "[$issue] and kept as the only ones" \
+    bash -c '[[ $(git log -1 --format=%B | grep -c "^Plan: ") == 1 && $(git log -1 --format=%B | grep -c "^Issue: ") == $0 ]]' \
+    "$([[ $issue == none ]] && echo 0 || echo 1)"
+  printf 'docs(user): add x5\n\nbody\n' >"$work/msg"
+  echo "x5" >docs/user/x5.md
+  git add docs/user/x5.md
+  expect_ok "[$issue] git commit -v: trailers land above the cut line" env GIT_EDITOR=true git commit -q -v -e -F "$work/msg"
+  expect_ok "[$issue] and git sees it" bash -c 'git log -1 --format="%(trailers:only)" | grep -qx "Plan: plans/x.md"'
+done
 echo "y" >docs/user/y.md
 git add docs/user/y.md
 {
@@ -375,6 +397,21 @@ rm docs/dev/orphan.md
 echo "# orphan" >docs/orphan.md
 expect_fail "make lint-docs refuses an unlisted top-level page" "does not link orphan.md" make -s lint-docs
 rm docs/orphan.md
+
+# --- 18. make merge stops when git cannot read a branch's rebase state -------------------
+fresh
+approved_plan v
+git worktree add -q -b plan/v "$work/wt-v"
+echo "v" >"$work/wt-v/docs/user/v.md"
+git -C "$work/wt-v" add docs/user/v.md
+git -C "$work/wt-v" commit -q -m "docs(user): add v"
+rm -rf "$work/wt-v" # the worktree is still registered, but git cannot enter it
+echo "more" >>docs/user/a.md
+git add docs/user/a.md
+git commit -q -m "docs(user): extend a"
+expect_fail "make merge refuses when the rebase state cannot be read" "cannot read the rebase state" \
+  make -s merge P=v CONFIRM=x
+git worktree prune
 
 echo
 echo "$pass passed, $fail failed"
