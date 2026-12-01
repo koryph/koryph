@@ -84,4 +84,9 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
   limit allows, a new ref's push fails. Both err toward
   refusing, never toward skipping a secret.
 
+- **The trailer hook rewrites messages with `git interpret-trailers`.** Adding a trailer to a
+  `git commit -F` message may drop a `#` line that sits between existing trailers. Clones with
+  a non-default `trailer.separators` or comment-character setting are unsupported. The trailers
+  label commits; no guard depends on them.
+
 The owner's review of each merge and push is the backstop for all of these.

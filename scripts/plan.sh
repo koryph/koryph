@@ -195,51 +195,27 @@ cmd_check() {
 }
 
 cmd_trailers() {
-  local msg=$1 b slug issue
+  local msg=$1 b slug issue line key want has_plan="" has_issue="" add=()
   b=$(branch)
   [[ $b == plan/* ]] || return 0
   slug=${b#plan/}
   issue=$(plan_on_main "$slug" | field '.issue')
-  # The plan decides these trailers; any already present, in any spelling, must agree. Read
-  # with git's default separator and with the clone's, so neither reading hides one.
-  local line key value want has_plan="" has_issue=""
+  # Fixed settings, so no clone or per-key trailer configuration changes what is read or added.
+  local trailers=(git -c trailer.separators=: interpret-trailers --no-divider)
+  # The plan decides these trailers; any already present, in any spelling, must agree.
   while IFS= read -r line; do
-    # --parse prints "Key<separator> value"; a key is letters, digits and dashes.
-    [[ $line =~ ^([[:alnum:]-]+)[^[:alnum:][:space:]-][[:space:]]?(.*)$ ]] || continue
-    key=${BASH_REMATCH[1]} value=${BASH_REMATCH[2]}
+    key=${line%%:*}
     case ${key,,} in
       plan) want="plans/$slug.md" has_plan=1 ;;
       issue) want=$issue has_issue=1 ;;
       *) continue ;;
     esac
-    [[ $value == "$want" ]] || die "'$line' disagrees: Plan and Issue trailers come from the branch's plan ($want)"
-  done < <(
-    git -c trailer.separators=: interpret-trailers --parse --no-divider "$msg"
-    git interpret-trailers --parse --no-divider "$msg"
-  )
-  local add=""
-  [[ -n $has_plan ]] || add+="Plan: plans/$slug.md"$'\n'
-  [[ -n $has_issue || $issue == none ]] || add+="Issue: $issue"$'\n'
-  [[ -n $add ]] || return 0
-  # Insert the lines after the message's last line of text, above any comments and the
-  # commit -v cut line. Rewriting with interpret-trailers would drop comment lines that git
-  # commit -F keeps as text. A new paragraph only when the message has no trailer block yet.
-  local cc para=1
-  cc=$(git config core.commentString || git config core.commentChar || true)
-  [[ -n $cc && $cc != auto ]] || cc='#'
-  [[ -z $(git -c trailer.separators=: interpret-trailers --parse --no-divider "$msg") ]] || para=0
-  awk -v cc="$cc" -v add="$add" -v para="$para" '
-    { line[NR] = $0 }
-    !cut && $0 == cc " ------------------------ >8 ------------------------" { cut = NR }
-    END {
-      last = cut ? cut - 1 : NR
-      while (last > 0 && (line[last] ~ /^[[:space:]]*$/ || index(line[last], cc) == 1)) last--
-      for (i = 1; i <= NR; i++) {
-        print line[i]
-        if (i == last) printf "%s%s", (para ? "\n" : ""), add
-      }
-    }' "$msg" >"$msg.trailers"
-  mv "$msg.trailers" "$msg"
+    [[ ${line#*: } == "$want" ]] || die "'$line' disagrees: Plan and Issue trailers come from the branch's plan ($want)"
+  done < <("${trailers[@]}" --parse "$msg")
+  [[ -n $has_plan ]] || add+=(--trailer "Plan: plans/$slug.md")
+  [[ -n $has_issue || $issue == none ]] || add+=(--trailer "Issue: $issue")
+  ((${#add[@]})) || return 0
+  "${trailers[@]}" --in-place --if-missing add --if-exists add --where end "${add[@]}" "$msg"
 }
 
 cmd_status() {
