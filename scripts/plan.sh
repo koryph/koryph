@@ -22,7 +22,12 @@ LIB_PREFIX=plan
 . "$(dirname "$0")/lib.sh"
 require git yq
 
-branch() { git symbolic-ref --quiet --short HEAD || echo "(detached)"; }
+# The full ref, shortened by hand: --short would print heads/main when a tag is named main.
+branch() {
+  local ref
+  ref=$(git symbolic-ref --quiet HEAD) || ref="(detached)"
+  echo "${ref#refs/heads/}"
+}
 
 # Policy is read from the main branch by its full name: a tag called main must not stand in.
 MAIN=refs/heads/main
@@ -73,13 +78,6 @@ confirmed() {
 has_main_signers() { git cat-file -e "$MAIN:allowed_signers" 2>/dev/null; }
 main_signers() { git show "$MAIN:allowed_signers" 2>/dev/null || true; }
 
-# Fingerprints of the keys main's allowed_signers lists. A key may follow principals and options,
-# so take the field that names a key type and the one after it.
-signer_fingerprints() {
-  main_signers | awk '!/^#/ { for (i = 1; i < NF; i++) if ($i ~ /^(ssh-|ecdsa-|sk-)/) { print $i, $(i + 1); break } }' |
-    while read -r type key; do printf '%s %s\n' "$type" "$key" | ssh-keygen -lf - 2>/dev/null | awk '{print $2}'; done
-}
-
 # Succeed when every commit in RANGE has no merge commits; a range git cannot walk fails.
 linear() {
   local out
@@ -100,15 +98,14 @@ git_with_main_signers() {
 # The approval is the plan's last change on main; it must carry a signature from a key in
 # allowed_signers as committed on main, so an unsigned edit after approval also fails here.
 require_signed_approval() {
-  local slug=$1 commit status key
+  local slug=$1 commit status
   commit=$(git log -1 --format=%H "$MAIN" -- "plans/$slug.md")
   # Without a trust list nothing can be verified, so nothing is approved.
   has_main_signers || die "no allowed_signers on main: no approval can be verified"
   status=$(git_with_main_signers log -1 --format=%G? "$commit")
-  # G alone would also accept an OpenPGP signature from the local keyring; the key itself must
-  # be one of main's listed SSH keys.
-  key=$(git_with_main_signers log -1 --format=%GK "$commit")
-  if [[ $status != G ]] || ! signer_fingerprints | grep -Fxq -- "$key"; then
+  # For an SSH signature, G means its key is in main's allowed_signers. G alone would also
+  # accept an OpenPGP signature trusted by the local keyring, so the signature must be SSH.
+  if [[ $status != G ]] || ! git cat-file commit "$commit" | grep -Eq '^gpgsig(-sha256)? -----BEGIN SSH SIGNATURE-----$'; then
     die "plans/$slug.md was last changed by ${commit:0:7}, which is not signed by a key in allowed_signers; the owner runs make approve P=$slug"
   fi
 }
@@ -163,23 +160,23 @@ cmd_check_author() {
 }
 
 cmd_check() {
-  local b staged
+  local b
   b=$(branch)
   # --no-renames: a rename must show its source too, or moving a protected file looks like an add.
-  staged=$(git diff --cached --name-only --no-renames)
-  [[ -n $staged ]] || return 0
+  read_paths git diff --cached --name-only -z --no-renames
+  ((${#PATHS[@]})) || return 0
   case $b in
     main)
       local bad=0 path
-      while IFS= read -r path; do
+      for path in "${PATHS[@]}"; do
         matches "$path" 'specs/*' 'plans/*' 'docs/*' || {
           echo "plan: $path cannot be committed directly on main" >&2
           bad=1
         }
-      done <<<"$staged"
+      done
       ((bad == 0)) || die "on main only specs/, plans/ and docs/ change directly; everything else goes through a plan/<slug> branch"
       ;;
-    plan/*) check_paths "${b#plan/}" <<<"$staged" ;;
+    plan/*) printf '%s\n' "${PATHS[@]}" | check_paths "${b#plan/}" ;;
     *) die "commits are only allowed on main or plan/<slug> branches (on '$b')" ;;
   esac
 }
@@ -190,6 +187,12 @@ cmd_trailers() {
   [[ $b == plan/* ]] || return 0
   slug=${b#plan/}
   issue=$(plan_on_main "$slug" | field '.issue')
+  # The hook owns these keys: drop every earlier one, since --if-exists replace keeps all but one.
+  local tmp
+  tmp=$(mktemp)
+  grep -vE '^(Plan|Issue): ' "$msg" >"$tmp" || true
+  cat "$tmp" >"$msg"
+  rm -f "$tmp"
   git interpret-trailers --in-place --if-exists replace \
     --trailer "Plan: plans/$slug.md" --trailer "Issue: $issue" "$msg"
 }
@@ -258,12 +261,11 @@ cmd_merge() {
   linear "$base..$tip" || die "plan/$slug contains merge commits; rebase it onto main"
   git --no-pager log --format='  %h %s' "$base..$tip"
   git --no-pager diff --stat "$base...$tip"
-  confirmed "$slug" "Fast-forward main to plan/$slug?"
+  confirmed "${tip:0:7}" "Fast-forward main to plan/$slug?"
   # The confirmed commit, not whatever the branch points at by now.
   git merge --quiet --ff-only "$tip"
-  set_status "$slug" "done"
-  if ! git commit --quiet -m "docs(plans): mark $slug done" -- "plans/$slug.md"; then
-    git restore --staged --worktree "plans/$slug.md"
+  if ! { set_status "$slug" "done" && git commit --quiet -m "docs(plans): mark $slug done" -- "plans/$slug.md"; }; then
+    git restore --source=HEAD --staged --worktree "plans/$slug.md"
     die "main is fast-forwarded to plan/$slug, but marking it done failed; fix the cause, then commit plans/$slug.md with status done"
   fi
   echo "merged. Push when ready: make push"

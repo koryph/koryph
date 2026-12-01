@@ -8,9 +8,15 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)/docs"
 
-# The links in an index, ignoring fenced code blocks, where a link-shaped line is only an example.
-links() { awk '/^```/ { fenced = !fenced; next } !fenced' "$1" | grep -o '](\([^)]*\))' | sed 's/^](//; s/)$//' || true; }
+# The links in an index, outside code (fenced blocks and inline spans), where a link-shaped text
+# is only an example.
+links() {
+  awk '/^ {0,3}(```|~~~)/ { fenced = !fenced; next } !fenced { gsub(/`[^`]*`/, ""); print }' "$1" |
+    grep -o '](\([^)]*\))' | sed 's/^](//; s/)$//' || true
+}
 
+# A failed walk must fail the check, not look like "no pages".
+pages=$(find . -name '*.md' | sed 's|^\./||' | sort)
 bad=0
 while IFS= read -r page; do
   dir=$(dirname "$page") name=$(basename "$page")
@@ -27,5 +33,5 @@ while IFS= read -r page; do
     echo "docs-index: ${index#./} does not link $want" >&2
     bad=1
   fi
-done < <(find . -name '*.md' | sed 's|^\./||' | sort)
+done <<<"$pages"
 exit $bad

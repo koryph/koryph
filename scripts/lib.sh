@@ -18,6 +18,21 @@ require() {
   done
 }
 
+# Run a command that prints NUL-separated paths and collect them in the global array PATHS. The
+# output goes through a file, not a pipe or process substitution, so a failed command is fatal
+# instead of looking like an empty list.
+read_paths() {
+  local tmp path
+  tmp=$(mktemp)
+  "$@" >"$tmp" || {
+    rm -f "$tmp"
+    die "failed: $*"
+  }
+  PATHS=()
+  while IFS= read -r -d '' path; do PATHS+=("$path"); done <"$tmp"
+  rm -f "$tmp"
+}
+
 # gitleaks with the flags every caller uses; arguments select what to scan.
 secret_scan() {
   require gitleaks

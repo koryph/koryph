@@ -46,7 +46,7 @@ the backstop that applies to every harness and every person:
 ## Signing
 
 Plan approvals are SSH-signed with the owner's key, and `allowed_signers` (as committed on
-`main`) lists the keys that count: the signing key's fingerprint must be one of them, so an
+`main`) lists the keys that count: an approval must be an SSH signature from one of them, so an
 OpenPGP signature trusted by the local keyring does not count. Without `allowed_signers` on
 `main`, nothing is approved and no commit is accepted. `make approve` signs with git's `user.signingkey` for this
 repository, unless `PLAN_SIGNING_KEY` names another key for one run. The key stays on disk for now, so a signature shows the owner's deliberate act,
@@ -69,7 +69,12 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
   `.githooks/` or `scripts/` (when the plan lists them) runs the changed hooks on the next
   commit. `make merge` re-checks every commit's files against the plan on `main`, from `main`'s
   scripts.
+
 - **gitleaks does not scan merge commits' diffs.** `main` has none, and `make merge` refuses a
   branch that contains one.
 
-The owner's review of each merge and push is the backstop for both.
+- **Harness deny rules match command text.** They cannot list every spelling of skipping hooks
+  (for example `-n` grouped with other short options). A commit made that way is still checked
+  at `make merge` (every commit's files against the plan) and at push (secrets).
+
+The owner's review of each merge and push is the backstop for all three.

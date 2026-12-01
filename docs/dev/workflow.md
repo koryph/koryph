@@ -47,8 +47,9 @@ flowchart LR
    commits that would reach `origin/main` and pushes only a fast-forward with no merge
    commits. A diverged `origin/main` stops for the owner.
 
-Without a terminal (for example `!` inside a harness), confirm `make merge` with
-`CONFIRM=<slug>` and `make push` with `CONFIRM=<head sha>`, which it prints.
+Without a terminal (for example `!` inside a harness), confirm `make merge` and `make push`
+with `CONFIRM=<commit>`: the short id of the commit they print, so a branch or `main` that moves
+after you looked is refused.
 
 ## Guard rails
 
