@@ -271,12 +271,28 @@ echo "x3" >docs/user/x3.md
 git add docs/user/x3.md
 expect_ok "a complete message is committed unchanged" git commit -q -F "$work/msg"
 expect_ok "a # line between trailers is kept" bash -c 'git log -1 --format=%B | grep -qx "# Release notes context"'
-printf 'docs(user): add x4\n\nPlan: plans/x.md\n\n# footer\n' >"$work/msg"
-echo "x4" >docs/user/x4.md
-git add docs/user/x4.md
-git commit -q -F "$work/msg" 2>"$work/err" || true
-expect_ok "after a blank line and a # footer, both trailers are git trailers (or the commit is refused)" bash -c \
-  'grep -q "add the trailers" "$0" || { t=$(git log -1 --format="%(trailers:only)") && grep -qx "Plan: plans/x.md" <<<"$t" && grep -qx "Issue: none" <<<"$t"; }' "$work/err"
+# Each case either commits with both trailers and every line kept, or is refused with the
+# trailers to add by hand; anything else fails.
+# shellcheck disable=SC2329 # invoked through expect_ok
+trailer_case() { # subject message-body
+  printf '%s\n\n%b' "$1" "$2" >"$work/msg"
+  echo "$1" >"docs/user/$RANDOM.md"
+  git add docs/user
+  if git commit -q -F "$work/msg" 2>"$work/err"; then
+    local body t
+    body=$(git log -1 --format=%B)
+    t=$(git log -1 --format="%(trailers:only)")
+    [[ $(git log -1 --format=%s) == "$1" ]] && grep -qx "Plan: plans/x.md" <<<"$t" && grep -qx "Issue: none" <<<"$t" &&
+      while IFS= read -r line; do grep -qxF -- "$line" <<<"$body" || return 1; done < <(printf '%b' "$2")
+  else
+    grep -q "add the trailers yourself" "$work/err"
+  fi
+}
+expect_ok "after a blank line and a # footer: both trailers, or refused" trailer_case "docs(user): add x4" 'Plan: plans/x.md\n\n# footer\n'
+expect_ok "a # line between trailers is never silently dropped" trailer_case "docs(user): add x6" 'Plan: plans/x.md\n# Release notes context\nReviewed-by: r\n'
+git config trailer.ifMissing doNothing
+expect_ok "trailer.ifMissing=doNothing does not suppress the trailers" trailer_case "docs(user): add x7" 'body\n'
+git config --unset trailer.ifMissing
 git reset -q
 printf 'docs(user): add x5\n\nbody\n' >"$work/msg"
 echo "x5" >docs/user/x5.md
@@ -327,8 +343,12 @@ git init -q --bare dest.git # a push URL spelled like a remote name, which point
 git remote add dest.git "$work/origin.git"
 git remote add x dest.git
 expect_fail "a push URL that is also a remote name is not used to skip commits" "leaks found" git push -q x leak
-git remote remove x
 git remote remove dest.git
+mkdir -p .git/remotes
+printf 'URL: %s\n' "$work/origin.git" >.git/remotes/dest.git # the legacy way to name a remote
+expect_fail "a push URL that is also a legacy remote name is not used either" "leaks found" git push -q x leak
+rm .git/remotes/dest.git
+git remote remove x
 rm -rf dest.git
 expect_fail "a base the clone does not have means a full scan" "leaks found" \
   bash -c 'printf "refs/heads/leak %s refs/heads/leak %s\n" "$(git rev-parse leak)" 1111111111111111111111111111111111111111 |

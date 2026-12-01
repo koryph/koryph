@@ -11,6 +11,14 @@ LIB_PREFIX=pre-push
 . "$root/scripts/lib.sh"
 
 url=$2
+
+# git ls-remote resolves a configured remote's name before treating it as a URL: config, or the
+# legacy .git/remotes and .git/branches files.
+is_remote_name() {
+  git config --get "remote.$1.url" >/dev/null ||
+    [[ -e $(git rev-parse --git-path "remotes/$1") || -e $(git rev-parse --git-path "branches/$1") ]]
+}
+
 zero=0000000000000000000000000000000000000000
 while read -r _local_ref local_sha remote_ref remote_sha; do
   if [[ $local_sha == "$zero" ]]; then
@@ -24,7 +32,7 @@ while read -r _local_ref local_sha remote_ref remote_sha; do
   range=$local_sha
   if [[ -n $remote_sha ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
     range=$remote_sha..$local_sha
-  elif [[ -z $remote_sha ]] && ! git config --get "remote.$url.url" >/dev/null; then
+  elif [[ -z $remote_sha ]] && ! is_remote_name "$url"; then
     # A new ref: exclude what the destination itself reports having (and this clone holds). If it
     # cannot be asked, or its URL is spelled like a remote name (ls-remote would ask that remote
     # instead), nothing is excluded and everything is scanned.

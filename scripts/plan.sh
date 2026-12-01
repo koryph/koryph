@@ -215,8 +215,14 @@ cmd_trailers() {
   ((${#add[@]})) || return 0
   local out
   out=$(mktemp)
-  git interpret-trailers --no-divider --if-exists add "${add[@]}" "$msg" >"$out"
-  if diff "$msg" "$out" | grep -q '^<'; then
+  # Fixed placement settings, whatever the clone's trailer.* configuration says.
+  git -c trailer.ifMissing=add -c trailer.where=end interpret-trailers --no-divider --if-exists add "${add[@]}" "$msg" >"$out"
+  # Refuse unless every original line survives and git now sees both trailers. (diff exits 1
+  # when the files differ, so its output is captured rather than piped under pipefail.)
+  local removed found
+  removed=$(diff "$msg" "$out" | grep '^<' || true)
+  found=$(git interpret-trailers --parse --no-divider "$out" | grep -ciE '^(plan|issue):' || true)
+  if [[ -n $removed || $found -lt 2 ]]; then
     rm -f "$out"
     die "cannot place the trailers without changing the message; add the trailers yourself: Plan: plans/$slug.md, Issue: $issue"
   fi

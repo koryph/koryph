@@ -79,8 +79,8 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
 
 - **A new branch's secret scan can be wider than needed.** The pre-push hook skips only commits
   the destination's branch and tag tips reach, if this clone has those tips. History reachable
-  only through an annotated tag the clone lacks is scanned again. A remote with tens of
-  thousands of refs makes the scan command too long, and the push fails. Both err toward
+  only through an annotated tag the clone lacks is scanned again. If the destination has more
+  ref tips this clone holds than the system's argument limit allows, the push fails. Both err toward
   refusing, never toward skipping a secret.
 
 The owner's review of each merge and push is the backstop for all of these.
