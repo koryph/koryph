@@ -49,3 +49,14 @@ build1       x86_64-linux    on     3
 - Hosts hold no keys and no credentials. Code arrives as a git bundle.
 - Each host needs `nix`, `git` and `bash`; anything else comes from the project's dev shell.
 - Services a test starts bind to loopback on the host.
+
+## Known limits
+
+- **SSH settings are the owner's.** Jobs use the owner's `ssh` configuration as it is. Set
+  `ForwardAgent no` for compute hosts, so a host never reaches the workstation's agent.
+- **A background process can hold a slot.** A job that leaves a process running after it exits
+  keeps its slot lock until that process ends.
+- **Pool edits serialize per cache directory.** Two `make host` runs with different
+  `XDG_CACHE_HOME` values can overwrite each other's change.
+- **Strict pool rows.** A slot count with a leading zero (`02`) is refused, and a read-only pool
+  file cannot be changed with `make host`. Both refuse; neither runs a job wrongly.
