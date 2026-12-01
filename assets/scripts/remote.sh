@@ -26,7 +26,7 @@ lock_dir=${XDG_CACHE_HOME:-$HOME/.cache}/koryph/slots
 
 pool() {
   [[ -r $hosts_file ]] || die "no host pool at $hosts_file (see .koryph/docs/compute.md)"
-  grep -Ev '^[[:space:]]*(#|$)' "$hosts_file" || true
+  sed 's/#.*//' "$hosts_file" | grep -Ev '^[[:space:]]*$' || true
 }
 
 # Job script run on the host: receive the bundle on stdin, build, clean up.
@@ -43,14 +43,15 @@ trap 'exit 143' TERM INT HUP
 cat >"$dir/head.bundle"
 git -c advice.detachedHead=false clone --quiet "$dir/head.bundle" "$dir/src"
 cd "$dir/src"
-nix develop --command make "$target"
+echo "remote: make $target at $(git rev-parse --short HEAD)" >&2
+nix develop --command make -- "$target"
 JOB
 }
 
 # Run TARGET on HOST while holding slot lock FD 9.
 run_on() {
   local host=$1 target=$2
-  echo "remote: make $target on $host ($(git rev-parse --short HEAD))" >&2
+  echo "remote: job on $host" >&2
   if [[ $host == local ]]; then
     git bundle create - HEAD 2>/dev/null | bash -c "$(job_script)" job "$target"
   else
@@ -79,36 +80,53 @@ cmd_run() {
   local target=${1:?usage: remote.sh run TARGET [HOST|auto] [PLATFORM|any]} want=${2:-auto} platform=${3:-any}
   [[ $target =~ ^[A-Za-z0-9_.-]+$ ]] || die "bad target name '$target'"
   require flock git base64
-  # Read first: a missing pool must stop here, not look like an empty one.
-  local hosts host plat state slots first=
-  hosts=$(pool)
   mkdir -p "$lock_dir"
-  while read -r host plat state slots; do
-    [[ $state == on ]] || continue
-    [[ $want == auto || $want == "$host" ]] || continue
-    [[ $platform == any || $platform == "$plat" ]] || continue
-    if take_slot "$host" "${slots:-1}"; then
-      run_on "$host" "$target"
+  local hosts host plat state slots first
+  while :; do
+    # Read first: a missing pool must stop here, not look like an empty one.
+    hosts=$(pool)
+    first=
+    while read -r host plat state slots _; do
+      [[ $state == on ]] || continue
+      [[ $want == auto || $want == "$host" ]] || continue
+      [[ $platform == any || $platform == "$plat" ]] || continue
+      [[ ${slots:=1} =~ ^[1-9][0-9]*$ ]] || die "bad slot count '$slots' for $host in $hosts_file"
+      if take_slot "$host" "$slots"; then
+        run_on "$host" "$target"
+        return
+      fi
+      first=${first:-$host}
+    done <<<"$hosts"
+    [[ -n $first ]] || die "no enabled host matches host '$want', platform '$platform'"
+    # Every slot is busy: block on the first matching host's first slot until its job ends.
+    echo "remote: every slot is busy; waiting for $first" >&2
+    exec 9>"$lock_dir/$first.1.lock"
+    flock 9
+    # The owner may have disabled the host meanwhile; then choose again.
+    if pool | awk -v h="$first" -v p="$platform" '$1==h && $3=="on" && (p=="any" || $2==p) {f=1} END {exit !f}'; then
+      run_on "$first" "$target"
       return
     fi
-    first=${first:-$host}
-  done <<<"$hosts"
-  [[ -n $first ]] || die "no enabled host matches host '$want', platform '$platform'"
-  # Every slot is busy: block on the first matching host's first slot until its job ends.
-  echo "remote: every slot is busy; waiting for $first" >&2
-  exec 9>"$lock_dir/$first.1.lock"
-  flock 9
-  run_on "$first" "$target"
+    exec 9>&-
+  done
 }
 
 cmd_host() {
   local name=${1:?usage: remote.sh host NAME on|off} state=${2:?usage: remote.sh host NAME on|off}
   [[ $state == on || $state == off ]] || die "state must be on or off"
+  require flock
+  mkdir -p "$lock_dir"
+  # Concurrent edits each read the pool only after the previous one renamed its copy in.
+  exec 9>"$lock_dir/pool.lock"
+  flock 9
   local hosts
   hosts=$(pool)
   awk -v n="$name" '$1==n {f=1} END {exit !f}' <<<"$hosts" || die "no host '$name' in $hosts_file"
-  awk -v n="$name" -v s="$state" '$1==n {$3=s} {print}' "$hosts_file" >"$hosts_file.tmp"
-  mv "$hosts_file.tmp" "$hosts_file"
+  tmp=$(mktemp "$hosts_file.XXXXXX")
+  trap 'rm -f "$tmp"' EXIT
+  cp -p "$hosts_file" "$tmp" # keeps the pool's permissions
+  awk -v n="$name" -v s="$state" '$1==n {$3=s} {print}' "$hosts_file" >"$tmp"
+  mv "$tmp" "$hosts_file"
   echo "remote: $name is $state"
 }
 
