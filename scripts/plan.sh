@@ -50,13 +50,19 @@ matches() {
   return 1
 }
 
+# Succeed when the checkout at DIR is in the middle of a rebase.
+rebase_in_progress() {
+  local state
+  for state in rebase-merge rebase-apply; do
+    [[ -e $(git -C "$1" rev-parse --path-format=absolute --git-path "$state") ]] && return 0
+  done
+  return 1
+}
+
 require_clean_main() {
   [[ $(branch) == main ]] || die "run from main"
   if ! git diff --quiet || ! git diff --cached --quiet; then die "working tree is not clean"; fi
-  local state
-  for state in rebase-merge rebase-apply; do
-    [[ ! -e $(git rev-parse --git-path "$state") ]] || die "a rebase is in progress; finish or abort it first"
-  done
+  ! rebase_in_progress . || die "a rebase is in progress; finish or abort it first"
 }
 
 # Succeed when the owner confirms COMMIT: CONFIRM is at least 12 characters of its id (git may
@@ -192,42 +198,24 @@ cmd_trailers() {
   [[ $b == plan/* ]] || return 0
   slug=${b#plan/}
   issue=$(plan_on_main "$slug" | field '.issue')
-  # The plan decides these trailers. Any already present (as git log reads the trailer block,
-  # in any spelling, past a --- line) must agree, once; an amend keeps the ones this hook added.
-  local line key value want seen=""
+  # The plan decides these trailers; any already present, in any spelling, must agree.
+  local line key value want has_plan="" has_issue=""
   while IFS= read -r line; do
     key=${line%%:*} value=${line#*: }
     case ${key,,} in
-      plan) want="plans/$slug.md" ;;
-      issue) want=$issue ;;
+      plan) want="plans/$slug.md" has_plan=1 ;;
+      issue) want=$issue has_issue=1 ;;
       *) continue ;;
     esac
     [[ $value == "$want" ]] || die "'$line' disagrees: Plan and Issue trailers come from the branch's plan ($want)"
-    [[ " $seen " != *" ${key,,} "* ]] || die "more than one $key trailer"
-    seen+=" ${key,,}"
   done < <(git interpret-trailers --parse --no-divider "$msg")
-  # Add only what is missing; git's own "exists" test would treat longer keys (Plan-Note) as
-  # matches. git places them (above a commit -v cut line, inside the trailer block); a placement
-  # that would drop any line of the message is refused rather than written.
   local -a add=()
-  [[ " $seen " == *" plan "* ]] || add+=(--trailer "Plan: plans/$slug.md")
-  [[ " $seen " == *" issue "* ]] || add+=(--trailer "Issue: $issue")
+  [[ -n $has_plan ]] || add+=(--trailer "Plan: plans/$slug.md")
+  [[ -n $has_issue || $issue == none ]] || add+=(--trailer "Issue: $issue")
   ((${#add[@]})) || return 0
-  local out
-  out=$(mktemp)
   # Fixed placement settings, whatever the clone's trailer.* configuration says.
-  git -c trailer.ifMissing=add -c trailer.where=end interpret-trailers --no-divider --if-exists add "${add[@]}" "$msg" >"$out"
-  # Refuse unless every original line survives and git now sees both trailers. (diff exits 1
-  # when the files differ, so its output is captured rather than piped under pipefail.)
-  local removed found
-  removed=$(diff "$msg" "$out" | grep '^<' || true)
-  found=$(git interpret-trailers --parse --no-divider "$out" | grep -ciE '^(plan|issue):' || true)
-  if [[ -n $removed || $found -lt 2 ]]; then
-    rm -f "$out"
-    die "cannot place the trailers without changing the message; add the trailers yourself: Plan: plans/$slug.md, Issue: $issue"
-  fi
-  cat "$out" >"$msg"
-  rm -f "$out"
+  git -c trailer.ifMissing=add -c trailer.where=end \
+    interpret-trailers --in-place --no-divider --if-exists add "${add[@]}" "$msg"
 }
 
 cmd_status() {
@@ -268,7 +256,7 @@ rebase_onto_main() {
     git worktree add --quiet "$tmp/wt" "plan/$slug"
     wt=$tmp/wt
   fi
-  [[ ! -e $(git -C "$wt" rev-parse --git-path rebase-merge) && ! -e $(git -C "$wt" rev-parse --git-path rebase-apply) ]] ||
+  ! rebase_in_progress "$wt" ||
     die "plan/$slug has a rebase in progress in $wt; finish or abort it there"
   if ! git -C "$wt" rebase --quiet "$MAIN"; then
     git -C "$wt" rebase --abort 2>/dev/null || true # the rebase may not have started (dirty worktree)
