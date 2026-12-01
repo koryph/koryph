@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: none
-status: approved
+status: done
 files:
   - '*'
 verify:
@@ -74,4 +74,5 @@ About 1,500 lines added, almost all copied workflow files and docs; no product c
   plan; workflow-script findings (rename hiding a deleted trust file, a `main` tag shadowing the
   branch, OpenPGP signatures counting as approvals, unpinned merge and push, others) go to plan
   0003, with a failing test for each.
-- Guard-rail verification: pending the owner's run.
+- Guard-rail verification (owner's run, 2026-12-01): 21 passed, 0 failed; host-pool checks
+  skipped (no `make host` until plan 0002).
