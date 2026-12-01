@@ -7,7 +7,7 @@
 SHELL := bash
 .DEFAULT_GOAL := help
 
-.PHONY: help setup fmt lint lint-shell lint-docs test test-unit plan-check plan-status approve merge push
+.PHONY: help setup fmt lint lint-shell lint-docs test test-unit test-workflow plan-check plan-status approve merge push
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -26,16 +26,19 @@ lint: lint-shell lint-docs ## Run every check (formatting included)
 	scripts/fmt.sh check
 
 lint-shell: ## shellcheck the scripts and hooks
-	shellcheck -x scripts/*.sh .githooks/*
+	shellcheck -x scripts/*.sh .githooks/* tests/workflow/*.sh
 
 lint-docs: ## Every docs page is listed in its directory index
 	scripts/docs-index.sh
 
 # --- tests -----------------------------------------------------------------
-test: test-unit ## Run all local tests
+test: test-unit test-workflow ## Run all local tests
 
 test-unit: ## Unit tests (none yet; first feature plan adds them)
 	@echo "no unit tests yet"
+
+test-workflow: ## The shared workflow's guard rails, end to end in a throwaway clone
+	bash tests/workflow/guardrails.sh
 
 # --- workflow --------------------------------------------------------------
 plan-check: ## Check staged files against the branch's approved plan
