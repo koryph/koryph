@@ -5,6 +5,7 @@ status: draft
 files:
   - scripts/plan.sh
   - tests/workflow/*
+  - docs/dev/workflow.md
 verify:
   - make lint
   - make test-workflow
@@ -17,8 +18,8 @@ verify:
 # 0004: Trim the shared workflow
 
 An audit of the first project's copy (2026-12-01) found parts of the workflow that cost more than they
-protect. This plan trims them in the reference copy before projects install it
-([0005](0005-cli-assets.md)).
+protect. This plan trims them before the files become installable assets
+([decision 0003](../docs/decisions/0003-project-assets.md)). First of the sequence 0004 to 0016.
 
 ## Why koryph, not Orca
 
@@ -26,22 +27,34 @@ These are koryph's own files; Orca has no git policy.
 
 ## Steps
 
-1. **Trailers.** `plan.sh trailers` keeps two rules: a `Plan:` or `Issue:` trailer that
-   disagrees with the branch's plan is refused, and missing ones are appended with
-   `git interpret-trailers` under fixed settings. Drop the line-preservation diff and the
-   placement edge cases. The worst remaining case is an odd-looking message, not a bypass.
+1. **Trailers.** `plan.sh trailers` keeps three rules:
+
+   - a `Plan:` or `Issue:` trailer that disagrees with the branch's plan is refused;
+   - a missing `Plan:` is appended with `git interpret-trailers` under fixed settings;
+   - `Issue:` is appended only when the plan's `issue:` is set to something other than `none`.
+
+   Drop the line-preservation diff and the placement edge cases. The worst remaining case is an
+   odd-looking message, not a bypass.
+
 2. **One rebase check.** `require_clean_main` and `rebase_onto_main` share one
    `rebase_in_progress DIR` helper.
+
 3. **Test suite.**
+
    - Each section starts from a clean `main` with its own plan slug; no section uses a branch
      an earlier one left behind.
    - Name what each section guards instead of citing review finding numbers.
-   - Trailer cases shrink to four: refused on disagreement, added when missing, kept when
-     present, placed above the `commit -v` cut line.
+   - Trailer cases shrink to five: refused on disagreement, `Plan:` added when missing, kept
+     when present, placed above the `commit -v` cut line, and no `Issue:` when the plan has
+     none.
+
+4. **Docs.** `docs/dev/workflow.md`: the commit-message row says `Issue:` is added only when
+   set.
 
 ## Expected size
 
-About 20 lines added and 80 removed.
+About 150 lines touched: 60 added and 110 removed. Making the 17 sections independent is most
+of it.
 
 ## Risks
 

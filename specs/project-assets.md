@@ -1,0 +1,229 @@
+<!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
+
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# Project assets: install, upgrade and troubleshoot the shared workflow
+
+Why each choice was made: [decision 0003](../docs/decisions/0003-project-assets.md).
+
+## Problem
+
+- The shared workflow (hooks, scripts, agent rules, permissions, docs) is copied between
+  projects by hand, and each project runs its tests.
+- A blocked agent cannot tell "the rule refused me" from "the installation is broken".
+- Setting up a project takes about ten manual steps.
+
+## Behaviour
+
+koryph is a scaffolding tool. A versioned `koryph` CLI carries the workflow files of its own
+version. It installs them into a project, upgrades them later, and checks them. A project never
+needs koryph or its repository to check out, build, test or commit.
+
+### Three kinds of file
+
+| Kind      | Where                                                                        | Who changes it                                                                 |
+| --------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| installed | `.koryph/` (and `.github/workflows/koryph.yml`, which GitHub requires there) | only the CLI; read-only for people and agents; each file's SHA-256 is recorded |
+| seed      | project paths (`Makefile`, `flake.nix`, `AGENTS.md`, `trust/`, …)            | created once by `koryph init` when absent; the project's from then on          |
+| config    | `koryph.toml`                                                                | the project, through its normal plans                                          |
+
+Nothing is merged into a file the project owns: no managed blocks and no three-way merge.
+Project files pull in the installed ones:
+
+- `Makefile`: `include .koryph/workflow.mk`;
+- `flake.nix`: `import ./.koryph/nix/tools.nix pkgs`;
+- `AGENTS.md`: a first line telling agents to read `.koryph/AGENTS.md`, and `CLAUDE.md` imports
+  both.
+
+### Installed layout
+
+```text
+.koryph/
+  lock.toml      koryph version and commit, minimum Orca, groups, harnesses
+  SHA256SUMS     one line per installed file (checkable with sha256sum -c)
+  workflow.mk    make targets: setup, fmt, lint, doctor, plan-*, approve, merge, push
+  hooks/         pre-commit, commit-msg, pre-push (core.hooksPath points here)
+  scripts/       plan.sh, lib.sh, fmt.sh, docs-index.sh, doctor.sh
+  nix/tools.nix  the tools the scripts need
+  AGENTS.md      shared agent rules
+  roles/         implementer.md, reviewer.md, auditor.md
+  docs/          workflow guide, review checklist, plan and spec formats, testing rules
+  harness/       baseline permissions per harness
+```
+
+Assets come in groups. `core` (hooks, scripts, `workflow.mk`, doctor) is always installed. The
+project lists the others in `koryph.toml`: `agents`, `harness`, `docs`, `devshell`, `compute`,
+`ci`.
+
+### Project overrides
+
+All overrides are declared in `koryph.toml`. The guards read it from `main`, like plans and
+trust lists, so a branch or an uncommitted edit cannot loosen a rule. A missing key means the
+default, and an unknown key is a doctor finding.
+
+```toml
+[koryph]
+groups = ["agents", "harness", "docs", "devshell"]
+harnesses = ["claude", "codex", "grok"]
+
+[workflow]
+direct_on_main = ["specs/*", "plans/*", "docs/*"]
+
+[commit]
+types = ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"]
+scopes = []        # empty: any scope
+subject_max = 72
+
+[[format]]         # sh, nix and md are built in; a project adds its languages
+glob = "*.rs"
+check = "rustfmt --check"
+write = "rustfmt"
+
+[lint]
+max_file_lines = 500
+max_file_lines_exclude = ["*.lock"]
+
+[[harness.waive]]  # a baseline permission rule this project does not apply
+harness = "claude"
+rule = "Bash(npx *)"
+reason = "why"
+
+[[doctor.skip]]
+check = "tool:flock"
+reason = "why"
+```
+
+Prose and build overrides go in the project's own files: its `AGENTS.md` adds or narrows rules,
+its `Makefile` adds targets, and its `flake.nix` adds tools.
+
+### Commands
+
+| Command                | Does                                                                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `koryph init`          | installs the groups, creates missing seeds, writes the lock, prints the remaining steps; never overwrites an existing file               |
+| `koryph update`        | replaces, adds and removes installed files to match the CLI's version; `--dry-run` lists the changes                                     |
+| `koryph update --plan` | writes `plans/koryph-<version>.md`: files, checks, and the upgrade notes of every version between the lock and the CLI                   |
+| `koryph check`         | installed files match `SHA256SUMS`; when the CLI and lock versions match, also byte-for-byte with the CLI's own copy                     |
+| `koryph doctor`        | runs the installed `make doctor`, then adds what only the CLI knows (lock older or newer than the CLI, content differs from the release) |
+| `koryph version`       | CLI version, commit, minimum Orca                                                                                                        |
+
+`init` and `update` write files only. They never commit, push or change git config.
+`update` refuses when:
+
+- the working tree has uncommitted changes;
+- an installed file differs from `SHA256SUMS` (it names the file);
+- the CLI is older than the lock, because downgrades are not supported.
+
+It is a no-op at the same version.
+
+### Upgrades
+
+- Installed files are replaced by the CLI.
+- When a release needs a change in a file the project owns, it ships upgrade notes: numbered
+  steps, each with the doctor check that proves it. The agent implementing the generated plan
+  applies them.
+- An upgrade is one generated plan through the project's normal loop. Its `verify:` is
+  `koryph check`, `make doctor` and `make lint`.
+
+### Troubleshooting
+
+`make doctor` is an installed shell script, so it works without the CLI, in a sandbox and for a
+new contributor. It only reads. Each check prints one line (`ok`, `FAIL`, `owner` or `skip`),
+and a check that crashes is a `FAIL`, not an abort. The last line is the verdict:
+
+- `installation OK: a refusal is policy, not breakage`, or
+- `installation BROKEN: <n> findings`, with a non-zero exit.
+
+| Check                                                                                        | Result when wrong                    |
+| -------------------------------------------------------------------------------------------- | ------------------------------------ |
+| installed files match `SHA256SUMS`; hooks present and executable; lock is a released version | FAIL                                 |
+| `core.hooksPath` is `.koryph/hooks`                                                          | FAIL (owner: `make setup`)           |
+| required tools on `PATH`                                                                     | FAIL                                 |
+| `koryph.toml` on `main` parses and has no unknown keys                                       | FAIL                                 |
+| `refs/heads/main` exists; trust lists on `main` parse; the author is listed                  | FAIL                                 |
+| on `plan/<slug>`: the plan exists on `main`, is approved, and its approval is signed         | FAIL                                 |
+| primary checkout on `main`, clean, no rebase in progress                                     | FAIL                                 |
+| project seeds still pull in the installed files (`Makefile`, `flake.nix`, `AGENTS.md`)       | FAIL                                 |
+| each enabled harness has every baseline permission rule, unless waived with a reason         | FAIL                                 |
+| a signing key is configured                                                                  | owner (never a failure for an agent) |
+
+Doctor never fixes, fetches, changes git config, reads key contents, runs lint or tests,
+judges scope (`make plan-check` does) or touches Orca.
+
+Every refusal by a hook or script follows one form:
+
+```text
+koryph <where>: refused <what>: <why>. Next: <one action> (owner|you)
+```
+
+An unexpected failure (a missing script, an unparseable file) ends with `Next: make doctor`.
+Entering the dev shell prints one line when the hooks are not enabled.
+
+### Trust
+
+Two lists on `main`, in git's allowed-signers format:
+
+- `trust/approvers` may approve plans;
+- `trust/authors` may commit.
+
+An approver is also an author. A contributor is added through a plan that the owner approves.
+
+### Releases and self-hosting
+
+- koryph's source for the installed files is `assets/`. `VERSION` holds the version, with a
+  `-dev` suffix between releases.
+- `make release V=x.y.z` (owner only) checks that `main` is clean and pushed, that `VERSION`
+  matches, that the tests pass and that upgrade notes exist. It then creates and pushes a
+  signed tag.
+- koryph develops under its own last release, installed in its `.koryph/` like any project.
+  Editing `assets/` never changes the hooks that guard koryph's own commits.
+- A `-dev` build can install, for koryph's tests. Doctor fails on a `-dev` lock and
+  `make merge` refuses it.
+
+### Flows
+
+| Flow                | Steps                                                                                                                 |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| New project         | `git init` → `koryph init` → add your key to `trust/` as printed → first commit → `make setup` → `make doctor`        |
+| Contributor day one | clone → enter the dev shell → `make setup` → `make doctor` (no CLI needed)                                            |
+| koryph upgrade      | install the new CLI → `koryph update --plan` → approve → an agent runs `koryph update` and the notes → verify → merge |
+| Blocked agent       | read the `Next:` line; if it is not policy, run `make doctor`                                                         |
+
+## Acceptance criteria
+
+- [ ] AC1: from `git init`, the new-project flow reaches a commit that the scope guard refuses
+  for being out of scope, using only the commands in the flow.
+- [ ] AC2: `koryph init` over existing files changes none of them and lists each one kept.
+- [ ] AC3: with `koryph` absent from `PATH`, a project with installed assets passes `make lint`,
+  `make doctor` and a guarded commit.
+- [ ] AC4: `koryph update` adds, replaces and removes installed files to match its version, and
+  `--dry-run` writes nothing.
+- [ ] AC5: `koryph update` writes nothing and names the cause for each refusal: a dirty tree, a
+  drifted installed file, a CLI older than the lock.
+- [ ] AC6: `koryph update --plan` across two versions writes one plan containing both versions'
+  upgrade notes in order.
+- [ ] AC7: `koryph check` fails on an edited, missing or extra installed file, and on a file
+  edited together with `SHA256SUMS` when the versions match.
+- [ ] AC8: `make release` refuses when `assets/` differs from the previous tag and `VERSION` does
+  not.
+- [ ] AC9: `make doctor` changes nothing, reports a crashing check as `FAIL`, and its verdict and
+  exit status agree.
+- [ ] AC10: every refusal exercised in the workflow suite matches the refusal form.
+- [ ] AC11: an edit to `koryph.toml` that is not on `main` changes no guard's behaviour; a
+  missing file gives the defaults; an unknown key is a doctor `FAIL`.
+- [ ] AC12: doctor reports a missing baseline permission rule, and stops reporting it once it is
+  waived with a reason.
+- [ ] AC13: an approval signed by a key outside `trust/approvers` is refused, and an author
+  outside both lists cannot commit.
+- [ ] AC14: an edit to an installed file is refused at commit on a branch whose plan does not
+  list it, and `make merge` refuses a branch whose installed files do not match `SHA256SUMS`.
+- [ ] AC15: doctor fails on a `-dev` lock and `make merge` refuses it.
+- [ ] AC16: a `[[format]]` entry makes the pre-commit hook and `make fmt` cover that glob.
+
+## Out of scope
+
+- Wrapping Orca commands; anything Orca's plugin, settings or CLI already does.
+- Machine-level assets (Orca settings, account pinning): decided after the Orca spike.
+- Downgrades, three-way merges, managed blocks inside project files, coded migrations of
+  project-owned files, fetching assets over the network, a plugin system, commands that act
+  on several projects at once.

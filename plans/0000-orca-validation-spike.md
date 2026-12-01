@@ -14,8 +14,9 @@ repositories. Before any of it is built, this spike proves on the owner's laptop
 carry the requirements. Nothing in any project repository changes. If a must-pass check fails
 and configuration cannot fix it, koryph does not build on Orca.
 
-Standing decisions (agents only on the owner's machines, projects own their workflow copy,
-TypeScript): [decision 0001](../docs/decisions/0001-reboot.md) and plan 0002.
+Standing decisions (agents only on the owner's machines; the plugin is TypeScript in its own
+repository): decisions [0001](../docs/decisions/0001-reboot.md) and
+[0003](../docs/decisions/0003-project-assets.md), and plan 0002.
 
 ## Setup (owner)
 
