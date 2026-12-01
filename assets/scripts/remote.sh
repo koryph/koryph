@@ -13,7 +13,7 @@
 #   <ssh-alias|local> <platform> <on|off> <slots>
 # e.g. "build1 x86_64-linux on 3". `local` means this machine.
 #
-# Only committed work is tested: HEAD travels as a git bundle (over ssh stdin
+# Only committed work is tested: HEAD and main travel as a git bundle (over ssh stdin
 # for remote hosts) into a fresh job directory that is removed afterwards.
 # Hosts receive no keys and no credentials.
 set -euo pipefail
@@ -43,6 +43,8 @@ trap 'exit 143' TERM INT HUP
 cat >"$dir/head.bundle"
 git -c advice.detachedHead=false clone --quiet "$dir/head.bundle" "$dir/src"
 cd "$dir/src"
+# The guards read policy such as koryph.toml from main.
+git update-ref refs/heads/main refs/remotes/origin/main
 echo "remote: make $target at $(git rev-parse --short HEAD)" >&2
 nix develop --command make -- "$target"
 JOB
@@ -53,14 +55,14 @@ run_on() {
   local host=$1 target=$2
   echo "remote: job on $host" >&2
   if [[ $host == local ]]; then
-    git bundle create - HEAD 2>/dev/null | bash -c "$(job_script)" job "$target"
+    git bundle create - HEAD refs/heads/main 2>/dev/null | bash -c "$(job_script)" job "$target"
   else
     # base64 keeps the script intact whatever the remote login shell is.
     local b64
     b64=$(job_script | base64 | tr -d '\n')
     # Expanding $b64 and $target on this side is intended (both are validated).
     # shellcheck disable=SC2029
-    git bundle create - HEAD 2>/dev/null |
+    git bundle create - HEAD refs/heads/main 2>/dev/null |
       ssh "$host" "bash -c \"\$(echo $b64 | base64 -d)\" job $target"
   fi
 }
@@ -80,6 +82,7 @@ cmd_run() {
   local target=${1:?usage: remote.sh run TARGET [HOST|auto] [PLATFORM|any]} want=${2:-auto} platform=${3:-any}
   [[ $target =~ ^[A-Za-z0-9_.-]+$ ]] || die "bad target name '$target'"
   require flock git base64
+  git rev-parse -q --verify refs/heads/main >/dev/null || die "no main branch to send with the job"
   mkdir -p "$lock_dir"
   local hosts host plat state slots first
   while :; do

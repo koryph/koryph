@@ -6,8 +6,9 @@
 
 A project changes workflow behaviour only here, never by editing installed files. The guards
 read the file as committed on `main`: an uncommitted edit or one on a plan branch changes
-nothing, and changing a setting takes an approved plan. A missing file or key means the
-default. `.koryph/scripts/config-check.sh` lists every unknown key on `main` and fails when
+nothing, and changing a setting takes an approved plan, whatever `workflow.direct_on_main`
+says. A missing file or key means the default; a missing `main` branch or a value of the wrong
+type stops the guard. `.koryph/scripts/config-check.sh` lists every unknown key on `main` and fails when
 there is one; an unparseable file stops every guard that reads it.
 
 ## Keys
@@ -29,8 +30,8 @@ Tables that repeat use TOML arrays of tables (`[[format]]`); the pinned `yq` rea
 ## Formatters
 
 `sh`, `nix` and `md` files are built in. Each `[[format]]` entry covers project files matching
-`glob` that no built-in covers; the first matching entry wins. `check` and `write` are shell
-command lines; the files are appended as arguments. `make fmt` runs `write`; `make lint` and the
+`glob` that no built-in covers; the first matching entry wins. `check` and `write` are lists:
+an executable and its arguments, run directly without a shell, with the files appended. `make fmt` runs `write`; `make lint` and the
 pre-commit hook run `check`, which must fail on an unformatted file. The hook runs it in a
 scratch copy of the staged files, so pass settings as flags: repository files such as
 `.editorconfig` are not there.
@@ -47,6 +48,6 @@ subject_max = 60
 
 [[format]]
 glob = "*.rs"
-check = "rustfmt --edition 2021 --check"
-write = "rustfmt --edition 2021"
+check = ["rustfmt", "--edition", "2021", "--check"]
+write = ["rustfmt", "--edition", "2021"]
 ```

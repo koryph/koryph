@@ -14,12 +14,18 @@ msg=$1
 subject=$(grep -m1 -v '^#' "$msg" || true)
 
 # No autosquash markers: make merge fast-forwards commits as they are, so they would reach main.
-types=$(config commit.types feat fix docs style refactor perf test build ci chore revert)
-scopes=$(config commit.scopes)
-max=$(config commit.subject_max 72)
+config_load
+types=$(config commit.types list feat fix docs style refactor perf test build ci chore revert)
+scopes=$(config commit.scopes list)
+max=$(config commit.subject_max int 72)
+# Types and scopes are spliced into a regex or matched whole, so each must be a plain word.
+while IFS= read -r t; do
+  [[ $t =~ ^[a-z0-9-]+$ ]] || die "commit.types on main must be lowercase words. Next: make doctor"
+done <<<"$types"
+while IFS= read -r s; do
+  [[ -z $scopes || $s =~ ^[a-z0-9][a-z0-9._/-]*$ ]] || die "commit.scopes on main must be scope names. Next: make doctor"
+done <<<"$scopes"
 types=${types//$'\n'/|}
-# Both are spliced into a regex and an arithmetic test, so only plain words and numbers pass.
-[[ $types =~ ^[a-z0-9-]+(\|[a-z0-9-]+)*$ ]] || die "commit.types on main must be lowercase words. Next: make doctor"
 [[ $max =~ ^[0-9]+$ ]] || die "commit.subject_max on main must be a number. Next: make doctor"
 if [[ ! $subject =~ ^($types)(\(([a-z0-9][a-z0-9._/-]*)\))?!?:\ [^\ ] ]]; then
   echo "commit-msg: subject must be Conventional Commits: <type>(<scope>)!: <subject>" >&2

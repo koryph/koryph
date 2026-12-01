@@ -36,15 +36,20 @@ shell_shebang() {
 }
 
 # The project's own formatters: [[format]] entries on main, tried in order after the built-ins.
+# check and write are an executable and its arguments, run directly: no shell parses them.
+config_load
 globs=() checks=() writes=()
-entries=$(config_query '.format[] | [.glob // "", .check // "", .write // ""] | @tsv')
-if [[ -n $entries ]]; then
-  while IFS=$'\t' read -r glob check write; do
-    [[ -n $glob && -n $check && -n $write ]] ||
-      die "every [[format]] entry in koryph.toml on main needs glob, check and write. Next: make doctor"
-    globs+=("$glob") checks+=("$check") writes+=("$write")
-  done <<<"$entries"
-fi
+[[ $(config_query '.format | tag') == @('!!null'|'!!seq') ]] ||
+  die "format in koryph.toml on main must be [[format]] entries. Next: make doctor"
+n=$(config_query '.format | length')
+for ((j = 0; j < n; j++)); do
+  glob=$(config "format[$j].glob" str)
+  check=$(config "format[$j].check" list)
+  write=$(config "format[$j].write" list)
+  [[ -n $glob && -n $check && -n $write ]] ||
+    die "every [[format]] entry in koryph.toml on main needs glob, check and write. Next: make doctor"
+  globs+=("$glob") checks+=("$check") writes+=("$write")
+done
 
 sh_files=() nix_files=() md_files=() entry_of=()
 for i in "${!files[@]}"; do
@@ -88,10 +93,9 @@ for j in "${!globs[@]}"; do
   list=()
   for i in "${!entry_of[@]}"; do ((entry_of[i] != j)) || list+=("${files[i]}"); done
   ((${#list[@]})) || continue
-  # The command is a shell command line from main; the files are appended as its arguments.
-  if [[ $mode == write ]]; then cmd=${writes[j]}; else cmd=${checks[j]}; fi
-  if ! bash -c "$cmd"' "$@"' "$cmd" "${list[@]}"; then
-    [[ $mode == check ]] || die "failed: $cmd"
+  if [[ $mode == write ]]; then mapfile -t cmd <<<"${writes[j]}"; else mapfile -t cmd <<<"${checks[j]}"; fi
+  if ! "${cmd[@]}" "${list[@]}"; then
+    [[ $mode == check ]] || die "failed: ${cmd[*]}"
     status=1
   fi
 done

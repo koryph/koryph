@@ -506,7 +506,7 @@ expect_fail "without koryph.toml, the Makefile cannot change on main" "cannot be
 expect_ok "without koryph.toml, config-check finds nothing" .koryph/scripts/config-check.sh
 
 loose=('[workflow]' 'direct_on_main = ["*"]' '[commit]' 'types = ["oops"]' 'subject_max = 10' 'typo = 1'
-  '[[format]]' 'glob = "*.bash"' 'check = "false"' 'write = "false"')
+  '[[format]]' 'glob = "*.bash"' 'check = ["false"]' 'write = ["false"]')
 printf '%s\n' "${loose[@]}" >koryph.toml # in the working tree only
 expect_fail "a working-tree koryph.toml does not widen direct_on_main" "cannot be committed directly on main" \
   git commit -q -m "build: touch makefile"
@@ -526,15 +526,15 @@ expect_ok "a koryph.toml committed on a plan branch is ignored too" \
   git commit -q -m "docs(user): a branch koryph.toml is ignored"
 
 fresh
-on_main '[workflow]' 'direct_on_main = ["docs/*", "Makefile"]' '[commit]' 'types = ["docs", "build"]' \
-  'scopes = ["user"]' 'subject_max = 40' 'typo = 1' '[[format]]' 'glob = "*.bash"' 'check = "shfmt -i 2 -d"' \
-  'write = "shfmt -i 2 -w"' 'chek = "x"' '[[harness.waive]]' 'harness = "claude"' 'rule = "r"' 'reason = "why"'
+on_main '[workflow]' 'direct_on_main = ["docs/*", "Makefile", "*.toml"]' '[commit]' 'types = ["docs", "build"]' \
+  'scopes = ["user"]' 'subject_max = 40' 'typo = 1' '[[format]]' 'glob = "*.bash"' 'check = ["shfmt", "-i", "2", "-d"]' \
+  'write = ["shfmt", "-i", "2", "-w"]' 'chek = "x"' '[[harness.waive]]' 'harness = "claude"' 'rule = "r"' 'reason = "why"'
 echo "#" >>Makefile
 git add Makefile
 expect_ok "direct_on_main on main lets the Makefile change on main" git commit -q -m "build(user): touch makefile"
 echo "s" >specs/s.md
 git add specs/s.md
-expect_fail "and specs/ no longer can" "only docs/\* Makefile change directly" git commit -q -m "docs(user): add s"
+expect_fail "and specs/ no longer can" "only docs/\* Makefile \*.toml change directly" git commit -q -m "docs(user): add s"
 git reset -q specs/s.md
 rm specs/s.md
 echo "e" >docs/user/e.md
@@ -557,6 +557,33 @@ expect_ok "make fmt formats it with the entry's write command" \
 expect_ok "make lint-format then passes" make -s lint-format
 git add docs/user/u.bash
 expect_ok "and the hook accepts it" git commit -q -m "docs(user): add u"
+
+echo "#" >>koryph.toml
+git add koryph.toml
+expect_fail "koryph.toml takes a plan even when direct_on_main matches it" "koryph.toml cannot be committed directly" \
+  git commit -q -m "build(user): edit the policy"
+git rm -q --cached koryph.toml
+expect_fail "so does deleting it" "koryph.toml cannot be committed directly" git commit -q -m "build(user): drop the policy"
+git reset -q koryph.toml
+git checkout -q koryph.toml
+
+bad_value() { # description reason-pattern koryph.toml-lines...: the hook refuses a commit under it
+  local d=$1 why=$2
+  shift 2
+  on_main "$@"
+  echo "$d" >docs/user/v.md
+  git add docs/user/v.md
+  expect_fail "$d" "$why" git commit -q -m "fix: add v"
+}
+bad_value "a commit.types item that is not one word is refused" "lowercase words" '[commit]' 'types = ["feat|fix"]'
+bad_value "an empty commit.scopes item is refused, not read as any scope" "non-empty" '[commit]' 'scopes = [""]'
+bad_value "a scalar where a list belongs is refused" "commit.types on main must be a list" '[commit]' 'types = "fix"'
+bad_value "a [[format]] command is a list, not a shell line" "check on main must be a list" \
+  '[[format]]' 'glob = "*.md"' 'check = "mdformat --check | tee log"' 'write = ["mdformat"]'
+git switch -q -c plan/nomain
+git update-ref -d refs/heads/main
+expect_fail "without main, config is not taken as the defaults" "no main branch" .koryph/scripts/config-check.sh
+git switch -q -C main
 
 on_main '[commit' # unparseable
 echo "p" >docs/user/p.md
@@ -658,6 +685,14 @@ elif grep -q "no enabled host" "$work/job.log" && [[ ! -e $PROBE/head ]]; then
   ok "a host disabled while the job waits is not used"
 else no "a host disabled while the job waits is not used ($(cat "$work/job.log"))"; fi
 make -s host HOST=local STATE=on >/dev/null
+
+on_main '[[format]]' 'glob = "*.bash"' 'check = ["false"]' 'write = ["true"]'
+printf 'echo ok\n' >docs/user/r.bash
+git add docs/user/r.bash
+git commit -q --no-verify -m "test: a file the project formatter refuses" # setup only
+git switch -q -c plan/r
+expect_fail "a remote lint uses the formatters on main" "make fmt" make -s remote T=lint-format HOST=local
+git switch -q main
 
 rm -f "$work/ssh-host" "$PROBE/head"
 expect_ok "PLATFORM=x86_64-linux runs on a host of that platform" make -s remote T=probe PLATFORM=x86_64-linux

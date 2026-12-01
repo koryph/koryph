@@ -181,14 +181,15 @@ cmd_check() {
   case $b in
     main)
       local bad=0 path direct
-      direct=$(config workflow.direct_on_main 'specs/*' 'plans/*' 'docs/*')
+      direct=$(config workflow.direct_on_main list 'specs/*' 'plans/*' 'docs/*')
       local -a globs=()
       [[ -z $direct ]] || mapfile -t globs <<<"$direct"
       for path in "${PATHS[@]}"; do
-        matches "$path" "${globs[@]}" || {
+        # The policy itself always takes a plan, whatever direct_on_main says.
+        if [[ $path == koryph.toml ]] || ! matches "$path" "${globs[@]}"; then
           echo "plan: $path cannot be committed directly on main" >&2
           bad=1
-        }
+        fi
       done
       ((bad == 0)) || die "on main only ${globs[*]:-nothing} change directly (workflow.direct_on_main); everything else goes through a plan/<slug> branch"
       ;;

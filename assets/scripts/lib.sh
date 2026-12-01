@@ -54,26 +54,47 @@ CONFIG_KEYS=(
   doctor.skip.check doctor.skip.reason
 )
 
-# Run yq expression $1 on koryph.toml as committed on main, so a branch or an uncommitted edit
-# cannot change a setting. Without the file the expression sees an empty document.
-config_query() {
+# koryph.toml as committed on main, read once per process so every setting a guard uses comes
+# from one revision, and so a branch or an uncommitted edit cannot change a setting. No file is
+# the defaults; no main is the defaults only before the first commit, so a clone without main
+# (a remote job) cannot fall back to them.
+config_load() {
+  [[ -z ${CONFIG_LOADED:-} ]] || return 0
   require git yq
-  local toml=""
-  if git cat-file -e refs/heads/main:koryph.toml 2>/dev/null; then
-    toml=$(git show refs/heads/main:koryph.toml) || die "cannot read koryph.toml on main. Next: make doctor"
+  local main
+  CONFIG_TOML=""
+  if main=$(git rev-parse -q --verify 'refs/heads/main^{commit}'); then
+    if git cat-file -e "$main:koryph.toml" 2>/dev/null; then
+      CONFIG_TOML=$(git show "$main:koryph.toml") || die "cannot read koryph.toml on main. Next: make doctor"
+    fi
+  elif git rev-parse -q --verify HEAD >/dev/null; then
+    die "no main branch: cannot read koryph.toml from main"
   fi
-  yq -p toml "$1" <<<"$toml" || die "koryph.toml on main does not parse. Next: make doctor"
+  CONFIG_LOADED=1
 }
 
-# config KEY [DEFAULT...]: KEY's value on main, a list one item per line; the defaults, one per
-# line, when the file or the key is missing. An empty list is a value, not a missing key.
+# Run yq expression $1 on koryph.toml from main. Without the file it sees an empty document.
+config_query() {
+  config_load
+  yq -p toml "$1" <<<"$CONFIG_TOML" || die "koryph.toml on main does not parse. Next: make doctor"
+}
+
+# config KEY list|int|str [DEFAULT...]: KEY's value on main, a list one item per line; the
+# defaults, one per line, when the file or the key is missing. An empty list is a value, not a
+# missing key. A value of another type, or a list item that is not a one-line, non-empty string,
+# stops the caller: flattened, it would read as a different setting.
 config() {
-  local key=$1 tag
-  shift
-  tag=$(config_query ".$key | tag") || return
-  case $tag in
-    '!!null') (($# == 0)) || printf '%s\n' "$@" ;;
-    '!!seq') config_query ".${key}[]" ;;
-    *) config_query ".$key" ;;
+  local key=$1 type=$2 tag
+  shift 2
+  tag=$(config_query ".$key | tag") || exit
+  case $tag:$type in
+    '!!null:'*) (($# == 0)) || printf '%s\n' "$@" ;;
+    '!!seq:list')
+      [[ $(config_query "[.${key}[] | select(tag != \"!!str\" or . == \"\" or test(\"\n\"))] | length") == 0 ]] ||
+        die "every item of $key on main must be a non-empty one-line string. Next: make doctor"
+      config_query ".${key}[]"
+      ;;
+    '!!int:int' | '!!str:str') config_query ".$key" ;;
+    *) die "$key on main must be a $type. Next: make doctor" ;;
   esac
 }
