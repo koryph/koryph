@@ -24,17 +24,10 @@ matured; Orca (stablyai/orca) covers much of what koryph was building.
 - Build koryph as a thin layer: an Orca plugin, a project configurator, and an SSH compute
   runner. Whether Orca is the base is decided by the validation spike (plan 0000) and recorded
   in decision 0002.
-- Keep the development workflow the first project adopted on 2026-11-30, as koryph's own copy and the
-  reference copy projects adopt:
-  - every change through a spec and a plan naming its files; the owner approves plans with
-    signed commits, and the scope guard reads plans and `allowed_signers` only from `main`;
-  - `main` is linear: merges fast-forward, a stale branch is rebased and verified again, pushes
-    are fast-forwards the owner approves;
-  - hooks stay under two seconds and never run tests; Conventional Commits; authors must be in
-    `allowed_signers`;
-  - intent (specs, plans) in the repository, coordination in a tracker; docs never cite ids;
-  - a check is added only for a failure that happened or would be costly, when the cause cannot
-    be removed instead, and runs only through the plans whose files it guards.
+- Keep the development workflow the first project adopted on 2026-11-30 ([workflow](../dev/workflow.md))
+  as koryph's own copy and the reference copy projects adopt. Its parts (signed plans, linear
+  history, fast hooks, intent in the repository and coordination in a tracker, the rule for
+  adding a check) stand unless a later decision here replaces one.
 
 ## What went wrong before, and what prevents it now
 

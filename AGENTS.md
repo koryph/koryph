@@ -5,10 +5,7 @@
 # koryph: agent instructions
 
 Read this whole file before doing anything. It applies to every harness (Claude Code, Codex, Grok
-Build, and any other). koryph lets one person run several AI coding harnesses across several
-projects: it extends the [Orca](https://github.com/stablyai/orca) orchestrator with a plugin,
-configures projects to work with it, and runs build and test jobs on SSH compute hosts. It is
-being rebuilt from scratch in small, reviewed steps; only the development scaffold exists.
+Build, and any other). What koryph is and its status: [README.md](README.md).
 
 ## How work happens
 
@@ -25,8 +22,7 @@ Every change follows one loop, described in [docs/dev/workflow.md](docs/dev/work
 If the task needs a file the plan does not list, stop and say so. Do not work around it.
 
 Implementers and reviewers follow [agents/roles/](agents/roles/); every review applies
-[docs/dev/review.md](docs/dev/review.md), whose runaway checks exist because the previous
-koryph grew to 400 thousand lines.
+[docs/dev/review.md](docs/dev/review.md).
 
 ## Hard rules
 

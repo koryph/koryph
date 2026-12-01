@@ -13,8 +13,9 @@ Secrets live in Proton Pass. They reach a process only through `pass-cli run`, w
 TOKEN=pass://<vault>/<item>/<field> pass-cli run -- <command>
 ```
 
-- Agents never run `pass-cli`. Every harness profile denies it. The owner runs commands that
-  need secrets.
+- Agents never run `pass-cli`: `.claude/settings.json` denies it to Claude and Grok, and
+  AGENTS.md forbids it to every harness. These are tool permissions, not an OS sandbox; the
+  owner runs commands that need secrets.
 - Never print, copy or store a secret value: no `.env` files, no config files, no logs, no
   transcripts.
 - A command that needs a secret takes it from its environment or stdin, never from an argument.
@@ -24,7 +25,7 @@ TOKEN=pass://<vault>/<item>/<field> pass-cli run -- <command>
 ## Hosts
 
 Compute hosts hold no keys and no credentials, and run no agents; they receive code only as
-git bundles over SSH. The laptop's SSH keys stay on the laptop; agents cannot read `~/.ssh`.
+git bundles over SSH. The laptop's SSH keys stay on the laptop; agent tools are denied reading `~/.ssh`.
 
 ## Agent permissions
 

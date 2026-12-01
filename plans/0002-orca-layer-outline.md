@@ -10,20 +10,17 @@ status: draft
 
 An outline only; it becomes a full plan once spike 0000 has a result.
 
-## Repository: `koryph/koryph` (new; the old code stays in `koryph/koryph-old`)
+## New components (the scaffold from plan 0001 already exists)
 
-| Path                                                                                   | Purpose                                                                                                                                    |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `AGENTS.md`, `CLAUDE.md`, `README.md`                                                  | the same discipline as the first project                                                                                                            |
-| `.githooks/`, `scripts/plan.sh`, `scripts/fmt.sh`, `scripts/lib.sh`, `allowed_signers` | the shared development workflow, koryph's own copy; also the reference copy a skill installs into projects                                 |
-| `plugin/`                                                                              | the Orca plugin (TypeScript worker and panels): policy guards, account pinning, compute and harness panels                                 |
-| `compute/`                                                                             | the SSH job runner, from the first project's `scripts/remote.sh`: host pool, slots, bundles; later detached jobs, warm caches, test instances, logs |
-| `skills/`                                                                              | agent skills: set up a project for Orca and koryph, run compute jobs, install or update the shared workflow                                |
-| `docs/` (dev, user, decisions), `plans/`, `specs/`                                     | indexed docs; decision 0001 records the reboot and the koryph-old lessons; decision 0002 the spike's verdict on Orca                       |
-| `flake.nix`                                                                            | Node and TypeScript tooling, shellcheck, gitleaks                                                                                          |
+| Path        | Purpose                                                                                                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plugin/`   | the Orca plugin (TypeScript worker): policy guards, account pinning, panels for what Orca's own views lack                                        |
+| `compute/`  | the SSH job runner, lifted from the first project's `scripts/remote.sh`: host pool, slots, bundles; later detached jobs, warm caches, test instances, logs |
+| `skills/`   | agent skills: set up a project for Orca and koryph, run compute jobs, install or update the shared workflow                                       |
+| `flake.nix` | adds Node and TypeScript                                                                                                                          |
 
-Per-project settings (pinned accounts, hosts, verify-command mapping) live in
-`~/.config/koryph/`, never in a project repository.
+Settings that belong to a person or machine (pinned accounts, hosts, paths) live in
+`~/.config/koryph/`; facts a project owns (tracker, trust lists) stay in its repository.
 
 ## Two roles
 
@@ -85,8 +82,8 @@ Hosts belong to the person, not the project: `~/.config/koryph/hosts` on each de
 | `trust/approvers` | approving plans (signed approval commit)    | scope guard, `make merge`   |
 | `trust/authors`   | committing to the project (author identity) | pre-commit author check, CI |
 
-An approver is also an author. the first project's current `allowed_signers` becomes `trust/approvers`
-plus `trust/authors` in its phase-2 plan.
+An approver is also an author. A project's existing `allowed_signers` becomes
+`trust/approvers` plus `trust/authors` when it adopts this.
 
 ### Granting and revoking (the process)
 
@@ -136,9 +133,9 @@ project-specific:
 ```toml
 # tracker.toml (project root; no secrets)
 kind = "beads"                       # beads | github | linear | none
-remote = "git@github.com:first-project/first-project-beads.git"
-server = "ssh://contabo-us-vmi3741424"  # shared Dolt server, reached through an SSH tunnel
-prefix = "kv"
+remote = "git@github.com:<owner>/<project>-beads.git"
+server = "ssh://<compute-host>"  # optional shared Dolt server, reached through an SSH tunnel
+prefix = "<prefix>"
 access = "docs/dev/tracking.md#access"   # how a contributor gets access
 ```
 
@@ -148,20 +145,21 @@ shared server when one is declared and reachable; for GitHub Issues it needs not
 repository access; for Linear it asks for the contributor's own token through their vault. If
 access is missing, it prints the project's `access` page instead of failing silently.
 
-### the first project's shared tracker server (owner decision, 2026-12-01)
+### A shared tracker server on a compute host
 
-The Dolt server runs on a US box (`contabo-us-vmi3741424`), always online; development always
-happens on a connected machine. It keeps the box rules:
+A project may run its Dolt server on one of the owner's always-online compute hosts. koryph keeps
+the host rules:
 
-- listens on `127.0.0.1` only; `koryph` opens `ssh -N -L 3307:127.0.0.1:3307 <box>` and points
-  `bd` at the local end;
-- runs under its own account with a password (from the vault) and a data directory the compute
-  job accounts cannot read;
-- backups are laptop-initiated: koryph pulls through the tunnel and pushes to `first-project-beads`,
-  so the box never holds a GitHub credential; a rebuilt box is restored from that repository;
-- set up by koryph's provisioning recipe, never by hand;
-- contributors get an SSH key on the box restricted to forwarding that port
-  (`restrict,port-forwarding,permitopen="127.0.0.1:3307"`), no shell.
+- the server listens on `127.0.0.1` only; `koryph` opens `ssh -N -L <port>:127.0.0.1:<port> <host>`
+  and points `bd` at the local end;
+- it runs under its own account with a password from the vault, and its data directory is
+  unreadable by compute job accounts;
+- backups are started from the user's machine: koryph pulls through the tunnel and pushes to the
+  tracker repository, so the host never holds a forge credential; a rebuilt host is restored
+  from that repository;
+- it is set up by koryph's provisioning recipe, never by hand;
+- contributors get an SSH key on the host restricted to forwarding that port
+  (`restrict,port-forwarding,permitopen="127.0.0.1:<port>"`), no shell.
 
 Claims are atomic only on a shared server or a hosted tracker. A tracker synchronised by
 `bd dolt pull/push` alone cannot stop two contributors claiming the same issue, so such a
@@ -191,15 +189,15 @@ Open questions this raises (to decide before the scaffold plan is signed):
 2. **Plugin layout.** Confirm whether `orca plugin install` accepts a plugin in a subdirectory of
    `koryph/koryph`, or the plugin needs its own repository.
 
-Each project documents only what is specific to it (for the first project: how to be added to
-`trust/authors`, which hosts it allows) and points to koryph's docs for the rest.
+Each project documents only what is specific to it (how to join its `trust/authors`, which
+hosts it allows) and points to koryph's docs for the rest.
 
-## the first project, phase 2 (its own signed plan)
+## Adoption by a project
 
-Remove the CAO profiles, `scripts/agents.sh` and the compute runner; supersede decision 0003;
-keep `AGENTS.md`, hooks, the plan workflow and the `make` targets. A fresh clone still works
-with plain `make test`. Add the first project's own `tracker.toml` and the access section of
-`docs/dev/tracking.md`; split `allowed_signers` into `trust/approvers` and `trust/authors`.
+Each project adopts koryph through its own signed plan, kept in that project's repository: it
+drops any orchestrator-specific files, adds its `tracker.toml`, splits its trust lists, and
+takes koryph's current copy of the shared workflow. A fresh clone of the project still works
+with no koryph installed.
 
 ## Later, each by its own plan
 

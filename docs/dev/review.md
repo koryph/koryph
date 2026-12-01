@@ -14,7 +14,7 @@ the one that wrote it, then by the owner at `make merge`. The owner also reviews
 - Each acceptance criterion has a test that fails without the change; ask for that failure.
 - A result that depends on timing, the host or a retry is a defect, not a pass.
 
-## Runaway checks (what made koryph-old grow to 400 thousand lines)
+## Runaway checks (why: [decision 0001](../decisions/0001-reboot.md))
 
 Answer each for every change; any "yes" needs a reason in the plan or the change goes back.
 

@@ -6,8 +6,8 @@ files:
   - '*'
 verify:
   - make lint
-  - the guard-rail verification script, run against this repository, passes all checks
-  - a fresh clone builds its dev shell and passes make lint with nothing else installed
+  - REPO=$PWD bash <guard-rail verification script> main
+  - git clone <this repository> into an empty directory, then `env -i HOME=$HOME PATH=/nix/var/nix/profiles/default/bin:/usr/bin:/bin nix develop -c make lint`
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -16,77 +16,62 @@ verify:
 
 # 0001: Repository scaffold
 
-koryph is rebuilt from an empty repository (`koryph/koryph`; the old code stays in
-`koryph/koryph-old`). Its first goal is the same development discipline the first project now has, so
-koryph can be developed on its own, and the first project can adopt koryph once it is ready. No product
-code: no Orca plugin (that waits for spike 0000) and no compute runner (plan 0002).
+koryph starts from an empty repository with the development workflow the first project uses, so it can be
+developed on its own and projects can adopt it later. No product code: no Orca plugin (waits for
+spike 0000) and no compute runner (plan 0002).
 
-This is a bootstrap plan: its files are committed before the hooks exist, so it lists `*`. Every
-later change goes through signed plans enforced by the hooks this plan installs.
+A bootstrap plan: its files land before the hooks exist, so it lists `*`. Every later change
+goes through signed plans enforced by the hooks it installs. Approved by the owner in session
+(2026-12-01), since no `make approve` exists before this plan.
 
-## The shared workflow: koryph's copy
+## The shared workflow (koryph's copy, the reference projects adopt)
 
-Copied from the first project at `850820b`, changed only where noted. koryph keeps the reference copy;
-projects own their copies and update them through their own plans (owner decision 2026-12-01).
+Copied from the first project at `850820b`, relicensed Apache-2.0, and made generic:
 
-| Path                                                                           | Change from the first project                                                                                                                         |
-| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.githooks/pre-commit`, `commit-msg`, `pre-push`                               | license line only                                                                                                                            |
-| `scripts/plan.sh`, `scripts/lib.sh`, `scripts/fmt.sh`, `scripts/docs-index.sh` | license line only                                                                                                                            |
-| `allowed_signers`                                                              | none (the owner's key); the split into approvers and authors is a later plan                                                                 |
-| `Makefile`                                                                     | without `remote`, `hosts`, `host` (the compute runner arrives with plan 0002)                                                                |
-| `flake.nix`, `flake.lock`, `.envrc`                                            | without Beads, Dolt and tmux; `BEADS_DIR` hook dropped until koryph has a tracker. Node and TypeScript arrive with the first TypeScript plan |
-| `.claude/settings.json`                                                        | without the `remote.sh host` and `make host` rules                                                                                           |
-| `.editorconfig`, `.gitignore`                                                  | none                                                                                                                                         |
-
-Every copied file carries `SPDX-License-Identifier: Apache-2.0` instead of the first project's
-proprietary identifier; `LICENSE` is the Apache-2.0 text.
+| Path                                                     | Change from the first project                                                                                                         |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `.githooks/*`, `scripts/fmt.sh`, `scripts/docs-index.sh` | license line                                                                                                                 |
+| `scripts/plan.sh`                                        | `approve` signs with git's `user.signingkey` (or `PLAN_SIGNING_KEY` for one run) instead of a the first project variable and key path |
+| `scripts/lib.sh`                                         | default message prefix `script`                                                                                              |
+| `allowed_signers`                                        | none (the owner's key); approvers and authors split later                                                                    |
+| `Makefile`                                               | without the compute targets                                                                                                  |
+| `flake.nix`, `flake.lock`, `.envrc`                      | without Beads, Dolt, tmux and the `BEADS_DIR` hook                                                                           |
+| `.claude/settings.json`                                  | without compute and tracker rules; protects `~/.config/koryph/`                                                              |
+| `.editorconfig`, `.gitignore`                            | SPDX header added                                                                                                            |
 
 ## koryph's own files
 
-| Path                                                                                      | Content                                                                                                                                                                                                             |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AGENTS.md`, `CLAUDE.md`                                                                  | the first project's rules, adapted: what koryph is; the plan loop; hard rules; plus "koryph is generic: never add anything specific to one project"                                                                          |
-| `README.md`                                                                               | what koryph is (a layer over Orca: plugin, project configurator, compute runner), status (scaffold only), quick start                                                                                               |
-| `docs/README.md`, `docs/dev/README.md`, `docs/user/README.md`, `docs/decisions/README.md` | the index scheme                                                                                                                                                                                                    |
-| `docs/dev/workflow.md`, `context.md`, `testing.md`, `security.md`                         | adapted from the first project; `workflow.md` adds that the shared-workflow files are the reference copy projects adopt                                                                                                      |
-| `docs/dev/architecture.md`                                                                | the koryph principles: thin layer over Orca, deterministic code with judgment left to the coordinating agent, no project specifics, configuration outside project repositories, agents only on the owner's machines |
-| `docs/decisions/0001-reboot.md`                                                           | why koryph restarts: koryph-old's size (about 408 thousand lines of Rust, a 106-thousand-line CLI), its lessons (as in the first project's decision 0001), and the direction (a thin layer, spike before building on Orca)   |
-| `plans/README.md`, `specs/README.md`                                                      | as in the first project                                                                                                                                                                                                      |
-| `plans/0000-…`, `plans/0002-…`                                                            | already written (spike, Orca layer outline)                                                                                                                                                                         |
+`AGENTS.md`, `CLAUDE.md`, `README.md`; the docs indexes; `docs/dev/workflow.md`, `context.md`,
+`testing.md`, `security.md` (adapted); `docs/dev/architecture.md` and `docs/dev/review.md`
+(review criteria with the runaway checks); `agents/roles/implementer.md` and `reviewer.md`;
+`docs/decisions/0001-reboot.md`; `plans/README.md`, `specs/README.md`.
 
-Not copied: the first project's product docs, compute docs and runner, CAO profiles, tracker files.
+Not copied: the first project's product docs, compute runner and docs, orchestrator profiles, tracker
+files.
+
+## Expected size
+
+About 1,500 lines added, almost all copied workflow files and docs; no product code.
 
 ## Steps
 
-1. Owner, once: in the new checkout, `git config user.email mccodeman@proton.me`.
-2. Write the files above; `nix develop -c make fmt`; `make lint`.
-3. Bootstrap commit (hooks not yet enabled), then `make setup`.
-4. Adapt the guard-rail verification script to take the repository path, and run it here.
-5. Owner: create the private GitHub repository `koryph/koryph`, add it as `origin`, and push with
-   `make push`.
-6. Mark this plan `done`.
+1. Owner: `git config user.email mccodeman@proton.me`, then after the files land,
+   `nix develop -c make setup` and `git config user.signingkey <owner signing key>`.
+2. Write the files; `make fmt`; `make lint`; bootstrap commits with hooks off.
+3. Independent review by another harness against `docs/dev/review.md`; fix its document
+   findings here; its workflow-script findings become plan 0003 (hardening), applied to this
+   copy first and adopted by projects afterwards.
+4. Owner runs the guard-rail verification here, creates the private GitHub repository, pushes
+   with `make push`; this plan is marked `done`.
 
-## Verify
+## Evidence
 
-As in the frontmatter. In addition: every file carries an Apache-2.0 SPDX header; nothing
-names the first project except decision 0001's history and links.
-
-## Deviations found while building
-
-- "License line only" was not enough for three shared files, which named the first project. To keep the
-  reference copy generic: `scripts/plan.sh approve` signs with git's `user.signingkey` (or
-  `PLAN_SIGNING_KEY` for one run) instead of `FIRST_PROJECT_SIGNING_KEY` and a fixed key path;
-  `scripts/lib.sh` prefixes messages `script:` by default; `.claude/settings.json` protects
-  `~/.config/koryph/`. the first project can take these when it adopts koryph's copy.
-- `.claude/settings.json` also dropped `make remote` and `make hosts`, which go with the compute
-  targets.
-- Docs that linked to the first project-only pages (compute, harnesses, tracking, its decision 0004) now
-  point at koryph's architecture and decision 0001, which records the inherited workflow.
-- The owner signs with `user.signingkey` set in this repository: run
-  `git config user.signingkey ~/.ssh/first-project_git_signing` once.
-- Added after an owner review of the scaffold against koryph-old's failure modes:
-  `docs/dev/review.md` (evidence over claims, five runaway checks, quality criteria, verdict
-  format), harness-neutral `agents/roles/implementer.md` and `reviewer.md`, the parallel-work
-  principle in `docs/dev/architecture.md`, and "Why koryph, not Orca" and "Expected size"
-  sections in the plan format.
+- `make lint`: passes (shellcheck, docs index, formatting).
+- Fresh clone with only Nix on `PATH`: `make lint` passes.
+- Every file carries an Apache-2.0 SPDX header except `.claude/settings.json` (JSON has no
+  comments) and `flake.lock` (generated).
+- Codex review (read-only, 2026-12-01): FAIL with 23 findings. Document findings fixed in this
+  plan; workflow-script findings (rename hiding a deleted trust file, a `main` tag shadowing the
+  branch, OpenPGP signatures counting as approvals, unpinned merge and push, others) go to plan
+  0003, with a failing test for each.
+- Guard-rail verification: pending the owner's run.

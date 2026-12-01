@@ -23,14 +23,14 @@ flowchart LR
 2. **Deterministic code, judgment by the coordinating agent.** koryph counts, checks, places
    and reports; deciding what to work on, approving and reviewing stay with the agent and the
    owner.
-3. **Generic.** Nothing about any one project lives in koryph. Project settings live in each
-   user's `~/.config/koryph/`, never in a project repository.
+3. **Generic.** Nothing about any one project lives in koryph. Facts a project owns (its
+   tracker, its trust lists, its signing method) live in that project's repository; settings
+   that belong to a person or machine (accounts, hosts, paths) live in that user's
+   `~/.config/koryph/`.
 4. **Agents run only on the user's own machines.** Compute hosts receive committed code as git
    bundles over SSH and run build, test and service jobs; they hold no keys and run no agents.
 5. **Components talk through contracts.** The plugin, the configurator and the compute runner
    are separate components with versioned interfaces; none reads another's state.
-6. **Built for parallel work.** One component per concern; components talk only through
-   contracts and own their state; no shared hotspot file that every feature edits; a change
-   that crosses components is a contract plan, then one plan per component.
-7. **Small and replaceable.** Before adding anything, check [decision 0001](../decisions/0001-reboot.md):
-   the previous koryph grew to about 400 thousand lines.
+6. **Built for parallel work.** No shared hotspot file that every feature edits; a change that
+   crosses components is a contract plan, then one plan per component.
+7. **Small and replaceable.** Before adding anything, check [decision 0001](../decisions/0001-reboot.md).

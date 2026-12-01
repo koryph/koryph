@@ -36,9 +36,7 @@ flowchart LR
    plan's files and runs the local verify commands.
 4. **Verify.** The supervisor runs every `verify:` command, locally or on compute hosts once
    koryph's compute runner exists (plan 0002).
-5. **Review.** A reviewer on a different harness checks the diff against the spec, the plan and
-   [review.md](review.md), including its runaway checks. The owner applies the same page at
-   merge and push.
+5. **Review.** A reviewer on a different harness applies [review.md](review.md).
 6. **Merge.** The owner reads the diff and runs `make merge P=<slug>`. It re-checks the scope
    and the signed approval. If the branch is on top of `main`, it shows the commits, asks for
    confirmation and fast-forwards `main`, then marks the plan `done`. If `main` has moved, it
@@ -53,16 +51,16 @@ Without a terminal (for example `!` inside a harness), confirm `make merge` with
 
 ## Guard rails
 
-| Guard               | Where                                                         | What it stops                                                                                                                   |
-| ------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Scope guard         | `.githooks/pre-commit` → `scripts/plan.sh check`              | Committing a file the approved plan does not list; committing code directly on `main`; committing on any other branch           |
-| Secret scan         | `.githooks/pre-commit`, `.githooks/pre-push`                  | Credentials in a commit or a push                                                                                               |
-| Format check        | `.githooks/pre-commit` → `scripts/fmt.sh`                     | Unformatted staged files                                                                                                        |
-| Commit messages     | `.githooks/commit-msg`                                        | Subjects that are not Conventional Commits (`type(scope)!: subject`, 72 characters); adds `Plan:` and `Issue:` on plan branches |
-| Author identity     | `.githooks/pre-commit`                                        | Commits whose author email is not in `allowed_signers` (for example a global work address)                                      |
-| Signed approval     | `scripts/plan.sh`, `allowed_signers`                          | Implementing or merging a plan whose approval is not signed by a key in `allowed_signers` on `main`                             |
-| Linear history      | `scripts/plan.sh merge`/`push`, `.githooks/pre-push`          | Merge commits on `main`; pushes to `main` that are not fast-forwards                                                            |
-| Harness permissions | `.claude/settings.json`, `.grok/config.toml`, `agents/codex/` | Approve, merge, raw push, git config, hook bypass, vault access, host pool changes                                              |
+| Guard               | Where                                                | What it stops                                                                                                                   |
+| ------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Scope guard         | `.githooks/pre-commit` → `scripts/plan.sh check`     | Committing a file the approved plan does not list; committing code directly on `main`; committing on any other branch           |
+| Secret scan         | `.githooks/pre-commit`, `.githooks/pre-push`         | Credentials in a commit or a push                                                                                               |
+| Format check        | `.githooks/pre-commit` → `scripts/fmt.sh`            | Unformatted staged files                                                                                                        |
+| Commit messages     | `.githooks/commit-msg`                               | Subjects that are not Conventional Commits (`type(scope)!: subject`, 72 characters); adds `Plan:` and `Issue:` on plan branches |
+| Author identity     | `.githooks/pre-commit`                               | Commits whose author email is not in `allowed_signers` (for example a global work address)                                      |
+| Signed approval     | `scripts/plan.sh`, `allowed_signers`                 | Implementing or merging a plan whose approval is not signed by a key in `allowed_signers` on `main`                             |
+| Linear history      | `scripts/plan.sh merge`/`push`, `.githooks/pre-push` | Merge commits on `main`; pushes to `main` that are not fast-forwards                                                            |
+| Harness permissions | `.claude/settings.json` (Claude and Grok read it)    | Approve, merge, raw push, git config, hook bypass, vault access                                                                 |
 
 Hooks never run tests. Tests run where the plan's `verify:` says, so a commit stays fast.
 `make setup` enables the hooks once per clone. GitHub cannot protect branches on this free

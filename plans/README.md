@@ -5,10 +5,7 @@
 # Plans
 
 A plan says **how** a spec is implemented: exactly which files change, in what order, and which
-commands prove the spec is met. A planning session commits it on `main` as `draft`; the owner
-approves it with `make approve P=<slug>`, an SSH-signed commit. The scope guard reads the plan
-from `main` and accepts it only if its last change there is signed by a key in
-`allowed_signers`, so a branch cannot widen its own scope or approve itself.
+commands prove the spec is met. How a plan is approved and enforced: [workflow](../docs/dev/workflow.md).
 
 File: `plans/<slug>.md`, branch `plan/<slug>`.
 

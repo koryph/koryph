@@ -45,5 +45,5 @@ harness's memory.
 ## Keeping it small
 
 - Index lines say when to read a page, not what it says.
-- Reviewers flag Markdown that repeats another page, narrates history or explains the obvious.
+- Reviewers apply the Markdown check in [review.md](review.md).
 - Split a page when part of it is only needed for some tasks, and index the parts.
