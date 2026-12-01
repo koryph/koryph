@@ -10,6 +10,9 @@ die() {
   exit 1
 }
 
+# macOS ships bash 3; the dev shell's bash is the one the scripts are written for.
+[[ ${BASH_VERSION%%.*} -ge 4 ]] || die "bash $BASH_VERSION is older than 4; run inside the dev shell (direnv or nix develop)"
+
 # Every tool comes from the pinned dev shell; a missing one means the caller is outside it.
 require() {
   local tool

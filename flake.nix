@@ -26,21 +26,7 @@
           # Node and TypeScript are added by the plan that
           # introduces the first code in that language.
           default = pkgs.mkShell {
-            packages = [
-              pkgs.git
-              pkgs.gitleaks
-              pkgs.gnumake
-              pkgs.jq
-              pkgs.yq-go
-              pkgs.shellcheck
-              pkgs.shfmt
-              pkgs.nixfmt
-              (pkgs.python3.withPackages (p: [
-                p.mdformat
-                p.mdformat-gfm
-                p.mdformat-frontmatter
-              ]))
-            ];
+            packages = import ./assets/nix/tools.nix pkgs;
           };
         }
       );

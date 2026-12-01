@@ -11,6 +11,18 @@
 set -euo pipefail
 
 src=$(git rev-parse --show-toplevel)
+# Only the dev shell's own tools: a script that reaches for a host tool fails alike on every host.
+nix_path=()
+IFS=: read -ra entries <<<"$PATH"
+for p in "${entries[@]}"; do [[ $p != /nix/store/* ]] || nix_path+=("$p"); done
+PATH=$(
+  IFS=:
+  echo "${nix_path[*]}"
+)
+command -v git >/dev/null || {
+  echo "ABORT run inside the dev shell (direnv or nix develop)"
+  exit 2
+}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 # A setup step that fails would make later results meaningless, so it stops the suite.
@@ -412,6 +424,16 @@ git commit -q -m "docs(user): extend a"
 expect_fail "make merge refuses when the rebase state cannot be read" "cannot read the rebase state" \
   make -s merge P=v CONFIRM=x
 git worktree prune
+
+# --- 19. a script started outside the dev shell stops with one line ----------------------
+fresh
+mkdir -p "$work/bash3" # bash 3 as a script sees it: the version lib.sh reads
+printf '#!%s\nexec %q -c %q "$@"\n' "$(command -v bash)" "$(command -v bash)" 'BASH_VERSION=3.2.57; . "$0" "$@"' >"$work/bash3/bash"
+chmod +x "$work/bash3/bash"
+expect_fail "a script under bash 3 stops with the dev-shell message" "bash 3\.2\.57 is older than 4.*dev shell" \
+  env PATH="$work/bash3:$PATH" .koryph/scripts/plan.sh status
+cp "$work/out" "$work/bash3.out"
+expect_ok "in one line" bash -c '[[ $(wc -l <"$0") == 1 ]]' "$work/bash3.out"
 
 echo
 echo "$pass passed, $fail failed"
