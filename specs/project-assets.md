@@ -93,8 +93,8 @@ subject_max = 72
 
 [[format]]         # sh, nix and md are built in; a project adds its languages
 glob = "*.rs"
-check = "rustfmt --check"
-write = "rustfmt"
+check = ["rustfmt", "--check"]   # a program and its arguments, run without a shell
+write = ["rustfmt"]
 
 [lint]
 max_file_lines = 500
