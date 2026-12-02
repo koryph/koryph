@@ -13,7 +13,7 @@ merge. Editor bindings are planned.
 
 | Line      | Shows                                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------------- |
-| `size`    | Lines added plus removed, against the plan's `size:`; installed `.koryph/` files are left out           |
+| `size`    | Lines added and removed; added lines against the plan's `size:`; installed `.koryph/` files left out    |
 | `files`   | Every changed file, `in` or `OUT` of the plan's `files:` on `main`                                      |
 | `commits` | The branch's commits                                                                                    |
 | `limits`  | Lines the branch adds under a `Known limits` heading in any file; limits written elsewhere are not seen |
@@ -28,11 +28,11 @@ Every line except `claims` comes from git.
 Each view shows the branch against its merge base with `main`: `git diff main...plan/<slug>`. When
 `main` has moved, the merge rebases the branch and verifies the rebased result.
 
-| Command                              | View                                                                                                                      |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `make review P=<slug> OPEN=term`     | The card, then a side-by-side diff through `delta`; without `delta` (outside the dev shell) a plain `git diff`, saying so |
-| `make review P=<slug> OPEN=worktree` | The card, then a detached review worktree under the git directory's `koryph-review/<slug>`, with the change staged        |
-| `make review-done P=<slug>`          | Removes the review worktree                                                                                               |
+| Command                              | View                                                                                                               |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `make review P=<slug> OPEN=term`     | The card, then a side-by-side diff through `delta`, which the dev shell provides                                   |
+| `make review P=<slug> OPEN=worktree` | The card, then a detached review worktree under the git directory's `koryph-review/<slug>`, with the change staged |
+| `make review-done P=<slug>`          | Removes the review worktree                                                                                        |
 
 Open the review worktree in an editor and use its staged-changes view. Only another review of the
 same plan replaces it. Neither view moves the branch or `main`.

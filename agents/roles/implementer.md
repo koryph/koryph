@@ -14,7 +14,7 @@ worktree you were given.
 5. Commit after each step that passes local checks, with Conventional Commits subjects. These
    commits are the checkpoints the owner can rewind to. If a hook refuses a commit, fix the
    cause; never bypass it.
-6. Before reporting, re-read your diff and delete anything no step names. Report git-measured
+6. Before reporting, re-read your diff and delete anything no step or the spec names. Report git-measured
    added lines against `size:`; rejecting a finding with a reason is normal.
 7. Report what changed, the real verify output, and anything left undone.
 

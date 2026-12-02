@@ -59,7 +59,7 @@ cmd_card() {
   read -r added removed <<<"$stat"
   ratio=$(field '.size // ""' <<<"$plan")
   if valid_size "$ratio"; then
-    ratio=$(awk -v t=$((added + removed)) -v s="$ratio" 'BEGIN { printf "%.2fx of the expected %d", t / s, s }')
+    ratio=$(awk -v t="$added" -v s="$ratio" 'BEGIN { printf "%.2fx of the expected %d", t / s, s }')
   else
     ratio="plans/$slug.md states no size"
   fi
