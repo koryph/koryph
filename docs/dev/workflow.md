@@ -32,7 +32,7 @@ flowchart LR
    `status: approved` signed with the owner's key; the scope guard accepts no other approval.
    When the project has a tracker, an issue points at the plan.
 3. **Implement.** The supervisor claims the issue and assigns an implementer in a fresh
-   worktree on branch `plan/<slug>`. The implementer changes only the
+   worktree on branch `plan/<slug>`, started from `main`; no stacking. The implementer changes only the
    plan's files and runs the local verify commands.
 4. **Verify.** The supervisor runs every `verify:` command, locally or on a compute host
    (`make remote`).

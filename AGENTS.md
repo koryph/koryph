@@ -38,6 +38,15 @@ Implementers and reviewers follow [agents/roles/](agents/roles/); every review a
   component register itself.
 - Before proposing a new tool, gate, check or orchestration feature, check it against
   [decision 0001](docs/decisions/0001-reboot.md). Reuse what Orca already does.
+- Build only what the plan's steps name: no new file, make target, option, environment variable,
+  configuration key, fallback or test beyond them. If one is needed, stop and say so.
+- No compatibility, migration or fallback path for anything no release has shipped.
+- A plan's `size:` is its target in added lines. Any session coordinating work follows the
+  Supervising section of [docs/dev/review.md](docs/dev/review.md).
+- Guards stop an honest agent's mistake in a default setup. Unusual configuration, odd paths or
+  a hostile local user get one line under known limits, never code or a test.
+- No error handling, retry, logging, guard or single-use helper unless a step or the spec asks
+  for it or the input is untrusted. No refactoring of code no step names.
 - After working on a branch, return the primary checkout to `main`.
 - Never run `pass-cli`, read `~/.ssh`, or create `.env` files. Secrets reach a process only
   through an owner-run `pass-cli run` with a `pass://` reference the owner gives.

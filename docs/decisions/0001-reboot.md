@@ -39,6 +39,7 @@ matured; Orca (stablyai/orca) covers much of what koryph was building.
 | Tests passed or failed by luck, and reruns stood in for fixes                                           | Deterministic tests only                                                        |
 | Parallel lanes without file ownership                                                                   | Plans list files; overlapping plans never run together                          |
 | Scope kept growing (a TUI, coordinator protocols) before the basics worked                              | Scope is the plan's file list; panels inside Orca instead of a separate console |
+| Compatibility and parity layers built before anything shipped                                           | None before the first release                                                   |
 | Project rules leaked into the tool                                                                      | koryph is generic; project settings live outside repositories                   |
 
 ## Revisit when

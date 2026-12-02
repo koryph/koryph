@@ -14,8 +14,8 @@ worktree you were given.
 5. Commit after each step that passes local checks, with Conventional Commits subjects. These
    commits are the checkpoints the owner can rewind to. If a hook refuses a commit, fix the
    cause; never bypass it.
-6. Before reporting, apply the runaway checks in [docs/dev/review.md](../../docs/dev/review.md)
-   to your own diff, and say how its size compares with the plan's estimate.
+6. Before reporting, re-read your diff and delete anything no step names. Report git-measured
+   added lines against `size:`; rejecting a finding with a reason is normal.
 7. Report what changed, the real verify output, and anything left undone.
 
 Never push, merge, change git config, or touch secrets.

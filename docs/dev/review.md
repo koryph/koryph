@@ -22,9 +22,7 @@ Answer each for every change; any "yes" needs a reason in the plan or the change
    ([architecture](architecture.md)).
 2. **Does it add machinery** (a daemon, a protocol, a scheduler, a cache, a new check, a
    generator)? Then it needs its own decision record ([decision 0001](../decisions/0001-reboot.md)).
-3. **Did it grow beyond its plan?** Compare the diffstat with the plan's expected size; more than
-   about twice that is a finding.
-4. **Is there a second copy** of logic, configuration or prose that already exists elsewhere?
+3. **Is there a second copy** of logic, configuration or prose that already exists elsewhere?
    Remove the cause instead of adding a check that they agree.
 
 ## Quality
@@ -42,14 +40,20 @@ Answer each for every change; any "yes" needs a reason in the plan or the change
 
 ## Verdict
 
-Reply `PASS` or `FAIL`, then numbered findings with `file:line`, most severe first. Report only
-real problems; formatting is `make fmt`'s job. One full review per plan; after fixes, review
-only the fix.
+Reply `PASS` or `FAIL`, then at most five numbered findings with `file:line`, most severe first.
+A finding is one of:
 
-## Stopping
+- an acceptance criterion is not met;
+- a guard lets through the ordinary form of a mistake (quote the command);
+- something no step names, or a second copy.
 
-- At most one fix round per plan, for findings that break or weaken a guard in an ordinary
-  setup.
-- A finding that only refuses, needs unusual configuration or paths, or lies outside the plan's
-  steps becomes one line under the page's known limits, or a new plan. Never another round.
-- A plan whose diffstat is more than twice its `size:` goes back to its planner before merge.
+Each finding gives its fix's added lines and what could be deleted instead. Formatting is
+`make fmt`'s job. One full review per plan; after fixes, review only the fix.
+
+## Supervising
+
+- Only unmet criteria and guard let-throughs go back to the implementer, for one round.
+  Everything else is dropped.
+- A fix adds a test only where none exists.
+- Measure added lines with git, against the plan's `size:`.
+- No stacked branches. A plan is approved only when it is next to be built.
