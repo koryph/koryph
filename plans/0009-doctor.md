@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/project-assets.md
-status: approved
+status: draft
 files:
   - assets/scripts/*
   - assets/hooks/*
@@ -69,17 +69,28 @@ trust lists.
    - The last line is the verdict, and the exit status agrees with it.
 4. **Hooks-off notice.** `assets/nix/shell-hook.sh` prints one line when `core.hooksPath` is
    not the installed hooks directory. A project's `shellHook` sources it; koryph's does.
-5. **Tests.**
+5. **Small cleanups in the same files.**
+   - `read_paths` takes the name of the array to fill (a nameref) and reads with
+     `mapfile -d ''`, instead of filling the global `PATHS`. Callers name their own array; the
+     NUL-safe read and the fatal failure stay.
+   - `make help` groups targets under the makefiles' existing `# --- <group> ---` markers,
+     merging groups of the same name across the project's `Makefile`, `workflow.mk` and
+     `compute.mk`. Targets before any marker are listed first, ungrouped.
+6. **Tests.**
+   - `read_paths` fills the named array, keeps a path with a tab intact, and stops on a failed
+     command; no `PATHS` global remains.
+   - `make help` shows each group once, with targets from every makefile under it.
    - The suite's `expect_fail` also requires the refusal form, so every refusal case checks it.
    - Doctor: a healthy clone gives the OK verdict and exit 0; each broken state above gives its
      `FAIL` line and a BROKEN verdict; a check made to crash is a `FAIL`; a skipped check with
      a reason is `skip`; the working tree and git config are unchanged afterwards.
-6. **Docs.** `docs/user/troubleshooting.md` (indexed): the refusal form, what each doctor line
+7. **Docs.** `docs/user/troubleshooting.md` (indexed): the refusal form, what each doctor line
    means, and what doctor never does. `docs/dev/workflow.md` links to it.
 
 ## Expected size
 
-About 320 lines added and 70 removed: doctor about 150, tests about 120.
+About 350 lines added and 80 removed: doctor about 150, tests about 130, the two cleanups
+about 30.
 
 ## Risks
 
