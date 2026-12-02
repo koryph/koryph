@@ -37,12 +37,13 @@ flowchart LR
 4. **Verify.** The supervisor runs every `verify:` command, locally or on compute hosts once
    koryph's compute runner exists (plan 0002).
 5. **Review.** A reviewer on a different harness applies [review.md](review.md).
-6. **Merge.** The owner reads the diff and runs `make merge P=<slug>`. It re-checks the scope
-   and the signed approval for every commit on the branch, not only the net diff. If the branch
-   is on top of `main`, it shows the commits, asks for confirmation and fast-forwards `main` to
-   exactly the confirmed commit, then marks the plan `done`. If `main` has moved, it
-   rebases the branch and stops: the verify commands run again before the next `make merge`.
-   A rebase conflict stops for the owner to resolve. `main` never gets merge commits.
+6. **Merge.** The owner reviews the change with `make review P=<slug>` ([review](../user/review.md))
+   and runs `make merge P=<slug>`. It checks the scope, the signed approval and the author of
+   every commit on the branch, not only the net diff. If `main` has moved, it rebases the branch,
+   runs the plan's `verify:` commands in the rebased branch, and checks the rewritten commits
+   again; a failing command or a rebase conflict stops it with `main` unchanged. It then prints
+   the review card, asks for confirmation and fast-forwards `main` to exactly the confirmed
+   commit, then marks the plan `done`. `main` never gets merge commits.
 7. **Push.** `make push` (an agent may start it; Claude asks the owner first) shows the
    commits that would reach `origin/main` and pushes only a fast-forward with no merge
    commits. A diverged `origin/main` stops for the owner.

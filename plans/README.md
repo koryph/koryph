@@ -14,6 +14,7 @@ File: `plans/<slug>.md`, branch `plan/<slug>`.
 issue: kv-12              # tracker id, used for coordination only
 spec: specs/<slug>.md
 status: draft             # draft -> approved (make approve, signed) -> done (make merge)
+size: 300                 # optional: lines expected added plus removed; make review compares
 files:                    # globs; * matches across directories
   - plugin/src/*
   - docs/dev/session.md
@@ -31,7 +32,7 @@ verify:                   # run by the implementer, then by the supervisor
 What Orca, a harness or git lacks that this plan adds (a feature plan only).
 
 ## Expected size
-Roughly how many lines are added and removed; the reviewer compares the diffstat.
+Roughly how many lines are added and removed, and where; `size:` holds the total.
 
 ## Risks
 - ...
