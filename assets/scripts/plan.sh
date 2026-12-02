@@ -375,7 +375,7 @@ rebase_and_verify() {
     echo "verify: $cmd"
     rc=0
     # As the owner would type it: the merge's make variables, CONFIRM above all, stay out.
-    (cd "$tmp/wt" && env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL -u CONFIRM bash -c "$cmd") </dev/null || rc=$?
+    (cd "$tmp/wt" && env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL -u CONFIRM -u P -u OPEN -u FILE bash -c "$cmd") </dev/null || rc=$?
     if ((rc)); then
       git worktree remove --force "$tmp/wt"
       refuse "the merge" "verify command '$cmd' failed with exit status $rc (output above), so main is unchanged" \
@@ -385,19 +385,35 @@ rebase_and_verify() {
   git worktree remove --force "$tmp/wt"
 }
 
-# Move plan/SLUG from OLD to the verified NEW, where it is checked out if it is, and refuse if it
-# moved meanwhile. The note on OLD is carried over, marked as written for OLD.
+# Succeed when worktree WT is rebasing REF, which leaves it detached.
+rebasing() {
+  local state path
+  for state in rebase-merge rebase-apply; do
+    path=$(git -C "$1" rev-parse --path-format=absolute --git-path "$state/head-name") || die "cannot read the rebase state of $1"
+    [[ -f $path && $(<"$path") == "$2" ]] && return 0
+  done
+  return 1
+}
+
+# Move plan/SLUG from OLD to the verified NEW only if it is still at OLD, and only while every
+# worktree using it is clean; a checked-out one follows. The note on OLD is carried over.
 advance_branch() {
-  local slug=$1 old=$2 new=$3 wt note
-  wt=$(git worktree list --porcelain | awk -v b="branch refs/heads/plan/$slug" '/^worktree /{w=substr($0,10)} $0==b{print w}')
-  if [[ -n $wt ]]; then
+  local slug=$1 old=$2 new=$3 ref=refs/heads/plan/$1 wt head checked="" note
+  while IFS=$'\t' read -r wt head; do
+    # A worktree deleted by hand stays listed until pruned; only its branch can be read then.
+    [[ $head == "$ref" ]] || { [[ -d $wt ]] && rebasing "$wt" "$ref"; } || continue
     ! rebase_in_progress "$wt" ||
-      refuse "the merge" "plan/$slug has a rebase in progress in $wt" "finish or abort it there" owner
-    [[ $(git -C "$wt" rev-parse HEAD) == "$old" ]] && git -C "$wt" reset --quiet --keep "$new"
-  else
-    git update-ref "refs/heads/plan/$slug" "$new" "$old"
-  fi || refuse "the merge" "plan/$slug moved or has changes in its checkout, so main is unchanged" \
-    "check the branch, then make merge again" owner
+      refuse "the merge" "$wt has a rebase in progress, so main is unchanged" "the owner finishes or aborts the rebase there" owner
+    [[ -z $(git -C "$wt" status --porcelain --untracked-files=no) ]] ||
+      refuse "the merge" "$wt has uncommitted changes on plan/$slug, so main is unchanged" "the owner commits or stashes them there" owner
+    checked=$wt
+  done < <(git worktree list --porcelain | awk '/^worktree /{w=substr($0,10)} /^branch /{b=substr($0,8)} /^$/{print w "\t" b; b=""}')
+  git update-ref "$ref" "$new" "$old" 2>/dev/null ||
+    refuse "the merge" "plan/$slug moved since it was read, so main is unchanged" "check the branch, then make merge again" owner
+  # HEAD already names NEW there, so reset --keep would see nothing to do; a two-tree read-tree
+  # moves the clean index and files from OLD to NEW instead.
+  [[ -z $checked ]] || git -C "$checked" read-tree -m -u "$old" "$new" ||
+    die "plan/$slug moved, but its worktree $checked could not follow; run git reset --hard there"
   if note=$(git notes --ref=koryph show "$old" 2>/dev/null); then
     printf 'carried from %s by the rebase in make merge\n\n%s\n' "${old:0:12}" "$note" |
       git notes --ref=koryph add --force --file=- "$new"
@@ -471,6 +487,11 @@ cmd_push() {
 }
 
 [[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
+# The owner's commands need the pinned tools; IN_NIX_SHELL is how the dev shell says it is one.
+case ${1:-} in
+  approve | merge | push) [[ -n ${IN_NIX_SHELL:-} ]] ||
+    refuse "make $1" "it was run outside the dev shell" "nix develop --command make $1" owner ;;
+esac
 require git yq
 case ${1:-} in
   check) cmd_check ;;

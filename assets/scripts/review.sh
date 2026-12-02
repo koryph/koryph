@@ -97,7 +97,8 @@ cmd_card() {
     echo "rebase   main has moved: make merge rebases plan/$slug and runs the plan's verify commands first"
   fi
 
-  if note=$(git notes --ref="$NOTES" show "$tip" 2>/dev/null); then
+  # Control characters could move the cursor or rewrite the card's other lines on a terminal.
+  if note=$(git notes --ref="$NOTES" show "$tip" 2>/dev/null | tr -d '\000-\010\013-\037\177'); then
     echo "claims   the implementer's note on ${tip:0:12}, not checked by koryph:"
     echo "  ${note//$'\n'/$'\n'  }"
   else
@@ -158,6 +159,9 @@ cmd_done() {
 }
 
 require git yq awk sed
+# The slug becomes a ref and a path, so it may not climb out of either.
+[[ -z ${2:-} || (${2:-} =~ ^[a-z0-9][a-z0-9.-]*$ && ${2:-} != *..*) ]] ||
+  refuse "the review" "P='${2:-}' is not a plan name" "name a plan by its slug (lowercase letters, digits, dots and dashes)" you
 case ${1:-} in
   card)
     # Resolved once, so the card and its view show the same commits.

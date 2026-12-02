@@ -40,16 +40,18 @@ flowchart LR
 6. **Merge.** The owner reviews the change with `make review P=<slug>` ([review](../user/review.md))
    and runs `make merge P=<slug>`. It checks the scope, the signed approval and the author of
    every commit on the branch, not only the net diff. If `main` has moved, it rebases the tip in a
-   temporary worktree, runs the plan's `verify:` commands there, and checks the rewritten
-   commits again; a failing command or a rebase conflict stops it with the branch and `main`
-   unchanged. It then prints
+   temporary worktree, runs the plan's `verify:` commands there without the merge's make
+   variables, and checks the rewritten commits again; a failing command or a rebase conflict
+   stops it with the branch and `main` unchanged. A worktree using the branch must be clean and
+   not rebasing; a checked-out one follows the new tip. It then prints
    the review card, asks for confirmation and fast-forwards `main` to exactly the confirmed
    commit, then marks the plan `done`. `main` never gets merge commits.
 7. **Push.** `make push` (an agent may start it; Claude asks the owner first) shows the
    commits that would reach `origin/main` and pushes only a fast-forward with no merge
    commits. A diverged `origin/main` stops for the owner.
 
-Without a terminal (for example `!` inside a harness), confirm `make merge` and `make push`
+`make approve`, `make merge` and `make push` refuse outside the dev shell. Without a terminal
+(for example `!` inside a harness), confirm `make merge` and `make push`
 with `CONFIRM=<commit>`: the short id of the commit they print, so a branch or `main` that moves
 after you looked is refused.
 

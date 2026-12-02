@@ -32,7 +32,7 @@ verify:                   # run by the implementer, then by the supervisor
 What Orca, a harness or git lacks that this plan adds (a feature plan only).
 
 ## Expected size
-Roughly how many lines are added and removed, and where; `size:` holds the total.
+Where the lines are added and removed.
 
 ## Risks
 - ...

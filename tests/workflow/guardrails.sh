@@ -110,6 +110,8 @@ git add -A
 git commit -q --no-verify -m "test: working-tree workflow and throwaway keys" # setup only
 base=$(git rev-parse HEAD)
 export PLAN_SIGNING_KEY=$work/key
+# The owner's commands refuse outside the dev shell; section 31 unsets this for its cases only.
+export IN_NIX_SHELL=${IN_NIX_SHELL:-impure}
 
 plan() { # slug status [issue]
   printf -- '---\nissue: %s\nspec: none\nstatus: %s\nfiles:\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "${3:-none}" "$2" "$1" >"plans/$1.md"
@@ -238,13 +240,13 @@ rebased() { # branch: its short tip once rebased onto main
 }
 fresh
 # Each passes only in the rebased branch: it has the branch's file and main's latest change.
-verify_plan u 'test -f docs/user/u.md' 'grep -q more docs/user/a.md'
+verify_plan u 'test -f docs/user/u.md' 'grep -q more docs/user/a.md' 'test -z "${P+x}${OPEN+x}${FILE+x}${CONFIRM+x}"'
 behind u
 old=$(short plan/u)
 printf 'verify: passed\n' >"$work/note.md"
 make -s review-note P=u FILE="$work/note.md" >/dev/null
 expect_ok "a behind branch whose verify commands pass merges in one run" \
-  "${pinned[@]}" make -s merge P=u CONFIRM="$(rebased plan/u)"
+  "${pinned[@]}" make -s merge P=u CONFIRM="$(rebased plan/u)" OPEN=x FILE=y
 cp "$work/out" "$work/merge"
 expect_ok "it ran each verify command, showing it" \
   bash -c 'grep -qx "verify: test -f docs/user/u.md" "$0" && grep -qx "verify: grep -q more docs/user/a.md" "$0"' "$work/merge"
@@ -1152,6 +1154,12 @@ expect_fail "a note needs a readable file" "is not a readable file" make -s revi
 expect_fail "a review needs a plan" "no plan was named" make -s review
 expect_fail "and an existing branch" "there is no branch plan/zz" make -s review P=zz
 expect_fail "OPEN takes a known view" "OPEN='x' is not a view" make -s review P=k OPEN=x
+expect_fail "a slug with a path in it is refused" "is not a plan name" make -s review-done P=k/../../x
+printf 'a\033]0;t\007b\r\tc\n' >"$work/note.md"
+make -s review-note P=k FILE="$work/note.md" >/dev/null
+card
+expect_ok "the note is printed without terminal control characters" \
+  bash -c 'grep -qx "  a]0;tb	c" "$0" && ! grep -q "[[:cntrl:]]" <(tr -d "\t\n" <"$0")' "$work/card"
 
 tip=$(git rev-parse plan/k)
 review=$(git rev-parse --path-format=absolute --git-common-dir)/koryph-review/k
@@ -1173,6 +1181,53 @@ expect_ok "OPEN=term runs delta side by side on the diff alone" \
 no_delta=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$(dirname "$(command -v delta)")" | paste -sd:)
 env PATH="$no_delta" make -s review P=k OPEN=term >"$work/card" 2>&1
 shows "without delta it says so and shows plain git diff" 'delta not found' '^\+- slow on big repos$'
+
+# --- 30. make merge moves a checked-out plan branch only when its worktree is clean -----
+fresh
+verify_plan h 'test -n ok'
+behind h
+wt=$work/wt-h
+git worktree add -q "$wt" plan/h
+main=$(git rev-parse main) tip=$(git rev-parse plan/h)
+echo staged >>"$wt/docs/user/h.md"
+git -C "$wt" add docs/user/h.md
+expect_fail "a staged edit in the plan's worktree refuses the merge" "wt-h has uncommitted changes" \
+  "${pinned[@]}" make -s merge P=h CONFIRM="$(rebased plan/h)"
+expect_ok "main and the branch did not move" \
+  bash -c '[[ $(git rev-parse main) == "$0" && $(git rev-parse plan/h) == "$1" ]]' "$main" "$tip"
+git -C "$wt" reset -q --hard
+expect_ok "a clean checked-out branch merges" "${pinned[@]}" make -s merge P=h CONFIRM="$(rebased plan/h)"
+expect_ok "and its worktree is clean at the new tip" bash -c '[[ $(git -C "$0" rev-parse HEAD) == $(git rev-parse main~1) &&
+  $(git rev-parse plan/h) == $(git rev-parse main~1) && -z $(git -C "$0" status --porcelain) ]]' "$wt"
+git worktree remove -f "$wt"
+
+fresh
+verify_plan r 'test -n ok'
+behind r
+wt=$work/wt-r
+git worktree add -q "$wt" plan/r
+git -C "$wt" rebase -q --exec false main >/dev/null 2>&1 || true # paused, so the worktree is detached
+main=$(git rev-parse main) tip=$(git rev-parse plan/r)
+expect_fail "a paused rebase of the branch refuses the merge" "wt-r has a rebase in progress" \
+  "${pinned[@]}" make -s merge P=r CONFIRM="$(rebased plan/r)"
+expect_ok "and nothing moved" \
+  bash -c '[[ $(git rev-parse main) == "$0" && $(git rev-parse plan/r) == "$1" ]]' "$main" "$tip"
+git -C "$wt" rebase --abort
+git worktree remove -f "$wt"
+
+# --- 31. the owner's commands refuse outside the dev shell ------------------------------
+fresh
+plan n draft
+git add plans/n.md
+git commit -q -m "docs(plans): add n"
+git branch plan/n
+outside=$(git for-each-ref && git status --porcelain && cat plans/n.md)
+for target in merge push approve; do
+  expect_fail "make $target outside the dev shell refuses" "outside the dev shell.*Next: nix develop --command make $target \\(owner" \
+    env -u IN_NIX_SHELL make -s "$target" P=n CONFIRM=x
+done
+expect_ok "leaving main, the branch and the plans as they were" \
+  bash -c '[[ $(git for-each-ref && git status --porcelain && cat plans/n.md) == "$0" ]]' "$outside"
 
 echo
 echo "$pass passed, $fail failed"

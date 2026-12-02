@@ -25,7 +25,8 @@ Every line except `claims` comes from git.
 
 ## Seeing the change
 
-Each view shows exactly what the merge adds to `main`: `git diff main...plan/<slug>`.
+Each view shows the branch against its merge base with `main`: `git diff main...plan/<slug>`. When
+`main` has moved, the merge rebases the branch and verifies the rebased result.
 
 | Command                              | View                                                                                                                      |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
@@ -33,8 +34,8 @@ Each view shows exactly what the merge adds to `main`: `git diff main...plan/<sl
 | `make review P=<slug> OPEN=worktree` | The card, then a detached review worktree under the git directory's `koryph-review/<slug>`, with the change staged        |
 | `make review-done P=<slug>`          | Removes the review worktree                                                                                               |
 
-Open the review worktree in an editor and use its staged-changes view. The next review of the same
-plan replaces it. Neither view moves the branch or `main`.
+Open the review worktree in an editor and use its staged-changes view. Only another review of the
+same plan replaces it. Neither view moves the branch or `main`.
 
 ## The note
 
@@ -52,17 +53,6 @@ later has none until a new note is attached.
 
 ## Merging
 
-`make merge P=<slug>` (owner only) merges in one run:
-
-1. It checks every commit's files, the signed approval, the authors and that there are no merge
-   commits.
-2. If `main` has moved, it rebases the tip in a temporary worktree and runs each entry of the
-   plan's `verify:` list there, as one shell command, showing the output. A failing command or a
-   conflict stops it, naming the cause; the branch and `main` stay where they were. Only a tip
-   that passed every command becomes the branch.
-3. It prints the card and the diffstat for the commits it pinned, asks to fast-forward `main` to
-   that tip, and refuses if `main` or the branch has moved since.
-
-The rebase changes the tip's id, so a `CONFIRM=<id>` taken from an earlier card is refused:
-answer `y` on the terminal, or re-run with the id the merge prints. Verify commands run in the
-current dev shell, with the merge's own make variables removed.
+`make merge P=<slug>` (owner only, inside the dev shell) runs the sequence in
+[workflow](../dev/workflow.md) step 6. A rebase changes the tip's id, so a `CONFIRM=<id>` from an
+earlier card is refused: answer `y` on the terminal, or re-run with the id the merge prints.
