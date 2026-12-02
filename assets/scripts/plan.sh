@@ -258,6 +258,7 @@ cmd_check_author() {
 cmd_check() {
   local b
   b=$(branch)
+  [[ $b != plan/* ]] || require_slug "the commit" "${b#plan/}"
   # --no-renames: a rename must show its source too, or moving a protected file looks like an add.
   local -a paths
   read_paths paths git diff --cached --name-only -z --no-renames
@@ -320,7 +321,8 @@ cmd_status() {
 }
 
 cmd_approve() {
-  local slug=${1:?usage: plan.sh approve SLUG} key
+  local slug=$1 key
+  require_slug "the approval" "$slug"
   # git's own signing-key setting, unless PLAN_SIGNING_KEY overrides it for this run.
   key=${PLAN_SIGNING_KEY:-$(git config --get user.signingkey || true)}
   key=${key/#\~/$HOME}
@@ -385,35 +387,27 @@ rebase_and_verify() {
   git worktree remove --force "$tmp/wt"
 }
 
-# Succeed when worktree WT is rebasing REF, which leaves it detached.
-rebasing() {
-  local state path
-  for state in rebase-merge rebase-apply; do
-    path=$(git -C "$1" rev-parse --path-format=absolute --git-path "$state/head-name") || die "cannot read the rebase state of $1"
-    [[ -f $path && $(<"$path") == "$2" ]] && return 0
-  done
-  return 1
+# The merge may move plan/SLUG, so no worktree may have it checked out or paused mid-rebase
+# (which leaves it detached, its branch named only in the rebase state).
+require_free_branch() {
+  local slug=$1 ref=refs/heads/plan/$1 wt state path
+  wt=$(git for-each-ref --format='%(worktreepath)' "$ref")
+  [[ -z $wt ]] || refuse "the merge" "plan/$slug is checked out in $wt" "git -C $wt switch --detach, or remove the worktree" you
+  while IFS= read -r wt; do
+    for state in rebase-merge rebase-apply; do
+      # A worktree deleted by hand stays listed until pruned.
+      path=$(git -C "$wt" rev-parse --path-format=absolute --git-path "$state/head-name" 2>/dev/null) || continue
+      [[ ! -f $path || $(<"$path") != "$ref" ]] ||
+        refuse "the merge" "plan/$slug is being rebased in $wt" "finish or abort the rebase there, then git -C $wt switch --detach" you
+    done
+  done < <(git worktree list --porcelain | sed -n 's/^worktree //p')
 }
 
-# Move plan/SLUG from OLD to the verified NEW only if it is still at OLD, and only while every
-# worktree using it is clean; a checked-out one follows. The note on OLD is carried over.
+# Move plan/SLUG from OLD to the verified NEW only if it is still at OLD; the note on OLD is carried over.
 advance_branch() {
-  local slug=$1 old=$2 new=$3 ref=refs/heads/plan/$1 wt head checked="" note
-  while IFS=$'\t' read -r wt head; do
-    # A worktree deleted by hand stays listed until pruned; only its branch can be read then.
-    [[ $head == "$ref" ]] || { [[ -d $wt ]] && rebasing "$wt" "$ref"; } || continue
-    ! rebase_in_progress "$wt" ||
-      refuse "the merge" "$wt has a rebase in progress, so main is unchanged" "the owner finishes or aborts the rebase there" owner
-    [[ -z $(git -C "$wt" status --porcelain --untracked-files=no) ]] ||
-      refuse "the merge" "$wt has uncommitted changes on plan/$slug, so main is unchanged" "the owner commits or stashes them there" owner
-    checked=$wt
-  done < <(git worktree list --porcelain | awk '/^worktree /{w=substr($0,10)} /^branch /{b=substr($0,8)} /^$/{print w "\t" b; b=""}')
-  git update-ref "$ref" "$new" "$old" 2>/dev/null ||
+  local slug=$1 old=$2 new=$3 note
+  git update-ref "refs/heads/plan/$slug" "$new" "$old" 2>/dev/null ||
     refuse "the merge" "plan/$slug moved since it was read, so main is unchanged" "check the branch, then make merge again" owner
-  # HEAD already names NEW there, so reset --keep would see nothing to do; a two-tree read-tree
-  # moves the clean index and files from OLD to NEW instead.
-  [[ -z $checked ]] || git -C "$checked" read-tree -m -u "$old" "$new" ||
-    die "plan/$slug moved, but its worktree $checked could not follow; run git reset --hard there"
   if note=$(git notes --ref=koryph show "$old" 2>/dev/null); then
     printf 'carried from %s by the rebase in make merge\n\n%s\n' "${old:0:12}" "$note" |
       git notes --ref=koryph add --force --file=- "$new"
@@ -431,10 +425,12 @@ check_commits() {
 }
 
 cmd_merge() {
-  local slug=${1:?usage: plan.sh merge SLUG} base tip fork plan REBASED
+  local slug=$1 base tip fork plan REBASED
+  require_slug "the merge" "$slug"
   require_clean_main "the merge"
   tip=$(git rev-parse --verify --quiet "refs/heads/plan/$slug^{commit}") ||
     refuse "the merge" "there is no branch plan/$slug" "name an existing plan branch (P=<slug>)" owner
+  require_free_branch "$slug"
   base=$(git rev-parse --verify "$MAIN^{commit}")
   fork=$(git merge-base "$base" "$tip") || refuse "the merge" "plan/$slug shares no history with main" "branch it from main" owner
   # Checked before anything of the branch runs, and before a rebase could drop a merge commit.

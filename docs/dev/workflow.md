@@ -42,8 +42,9 @@ flowchart LR
    every commit on the branch, not only the net diff. If `main` has moved, it rebases the tip in a
    temporary worktree, runs the plan's `verify:` commands there without the merge's make
    variables, and checks the rewritten commits again; a failing command or a rebase conflict
-   stops it with the branch and `main` unchanged. A worktree using the branch must be clean and
-   not rebasing; a checked-out one follows the new tip. It then prints
+   stops it with the branch and `main` unchanged. The branch must not be checked out or
+   mid-rebase in any worktree: detach it (`git -C <worktree> switch --detach`) or remove the
+   worktree first. It then prints
    the review card, asks for confirmation and fast-forwards `main` to exactly the confirmed
    commit, then marks the plan `done`. `main` never gets merge commits.
 7. **Push.** `make push` (an agent may start it; Claude asks the owner first) shows the

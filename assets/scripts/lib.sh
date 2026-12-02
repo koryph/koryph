@@ -43,6 +43,12 @@ require() {
   done
 }
 
+# require_slug WHAT SLUG: a slug becomes a ref and a path, so it may not climb out of either.
+require_slug() {
+  [[ $2 =~ ^[a-z0-9][a-z0-9._-]*$ && $2 != *..* ]] ||
+    refuse "$1" "'$2' is not a plan name" "name a plan by its slug (lowercase letters, digits, dots, dashes, underscores)" you
+}
+
 # read_paths ARRAY COMMAND...: run COMMAND, which prints NUL-separated paths, into the array
 # named ARRAY. The output goes through a file, not a pipe or process substitution, so a failed
 # command is fatal instead of looking like an empty list.

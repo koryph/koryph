@@ -555,7 +555,7 @@ echo "# orphan" >docs/orphan.md
 expect_error "make lint-docs refuses an unlisted top-level page" "does not link orphan.md" make -s lint-docs
 rm docs/orphan.md
 
-# --- 18. make merge stops when git cannot read a branch's rebase state -------------------
+# --- 18. a worktree deleted by hand still holds its branch until pruned -----------------
 fresh
 approved_plan v
 git worktree add -q -b plan/v "$work/wt-v"
@@ -566,7 +566,7 @@ rm -rf "$work/wt-v" # the worktree is still registered, but git cannot enter it
 echo "more" >>docs/user/a.md
 git add docs/user/a.md
 git commit -q -m "docs(user): extend a"
-expect_error "make merge refuses when the rebase state cannot be read" "cannot read the rebase state.*Next: make doctor" \
+expect_fail "make merge refuses a branch held by a deleted worktree" "checked out in .*wt-v.*remove the worktree" \
   make -s merge P=v CONFIRM=x
 git worktree prune
 
@@ -1155,6 +1155,7 @@ expect_fail "a review needs a plan" "no plan was named" make -s review
 expect_fail "and an existing branch" "there is no branch plan/zz" make -s review P=zz
 expect_fail "OPEN takes a known view" "OPEN='x' is not a view" make -s review P=k OPEN=x
 expect_fail "a slug with a path in it is refused" "is not a plan name" make -s review-done P=k/../../x
+expect_ok "a slug with an underscore is a plan name" make -s review-done P=k_u
 printf 'a\033]0;t\007b\r\tc\n' >"$work/note.md"
 make -s review-note P=k FILE="$work/note.md" >/dev/null
 card
@@ -1182,24 +1183,24 @@ no_delta=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$(dirname "$(command -v delta)")"
 env PATH="$no_delta" make -s review P=k OPEN=term >"$work/card" 2>&1
 shows "without delta it says so and shows plain git diff" 'delta not found' '^\+- slow on big repos$'
 
-# --- 30. make merge moves a checked-out plan branch only when its worktree is clean -----
+# --- 30. make merge refuses a plan branch that is checked out or being rebased ----------
 fresh
-verify_plan h 'test -n ok'
+verify_plan h "touch $work/ran-h"
 behind h
 wt=$work/wt-h
 git worktree add -q "$wt" plan/h
 main=$(git rev-parse main) tip=$(git rev-parse plan/h)
-echo staged >>"$wt/docs/user/h.md"
-git -C "$wt" add docs/user/h.md
-expect_fail "a staged edit in the plan's worktree refuses the merge" "wt-h has uncommitted changes" \
+expect_fail "a checked-out plan branch refuses the merge" "checked out in .*wt-h.*Next: git -C .*wt-h switch --detach" \
   "${pinned[@]}" make -s merge P=h CONFIRM="$(rebased plan/h)"
-expect_ok "main and the branch did not move" \
-  bash -c '[[ $(git rev-parse main) == "$0" && $(git rev-parse plan/h) == "$1" ]]' "$main" "$tip"
-git -C "$wt" reset -q --hard
-expect_ok "a clean checked-out branch merges" "${pinned[@]}" make -s merge P=h CONFIRM="$(rebased plan/h)"
-expect_ok "and its worktree is clean at the new tip" bash -c '[[ $(git -C "$0" rev-parse HEAD) == $(git rev-parse main~1) &&
-  $(git rev-parse plan/h) == $(git rev-parse main~1) && -z $(git -C "$0" status --porcelain) ]]' "$wt"
+expect_ok "before anything ran or moved" bash -c '[[ ! -e $2/ran-h && $(git rev-parse main) == "$0" &&
+  $(git rev-parse plan/h) == "$1" ]]' "$main" "$tip" "$work"
+git -C "$wt" switch -q --detach
+expect_ok "a worktree detached at the tip does not stop it" "${pinned[@]}" make -s merge P=h CONFIRM="$(rebased plan/h)"
+expect_ok "and the branch moved to the merged tip" bash -c '[[ $(git rev-parse plan/h) == $(git rev-parse main~1) ]]'
 git worktree remove -f "$wt"
+refs=$(git for-each-ref)
+expect_fail "a slug that climbs out of refs is refused" "is not a plan name" make -s merge P=a/../b CONFIRM=x
+expect_ok "and nothing moved" bash -c '[[ $(git for-each-ref) == "$0" ]]' "$refs"
 
 fresh
 verify_plan r 'test -n ok'
@@ -1208,7 +1209,7 @@ wt=$work/wt-r
 git worktree add -q "$wt" plan/r
 git -C "$wt" rebase -q --exec false main >/dev/null 2>&1 || true # paused, so the worktree is detached
 main=$(git rev-parse main) tip=$(git rev-parse plan/r)
-expect_fail "a paused rebase of the branch refuses the merge" "wt-r has a rebase in progress" \
+expect_fail "a paused rebase of the branch refuses the merge" "being rebased in .*wt-r" \
   "${pinned[@]}" make -s merge P=r CONFIRM="$(rebased plan/r)"
 expect_ok "and nothing moved" \
   bash -c '[[ $(git rev-parse main) == "$0" && $(git rev-parse plan/r) == "$1" ]]' "$main" "$tip"
