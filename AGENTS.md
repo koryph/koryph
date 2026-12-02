@@ -56,14 +56,8 @@ Implementers and reviewers follow [agents/roles/](agents/roles/); every review a
 
 ## Commands
 
-| Command                  | What it does                                                                                |
-| ------------------------ | ------------------------------------------------------------------------------------------- |
-| (enter the directory)    | direnv loads the pinned toolchain; otherwise `nix develop`. Every command below assumes it. |
-| `make help`              | List targets.                                                                               |
-| `make fmt` / `make lint` | Format / check everything.                                                                  |
-| `make test`              | All local tests.                                                                            |
-| `make plan-check`        | Show whether the staged files fit the approved plan.                                        |
-| `make push`              | Propose pushing `main`; the owner approves.                                                 |
+Entering the directory loads the pinned toolchain through direnv; otherwise run `nix develop`.
+Every command assumes it. `make help` lists the targets.
 
 ## Where things are
 

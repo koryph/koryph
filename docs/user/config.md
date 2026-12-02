@@ -22,7 +22,7 @@ there is one; an unparseable file stops every guard that reads it.
 | `[[format]]` `glob`, `check`, `write`                | none                                                           | A formatter for the project's own files; see below                                                                 |
 | `koryph.groups`, `koryph.harnesses`, `koryph.pin`    | (CLI)                                                          | Installed groups, enabled harnesses, version pin; read by the `koryph` CLI ([spec](../../specs/project-assets.md)) |
 | `lint.max_file_lines`, `lint.max_file_lines_exclude` | (planned)                                                      | Reserved for the file-size check                                                                                   |
-| `[[harness.waive]]` `harness`, `rule`, `reason`      | none                                                           | A baseline permission rule the project does not apply; read by doctor                                              |
+| `[[harness.waive]]` `harness`, `rule`, `reason`      | (planned)                                                      | Reserved: a baseline permission rule the project does not apply                                                    |
 | `[[doctor.skip]]` `check`, `reason`                  | none                                                           | A doctor check the project skips                                                                                   |
 
 Tables that repeat use TOML arrays of tables (`[[format]]`); the pinned `yq` reads them.

@@ -24,8 +24,7 @@ Answer each for every change; any "yes" needs a reason in the plan or the change
    generator)? Then it needs its own decision record ([decision 0001](../decisions/0001-reboot.md)).
 3. **Did it grow beyond its plan?** Compare the diffstat with the plan's expected size; more than
    about twice that is a finding.
-4. **Is anything specific to one project?** koryph stays generic.
-5. **Is there a second copy** of logic, configuration or prose that already exists elsewhere?
+4. **Is there a second copy** of logic, configuration or prose that already exists elsewhere?
    Remove the cause instead of adding a check that they agree.
 
 ## Quality
@@ -35,13 +34,11 @@ Answer each for every change; any "yes" needs a reason in the plan or the change
 - **Efficient:** no repeated work (re-running unchanged checks, polling where an event exists),
   no unbounded loops or queues.
 - **Understandable:** a casual reader follows each file; functions do one thing; names say what
-  things are. Inline comments only where the code cannot say why a check exists or what its
-  result implies; never restating obvious code.
-- **Markdown, adversarially:** flag every sentence that repeats another page, narrates history,
-  hedges or explains what the reader knows. No size limit, but every line costs context.
+  things are.
+- **Markdown, adversarially:** flag every sentence that breaks AGENTS.md's Markdown rule or
+  explains what the reader knows.
 - **Boundaries:** no reaching into another component's internals or data; contract changes in
   their own plan; no new file that every feature must edit.
-- **Deterministic tests:** injected clocks, no sleeps, no host-dependent outcomes.
 
 ## Verdict
 

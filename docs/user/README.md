@@ -4,7 +4,7 @@
 
 # User guides
 
-**Status:** planned. Each feature adds its guide here when it ships.
+Each feature adds its guide here when it ships.
 
 | Guide                                 | Read when                                    |
 | ------------------------------------- | -------------------------------------------- |

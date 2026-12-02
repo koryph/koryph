@@ -34,8 +34,8 @@ flowchart LR
 3. **Implement.** The supervisor claims the issue and assigns an implementer in a fresh
    worktree on branch `plan/<slug>`. The implementer changes only the
    plan's files and runs the local verify commands.
-4. **Verify.** The supervisor runs every `verify:` command, locally or on compute hosts once
-   koryph's compute runner exists (plan 0002).
+4. **Verify.** The supervisor runs every `verify:` command, locally or on a compute host
+   (`make remote`).
 5. **Review.** A reviewer on a different harness applies [review.md](review.md).
 6. **Merge.** The owner reviews the change with `make review P=<slug>` ([review](../user/review.md))
    and runs `make merge P=<slug>`. It checks the scope, the signed approval and the author of

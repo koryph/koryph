@@ -70,8 +70,7 @@ against a rogue local process.
 
 Every commit's author email must be a principal in `trust/authors` or `trust/approvers` on
 `main`; the pre-commit hook refuses any other, `git am` runs the same
-checks through pre-applypatch and applypatch-msg, and `make merge` rechecks every commit. koryph's own checkout
-gets pre-applypatch when it self-hosts. Set it per clone with `git config user.email`.
+checks through pre-applypatch and applypatch-msg, and `make merge` rechecks every commit. Set it per clone with `git config user.email`.
 Agents commit with the clone's identity and are credited in `Co-Authored-By` trailers.
 
 ## Secret scanning
@@ -88,12 +87,6 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
   before its hooks run, so a patch that changes the checks is checked by its own version. `make merge` re-checks every commit's files against the plan on `main`, from `main`'s
   scripts.
 
-- **Patch imports and approvals, edge cases.** Each refuses rather than admits:
-  `git rebase --apply` on a plan branch is refused (the scope guard sees a detached `HEAD`;
-  `make merge` uses the default backend); `git am --committer-date-is-author-date` checks an
-  author's validity at the current time; a key comment that starts with `valid-before=` is read
-  as an expiry; restoring an untracked draft plan after a refused approval stops with an error.
-
 - **gitleaks does not scan merge commits' diffs.** `main` has none, and `make merge` refuses a
   branch that contains one.
 
@@ -102,11 +95,9 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
   at `make merge` (every commit's files against the plan) and at push (secrets).
 
 - **The trailer hook rewrites messages with `git interpret-trailers`.** Adding a trailer to a
-  `git commit -F` message may drop a `#` line that sits between existing trailers. Clones with
-  their own trailer configuration (`trailer.*`, including `trailer.separators`) or a
-  non-default comment character are unsupported; in such a clone a disagreeing `Plan:` mixed
-  into a footer may be kept as text instead of refused. The trailers label commits; no guard
-  depends on them.
+  `git commit -F` message may drop a `#` line that sits between existing trailers. A clone's own
+  `trailer.*` settings or comment character apply, and may keep a disagreeing `Plan:` as text or
+  suppress an added trailer. The trailers label commits; no guard depends on them.
 
 - **The format check assumes ordinary paths.** `fmt.sh` skips installed files by their path
   relative to the repository root. A symbolic link into or out of `.koryph/`, a checkout

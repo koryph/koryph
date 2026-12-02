@@ -4,8 +4,8 @@
 
 # Architecture principles
 
-**Status:** planned. These principles govern every plan; the parts they describe do not exist
-yet.
+**Status:** the shared workflow and the compute runner are implemented; the plugin and the CLI
+are planned. These principles govern every plan.
 
 ```mermaid
 flowchart LR
