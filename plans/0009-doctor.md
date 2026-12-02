@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/project-assets.md
-status: approved
+status: done
 files:
   - assets/scripts/*
   - assets/hooks/*
