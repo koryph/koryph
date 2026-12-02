@@ -406,6 +406,8 @@ require_free_branch() {
 # Move plan/SLUG from OLD to the verified NEW only if it is still at OLD; the note on OLD is carried over.
 advance_branch() {
   local slug=$1 old=$2 new=$3 note
+  # Checked again: the branch may have been checked out while the verify commands ran.
+  require_free_branch "$slug"
   git update-ref "refs/heads/plan/$slug" "$new" "$old" 2>/dev/null ||
     refuse "the merge" "plan/$slug moved since it was read, so main is unchanged" "check the branch, then make merge again" owner
   if note=$(git notes --ref=koryph show "$old" 2>/dev/null); then
@@ -483,9 +485,10 @@ cmd_push() {
 }
 
 [[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
-# The owner's commands need the pinned tools; IN_NIX_SHELL is how the dev shell says it is one.
+# The owner's commands need the dev shell's GNU tools. macOS's own realpath lacks -m, which once
+# let make merge move main and then fail to mark the plan done.
 case ${1:-} in
-  approve | merge | push) [[ -n ${IN_NIX_SHELL:-} ]] ||
+  approve | merge | push) realpath -m / >/dev/null 2>&1 ||
     refuse "make $1" "it was run outside the dev shell" "nix develop --command make $1" owner ;;
 esac
 require git yq

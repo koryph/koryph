@@ -55,5 +55,6 @@ later has none until a new note is attached.
 
 `make merge P=<slug>` (owner only, inside the dev shell) runs the sequence in
 [workflow](../dev/workflow.md) step 6. It refuses while `plan/<slug>` is checked out or mid-rebase
-in any worktree: detach it (`git -C <worktree> switch --detach`) or remove the worktree. A rebase
+in any worktree: finish or abort a rebase there, then detach it
+(`git -C <worktree> switch --detach`) or remove the worktree. A rebase
 changes the tip's id, so a `CONFIRM=<id>` from an earlier card is refused: answer `y` on the terminal, or re-run with the id the merge prints.

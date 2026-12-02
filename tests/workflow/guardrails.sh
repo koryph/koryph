@@ -110,8 +110,6 @@ git add -A
 git commit -q --no-verify -m "test: working-tree workflow and throwaway keys" # setup only
 base=$(git rev-parse HEAD)
 export PLAN_SIGNING_KEY=$work/key
-# The owner's commands refuse outside the dev shell; section 31 unsets this for its cases only.
-export IN_NIX_SHELL=${IN_NIX_SHELL:-impure}
 
 plan() { # slug status [issue]
   printf -- '---\nissue: %s\nspec: none\nstatus: %s\nfiles:\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "${3:-none}" "$2" "$1" >"plans/$1.md"
@@ -1201,6 +1199,16 @@ git worktree remove -f "$wt"
 refs=$(git for-each-ref)
 expect_fail "a slug that climbs out of refs is refused" "is not a plan name" make -s merge P=a/../b CONFIRM=x
 expect_ok "and nothing moved" bash -c '[[ $(git for-each-ref) == "$0" ]]' "$refs"
+fresh
+wt=$work/wt-k
+verify_plan k "git -C $wt switch -q plan/k"
+behind k
+git worktree add -q --detach "$wt" plan/k
+main=$(git rev-parse main)
+expect_fail "a branch checked out while verify runs is not moved" "checked out in .*wt-k" \
+  "${pinned[@]}" make -s merge P=k CONFIRM="$(rebased plan/k)"
+expect_ok "and main did not move" bash -c '[[ $(git rev-parse main) == "$0" ]]' "$main"
+git worktree remove -f "$wt"
 
 fresh
 verify_plan r 'test -n ok'
@@ -1223,9 +1231,12 @@ git add plans/n.md
 git commit -q -m "docs(plans): add n"
 git branch plan/n
 outside=$(git for-each-ref && git status --porcelain && cat plans/n.md)
+mkdir -p "$work/bsd" # a realpath without -m, as macOS ships outside the dev shell
+printf '#!/usr/bin/env bash\necho "realpath: illegal option -- m" >&2\nexit 1\n' >"$work/bsd/realpath"
+chmod +x "$work/bsd/realpath"
 for target in merge push approve; do
   expect_fail "make $target outside the dev shell refuses" "outside the dev shell.*Next: nix develop --command make $target \\(owner" \
-    env -u IN_NIX_SHELL make -s "$target" P=n CONFIRM=x
+    env PATH="$work/bsd:$PATH" make -s "$target" P=n CONFIRM=x
 done
 expect_ok "leaving main, the branch and the plans as they were" \
   bash -c '[[ $(git for-each-ref && git status --porcelain && cat plans/n.md) == "$0" ]]' "$outside"
