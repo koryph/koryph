@@ -187,6 +187,10 @@ expect_fail "approval signed by a key only in trust/authors is refused" "not sig
   env PLAN_SIGNING_KEY="$work/author" make -s approve P=k
 expect_ok "a refused approval leaves main, the index and the plan unchanged" bash -c '[[ $(git rev-parse HEAD) == "$0" ]] &&
   git diff --quiet HEAD && make -s plan-status | grep -qx "draft *plans/k.md"' "$draft"
+plan v draft
+cp plans/v.md "$work/v.md"
+expect_fail "an untracked draft is refused" "no plans/v.md on main" env PLAN_SIGNING_KEY="$work/stranger" make -s approve P=v
+expect_ok "and left as it was" bash -c '[[ $(git rev-parse HEAD) == "$0" ]] && cmp -s plans/v.md "$1"' "$draft" "$work/v.md"
 
 # --- 5. make merge fast-forwards only the confirmed commit -------------------------------
 fresh
@@ -389,6 +393,20 @@ echo "x" >plans/aXmd
 git add plans/aXmd
 expect_fail "make approve refuses when anything else is staged" "changes in plans/aXmd" make -s approve P=a
 expect_ok "and commits nothing" bash -c '[[ $(git log -1 --format=%s) == "docs(plans): add a" ]]'
+git reset -q --hard
+echo "patched" >docs/user/a.md
+git add docs/user/a.md
+git commit -q -m "docs(user): patch a"
+git format-patch -q -1 -o "$work/am"
+git reset -q --hard HEAD~
+echo "other" >docs/user/a.md
+git add docs/user/a.md
+git commit -q -m "docs(user): rewrite a"
+expect_error "a patch that does not apply stops git am" "[Pp]atch failed" git am -q "$work/am"/*.patch
+for target in approve merge push; do
+  expect_fail "make $target refuses during a stopped git am" "a git am is in progress" make -s "$target" P=a CONFIRM=x
+done
+git am --abort
 
 # --- 13. check-range: a range git cannot walk is not "linear" ----------------------------
 fresh
@@ -1088,6 +1106,14 @@ cp "$work/out" "$work/merge"
 expect_ok "it stays where it was, and the merge says how to remove it" \
   bash -c '[[ $(git rev-parse plan/h) == "$0" ]] && grep -q "git branch -D plan/h" "$1"' "$tip" "$work/merge"
 git worktree remove -f "$work/wt-h"
+fresh
+# The verify command advances the branch, as an implementer still at work would.
+verify_plan l 'git update-ref refs/heads/plan/l "$(git commit-tree -p plan/l -m "docs(user): later" "plan/l^{tree}")"'
+behind l
+expect_ok "a branch that moved during the merge is merged as confirmed" make -s merge P=l CONFIRM="$(rebased plan/l)"
+cp "$work/out" "$work/merge"
+expect_ok "and keeps its newer tip" bash -c '[[ $(git log -1 --format=%s plan/l) == "docs(user): later" ]] &&
+  grep -q "git branch -D plan/l" "$0"' "$work/merge"
 refs=$(git for-each-ref)
 expect_fail "a slug that climbs out of refs is refused" "is not a plan name" make -s merge P=a/../b CONFIRM=x
 expect_ok "and nothing moved" bash -c '[[ $(git for-each-ref) == "$0" ]]' "$refs"

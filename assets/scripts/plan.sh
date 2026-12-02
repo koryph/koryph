@@ -64,6 +64,9 @@ require_clean_main() {
   staged=$(git diff --cached --name-only) || die "cannot list staged changes"
   changed=$(printf '%s\n%s\n' "$unstaged" "$staged" | sed '/^$/d' | sort -u)
   [[ -z $changed ]] || refuse "$1" "the working tree has changes in ${changed//$'\n'/, }" "commit or stash them" owner
+  # A stopped git am stays on main with a clean tree; a stopped rebase leaves main above.
+  [[ ! -e $(git rev-parse --git-path rebase-apply/applying) ]] ||
+    refuse "$1" "a git am is in progress" "finish it (git am --continue) or abort it (git am --abort)" owner
 }
 
 # confirmed WHAT COMMIT QUESTION: succeed when the owner confirms COMMIT: CONFIRM is at least 12
@@ -281,7 +284,8 @@ cmd_approve() {
   local file="plans/$slug.md"
   # A clean tree, so the signed commit approves nothing but the plan.
   require_clean_main "the approval"
-  [[ -f $file ]] || refuse "the approval" "there is no $file" "commit the plan on main first" owner
+  # On main, not only on disk: the reset below would delete an untracked draft.
+  on_main "$file" || refuse "the approval" "there is no $file on main" "commit the plan on main first" owner
   [[ -n $key && -r $key ]] ||
     refuse "the approval" "there is no readable signing key" "set user.signingkey in this repository (or PLAN_SIGNING_KEY)" owner
   set_status "$slug" "approved"
@@ -339,11 +343,12 @@ check_commits() {
 }
 
 cmd_merge() {
-  local slug=$1 base tip fork plan REBASED
+  local slug=$1 base tip fork plan REBASED orig
   require_slug "the merge" "$slug"
   require_clean_main "the merge"
   tip=$(git rev-parse --verify --quiet "refs/heads/plan/$slug^{commit}") ||
     refuse "the merge" "there is no branch plan/$slug" "name an existing plan branch (P=<slug>)" owner
+  orig=$tip
   base=$(git rev-parse --verify "$MAIN^{commit}")
   fork=$(git merge-base "$base" "$tip") || refuse "the merge" "plan/$slug shares no history with main" "branch it from main" owner
   # Checked before anything of the branch runs, and before a rebase could drop a merge commit.
@@ -369,9 +374,10 @@ cmd_merge() {
     git restore --source=HEAD --staged --worktree "plans/$slug.md"
     die "main is fast-forwarded to plan/$slug, but marking it done failed; fix the cause, then commit plans/$slug.md with status done"
   fi
-  # main holds rebased copies, so git calls the branch unmerged; a checked-out branch stays.
-  git branch -q -D "plan/$slug" 2>/dev/null ||
-    echo "plan/$slug is checked out; remove it when done: git branch -D plan/$slug"
+  # main holds rebased copies, so git calls the branch unmerged. A branch checked out, or moved
+  # since it was read (commits nobody confirmed), stays.
+  [[ $(git rev-parse --verify --quiet "refs/heads/plan/$slug") == "$orig" ]] && git branch -q -D "plan/$slug" 2>/dev/null ||
+    echo "plan/$slug is checked out or has moved; remove it when done: git branch -D plan/$slug"
   echo "merged. Push when ready: make push"
 }
 
