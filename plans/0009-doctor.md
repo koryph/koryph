@@ -1,10 +1,11 @@
 ---
 issue: none
 spec: specs/project-assets.md
-status: approved
+status: draft
 files:
   - assets/scripts/*
   - assets/hooks/*
+  - .githooks/*
   - assets/workflow.mk
   - assets/nix/*
   - flake.nix
@@ -67,16 +68,19 @@ trust lists.
      - a signing key is configured (`owner`, never a failure).
    - `[[doctor.skip]]` entries with a reason turn a check into `skip`.
    - The last line is the verdict, and the exit status agrees with it.
-4. **Hooks-off notice.** `assets/nix/shell-hook.sh` prints one line when `core.hooksPath` is
+4. **koryph's own forwarders.** `.githooks/` gains `pre-applypatch` and `applypatch-msg`
+   forwarders, like its other three, so `git am` in koryph itself runs the guards and doctor
+   reports koryph's own checkout as healthy. Plan 0014 removes `.githooks/` altogether.
+5. **Hooks-off notice.** `assets/nix/shell-hook.sh` prints one line when `core.hooksPath` is
    not the installed hooks directory. A project's `shellHook` sources it; koryph's does.
-5. **Small cleanups in the same files.**
+6. **Small cleanups in the same files.**
    - `read_paths` takes the name of the array to fill (a nameref) and reads with
      `mapfile -d ''`, instead of filling the global `PATHS`. Callers name their own array; the
      NUL-safe read and the fatal failure stay.
    - `make help` groups targets under the makefiles' existing `# --- <group> ---` markers,
      merging groups of the same name across the project's `Makefile`, `workflow.mk` and
      `compute.mk`. Targets before any marker are listed first, ungrouped.
-6. **Tests.**
+7. **Tests.**
    - `read_paths` fills the named array, keeps a path with a tab intact, and stops on a failed
      command; no `PATHS` global remains.
    - `make help` shows each group once, with targets from every makefile under it.
@@ -84,7 +88,7 @@ trust lists.
    - Doctor: a healthy clone gives the OK verdict and exit 0; each broken state above gives its
      `FAIL` line and a BROKEN verdict; a check made to crash is a `FAIL`; a skipped check with
      a reason is `skip`; the working tree and git config are unchanged afterwards.
-7. **Docs.** `docs/user/troubleshooting.md` (indexed): the refusal form, what each doctor line
+8. **Docs.** `docs/user/troubleshooting.md` (indexed): the refusal form, what each doctor line
    means, and what doctor never does. `docs/dev/workflow.md` links to it.
 
 ## Expected size
