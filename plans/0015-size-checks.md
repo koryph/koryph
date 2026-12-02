@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/project-assets.md
-status: draft
+status: approved
 files:
   - assets/scripts/*
   - assets/workflow.mk
