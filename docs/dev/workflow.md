@@ -39,9 +39,10 @@ flowchart LR
 5. **Review.** A reviewer on a different harness applies [review.md](review.md).
 6. **Merge.** The owner reviews the change with `make review P=<slug>` ([review](../user/review.md))
    and runs `make merge P=<slug>`. It checks the scope, the signed approval and the author of
-   every commit on the branch, not only the net diff. If `main` has moved, it rebases the branch,
-   runs the plan's `verify:` commands in the rebased branch, and checks the rewritten commits
-   again; a failing command or a rebase conflict stops it with `main` unchanged. It then prints
+   every commit on the branch, not only the net diff. If `main` has moved, it rebases the tip in a
+   temporary worktree, runs the plan's `verify:` commands there, and checks the rewritten
+   commits again; a failing command or a rebase conflict stops it with the branch and `main`
+   unchanged. It then prints
    the review card, asks for confirmation and fast-forwards `main` to exactly the confirmed
    commit, then marks the plan `done`. `main` never gets merge commits.
 7. **Push.** `make push` (an agent may start it; Claude asks the owner first) shows the

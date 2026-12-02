@@ -352,38 +352,56 @@ cmd_approve() {
   echo "approved: $file (signed)"
 }
 
-# Rebase plan/SLUG onto main where the branch is checked out, or in a temporary worktree, then
-# run the verify commands of the approved PLAN there, in order, stopping at the first failure.
+# Rebase TIP of plan/SLUG onto BASE in a temporary detached worktree, leaving the branch where it
+# is, then run the verify commands of the approved PLAN there, in order, stopping at the first
+# failure. Sets REBASED to the verified commit.
 rebase_and_verify() {
-  local slug=$1 plan=$2 wt tmp="" cmds cmd rc
-  wt=$(git worktree list --porcelain | awk -v b="branch refs/heads/plan/$slug" '/^worktree /{w=substr($0,10)} $0==b{print w}')
-  if [[ -z $wt ]]; then
-    tmp=$(mktemp -d)
-    git worktree add --quiet "$tmp/wt" "plan/$slug"
-    wt=$tmp/wt
-  fi
-  ! rebase_in_progress "$wt" ||
-    refuse "the merge" "plan/$slug has a rebase in progress in $wt" "finish or abort it there" owner
-  # The implementer's note moves to the rebased tip.
-  if ! GIT_NOTES_REWRITE_REF=refs/notes/koryph git -C "$wt" rebase --quiet "$MAIN"; then
-    git -C "$wt" rebase --abort 2>/dev/null || true # the rebase may not have started (dirty worktree)
-    [[ -z $tmp ]] || git worktree remove --force "$wt"
+  local slug=$1 plan=$2 base=$3 tip=$4 tmp n i cmd rc
+  [[ $(field '.verify | type' <<<"$plan") == '!!seq' &&
+  $(field '[.verify[] | select(type != "!!str")] | length' <<<"$plan") == 0 ]] ||
+    refuse "the merge" "verify: in plans/$slug.md on main is not a list of commands" "list each command as one string" owner
+  tmp=$(mktemp -d)
+  git worktree add --quiet --detach "$tmp/wt" "$tip"
+  if ! git -C "$tmp/wt" rebase --quiet "$base"; then
+    git -C "$tmp/wt" rebase --abort 2>/dev/null || true
+    git worktree remove --force "$tmp/wt"
     refuse "the merge" "plan/$slug conflicts with main" "resolve it on the branch, then make merge again" owner
   fi
-  cmds=$(field '.verify[]' <<<"$plan")
-  while IFS= read -r cmd; do
-    [[ -n $cmd ]] || continue
+  REBASED=$(git -C "$tmp/wt" rev-parse HEAD)
+  n=$(field '.verify | length' <<<"$plan")
+  for ((i = 0; i < n; i++)); do
+    # One entry is one command, whatever lines it spans.
+    cmd=$(field ".verify[$i]" <<<"$plan")
     echo "verify: $cmd"
     rc=0
     # As the owner would type it: the merge's make variables, CONFIRM above all, stay out.
-    (cd "$wt" && env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL -u CONFIRM bash -c "$cmd") </dev/null || rc=$?
+    (cd "$tmp/wt" && env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL -u CONFIRM bash -c "$cmd") </dev/null || rc=$?
     if ((rc)); then
-      [[ -z $tmp ]] || git worktree remove --force "$wt"
+      git worktree remove --force "$tmp/wt"
       refuse "the merge" "verify command '$cmd' failed with exit status $rc (output above), so main is unchanged" \
         "have plan/$slug fixed, then make merge again" owner
     fi
-  done <<<"$cmds"
-  [[ -z $tmp ]] || git worktree remove --force "$wt"
+  done
+  git worktree remove --force "$tmp/wt"
+}
+
+# Move plan/SLUG from OLD to the verified NEW, where it is checked out if it is, and refuse if it
+# moved meanwhile. The note on OLD is carried over, marked as written for OLD.
+advance_branch() {
+  local slug=$1 old=$2 new=$3 wt note
+  wt=$(git worktree list --porcelain | awk -v b="branch refs/heads/plan/$slug" '/^worktree /{w=substr($0,10)} $0==b{print w}')
+  if [[ -n $wt ]]; then
+    ! rebase_in_progress "$wt" ||
+      refuse "the merge" "plan/$slug has a rebase in progress in $wt" "finish or abort it there" owner
+    [[ $(git -C "$wt" rev-parse HEAD) == "$old" ]] && git -C "$wt" reset --quiet --keep "$new"
+  else
+    git update-ref "refs/heads/plan/$slug" "$new" "$old"
+  fi || refuse "the merge" "plan/$slug moved or has changes in its checkout, so main is unchanged" \
+    "check the branch, then make merge again" owner
+  if note=$(git notes --ref=koryph show "$old" 2>/dev/null); then
+    printf 'carried from %s by the rebase in make merge\n\n%s\n' "${old:0:12}" "$note" |
+      git notes --ref=koryph add --force --file=- "$new"
+  fi
 }
 
 # Every commit lands on main, so every commit's files must fit the plan, not just the net diff.
@@ -397,26 +415,31 @@ check_commits() {
 }
 
 cmd_merge() {
-  local slug=${1:?usage: plan.sh merge SLUG} base tip fork plan
+  local slug=${1:?usage: plan.sh merge SLUG} base tip fork plan REBASED
   require_clean_main "the merge"
   tip=$(git rev-parse --verify --quiet "refs/heads/plan/$slug^{commit}") ||
     refuse "the merge" "there is no branch plan/$slug" "name an existing plan branch (P=<slug>)" owner
   base=$(git rev-parse --verify "$MAIN^{commit}")
   fork=$(git merge-base "$base" "$tip") || refuse "the merge" "plan/$slug shares no history with main" "branch it from main" owner
-  # Checked before anything of the branch runs.
+  # Checked before anything of the branch runs, and before a rebase could drop a merge commit.
   check_commits "$slug" "$fork..$tip"
+  linear "$fork..$tip" || refuse "the merge" "plan/$slug contains merge commits" "rebase it onto main" owner
   # Verification ran against the branch's base. If main has moved since, the result proves
   # nothing about the combined code: rebase, verify again, and check the rewritten commits.
   if [[ $fork != "$base" ]]; then
     plan=$(approved_plan "$slug")
-    rebase_and_verify "$slug" "$plan"
-    tip=$(git rev-parse --verify "refs/heads/plan/$slug^{commit}")
-    check_commits "$slug" "$base..$tip"
+    rebase_and_verify "$slug" "$plan" "$base" "$tip"
+    check_commits "$slug" "$base..$REBASED"
+    linear "$base..$REBASED" || refuse "the merge" "plan/$slug contains merge commits" "rebase it onto main" owner
+    advance_branch "$slug" "$tip" "$REBASED"
+    tip=$REBASED
   fi
-  linear "$base..$tip" || refuse "the merge" "plan/$slug contains merge commits" "rebase it onto main" owner
-  "$(dirname "${BASH_SOURCE[0]}")/review.sh" card "$slug"
+  "$(dirname "${BASH_SOURCE[0]}")/review.sh" card "$slug" "" "$tip" "$base"
   git --no-pager diff --stat "$base...$tip"
   confirmed "the merge" "$tip" "Fast-forward main to plan/$slug?"
+  [[ $(git rev-parse --verify "$MAIN^{commit}") == "$base" &&
+  $(git rev-parse --verify --quiet "refs/heads/plan/$slug^{commit}") == "$tip" ]] ||
+    refuse "the merge" "main or plan/$slug moved after the card was printed, so nothing was done" "make merge P=$slug again" owner
   # The confirmed commit, not whatever the branch points at by now.
   git merge --quiet --ff-only "$tip"
   if ! { set_status "$slug" "done" && git commit --quiet -m "docs(plans): mark $slug done" -- "plans/$slug.md"; }; then

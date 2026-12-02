@@ -46,18 +46,22 @@ make review-note P=<slug> FILE=<path>
 ```
 
 A new note replaces the old one. Notes live under `refs/notes/koryph` in the local clone:
-`make push` pushes only `main`, never notes. A rebase by `make merge` carries the note to the
-rebased tip; a commit added later has none until a new note is attached.
+`make push` pushes only `main`, never notes. Once the rebased tip passes its verify commands,
+`make merge` copies the note to it, headed with the commit it was written for; a commit added
+later has none until a new note is attached.
 
 ## Merging
 
 `make merge P=<slug>` (owner only) merges in one run:
 
-1. It checks every commit's files, the signed approval and the authors.
-2. If `main` has moved, it rebases the branch and runs each of the plan's `verify:` commands in
-   the rebased branch, showing the output. A failing command or a conflict stops it, naming the
-   cause; `main` stays where it was.
-3. It prints the card and the diffstat, and asks to fast-forward `main` to the tip.
+1. It checks every commit's files, the signed approval, the authors and that there are no merge
+   commits.
+2. If `main` has moved, it rebases the tip in a temporary worktree and runs each entry of the
+   plan's `verify:` list there, as one shell command, showing the output. A failing command or a
+   conflict stops it, naming the cause; the branch and `main` stay where they were. Only a tip
+   that passed every command becomes the branch.
+3. It prints the card and the diffstat for the commits it pinned, asks to fast-forward `main` to
+   that tip, and refuses if `main` or the branch has moved since.
 
 The rebase changes the tip's id, so a `CONFIRM=<id>` taken from an earlier card is refused:
 answer `y` on the terminal, or re-run with the id the merge prints. Verify commands run in the

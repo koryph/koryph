@@ -4,7 +4,8 @@
 #
 # The review card of a plan branch and the views of its change. See docs/user/review.md.
 #
-#   review.sh card SLUG [term|worktree]   print the card, then open a view (make review)
+#   review.sh card SLUG [term|worktree] [TIP MAIN]   print the card, then open a view (make review);
+#                                         make merge passes the commits it pinned as TIP and MAIN
 #   review.sh note SLUG FILE              attach FILE as the note on the branch tip (make review-note)
 #   review.sh done SLUG                   remove the review worktree (make review-done)
 #
@@ -32,25 +33,30 @@ review_dir() {
   echo "$common/koryph-review/$1"
 }
 
-# Print the lines BASE..TIP adds under a "Known limits" heading of any level. The whole new file
-# is context, so the heading above an added line is always in view.
+# Print the lines BASE..TIP adds under a "Known limits" heading of any level, down to the next
+# heading of that level or higher. The whole new file is context, so the heading above an added
+# line is always in view.
 added_limits() {
   git diff --no-color --no-ext-diff --no-textconv --no-renames --unified=1000000 "$1" "$2" -- . "$INSTALLED" |
     awk '
-      /^diff --git / { hunk = 0; heading = ""; next }
+      /^diff --git / { hunk = 0; level = 0; next }
       !hunk && /^\+\+\+ b\// { file = substr($0, 7); next }
       /^@@ / { hunk = 1; next }
       !hunk || !/^[ +]/ { next }
       { line = substr($0, 2) }
-      line ~ /^#+ / { heading = tolower(line); next }
-      /^\+/ && heading ~ /known limits/ && line ~ /[^[:space:]]/ { print "  " file ": " line }'
+      line ~ /^#+[ \t]/ && (!level || match(line, /[^#]/) - 1 <= level) {
+        n = match(line, /[^#]/) - 1
+        title = tolower(substr(line, n + 1))
+        gsub(/^[ \t]+|[ \t#]+$/, "", title)
+        level = title == "known limits" ? n : 0
+        next
+      }
+      /^\+/ && level && line ~ /[^[:space:]]/ { print "  " file ": " line }'
 }
 
 cmd_card() {
-  local slug=$1 tip plan base main stat added removed ratio note
-  tip=$(tip_of "$slug")
+  local slug=$1 tip=$2 main=$3 plan base stat added removed ratio note
   plan=$(plan_on_main "$slug")
-  main=$(git rev-parse --verify "$MAIN^{commit}") || die "cannot read main"
   base=$(git merge-base "$main" "$tip") || die "plan/$slug shares no history with main"
 
   stat=$(git diff --numstat --no-renames "$base" "$tip" -- . "$INSTALLED") || die "cannot diff plan/$slug"
@@ -107,10 +113,10 @@ cmd_card() {
 
 view_term() {
   if command -v delta >/dev/null; then
-    git --no-pager diff --no-color --no-ext-diff "$MAIN...$1" | delta --side-by-side
+    git --no-pager diff --no-color --no-ext-diff "$2...$1" | delta --side-by-side
   else
     echo "koryph review: delta not found, so this is plain git diff; the dev shell has delta" >&2
-    git diff --no-ext-diff "$MAIN...$1"
+    git diff --no-ext-diff "$2...$1"
   fi
 }
 
@@ -120,10 +126,10 @@ remove_review() {
 
 # The branch's commits become one staged change against the merge base: exactly what the merge adds.
 view_worktree() {
-  local slug=$1 tip=$2 dir base
+  local slug=$1 tip=$2 main=$3 dir base
   dir=$(review_dir "$slug")
   remove_review "$dir"
-  base=$(git merge-base "$MAIN" "$tip") || die "plan/$slug shares no history with main"
+  base=$(git merge-base "$main" "$tip") || die "plan/$slug shares no history with main"
   # --force: a review worktree deleted by hand is still registered.
   git worktree add --quiet --force --detach "$dir" "$tip"
   git -C "$dir" reset --quiet --soft "$base"
@@ -154,15 +160,17 @@ cmd_done() {
 require git yq awk sed
 case ${1:-} in
   card)
-    tip=$(tip_of "${2:-}")
+    # Resolved once, so the card and its view show the same commits.
+    tip=${4:-$(tip_of "${2:-}")}
+    main=${5:-$(git rev-parse --verify "$MAIN^{commit}")} || die "cannot read main"
     case ${3:-} in
       '' | term | worktree) ;;
       *) refuse "the review" "OPEN='$3' is not a view" "use OPEN=term or OPEN=worktree, or leave it out" you ;;
     esac
-    cmd_card "$2"
+    cmd_card "$2" "$tip" "$main"
     case ${3:-} in
-      term) view_term "$tip" ;;
-      worktree) view_worktree "$2" "$tip" ;;
+      term) view_term "$tip" "$main" ;;
+      worktree) view_worktree "$2" "$tip" "$main" ;;
     esac
     ;;
   note) cmd_note "${2:-}" "${3:-}" ;;
