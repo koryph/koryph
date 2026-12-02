@@ -376,7 +376,9 @@ cmd_merge() {
   fi
   # main holds rebased copies, so git calls the branch unmerged. A branch checked out, or moved
   # since it was read (commits nobody confirmed), stays.
-  [[ $(git rev-parse --verify --quiet "refs/heads/plan/$slug") == "$orig" ]] && git branch -q -D "plan/$slug" 2>/dev/null ||
+  # Delete only the tip that was merged, in one step, and never a checked-out branch.
+  [[ -z $(git for-each-ref --format='%(worktreepath)' "refs/heads/plan/$slug") ]] &&
+    git update-ref -d "refs/heads/plan/$slug" "$orig" 2>/dev/null ||
     echo "plan/$slug is checked out or has moved; remove it when done: git branch -D plan/$slug"
   echo "merged. Push when ready: make push"
 }
