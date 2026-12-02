@@ -130,7 +130,7 @@ fresh() {
   clean_main
   git reset -q --hard "$base"
   local ref r
-  for ref in $(git for-each-ref --format='%(refname)' refs/heads refs/tags); do
+  for ref in $(git for-each-ref --format='%(refname)' refs/heads refs/tags refs/notes); do
     [[ $ref == refs/heads/main ]] || git update-ref -d "$ref"
   done
   for r in $(git remote); do git remote remove "$r"; done
@@ -210,20 +210,67 @@ git show HEAD:Makefile >Makefile
 expect_fail "make merge refuses a staged change the working tree undoes" "changes in Makefile" make -s merge P=c CONFIRM=x
 git reset -q --hard
 
-# --- 6. a branch behind main is rebased, then merged on the second run -----------------
+# --- 6. a branch behind main is rebased, verified and merged in one run ----------------
+verify_plan() { # slug command...: an approved plan whose verify: lists the commands
+  plan "$1" draft
+  V=$(printf '%s\n' "${@:2}") yq --front-matter=process -i '.verify = (strenv(V) | split("\n"))' "plans/$1.md"
+  git add "plans/$1.md"
+  git commit -q -m "docs(plans): add $1"
+  make -s approve P="$1" >/dev/null
+}
+behind() { # slug: plan/slug adds docs/user/slug.md, then main moves on
+  git switch -q -c "plan/$1"
+  echo "$1" >"docs/user/$1.md"
+  git add "docs/user/$1.md"
+  git commit -q -m "docs(user): add $1"
+  git switch -q main
+  echo "more" >>docs/user/a.md
+  git add docs/user/a.md
+  git commit -q -m "docs(user): extend a"
+}
+# A pinned committer date makes the rebase reproducible, so the test knows the tip to confirm.
+pinned=(env GIT_COMMITTER_DATE=2026-01-01T00:00:00Z)
+rebased() { # branch: its short tip once rebased onto main
+  git worktree add -q --detach "$work/predict" "$1"
+  "${pinned[@]}" git -C "$work/predict" rebase -q main
+  short "$(git -C "$work/predict" rev-parse HEAD)"
+  git worktree remove -f "$work/predict"
+}
 fresh
-approved_plan u
-git switch -q -c plan/u
-echo "u" >docs/user/u.md
-git add docs/user/u.md
-git commit -q -m "docs(user): add u"
-git switch -q main
-echo "more" >>docs/user/a.md
-git add docs/user/a.md
-git commit -q -m "docs(user): extend a"
-expect_fail "make merge rebases a stale branch and stops" "was rebased onto main" make -s merge P=u CONFIRM=x
-expect_ok "branch is now on top of main" git merge-base --is-ancestor main plan/u
-expect_ok "second make merge fast-forwards" make -s merge P=u CONFIRM="$(short plan/u)"
+# Each passes only in the rebased branch: it has the branch's file and main's latest change.
+verify_plan u 'test -f docs/user/u.md' 'grep -q more docs/user/a.md'
+behind u
+printf 'verify: passed\n' >"$work/note.md"
+make -s review-note P=u FILE="$work/note.md" >/dev/null
+expect_ok "a behind branch whose verify commands pass merges in one run" \
+  "${pinned[@]}" make -s merge P=u CONFIRM="$(rebased plan/u)"
+cp "$work/out" "$work/merge"
+expect_ok "it ran each verify command, showing it" \
+  bash -c 'grep -qx "verify: test -f docs/user/u.md" "$0" && grep -qx "verify: grep -q more docs/user/a.md" "$0"' "$work/merge"
+expect_ok "main is at the rebased tip, marked done" bash -c '[[ $(git rev-parse main~1) == $(git rev-parse plan/u) &&
+  $(yq --front-matter=extract .status plans/u.md) == done ]]'
+expect_ok "the note follows the rebase" bash -c 'git notes --ref=koryph show plan/u | grep -qx "verify: passed"'
+
+fresh
+verify_plan s 'test -n ok'
+behind s
+old=$(short plan/s)
+main=$(git rev-parse main)
+expect_fail "a CONFIRM naming the tip before the rebase is refused" "CONFIRM='$old' does not match" \
+  make -s merge P=s CONFIRM="$old"
+expect_ok "main did not move" bash -c '[[ $(git rev-parse main) == "$0" ]]' "$main"
+
+fresh
+verify_plan f 'test -n ok' 'echo the failure; false' 'echo third'
+behind f
+main=$(git rev-parse main)
+expect_fail "a failing verify command stops the merge, naming it" "verify command 'echo the failure; false' failed" \
+  make -s merge P=f CONFIRM=x
+cp "$work/out" "$work/merge"
+expect_ok "with its output, and runs no later command" \
+  bash -c 'grep -qx "the failure" "$0" && ! grep -q "verify: echo third" "$0"' "$work/merge"
+expect_ok "main did not move, and the temporary worktree is gone" \
+  bash -c '[[ $(git rev-parse main) == "$0" && $(git worktree list | wc -l) == 1 ]]' "$main"
 
 # --- 7. a failed done step leaves main fast-forwarded and clean -------------------------
 fresh
@@ -1004,6 +1051,76 @@ rm -f "$work/ssh-host" "$PROBE/head"
 expect_ok "PLATFORM=x86_64-linux runs on a host of that platform" make -s remote T=probe PLATFORM=x86_64-linux
 expect_ok "that host is box-x, not local" bash -c '[[ $(cat "$0/ssh-host") == box-x && ! -e $PROBE/head ]]' "$work"
 expect_fail "a platform with no enabled host is refused" "no enabled host" make -s remote T=probe PLATFORM=aarch64-linux
+
+# --- 29. make review: the card, the note and the views of a branch ----------------------
+fresh
+plan k draft
+yq --front-matter=process -i '.size = 10' plans/k.md
+git add plans/k.md
+git commit -q -m "docs(plans): add k"
+make -s approve P=k >/dev/null
+git switch -q -c plan/k
+printf '# K\n\n## Known limits\n\n- slow on big repos\n- one more\n\n## Other\n\n- not a limit\n' >docs/user/k.md
+git add docs/user/k.md
+git commit -q -m "docs(user): add k"
+echo "#" >>Makefile
+echo "#" >>.koryph/workflow.mk
+git commit -q -a --no-verify -m "build: outside the plan" # setup only
+git switch -q main
+echo "more" >>docs/user/a.md
+git add docs/user/a.md
+git commit -q -m "docs(user): extend a"
+card() { make -s review P=k "$@" >"$work/card" 2>&1; }
+plain() { sed 's/\x1b\[[0-9;]*m//g' "$work/card"; } # delta colours its output
+shows() {                                           # description pattern...: the last card has a line matching each pattern; !pattern: none does
+  local d=$1 p bad=""
+  shift
+  for p; do
+    if [[ $p == !* ]]; then ! plain | grep -qE -- "${p#!}" || bad=$p; else plain | grep -qE -- "$p" || bad=$p; fi
+  done
+  if [[ -z $bad ]]; then ok "$d"; else
+    no "$d (/$bad/)"
+    sed 's/^/      /' "$work/card"
+  fi
+}
+before=$(state)
+card
+# 11 lines changed: 10 in k.md and 1 in Makefile; the installed .koryph/ line is left out.
+shows "the card shows actual against expected size" '^size .* 11 lines \(\+11 -0\), 1\.10x of the expected 10'
+shows "every changed file, marked against files:" '^  in +docs/user/k.md$' '^  OUT +Makefile$' '^  OUT +.koryph/workflow.mk$'
+shows "the commits" "^  $(short plan/k) build: outside the plan$" 'docs\(user\): add k$'
+shows "the lines added under a Known limits heading, and no others" \
+  'docs/user/k.md: - slow on big repos$' 'docs/user/k.md: - one more$' '!not a limit'
+shows "that the merge will rebase" '^rebase .*make merge rebases'
+shows "that there is no note" '^claims +none: no note'
+shows "the approval line with the tip's short id" "^approve .*plans/k.md at $(short plan/k)"
+expect_ok "and changes nothing" unchanged
+printf 'verify: all passed\nsurprise: none\n' >"$work/note.md"
+expect_ok "make review-note attaches a note" make -s review-note P=k FILE="$work/note.md"
+printf 'round 2\n' >"$work/note.md"
+make -s review-note P=k FILE="$work/note.md" >/dev/null
+card
+shows "the card shows the latest note under claims" '^claims .*not checked' '^  round 2$' '!all passed'
+expect_fail "a note needs a readable file" "is not a readable file" make -s review-note P=k FILE="$work/missing"
+expect_fail "a review needs a plan" "no plan was named" make -s review
+expect_fail "and an existing branch" "there is no branch plan/zz" make -s review P=zz
+expect_fail "OPEN takes a known view" "OPEN='x' is not a view" make -s review P=k OPEN=x
+
+tip=$(git rev-parse plan/k)
+review=$(git rev-parse --path-format=absolute --git-common-dir)/koryph-review/k
+expect_ok "OPEN=worktree creates the review worktree" card OPEN=worktree
+expect_ok "whose staged change is the merge's change, though main moved" \
+  bash -c 'diff <(git -C "$0" diff --cached) <(git diff main...plan/k)' "$review"
+expect_ok "a second review replaces it" card OPEN=worktree
+expect_ok "make review-done removes it" make -s review-done P=k
+expect_ok "leaving the branch as it was" bash -c '[[ ! -e $0 && $(git rev-parse plan/k) == "$1" &&
+  $(git worktree list | wc -l) == 1 ]]' "$review" "$tip"
+
+card OPEN=term
+shows "OPEN=term follows the card with the diff through delta" 'slow on big repos' '!delta not found'
+no_delta=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$(dirname "$(command -v delta)")" | paste -sd:)
+env PATH="$no_delta" make -s review P=k OPEN=term >"$work/card" 2>&1
+shows "without delta it says so and shows plain git diff" 'delta not found' '^\+- slow on big repos$'
 
 echo
 echo "$pass passed, $fail failed"

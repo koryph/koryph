@@ -11,7 +11,7 @@ KORYPH_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 KORYPH_HOOKS ?= $(KORYPH_DIR)hooks
 SHELL := bash
 
-.PHONY: help setup doctor fmt lint lint-format lint-docs plan-check plan-status approve merge push
+.PHONY: help setup doctor fmt lint lint-format lint-docs plan-check plan-status approve merge push review review-note review-done
 
 help: ## List targets by group
 	@$(KORYPH_DIR)scripts/help.sh $(MAKEFILE_LIST)
@@ -53,6 +53,17 @@ merge: ## Owner only: fast-forward main to plan/$(P) (P=slug [CONFIRM=<commit>])
 
 push: ## Owner approves: push main as a fast-forward ([CONFIRM=<commit>])
 	CONFIRM=$(CONFIRM) $(KORYPH_DIR)scripts/plan.sh push
+
+# --- review ----------------------------------------------------------------
+# P, OPEN and FILE reach the script through the environment, so the shell never parses them.
+review: ## Show plan/$(P)'s review card, then a view (P=slug [OPEN=term|worktree])
+	$(KORYPH_DIR)scripts/review.sh card "$$P" "$${OPEN:-}"
+
+review-note: ## Attach FILE as the implementer's note on plan/$(P)'s tip (P=slug FILE=path)
+	$(KORYPH_DIR)scripts/review.sh note "$$P" "$$FILE"
+
+review-done: ## Remove plan/$(P)'s review worktree (P=slug)
+	$(KORYPH_DIR)scripts/review.sh done "$$P"
 
 # Optional groups add their targets when installed.
 -include $(KORYPH_DIR)compute.mk

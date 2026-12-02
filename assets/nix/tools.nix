@@ -18,6 +18,7 @@ pkgs: [
   pkgs.gitleaks
   pkgs.jq
   pkgs.yq-go
+  pkgs.delta
   pkgs.shellcheck
   pkgs.shfmt
   pkgs.nixfmt

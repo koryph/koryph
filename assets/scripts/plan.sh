@@ -8,7 +8,7 @@
 #   plan.sh trailers FILE    add Plan:/Issue: trailers to a commit message (commit-msg)
 #   plan.sh status           list plans and their status on main
 #   plan.sh approve SLUG     owner: mark plans/SLUG.md approved in an SSH-signed commit
-#   plan.sh merge SLUG       owner: fast-forward main to plan/SLUG (rebasing it first if needed)
+#   plan.sh merge SLUG       owner: fast-forward main to plan/SLUG (rebased and verified first if behind)
 #   plan.sh push             owner: push main to origin as a fast-forward
 #   plan.sh check-author     the commit author must be in trust/approvers or trust/authors (pre-commit)
 #   plan.sh check-range FROM TO   TO may replace FROM on main (pre-push; FROM empty if new)
@@ -352,9 +352,10 @@ cmd_approve() {
   echo "approved: $file (signed)"
 }
 
-# Rebase plan/SLUG onto main where the branch is checked out, or in a temporary worktree.
-rebase_onto_main() {
-  local slug=$1 wt tmp=""
+# Rebase plan/SLUG onto main where the branch is checked out, or in a temporary worktree, then
+# run the verify commands of the approved PLAN there, in order, stopping at the first failure.
+rebase_and_verify() {
+  local slug=$1 plan=$2 wt tmp="" cmds cmd rc
   wt=$(git worktree list --porcelain | awk -v b="branch refs/heads/plan/$slug" '/^worktree /{w=substr($0,10)} $0==b{print w}')
   if [[ -z $wt ]]; then
     tmp=$(mktemp -d)
@@ -363,35 +364,57 @@ rebase_onto_main() {
   fi
   ! rebase_in_progress "$wt" ||
     refuse "the merge" "plan/$slug has a rebase in progress in $wt" "finish or abort it there" owner
-  if ! git -C "$wt" rebase --quiet "$MAIN"; then
+  # The implementer's note moves to the rebased tip.
+  if ! GIT_NOTES_REWRITE_REF=refs/notes/koryph git -C "$wt" rebase --quiet "$MAIN"; then
     git -C "$wt" rebase --abort 2>/dev/null || true # the rebase may not have started (dirty worktree)
     [[ -z $tmp ]] || git worktree remove --force "$wt"
     refuse "the merge" "plan/$slug conflicts with main" "resolve it on the branch, then make merge again" owner
   fi
-  [[ -z $tmp ]] || git worktree remove "$wt"
+  cmds=$(field '.verify[]' <<<"$plan")
+  while IFS= read -r cmd; do
+    [[ -n $cmd ]] || continue
+    echo "verify: $cmd"
+    rc=0
+    # As the owner would type it: the merge's make variables, CONFIRM above all, stay out.
+    (cd "$wt" && env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL -u CONFIRM bash -c "$cmd") </dev/null || rc=$?
+    if ((rc)); then
+      [[ -z $tmp ]] || git worktree remove --force "$wt"
+      refuse "the merge" "verify command '$cmd' failed with exit status $rc (output above), so main is unchanged" \
+        "have plan/$slug fixed, then make merge again" owner
+    fi
+  done <<<"$cmds"
+  [[ -z $tmp ]] || git worktree remove --force "$wt"
+}
+
+# Every commit lands on main, so every commit's files must fit the plan, not just the net diff.
+check_commits() {
+  local slug=$1 range=$2 email stamp
+  local -a paths
+  read_paths paths git log --format= --name-only -z --no-renames "$range"
+  printf '%s\0' "${paths[@]}" | check_paths "$slug"
+  # Hooks do not run for every way in (git am runs no pre-commit), so recheck each author.
+  while read -r email stamp; do require_author "$email" "$stamp"; done < <(git log --format='%ae %ct' "$range")
 }
 
 cmd_merge() {
-  local slug=${1:?usage: plan.sh merge SLUG} base tip
+  local slug=${1:?usage: plan.sh merge SLUG} base tip fork plan
   require_clean_main "the merge"
   tip=$(git rev-parse --verify --quiet "refs/heads/plan/$slug^{commit}") ||
     refuse "the merge" "there is no branch plan/$slug" "name an existing plan branch (P=<slug>)" owner
   base=$(git rev-parse --verify "$MAIN^{commit}")
+  fork=$(git merge-base "$base" "$tip") || refuse "the merge" "plan/$slug shares no history with main" "branch it from main" owner
+  # Checked before anything of the branch runs.
+  check_commits "$slug" "$fork..$tip"
   # Verification ran against the branch's base. If main has moved since, the result proves
-  # nothing about the combined code, so rebase and stop until the checks run again.
-  if ! git merge-base --is-ancestor "$base" "$tip"; then
-    rebase_onto_main "$slug"
-    refuse "the merge" "plan/$slug was rebased onto main" "re-run its verify commands, then make merge again" owner
+  # nothing about the combined code: rebase, verify again, and check the rewritten commits.
+  if [[ $fork != "$base" ]]; then
+    plan=$(approved_plan "$slug")
+    rebase_and_verify "$slug" "$plan"
+    tip=$(git rev-parse --verify "refs/heads/plan/$slug^{commit}")
+    check_commits "$slug" "$base..$tip"
   fi
-  # Every commit lands on main, so every commit's files must fit the plan, not just the net diff.
-  local -a paths
-  read_paths paths git log --format= --name-only -z --no-renames "$base..$tip"
-  printf '%s\0' "${paths[@]}" | check_paths "$slug"
-  # Hooks do not run for every way in (git am runs no pre-commit), so recheck each author.
-  local email stamp
-  while read -r email stamp; do require_author "$email" "$stamp"; done < <(git log --format='%ae %ct' "$base..$tip")
   linear "$base..$tip" || refuse "the merge" "plan/$slug contains merge commits" "rebase it onto main" owner
-  git --no-pager log --abbrev=12 --format='  %h %s' "$base..$tip"
+  "$(dirname "${BASH_SOURCE[0]}")/review.sh" card "$slug"
   git --no-pager diff --stat "$base...$tip"
   confirmed "the merge" "$tip" "Fast-forward main to plan/$slug?"
   # The confirmed commit, not whatever the branch points at by now.
