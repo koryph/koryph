@@ -68,7 +68,8 @@ What may change directly on `main`, the commit rules and extra formatters are pr
 in [`koryph.toml`](../user/config.md), read from `main`.
 `hooks/` and `scripts/` are under `assets/` here and under `.koryph/` in a project.
 Hooks never run tests. Tests run where the plan's `verify:` says, so a commit stays fast.
-`make setup` enables the hooks once per clone. GitHub cannot protect branches on this free
+`make setup` enables the hooks once per clone. Every refusal names its next step; when a guard
+stops you, see [troubleshooting](../user/troubleshooting.md). GitHub cannot protect branches on this free
 private repository, so these local checks and the owner's confirmation are the enforcement
 ([decision 0001](../decisions/0001-reboot.md)).
 

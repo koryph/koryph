@@ -6,6 +6,7 @@
 
 **Status:** planned. Each feature adds its guide here when it ships.
 
-| Guide                              | Read when                                    |
-| ---------------------------------- | -------------------------------------------- |
-| [Project configuration](config.md) | Changing a workflow setting in `koryph.toml` |
+| Guide                                 | Read when                                    |
+| ------------------------------------- | -------------------------------------------- |
+| [Project configuration](config.md)    | Changing a workflow setting in `koryph.toml` |
+| [Troubleshooting](troubleshooting.md) | A hook or script stopped you                 |
