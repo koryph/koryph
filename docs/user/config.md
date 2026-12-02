@@ -51,3 +51,13 @@ glob = "*.rs"
 check = ["rustfmt", "--edition", "2021", "--check"]
 write = ["rustfmt", "--edition", "2021"]
 ```
+
+## Known limits
+
+- A list item that is only a NUL byte reads as empty, so `commit.scopes = ["\u0000"]` acts like
+  no scope restriction.
+- The guards trust their own process environment: a local user who exports the loader's cache
+  variables can supply other settings. Settings in `koryph.toml` on `main` are what a plan
+  reviews; the environment is the user's own.
+- A formatter's `check` list may start with a shell builtin such as `exec`, which can end the
+  lint run early. Name a program, as in the example above.
