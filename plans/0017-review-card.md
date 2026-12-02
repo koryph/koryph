@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/review-flow.md
-status: draft
+status: approved
 size: 450
 files:
   - assets/scripts/*
