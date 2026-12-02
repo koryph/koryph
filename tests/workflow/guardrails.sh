@@ -280,6 +280,14 @@ echo "x" >plans/aXmd
 git add plans/aXmd
 expect_fail "make approve refuses when anything else is staged" "only plans/a.md may have changes" make -s approve P=a
 expect_ok "nothing but the plan was committed" bash -c 'files=$(git show --name-only --format= HEAD) && ! grep -qx plans/aXmd <<<"$files"'
+git rm -q --cached plans/aXmd
+printf '\nedit\n' >>plans/a.md
+git add plans/a.md
+staged=$(git ls-files -s plans/a.md)
+expect_fail "a refused approval with a staged plan edit" "not signed by a key in trust/approvers" \
+  env PLAN_SIGNING_KEY="$work/stranger" make -s approve P=a
+expect_ok "keeps the edit staged and the file unchanged" \
+  bash -c '[[ $(git ls-files -s plans/a.md) == "$0" ]] && git diff --quiet plans/a.md' "$staged"
 
 # --- 13. check-range: a range git cannot walk is not "linear" ----------------------------
 fresh
@@ -619,6 +627,7 @@ expect_ok "an author only in trust/authors can" env GIT_AUTHOR_EMAIL=dev@example
   signer 'soon@example.com cert-authority,VALID-BEFORE="20200101120000Z"' other2
   signer 'later@example.com valid-after="202001011300Z"' other1
   signer 'local@example.com valid-before="202001011300"' other2
+  signer $'tab@example.com\tvalid-before="20191231"' other1
 } >>trust/approvers
 git add trust/approvers
 git commit -q --no-verify -m "test: retired, retiring and future approvers" # setup only
@@ -631,6 +640,7 @@ expect_fail "valid-after refuses a commit before it" "later@example.com is not i
 expect_ok "and admits one from it" dated UTC0 later@example.com 13:00:00
 expect_ok "a time without Z is local time" dated UTC0 local@example.com 12:30:00
 expect_fail "so two hours east it has passed" "local@example.com is not in" dated UTC-2 local@example.com 12:30:00
+expect_fail "options after a tab still apply" "tab@example.com is not in" dated UTC0 tab@example.com 12:00:00
 
 trust_plan() { # slug: a draft plan that may change the trust lists, committed on main
   printf -- '---\nissue: none\nspec: none\nstatus: draft\nfiles:\n  - trust/*\n  - allowed_signers\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "$1" >"plans/$1.md"
@@ -657,7 +667,7 @@ make -s merge P=j CONFIRM="$(short plan/j)" >/dev/null
 echo "j" >docs/user/j.md
 git add docs/user/j.md
 expect_ok "and can once it has merged" env GIT_AUTHOR_EMAIL=new@example.com git commit -q -m "docs(user): add j"
-# git am runs no pre-commit hook, so make merge rechecks every author.
+# git am runs pre-applypatch, not pre-commit; make merge also rechecks every author.
 approved_plan a
 git switch -q -c plan/a
 echo "a" >docs/user/a.md
@@ -665,7 +675,16 @@ git add docs/user/a.md
 git commit -q --no-verify --author="x <nobody@example.com>" -m "docs(user): add a" # setup only
 git format-patch -q -1 -o "$work/patch"
 git reset -q --hard HEAD~
-git am -q "$work/patch"/*.patch
+expect_fail "git am refuses a patch by an author in neither list" "nobody@example.com is not in" \
+  git am -q "$work/patch"/*.patch
+git am --abort
+echo "m" >>Makefile
+git commit -q -a --no-verify -m "build: touch Makefile" # setup only
+git format-patch -q -1 -o "$work/patch2"
+git reset -q --hard HEAD~
+expect_fail "git am refuses an out-of-scope file" "Makefile is outside" git am -q "$work/patch2"/*.patch
+git am --abort
+git am -q --no-verify "$work/patch"/*.patch # setup only
 git switch -q main
 expect_fail "make merge refuses an author a patch import let in" "nobody@example.com is not in" \
   make -s merge P=a CONFIRM="$(short plan/a)"

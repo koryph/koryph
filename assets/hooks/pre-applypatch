@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+# SPDX-License-Identifier: Apache-2.0
+#
+# git am skips pre-commit, so run its checks here. git leaves the patch's author in
+# author-script, not in the environment, so the author check would see the committer instead.
+set -euo pipefail
+# shellcheck source=/dev/null # written by git am, values single-quoted
+. "$(git rev-parse --git-path rebase-apply/author-script)"
+export GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_AUTHOR_DATE
+exec "$(dirname "$0")/pre-commit"

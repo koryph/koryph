@@ -199,7 +199,7 @@ authors_at() {
   printf -v loc '%(%Y%m%d%H%M%S)T' "$1"
   main_trust authors | awk -v utc="$utc" -v loc="$loc" '
     function at(name,   v) {
-      if (!match(tolower($0), "[ ,]" name "=\"?[0-9]+z?")) return ""
+      if (!match(tolower($0), "[[:space:],]" name "=\"?[0-9]+z?")) return ""
       v = substr($0, RSTART, RLENGTH)
       sub(/^[^=]*="?/, "", v)
       now = v ~ /[zZ]$/ ? utc : loc
@@ -306,13 +306,15 @@ cmd_approve() {
     die "only $file may have changes"
   fi
   [[ -n $key && -r $key ]] || die "no readable signing key: set user.signingkey in this repository (or PLAN_SIGNING_KEY)"
-  local saved
+  local saved staged
   saved=$(cat "$file" && echo .)
+  staged=$(git ls-files -s -- "$file")
   set_status "$slug" "approved"
   git -c gpg.format=ssh -c user.signingkey="$key" commit -S -m "docs(plans): approve $slug" -- "$file"
   # A refused signature leaves main, the index and the plan as they were.
   if ! (require_signed_approval "$slug"); then
     git reset -q HEAD~
+    git update-index --index-info <<<"$staged"
     printf '%s' "${saved%.}" >"$file"
     die "approval refused; main is unchanged"
   fi

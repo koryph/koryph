@@ -74,8 +74,9 @@ against a rogue local process.
 ## Commit identity
 
 Every commit's author email must be a principal in `trust/authors` or `trust/approvers` on
-`main` at the commit's date; the pre-commit hook refuses any other, and `make merge` rechecks
-every commit (a patch applied with `git am` skips pre-commit). Set it per clone with `git config user.email`.
+`main` at the commit's date; the pre-commit hook refuses any other, `git am` runs the same
+checks through pre-applypatch, and `make merge` rechecks every commit. koryph's own checkout
+gets pre-applypatch when it self-hosts. Set it per clone with `git config user.email`.
 Agents commit with the clone's identity and are credited in `Co-Authored-By` trailers.
 
 ## Secret scanning
