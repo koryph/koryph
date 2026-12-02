@@ -15,7 +15,6 @@ here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 # shellcheck source=assets/scripts/plan.sh
 . "$here/plan.sh"
 LIB_PREFIX=review
-NOTES=refs/notes/koryph
 # Installed files change with a koryph release, not with the plan.
 INSTALLED=':(exclude).koryph'
 

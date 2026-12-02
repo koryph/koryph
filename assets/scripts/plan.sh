@@ -8,7 +8,7 @@
 #   plan.sh trailers FILE    add Plan:/Issue: trailers to a commit message (commit-msg)
 #   plan.sh status           list plans and their status on main
 #   plan.sh approve SLUG     owner: mark plans/SLUG.md approved in an SSH-signed commit
-#   plan.sh merge SLUG       owner: fast-forward main to plan/SLUG (rebased and verified first if behind)
+#   plan.sh merge SLUG       owner: fast-forward main to plan/SLUG (a rebased, verified copy if behind)
 #   plan.sh push             owner: push main to origin as a fast-forward
 #   plan.sh check-author     the commit author must be in trust/approvers or trust/authors (pre-commit)
 #   plan.sh check-range FROM TO   TO may replace FROM on main (pre-push; FROM empty if new)
@@ -33,6 +33,7 @@ branch() {
 
 # Policy is read from the main branch by its full name: a tag called main must not stand in.
 MAIN=refs/heads/main
+NOTES=refs/notes/koryph
 
 # Print the plan file for SLUG as committed on main.
 plan_on_main() {
@@ -53,17 +54,6 @@ matches() {
   return 1
 }
 
-# Succeed when the checkout at DIR is in the middle of a rebase.
-rebase_in_progress() {
-  local state path
-  for state in rebase-merge rebase-apply; do
-    path=$(git -C "$1" rev-parse --path-format=absolute --git-path "$state") ||
-      die "cannot read the rebase state of $1"
-    [[ -e $path ]] && return 0
-  done
-  return 1
-}
-
 # require_clean_main WHAT: the owner's commands run on a clean main.
 require_clean_main() {
   local b changed
@@ -75,7 +65,6 @@ require_clean_main() {
   staged=$(git diff --cached --name-only) || die "cannot list staged changes"
   changed=$(printf '%s\n%s\n' "$unstaged" "$staged" | sed '/^$/d' | sort -u)
   [[ -z $changed ]] || refuse "$1" "the working tree has changes in ${changed//$'\n'/, }" "commit or stash them" owner
-  ! rebase_in_progress . || refuse "$1" "a rebase is in progress" "finish it (git rebase --continue) or abort it (git rebase --abort)" owner
 }
 
 # confirmed WHAT COMMIT QUESTION: succeed when the owner confirms COMMIT: CONFIRM is at least 12
@@ -354,9 +343,9 @@ cmd_approve() {
   echo "approved: $file (signed)"
 }
 
-# Rebase TIP of plan/SLUG onto BASE in a temporary detached worktree, leaving the branch where it
-# is, then run the verify commands of the approved PLAN there, in order, stopping at the first
-# failure. Sets REBASED to the verified commit.
+# Rebase a detached copy of TIP onto BASE in a temporary worktree, then run the verify commands
+# of the approved PLAN there, in order, stopping at the first failure. Sets REBASED to the
+# verified commit.
 rebase_and_verify() {
   local slug=$1 plan=$2 base=$3 tip=$4 tmp n i cmd rc
   [[ $(field '.verify | type' <<<"$plan") == '!!seq' &&
@@ -364,7 +353,8 @@ rebase_and_verify() {
     refuse "the merge" "verify: in plans/$slug.md on main is not a list of commands" "list each command as one string" owner
   tmp=$(mktemp -d)
   git worktree add --quiet --detach "$tmp/wt" "$tip"
-  if ! git -C "$tmp/wt" rebase --quiet "$base"; then
+  # Author dates make the rebased ids reproducible; the notes ref carries the note to them.
+  if ! git -C "$tmp/wt" -c notes.rewriteRef=$NOTES rebase --quiet --committer-date-is-author-date "$base"; then
     git -C "$tmp/wt" rebase --abort 2>/dev/null || true
     git worktree remove --force "$tmp/wt"
     refuse "the merge" "plan/$slug conflicts with main" "resolve it on the branch, then make merge again" owner
@@ -387,35 +377,6 @@ rebase_and_verify() {
   git worktree remove --force "$tmp/wt"
 }
 
-# The merge may move plan/SLUG, so no worktree may have it checked out or paused mid-rebase
-# (which leaves it detached, its branch named only in the rebase state).
-require_free_branch() {
-  local slug=$1 ref=refs/heads/plan/$1 wt state path
-  wt=$(git for-each-ref --format='%(worktreepath)' "$ref")
-  [[ -z $wt ]] || refuse "the merge" "plan/$slug is checked out in $wt" "git -C $wt switch --detach, or remove the worktree" you
-  while IFS= read -r wt; do
-    for state in rebase-merge rebase-apply; do
-      # A worktree deleted by hand stays listed until pruned.
-      path=$(git -C "$wt" rev-parse --path-format=absolute --git-path "$state/head-name" 2>/dev/null) || continue
-      [[ ! -f $path || $(<"$path") != "$ref" ]] ||
-        refuse "the merge" "plan/$slug is being rebased in $wt" "finish or abort the rebase there, then git -C $wt switch --detach" you
-    done
-  done < <(git worktree list --porcelain | sed -n 's/^worktree //p')
-}
-
-# Move plan/SLUG from OLD to the verified NEW only if it is still at OLD; the note on OLD is carried over.
-advance_branch() {
-  local slug=$1 old=$2 new=$3 note
-  # Checked again: the branch may have been checked out while the verify commands ran.
-  require_free_branch "$slug"
-  git update-ref "refs/heads/plan/$slug" "$new" "$old" 2>/dev/null ||
-    refuse "the merge" "plan/$slug moved since it was read, so main is unchanged" "check the branch, then make merge again" owner
-  if note=$(git notes --ref=koryph show "$old" 2>/dev/null); then
-    printf 'carried from %s by the rebase in make merge\n\n%s\n' "${old:0:12}" "$note" |
-      git notes --ref=koryph add --force --file=- "$new"
-  fi
-}
-
 # Every commit lands on main, so every commit's files must fit the plan, not just the net diff.
 check_commits() {
   local slug=$1 range=$2 email stamp
@@ -432,7 +393,6 @@ cmd_merge() {
   require_clean_main "the merge"
   tip=$(git rev-parse --verify --quiet "refs/heads/plan/$slug^{commit}") ||
     refuse "the merge" "there is no branch plan/$slug" "name an existing plan branch (P=<slug>)" owner
-  require_free_branch "$slug"
   base=$(git rev-parse --verify "$MAIN^{commit}")
   fork=$(git merge-base "$base" "$tip") || refuse "the merge" "plan/$slug shares no history with main" "branch it from main" owner
   # Checked before anything of the branch runs, and before a rebase could drop a merge commit.
@@ -445,21 +405,22 @@ cmd_merge() {
     rebase_and_verify "$slug" "$plan" "$base" "$tip"
     check_commits "$slug" "$base..$REBASED"
     linear "$base..$REBASED" || refuse "the merge" "plan/$slug contains merge commits" "rebase it onto main" owner
-    advance_branch "$slug" "$tip" "$REBASED"
     tip=$REBASED
   fi
   "$(dirname "${BASH_SOURCE[0]}")/review.sh" card "$slug" "" "$tip" "$base"
   git --no-pager diff --stat "$base...$tip"
   confirmed "the merge" "$tip" "Fast-forward main to plan/$slug?"
-  [[ $(git rev-parse --verify "$MAIN^{commit}") == "$base" &&
-  $(git rev-parse --verify --quiet "refs/heads/plan/$slug^{commit}") == "$tip" ]] ||
-    refuse "the merge" "main or plan/$slug moved after the card was printed, so nothing was done" "make merge P=$slug again" owner
+  [[ $(git rev-parse --verify "$MAIN^{commit}") == "$base" ]] ||
+    refuse "the merge" "main moved after the card was printed, so nothing was done" "make merge P=$slug again" owner
   # The confirmed commit, not whatever the branch points at by now.
   git merge --quiet --ff-only "$tip"
   if ! { set_status "$slug" "done" && git commit --quiet -m "docs(plans): mark $slug done" -- "plans/$slug.md"; }; then
     git restore --source=HEAD --staged --worktree "plans/$slug.md"
     die "main is fast-forwarded to plan/$slug, but marking it done failed; fix the cause, then commit plans/$slug.md with status done"
   fi
+  # main holds rebased copies, so git calls the branch unmerged; a checked-out branch stays.
+  git branch -q -D "plan/$slug" 2>/dev/null ||
+    echo "plan/$slug is checked out; remove it when done: git branch -D plan/$slug"
   echo "merged. Push when ready: make push"
 }
 

@@ -103,8 +103,6 @@ check_primary() {
   changed=$(git -C "$primary" --no-optional-locks status --porcelain | cut -c4-)
   [[ -z $changed ]] ||
     finding "the primary checkout $primary has uncommitted changes in ${changed//$'\n'/, }" "commit, stash or remove them there" you
-  ! rebase_in_progress "$primary" ||
-    finding "the primary checkout $primary has a rebase in progress" "finish or abort it there" you
 }
 
 # Only the owner signs approvals; an agent without a key is normal.

@@ -228,11 +228,9 @@ behind() { # slug: plan/slug adds docs/user/slug.md, then main moves on
   git add docs/user/a.md
   git commit -q -m "docs(user): extend a"
 }
-# A pinned committer date makes the rebase reproducible, so the test knows the tip to confirm.
-pinned=(env GIT_COMMITTER_DATE=2026-01-01T00:00:00Z)
-rebased() { # branch: its short tip once rebased onto main
+rebased() { # branch: its short tip once rebased onto main, as make merge rebases it
   git worktree add -q --detach "$work/predict" "$1"
-  "${pinned[@]}" git -C "$work/predict" rebase -q main
+  git -C "$work/predict" rebase -q --committer-date-is-author-date main
   short "$(git -C "$work/predict" rev-parse HEAD)"
   git worktree remove -f "$work/predict"
 }
@@ -240,19 +238,18 @@ fresh
 # Each passes only in the rebased branch: it has the branch's file and main's latest change.
 verify_plan u 'test -f docs/user/u.md' 'grep -q more docs/user/a.md' 'test -z "${P+x}${OPEN+x}${FILE+x}${CONFIRM+x}"'
 behind u
-old=$(short plan/u)
 printf 'verify: passed\n' >"$work/note.md"
 make -s review-note P=u FILE="$work/note.md" >/dev/null
+want=$(rebased plan/u)
 expect_ok "a behind branch whose verify commands pass merges in one run" \
-  "${pinned[@]}" make -s merge P=u CONFIRM="$(rebased plan/u)" OPEN=x FILE=y
+  make -s merge P=u CONFIRM="$want" OPEN=x FILE=y
 cp "$work/out" "$work/merge"
 expect_ok "it ran each verify command, showing it" \
   bash -c 'grep -qx "verify: test -f docs/user/u.md" "$0" && grep -qx "verify: grep -q more docs/user/a.md" "$0"' "$work/merge"
-expect_ok "main is at the rebased tip, marked done" bash -c '[[ $(git rev-parse main~1) == $(git rev-parse plan/u) &&
-  $(yq --front-matter=extract .status plans/u.md) == done ]]'
-expect_ok "the note follows the verified rebase, naming the commit it was written for" \
-  bash -c 'git notes --ref=koryph show plan/u | grep -q "^carried from $0 " &&
-  git notes --ref=koryph show plan/u | grep -qx "verify: passed"' "$old"
+expect_ok "main is at the rebased tip, marked done, and the branch is deleted" \
+  bash -c '[[ $(git rev-parse main~1) == "$0"* && $(yq --front-matter=extract .status plans/u.md) == done ]] &&
+  ! git rev-parse -q --verify plan/u' "$want"
+expect_ok "the note follows the rebase" bash -c 'git notes --ref=koryph show main~1 | grep -qx "verify: passed"'
 
 fresh
 verify_plan s 'test -n ok'
@@ -276,7 +273,7 @@ expect_ok "main and the branch did not move, and the temporary worktree is gone"
   bash -c '[[ $(git rev-parse main) == "$0" && $(git rev-parse plan/f) == "$1" && $(git worktree list | wc -l) == 1 ]]' \
   "$main" "$tip"
 expect_fail "a retry with the rebased id verifies again" "verify command 'echo the failure; false' failed" \
-  "${pinned[@]}" make -s merge P=f CONFIRM="$(rebased plan/f)"
+  make -s merge P=f CONFIRM="$(rebased plan/f)"
 expect_ok "and main still did not move" bash -c '[[ $(git rev-parse main) == "$0" ]]' "$main"
 
 fresh
@@ -293,14 +290,6 @@ expect_fail "a behind branch with a merge commit is refused before the rebase dr
 expect_ok "and the branch did not move" bash -c '[[ $(git rev-parse plan/m) == "$0" ]]' "$tip"
 
 fresh
-verify_plan c 'git update-ref refs/heads/plan/c main'
-behind c
-main=$(git rev-parse main)
-expect_fail "a branch that moves during verification is refused" "plan/c moved" \
-  "${pinned[@]}" make -s merge P=c CONFIRM="$(rebased plan/c)"
-expect_ok "and main did not move" bash -c '[[ $(git rev-parse main) == "$0" ]]' "$main"
-
-fresh
 plan b draft
 # One entry over two lines, run in one shell: the second line runs in docs/user.
 yq --front-matter=process -i '.verify = ["cd docs/user\ntest -f b.md"]' plans/b.md
@@ -308,8 +297,7 @@ git add plans/b.md
 git commit -q -m "docs(plans): add b"
 make -s approve P=b >/dev/null
 behind b
-expect_ok "a verify entry of several lines runs in one shell" \
-  "${pinned[@]}" make -s merge P=b CONFIRM="$(rebased plan/b)"
+expect_ok "a verify entry of several lines runs in one shell" make -s merge P=b CONFIRM="$(rebased plan/b)"
 fresh
 plan e draft
 yq --front-matter=process -i '.verify = "test -n ok"' plans/e.md
@@ -552,21 +540,6 @@ rm docs/dev/orphan.md
 echo "# orphan" >docs/orphan.md
 expect_error "make lint-docs refuses an unlisted top-level page" "does not link orphan.md" make -s lint-docs
 rm docs/orphan.md
-
-# --- 18. a worktree deleted by hand still holds its branch until pruned -----------------
-fresh
-approved_plan v
-git worktree add -q -b plan/v "$work/wt-v"
-echo "v" >"$work/wt-v/docs/user/v.md"
-git -C "$work/wt-v" add docs/user/v.md
-git -C "$work/wt-v" commit -q -m "docs(user): add v"
-rm -rf "$work/wt-v" # the worktree is still registered, but git cannot enter it
-echo "more" >>docs/user/a.md
-git add docs/user/a.md
-git commit -q -m "docs(user): extend a"
-expect_fail "make merge refuses a branch held by a deleted worktree" "checked out in .*wt-v.*remove the worktree" \
-  make -s merge P=v CONFIRM=x
-git worktree prune
 
 # --- 19. a script started outside the dev shell stops with one line ----------------------
 fresh
@@ -926,9 +899,6 @@ broken "a missing forwarder in core.hooksPath" "hooks: .*fwd/pre-commit" make -s
 git config core.hooksPath .koryph/hooks
 no_flock=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$(dirname "$(command -v flock)")" | paste -sd:)
 broken "a tool missing from PATH" "tool:flock: refused to run: flock not found" env PATH="$no_flock" make -s doctor
-mkdir .git/rebase-merge
-broken "a rebase in the primary checkout" "primary: .*rebase in progress" make -s doctor
-rmdir .git/rebase-merge
 echo "#" >>Makefile
 broken "uncommitted changes in the primary checkout" "primary: .*uncommitted changes in Makefile" make -s doctor
 git checkout -q Makefile
@@ -1181,48 +1151,20 @@ no_delta=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$(dirname "$(command -v delta)")"
 env PATH="$no_delta" make -s review P=k OPEN=term >"$work/card" 2>&1
 shows "without delta it says so and shows plain git diff" 'delta not found' '^\+- slow on big repos$'
 
-# --- 30. make merge refuses a plan branch that is checked out or being rebased ----------
+# --- 30. make merge never moves the plan branch ----------------------------------------
 fresh
-verify_plan h "touch $work/ran-h"
+verify_plan h 'test -n ok'
 behind h
-wt=$work/wt-h
-git worktree add -q "$wt" plan/h
-main=$(git rev-parse main) tip=$(git rev-parse plan/h)
-expect_fail "a checked-out plan branch refuses the merge" "checked out in .*wt-h.*Next: git -C .*wt-h switch --detach" \
-  "${pinned[@]}" make -s merge P=h CONFIRM="$(rebased plan/h)"
-expect_ok "before anything ran or moved" bash -c '[[ ! -e $2/ran-h && $(git rev-parse main) == "$0" &&
-  $(git rev-parse plan/h) == "$1" ]]' "$main" "$tip" "$work"
-git -C "$wt" switch -q --detach
-expect_ok "a worktree detached at the tip does not stop it" "${pinned[@]}" make -s merge P=h CONFIRM="$(rebased plan/h)"
-expect_ok "and the branch moved to the merged tip" bash -c '[[ $(git rev-parse plan/h) == $(git rev-parse main~1) ]]'
-git worktree remove -f "$wt"
+git worktree add -q "$work/wt-h" plan/h
+tip=$(git rev-parse plan/h)
+expect_ok "a checked-out plan branch does not stop the merge" make -s merge P=h CONFIRM="$(rebased plan/h)"
+cp "$work/out" "$work/merge"
+expect_ok "it stays where it was, and the merge says how to remove it" \
+  bash -c '[[ $(git rev-parse plan/h) == "$0" ]] && grep -q "git branch -D plan/h" "$1"' "$tip" "$work/merge"
+git worktree remove -f "$work/wt-h"
 refs=$(git for-each-ref)
 expect_fail "a slug that climbs out of refs is refused" "is not a plan name" make -s merge P=a/../b CONFIRM=x
 expect_ok "and nothing moved" bash -c '[[ $(git for-each-ref) == "$0" ]]' "$refs"
-fresh
-wt=$work/wt-k
-verify_plan k "git -C $wt switch -q plan/k"
-behind k
-git worktree add -q --detach "$wt" plan/k
-main=$(git rev-parse main)
-expect_fail "a branch checked out while verify runs is not moved" "checked out in .*wt-k" \
-  "${pinned[@]}" make -s merge P=k CONFIRM="$(rebased plan/k)"
-expect_ok "and main did not move" bash -c '[[ $(git rev-parse main) == "$0" ]]' "$main"
-git worktree remove -f "$wt"
-
-fresh
-verify_plan r 'test -n ok'
-behind r
-wt=$work/wt-r
-git worktree add -q "$wt" plan/r
-git -C "$wt" rebase -q --exec false main >/dev/null 2>&1 || true # paused, so the worktree is detached
-main=$(git rev-parse main) tip=$(git rev-parse plan/r)
-expect_fail "a paused rebase of the branch refuses the merge" "being rebased in .*wt-r" \
-  "${pinned[@]}" make -s merge P=r CONFIRM="$(rebased plan/r)"
-expect_ok "and nothing moved" \
-  bash -c '[[ $(git rev-parse main) == "$0" && $(git rev-parse plan/r) == "$1" ]]' "$main" "$tip"
-git -C "$wt" rebase --abort
-git worktree remove -f "$wt"
 
 # --- 31. the owner's commands refuse outside the dev shell ------------------------------
 fresh
