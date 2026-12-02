@@ -5,9 +5,15 @@
 
 include assets/workflow.mk
 
-.PHONY: lint-shell test test-unit test-workflow
+.PHONY: lint-shell lint-go package test test-unit test-workflow
 
-lint:: lint-shell
+lint:: lint-shell lint-go
+
+lint-go: ## go vet
+	go vet ./...
+
+package: ## Build the static koryph binary (nix build .#koryph)
+	nix build .#koryph
 
 lint-shell: ## shellcheck the scripts and hooks
 	shellcheck -x assets/scripts/*.sh assets/hooks/* tests/workflow/*.sh
@@ -15,8 +21,8 @@ lint-shell: ## shellcheck the scripts and hooks
 # --- tests -----------------------------------------------------------------
 test: test-unit test-workflow ## Run all local tests
 
-test-unit: ## Unit tests (none yet; first feature plan adds them)
-	@echo "no unit tests yet"
+test-unit: ## Go unit tests
+	go test ./...
 
 test-workflow: ## The shared workflow's guard rails, end to end in a throwaway clone
 	bash tests/workflow/guardrails.sh
