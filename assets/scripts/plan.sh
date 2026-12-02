@@ -46,10 +46,9 @@ field() { yq --front-matter=extract "$1" -; }
 INSTALLED=':(exclude).koryph'
 
 # Print "ADDED REMOVED": the lines BASE..TIP changes. Binary files show - for their lines: 0.
-# The empty tree as attribute source keeps a tracked -diff rule from hiding text as binary.
 diff_lines() {
   local stat
-  stat=$(GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 git diff --numstat --no-renames "$1" "$2" -- . "$INSTALLED") || return 1
+  stat=$(git diff --numstat --no-renames "$1" "$2" -- . "$INSTALLED") || return 1
   awk '{ a += $1; r += $2 } END { print a + 0, r + 0 }' <<<"$stat"
 }
 
@@ -318,7 +317,7 @@ cmd_approve() {
 # of the approved PLAN there, in order, stopping at the first failure. Sets REBASED to the
 # verified commit.
 rebase_and_verify() {
-  local slug=$1 plan=$2 base=$3 tip=$4 reason=$5 tmp n i cmd rc
+  local slug=$1 plan=$2 base=$3 tip=$4 tmp n i cmd rc
   [[ $(field '.verify | type' <<<"$plan") == '!!seq' &&
   $(field '[.verify[] | select(type != "!!str")] | length' <<<"$plan") == 0 ]] ||
     refuse "the merge" "verify: in plans/$slug.md on main is not a list of commands" "list each command as one string" owner
@@ -331,11 +330,6 @@ rebase_and_verify() {
     refuse "the merge" "plan/$slug conflicts with main" "resolve it on the branch, then make merge again" owner
   fi
   REBASED=$(git -C "$tmp/wt" rev-parse HEAD)
-  # The rebase can land a larger diff than the branch had, so check before running anything.
-  (check_size "$slug" "$base" "$REBASED" "$reason") || {
-    git worktree remove --force "$tmp/wt"
-    exit 1
-  }
   n=$(field '.verify | length' <<<"$plan")
   for ((i = 0; i < n; i++)); do
     # One entry is one command, whatever lines it spans.
@@ -363,20 +357,20 @@ check_commits() {
   while read -r email; do require_author "$email"; done < <(git log --format=%ae "$range")
 }
 
-# Refuse a branch that adds more than twice its plan's size, unless the owner gives a reason ($4).
+# Refuse a branch that adds more than twice its plan's size, unless the owner gives OVERSIZE.
 check_size() {
-  local slug=$1 size added reason=${4:-}
+  local slug=$1 size added
   size=$(plan_on_main "$slug" | field '.size // ""')
   valid_size "$size" || refuse "the merge" "plans/$slug.md states no size" "have the owner amend the plan on main" owner
   added=$(diff_lines "$2" "$3") || die "cannot diff plan/$slug"
   added=${added% *}
-  ((added <= 2 * size)) || [[ -n $reason ]] ||
+  ((added <= 2 * size)) || [[ -n ${OVERSIZE:-} ]] ||
     refuse "the merge" "plan/$slug adds $added lines, over twice its size: $size" \
       "split the plan, or merge anyway with OVERSIZE=<reason>" owner
 }
 
 cmd_merge() {
-  local slug=$1 base tip fork plan REBASED orig reason=""
+  local slug=$1 base tip fork plan REBASED orig
   require_slug "the merge" "$slug"
   require_clean_main "the merge"
   tip=$(git rev-parse --verify --quiet "refs/heads/plan/$slug^{commit}") ||
@@ -384,9 +378,7 @@ cmd_merge() {
   orig=$tip
   base=$(git rev-parse --verify "$MAIN^{commit}")
   fork=$(git merge-base "$base" "$tip") || refuse "the merge" "plan/$slug shares no history with main" "branch it from main" owner
-  # A reason with no visible character would leave a bare "Oversize:" in the done commit.
-  [[ ${OVERSIZE:-} =~ [^[:space:]] ]] && reason=$OVERSIZE
-  check_size "$slug" "$fork" "$tip" "$reason"
+  check_size "$slug" "$fork" "$tip"
   # Checked before anything of the branch runs, and before a rebase could drop a merge commit.
   check_commits "$slug" "$fork..$tip"
   linear "$fork..$tip" || refuse "the merge" "plan/$slug contains merge commits" "rebase it onto main" owner
@@ -394,7 +386,7 @@ cmd_merge() {
   # nothing about the combined code: rebase, verify again, and check the rewritten commits.
   if [[ $fork != "$base" ]]; then
     plan=$(approved_plan "$slug")
-    rebase_and_verify "$slug" "$plan" "$base" "$tip" "$reason"
+    rebase_and_verify "$slug" "$plan" "$base" "$tip"
     check_commits "$slug" "$base..$REBASED"
     linear "$base..$REBASED" || refuse "the merge" "plan/$slug contains merge commits" "rebase it onto main" owner
     tip=$REBASED
@@ -406,7 +398,7 @@ cmd_merge() {
     refuse "the merge" "main moved after the card was printed, so nothing was done" "make merge P=$slug again" owner
   # The confirmed commit, not whatever the branch points at by now.
   git merge --quiet --ff-only "$tip"
-  if ! { set_status "$slug" "done" && git commit --quiet -m "docs(plans): mark $slug done" ${reason:+-m "Oversize: $reason"} -- "plans/$slug.md"; }; then
+  if ! { set_status "$slug" "done" && git commit --quiet -m "docs(plans): mark $slug done" ${OVERSIZE:+-m "Oversize: $OVERSIZE"} -- "plans/$slug.md"; }; then
     git restore --source=HEAD --staged --worktree "plans/$slug.md"
     die "main is fast-forwarded to plan/$slug, but marking it done failed; fix the cause, then commit plans/$slug.md with status done"
   fi

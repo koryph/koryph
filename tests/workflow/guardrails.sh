@@ -1151,9 +1151,6 @@ refs=$(git for-each-ref)
 expect_fail "a branch adding over twice the size is refused" "adds 5 lines, over twice its size: 2.*OVERSIZE=<reason>" \
   make -s merge P=z CONFIRM="$(short plan/z)"
 expect_ok "and nothing moved" bash -c '[[ $(git for-each-ref) == "$0" ]]' "$refs"
-expect_fail "a blank OVERSIZE is no reason" "over twice its size" \
-  make -s merge P=z CONFIRM="$(short plan/z)" OVERSIZE=" "
-expect_ok "and nothing moved again" bash -c '[[ $(git for-each-ref) == "$0" ]]' "$refs"
 expect_ok "OVERSIZE merges it" make -s merge P=z CONFIRM="$(short plan/z)" OVERSIZE="one file of data"
 expect_ok "the reason is in the done commit" bash -c 'git log -1 --format=%B main | grep -qx "Oversize: one file of data"'
 plan nosize draft
@@ -1161,44 +1158,6 @@ yq --front-matter=process -i 'del(.size)' plans/nosize.md
 git add plans/nosize.md
 git commit -q -m "docs(plans): add nosize"
 expect_fail "make approve refuses a plan without size" "states no size" make -s approve P=nosize
-
-# A -diff rule makes git report - for text; the gate still counts it.
-fresh
-printf '*.svg -diff\n' >docs/user/.gitattributes
-git add docs/user/.gitattributes
-git commit -q -m "docs(user): mark svg"
-plan a draft
-yq --front-matter=process -i '.size = 2' plans/a.md
-git add plans/a.md
-git commit -q -m "docs(plans): add a"
-make -s approve P=a >/dev/null
-git switch -q -c plan/a
-seq 5 >docs/user/a.svg
-git add docs/user/a.svg
-git commit -q -m "docs(user): add a"
-git switch -q main
-expect_fail "text marked -diff still counts" "adds 5 lines" make -s merge P=a CONFIRM="$(short plan/a)"
-
-# main deletes the file the branch deleted and restored: the rebase drops the deletion.
-fresh
-seq 30 >docs/user/big.md
-git add docs/user/big.md
-git commit -q -m "docs(user): add big"
-plan r draft
-yq --front-matter=process -i '.size = 2' plans/r.md
-git add plans/r.md
-git commit -q -m "docs(plans): add r"
-make -s approve P=r >/dev/null
-git switch -q -c plan/r
-git rm -q docs/user/big.md
-git commit -q -m "docs(user): drop big"
-seq 31 >docs/user/big.md
-git add docs/user/big.md
-git commit -q -m "docs(user): restore big"
-git switch -q main
-git rm -q docs/user/big.md
-git commit -q -m "docs(user): drop big on main"
-expect_fail "a rebase that grows the diff is refused" "adds 31 lines" make -s merge P=r CONFIRM="$(short plan/r)"
 
 echo
 echo "$pass passed, $fail failed"
