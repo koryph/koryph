@@ -45,10 +45,11 @@ field() { yq --front-matter=extract "$1" -; }
 # Installed files change with a koryph release, not with the plan.
 INSTALLED=':(exclude).koryph'
 
-# Print "ADDED REMOVED": the lines BASE..TIP changes. Binary files show - for their lines: 0.
+# Print "ADDED REMOVED": the lines BASE..TIP changes, plan files and installed files excluded.
+# Binary files show - for their lines: 0.
 diff_lines() {
   local stat
-  stat=$(git diff --numstat --no-renames "$1" "$2" -- . "$INSTALLED") || return 1
+  stat=$(git diff --numstat --no-renames "$1" "$2" -- . "$INSTALLED" ':(exclude)plans') || return 1
   awk '{ a += $1; r += $2 } END { print a + 0, r + 0 }' <<<"$stat"
 }
 
