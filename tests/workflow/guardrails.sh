@@ -376,23 +376,15 @@ git switch -q main
 expect_fail "make merge refuses an out-of-scope commit even when reverted" "Makefile is outside" \
   make -s merge P=w CONFIRM="$(short plan/w)"
 
-# --- 12. make approve commits only the plan ----------------------------------------------
+# --- 12. make approve needs a clean main --------------------------------------------------
 fresh
 plan a draft
 git add plans/a.md
 git commit -q -m "docs(plans): add a"
 echo "x" >plans/aXmd
 git add plans/aXmd
-expect_fail "make approve refuses when anything else is staged" "only plans/a.md may have changes" make -s approve P=a
-expect_ok "nothing but the plan was committed" bash -c 'files=$(git show --name-only --format= HEAD) && ! grep -qx plans/aXmd <<<"$files"'
-git rm -q --cached plans/aXmd
-printf '\nedit\n' >>plans/a.md
-git add plans/a.md
-staged=$(git ls-files -s plans/a.md)
-expect_fail "a refused approval with a staged plan edit" "not signed by a key in trust/approvers" \
-  env PLAN_SIGNING_KEY="$work/stranger" make -s approve P=a
-expect_ok "keeps the edit staged and the file unchanged" \
-  bash -c '[[ $(git ls-files -s plans/a.md) == "$0" ]] && git diff --quiet plans/a.md' "$staged"
+expect_fail "make approve refuses when anything else is staged" "changes in plans/aXmd" make -s approve P=a
+expect_ok "and commits nothing" bash -c '[[ $(git log -1 --format=%s) == "docs(plans): add a" ]]'
 
 # --- 13. check-range: a range git cannot walk is not "linear" ----------------------------
 fresh

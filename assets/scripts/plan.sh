@@ -282,27 +282,15 @@ cmd_approve() {
   key=${PLAN_SIGNING_KEY:-$(git config --get user.signingkey || true)}
   key=${key/#\~/$HOME}
   local file="plans/$slug.md"
-  [[ $(branch) == main ]] || refuse "the approval" "the checkout is on '$(branch)', not main" "git switch main" owner
+  # A clean tree, so the signed commit approves nothing but the plan.
+  require_clean_main "the approval"
   [[ -f $file ]] || refuse "the approval" "there is no $file" "commit the plan on main first" owner
-  # Only the plan itself may differ from HEAD, so the signed commit approves nothing else.
-  if {
-    git diff --name-only
-    git diff --cached --name-only
-  } | grep -vxF -- "$file" | grep -q .; then
-    refuse "the approval" "only $file may have changes" "commit or stash the other changes" owner
-  fi
   [[ -n $key && -r $key ]] ||
     refuse "the approval" "there is no readable signing key" "set user.signingkey in this repository (or PLAN_SIGNING_KEY)" owner
-  local saved staged
-  saved=$(cat "$file" && echo .)
-  staged=$(git ls-files -s -- "$file")
   set_status "$slug" "approved"
   git -c gpg.format=ssh -c user.signingkey="$key" commit -S -m "docs(plans): approve $slug" -- "$file"
-  # A refused signature leaves main, the index and the plan as they were.
   if ! (require_signed_approval "$slug"); then
-    git reset -q HEAD~
-    git update-index --index-info <<<"$staged"
-    printf '%s' "${saved%.}" >"$file"
+    git reset -q --hard HEAD~
     refuse "the approval" "the signature does not verify against $(trust_names approvers) on main, so main is unchanged" \
       "sign with a key listed there" owner
   fi
