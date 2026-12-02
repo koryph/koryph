@@ -45,7 +45,8 @@ flowchart LR
    conflict stops it with `main` unchanged. It then prints the review card, asks for
    confirmation, fast-forwards `main` to exactly the confirmed commit, marks the plan `done` and
    deletes `plan/<slug>` unless a worktree has it checked out. The branch is never moved. `main`
-   never gets merge commits.
+   never gets merge commits. It refuses a branch that adds more than twice the plan's `size:`
+   unless the owner passes `OVERSIZE=<reason>`, which goes into the done commit.
 7. **Push.** `make push` (an agent may start it; Claude asks the owner first) shows the
    commits that would reach `origin/main` and pushes only a fast-forward with no merge
    commits. A diverged `origin/main` stops for the owner.

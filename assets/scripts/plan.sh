@@ -42,6 +42,19 @@ plan_on_main() {
 
 field() { yq --front-matter=extract "$1" -; }
 
+# Installed files change with a koryph release, not with the plan.
+INSTALLED=':(exclude).koryph'
+
+# Print "ADDED REMOVED": the lines BASE..TIP changes. Binary files show - for their lines: 0.
+diff_lines() {
+  local stat
+  stat=$(git diff --numstat --no-renames "$1" "$2" -- . "$INSTALLED") || return 1
+  awk '{ a += $1; r += $2 } END { print a + 0, r + 0 }' <<<"$stat"
+}
+
+# Succeed when $1 is a plan's size: a positive number.
+valid_size() { [[ $1 =~ ^[1-9][0-9]*$ ]]; }
+
 # Succeed when path $1 matches one of the globs in the remaining arguments.
 matches() {
   local path=$1 glob
@@ -286,6 +299,8 @@ cmd_approve() {
   require_clean_main "the approval"
   # On main, not only on disk: the reset below would delete an untracked draft.
   on_main "$file" || refuse "the approval" "there is no $file on main" "commit the plan on main first" owner
+  valid_size "$(field '.size // ""' <"$file")" ||
+    refuse "the approval" "$file states no size: a positive number of added lines" "add size: to its front matter" owner
   [[ -n $key && -r $key ]] ||
     refuse "the approval" "there is no readable signing key" "set user.signingkey in this repository (or PLAN_SIGNING_KEY)" owner
   set_status "$slug" "approved"
@@ -322,7 +337,7 @@ rebase_and_verify() {
     echo "verify: $cmd"
     rc=0
     # As the owner would type it: the merge's make variables, CONFIRM above all, stay out.
-    (cd "$tmp/wt" && env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL -u CONFIRM -u P -u OPEN -u FILE bash -c "$cmd") </dev/null || rc=$?
+    (cd "$tmp/wt" && env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL -u CONFIRM -u OVERSIZE -u P -u OPEN -u FILE bash -c "$cmd") </dev/null || rc=$?
     if ((rc)); then
       git worktree remove --force "$tmp/wt"
       refuse "the merge" "verify command '$cmd' failed with exit status $rc (output above), so main is unchanged" \
@@ -342,6 +357,18 @@ check_commits() {
   while read -r email; do require_author "$email"; done < <(git log --format=%ae "$range")
 }
 
+# Refuse a branch that adds more than twice its plan's size, unless the owner gives OVERSIZE.
+check_size() {
+  local slug=$1 size added
+  size=$(plan_on_main "$slug" | field '.size // ""')
+  valid_size "$size" || refuse "the merge" "plans/$slug.md states no size" "have the owner amend the plan on main" owner
+  added=$(diff_lines "$2" "$3") || die "cannot diff plan/$slug"
+  added=${added% *}
+  ((added <= 2 * size)) || [[ -n ${OVERSIZE:-} ]] ||
+    refuse "the merge" "plan/$slug adds $added lines, over twice its size: $size" \
+      "split the plan, or merge anyway with OVERSIZE=<reason>" owner
+}
+
 cmd_merge() {
   local slug=$1 base tip fork plan REBASED orig
   require_slug "the merge" "$slug"
@@ -351,6 +378,7 @@ cmd_merge() {
   orig=$tip
   base=$(git rev-parse --verify "$MAIN^{commit}")
   fork=$(git merge-base "$base" "$tip") || refuse "the merge" "plan/$slug shares no history with main" "branch it from main" owner
+  check_size "$slug" "$fork" "$tip"
   # Checked before anything of the branch runs, and before a rebase could drop a merge commit.
   check_commits "$slug" "$fork..$tip"
   linear "$fork..$tip" || refuse "the merge" "plan/$slug contains merge commits" "rebase it onto main" owner
@@ -370,7 +398,7 @@ cmd_merge() {
     refuse "the merge" "main moved after the card was printed, so nothing was done" "make merge P=$slug again" owner
   # The confirmed commit, not whatever the branch points at by now.
   git merge --quiet --ff-only "$tip"
-  if ! { set_status "$slug" "done" && git commit --quiet -m "docs(plans): mark $slug done" -- "plans/$slug.md"; }; then
+  if ! { set_status "$slug" "done" && git commit --quiet -m "docs(plans): mark $slug done" ${OVERSIZE:+-m "Oversize: $OVERSIZE"} -- "plans/$slug.md"; }; then
     git restore --source=HEAD --staged --worktree "plans/$slug.md"
     die "main is fast-forwarded to plan/$slug, but marking it done failed; fix the cause, then commit plans/$slug.md with status done"
   fi

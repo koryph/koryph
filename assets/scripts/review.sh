@@ -14,8 +14,6 @@ set -euo pipefail
 here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 # shellcheck source=assets/scripts/plan.sh
 . "$here/plan.sh"
-# Installed files change with a koryph release, not with the plan.
-INSTALLED=':(exclude).koryph'
 
 # Print plan/SLUG's tip.
 tip_of() {
@@ -57,11 +55,10 @@ cmd_card() {
   plan=$(plan_on_main "$slug")
   base=$(git merge-base "$main" "$tip") || die "plan/$slug shares no history with main"
 
-  stat=$(git diff --numstat --no-renames "$base" "$tip" -- . "$INSTALLED") || die "cannot diff plan/$slug"
-  # Binary files show - for their lines, which counts as 0.
-  read -r added removed < <(awk '{ a += $1; r += $2 } END { print a + 0, r + 0 }' <<<"$stat")
+  stat=$(diff_lines "$base" "$tip") || die "cannot diff plan/$slug"
+  read -r added removed <<<"$stat"
   ratio=$(field '.size // ""' <<<"$plan")
-  if [[ $ratio =~ ^[1-9][0-9]*$ ]]; then
+  if valid_size "$ratio"; then
     ratio=$(awk -v t=$((added + removed)) -v s="$ratio" 'BEGIN { printf "%.2fx of the expected %d", t / s, s }')
   else
     ratio="plans/$slug.md states no size"

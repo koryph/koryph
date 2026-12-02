@@ -112,7 +112,7 @@ base=$(git rev-parse HEAD)
 export PLAN_SIGNING_KEY=$work/key
 
 plan() { # slug status [issue]
-  printf -- '---\nissue: %s\nspec: none\nstatus: %s\nfiles:\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "${3:-none}" "$2" "$1" >"plans/$1.md"
+  printf -- '---\nissue: %s\nspec: none\nstatus: %s\nsize: 1000\nfiles:\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "${3:-none}" "$2" "$1" >"plans/$1.md"
 }
 approved_plan() { # slug [issue]: a draft committed on main, then a signed approval
   plan "$1" draft "${2:-none}"
@@ -708,7 +708,7 @@ expect_fail "an author in neither list cannot commit" "nobody@example.com is not
   env GIT_AUTHOR_EMAIL=nobody@example.com git commit -q -m "docs(user): add o"
 expect_ok "an author only in trust/authors can" env GIT_AUTHOR_EMAIL=dev@example.com git commit -q -m "docs(user): add o"
 trust_plan() { # slug: a draft plan that may change the trust lists, committed on main
-  printf -- '---\nissue: none\nspec: none\nstatus: draft\nfiles:\n  - trust/*\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "$1" >"plans/$1.md"
+  printf -- '---\nissue: none\nspec: none\nstatus: draft\nsize: 1000\nfiles:\n  - trust/*\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "$1" >"plans/$1.md"
   git add "plans/$1.md"
   git commit -q -m "docs(plans): add $1"
 }
@@ -1134,6 +1134,30 @@ for target in merge push approve; do
 done
 expect_ok "leaving main, the branch and the plans as they were" \
   bash -c '[[ $(git for-each-ref && git status --porcelain && cat plans/n.md) == "$0" ]]' "$outside"
+
+# --- 31. the size gate -------------------------------------------------------------------
+fresh
+plan z draft
+yq --front-matter=process -i '.size = 2' plans/z.md
+git add plans/z.md
+git commit -q -m "docs(plans): add z"
+make -s approve P=z >/dev/null
+git switch -q -c plan/z
+seq 5 >docs/user/z.md
+git add docs/user/z.md
+git commit -q -m "docs(user): add z"
+git switch -q main
+refs=$(git for-each-ref)
+expect_fail "a branch adding over twice the size is refused" "adds 5 lines, over twice its size: 2.*OVERSIZE=<reason>" \
+  make -s merge P=z CONFIRM="$(short plan/z)"
+expect_ok "and nothing moved" bash -c '[[ $(git for-each-ref) == "$0" ]]' "$refs"
+expect_ok "OVERSIZE merges it" make -s merge P=z CONFIRM="$(short plan/z)" OVERSIZE="one file of data"
+expect_ok "the reason is in the done commit" bash -c 'git log -1 --format=%B main | grep -qx "Oversize: one file of data"'
+plan nosize draft
+yq --front-matter=process -i 'del(.size)' plans/nosize.md
+git add plans/nosize.md
+git commit -q -m "docs(plans): add nosize"
+expect_fail "make approve refuses a plan without size" "states no size" make -s approve P=nosize
 
 echo
 echo "$pass passed, $fail failed"

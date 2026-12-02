@@ -14,7 +14,7 @@ File: `plans/<slug>.md`, branch `plan/<slug>`.
 issue: kv-12              # tracker id, used for coordination only
 spec: specs/<slug>.md
 status: draft             # draft -> approved (make approve, signed) -> done (make merge)
-size: 300                 # optional: lines expected added plus removed; make review compares
+size: 300                 # required: lines added in all files but plans and .koryph/; merge refuses over 2x
 files:                    # globs; * matches across directories
   - plugin/src/*
   - docs/dev/session.md
