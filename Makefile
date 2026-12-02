@@ -3,8 +3,6 @@
 #
 # The workflow targets come from assets/workflow.mk; this file holds koryph's own.
 
-# core.hooksPath is shared by every worktree, and main's worktrees have only .githooks/.
-KORYPH_HOOKS := .githooks
 include assets/workflow.mk
 
 .PHONY: lint-shell test test-unit test-workflow
@@ -12,7 +10,7 @@ include assets/workflow.mk
 lint:: lint-shell
 
 lint-shell: ## shellcheck the scripts and hooks
-	shellcheck -x assets/scripts/*.sh assets/hooks/* .githooks/* tests/workflow/*.sh
+	shellcheck -x assets/scripts/*.sh assets/hooks/* tests/workflow/*.sh
 
 # --- tests -----------------------------------------------------------------
 test: test-unit test-workflow ## Run all local tests

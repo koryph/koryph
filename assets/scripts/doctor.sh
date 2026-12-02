@@ -6,7 +6,7 @@
 # blocked agent can tell a refusal (policy) from breakage. It only reads: no fixes, fetches,
 # git config changes, key contents, lint or tests. Checks reuse the guards' own functions, so
 # doctor cannot disagree with them. Check names are what [[doctor.skip]] entries refer to.
-#   doctor.sh   (make doctor; KORYPH_HOOKS is the hooks directory make setup enables)
+#   doctor.sh   (make doctor)
 set -euo pipefail
 here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 # shellcheck source=assets/scripts/plan.sh
@@ -24,24 +24,20 @@ finding() {
   exit 1
 }
 
-# The entry points git runs (KORYPH_HOOKS) and, when those forward, the installed hooks.
 check_hooks() {
-  local want=${KORYPH_HOOKS:-$hooks} d h missing=()
-  for d in "$want" "$hooks"; do
-    for h in pre-commit commit-msg pre-push pre-applypatch applypatch-msg; do
-      [[ -f $d/$h && -x $d/$h ]] || missing+=("$d/$h")
-    done
-    [[ $(realpath -m -- "$d") != $(realpath -m -- "$hooks") ]] || break
+  local h missing=()
+  for h in pre-commit commit-msg pre-push pre-applypatch applypatch-msg; do
+    [[ -f $hooks/$h && -x $hooks/$h ]] || missing+=("$hooks/$h")
   done
   ((${#missing[@]} == 0)) ||
     finding "not present and executable: ${missing[*]}" "restore them from git, or ask the owner to add them through a plan" you
 }
 
 check_hooks_path() {
-  local want=${KORYPH_HOOKS:-$hooks} have
+  local have
   have=$(git config --get core.hooksPath) || have=""
-  [[ -n $have && $(realpath -m -- "$have") == $(realpath -m -- "$want") ]] ||
-    finding "core.hooksPath is '${have:-unset}', not '$want'" "make setup" owner
+  [[ -n $have && $(realpath -m -- "$have") == $(realpath -m -- "$hooks") ]] ||
+    finding "core.hooksPath is '${have:-unset}', not '$hooks'" "make setup" owner
 }
 
 # config-check.sh exits 1 for unknown keys; its refusals and failures carry their own next step.

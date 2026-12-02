@@ -21,7 +21,6 @@
       "Bash(git commit *)"
     ],
     "ask": [
-      "Edit(/.githooks/**)",
       "Edit(/assets/hooks/**)",
       "Edit(/.claude/**)",
       "Edit(/.codex/**)",

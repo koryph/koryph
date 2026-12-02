@@ -27,8 +27,7 @@
           # introduces the first code in that language.
           default = pkgs.mkShell {
             packages = import ./assets/nix/tools.nix pkgs;
-            # koryph's hooks path is .githooks, which forwards to assets/hooks.
-            shellHook = ". ${./assets/nix/shell-hook.sh} .githooks";
+            shellHook = ". ${./assets/nix/shell-hook.sh} assets/hooks";
           };
         }
       );

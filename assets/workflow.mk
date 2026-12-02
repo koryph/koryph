@@ -7,8 +7,6 @@
 
 # This file's directory, read before a later include changes MAKEFILE_LIST.
 KORYPH_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
-# The hooks make setup enables; a Makefile may set it before the include.
-KORYPH_HOOKS ?= $(KORYPH_DIR)hooks
 SHELL := bash
 
 .PHONY: help setup doctor fmt lint lint-format lint-docs plan-check plan-status approve merge push review review-note review-done
@@ -18,12 +16,12 @@ help: ## List targets by group
 
 # --- setup -----------------------------------------------------------------
 setup: ## Enable the hooks and direnv; show signatures checked against trust/approvers
-	git config core.hooksPath '$(KORYPH_HOOKS)'
+	git config core.hooksPath '$(KORYPH_DIR)hooks'
 	git config gpg.ssh.allowedSignersFile trust/approvers
 	@if command -v direnv >/dev/null; then direnv allow; else echo "direnv not installed: use 'nix develop' instead"; fi
 
 doctor: ## Check the installation, so a refusal reads as policy, not breakage; changes nothing
-	KORYPH_HOOKS='$(KORYPH_HOOKS)' $(KORYPH_DIR)scripts/doctor.sh
+	$(KORYPH_DIR)scripts/doctor.sh
 
 # --- quality ---------------------------------------------------------------
 fmt:: ## Format tracked and new files (installed files under .koryph/ excepted)

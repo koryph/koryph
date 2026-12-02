@@ -35,7 +35,7 @@ without refusing.
 
 | Check         | Passes when                                                                                          |
 | ------------- | ---------------------------------------------------------------------------------------------------- |
-| `hooks`       | Every hook in the enabled directory, and every installed hook it forwards to, is executable          |
+| `hooks`       | Every installed hook is executable                                                                   |
 | `hooks-path`  | `core.hooksPath` is the hooks directory `make setup` enables                                         |
 | `tool:<name>` | The tool is on `PATH`: the dev shell is active                                                       |
 | `config`      | `koryph.toml` on `main` parses and has no unknown keys                                               |

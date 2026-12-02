@@ -83,7 +83,7 @@ git clone -q "$src" "$work/r"
 cd "$work/r"
 git switch -q -C main
 git remote remove origin
-rm -rf assets scripts .githooks .koryph .claude koryph.toml # no koryph.toml: the defaults
+rm -rf assets scripts .koryph .claude koryph.toml # no koryph.toml: the defaults
 cp -R "$src/assets" .koryph
 cp -R "$src/.claude" .claude
 echo "include .koryph/workflow.mk" >Makefile
@@ -574,9 +574,9 @@ expect_ok "hooks find their scripts with CDPATH set" env CDPATH="$PWD" git commi
 git config --unset core.hooksPath
 expect_ok "make setup points core.hooksPath at .koryph/hooks" \
   bash -c 'make -s setup >/dev/null && [[ $(git config core.hooksPath) == .koryph/hooks ]]'
-# koryph's own checkout keeps .githooks until it self-hosts; -n only prints the commands.
-expect_ok "koryph's make setup keeps core.hooksPath at .githooks" \
-  bash -c 'make -n -C "$0" setup | grep -qxF -- "$1"' "$src" "git config core.hooksPath '.githooks'"
+# -n only prints the commands.
+expect_ok "koryph's make setup points core.hooksPath at assets/hooks" \
+  bash -c 'make -n -C "$0" setup | grep -qxF -- "$1"' "$src" "git config core.hooksPath 'assets/hooks'"
 
 # --- 22. koryph.toml: read from main only ---------------------------------------------
 fresh
@@ -822,16 +822,6 @@ broken "a hook that is not executable" "hooks: .*pre-push" make -s doctor
 chmod +x .koryph/hooks/pre-push
 git config core.hooksPath .git/hooks
 broken "core.hooksPath elsewhere" "hooks-path: core.hooksPath is '\.git/hooks'" make -s doctor
-git config core.hooksPath .koryph/hooks
-mkdir "$work/fwd" # a project whose active hooks forward to the installed ones, like koryph's own
-for h in pre-commit commit-msg pre-push pre-applypatch applypatch-msg; do
-  printf '#!/usr/bin/env bash\nexec %q "$@"\n' "$PWD/.koryph/hooks/$h" >"$work/fwd/$h"
-  chmod +x "$work/fwd/$h"
-done
-git config core.hooksPath "$work/fwd"
-expect_ok "forwarders in core.hooksPath to the installed hooks are healthy" make -s doctor KORYPH_HOOKS="$work/fwd"
-rm "$work/fwd/pre-commit"
-broken "a missing forwarder in core.hooksPath" "hooks: .*fwd/pre-commit" make -s doctor KORYPH_HOOKS="$work/fwd"
 git config core.hooksPath .koryph/hooks
 no_flock=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$(dirname "$(command -v flock)")" | paste -sd:)
 broken "a tool missing from PATH" "tool:flock: refused to run: flock not found" env PATH="$no_flock" make -s doctor

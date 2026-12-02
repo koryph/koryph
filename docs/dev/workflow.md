@@ -96,8 +96,8 @@ dominating every change ([decision 0001](../decisions/0001-reboot.md)). So:
 `assets/` holds the shared workflow exactly as a project installs it in `.koryph/`; the
 installed layout and how a project overrides it are in the
 [project assets spec](../../specs/project-assets.md). koryph's `Makefile` includes
-`assets/workflow.mk` and sets `KORYPH_HOOKS` so `make setup` keeps `core.hooksPath` at
-`.githooks/`, which forwards to `assets/hooks/`; `flake.nix` imports `assets/nix/tools.nix`.
+`assets/workflow.mk`, so `make setup` points `core.hooksPath` at `assets/hooks/`; `flake.nix`
+imports `assets/nix/tools.nix`.
 Keep these files generic.
 
 ## Changing the rules
