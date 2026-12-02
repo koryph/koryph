@@ -190,26 +190,45 @@ check_range() {
   linear "$range" || die "the range contains merge commits; main stays linear (make merge rebases)"
 }
 
+# Print the principals main's trust lists let author a commit made at STAMP (epoch seconds);
+# fail when main has none. Validity follows OpenSSH: option names in any case, times as
+# YYYYMMDD[HHMM[SS]] in local time or UTC with a Z suffix, valid-after through valid-before.
+authors_at() {
+  local utc loc
+  TZ=UTC0 printf -v utc '%(%Y%m%d%H%M%S)T' "$1"
+  printf -v loc '%(%Y%m%d%H%M%S)T' "$1"
+  main_trust authors | awk -v utc="$utc" -v loc="$loc" '
+    function at(name,   v) {
+      if (!match(tolower($0), "[ ,]" name "=\"?[0-9]+z?")) return ""
+      v = substr($0, RSTART, RLENGTH)
+      sub(/^[^=]*="?/, "", v)
+      now = v ~ /[zZ]$/ ? utc : loc
+      sub(/[zZ]$/, "", v)
+      return substr(v "000000", 1, 14)
+    }
+    /^#/ || !NF { next }
+    { a = at("valid-after"); if (a != "" && now < a) next }
+    { b = at("valid-before"); if (b != "" && now > b) next }
+    { n = split($1, p, ","); for (i = 1; i <= n; i++) print p[i] }'
+}
+
 # The author must be a principal in main's trust lists (an approver is also an author), so a
-# global identity (for example a work address) never enters history. git exports --author to
-# the hook's environment. A line whose valid-before has passed, by the commit's date, removes
-# its principals: their older signatures still verify, but they author nothing new.
-cmd_check_author() {
-  local author lists principals ident stamp day
+# global identity (for example a work address) never enters history. Validity is judged at the
+# commit's date: a retired line's older signatures still verify, but it authors nothing new.
+require_author() { # EMAIL STAMP
+  local lists principals
   lists=$(trust_names authors)
-  principals=$(main_trust authors) || die "no $lists on main: no author can be checked"
+  principals=$(authors_at "$2") || die "no $lists on main: no author can be checked"
+  grep -Fxq -- "$1" <<<"$principals" || die "author $1 is not in $lists; set this repo's user.email"
+}
+
+# git exports --author to the hook's environment.
+cmd_check_author() {
+  local author ident stamp
   author=$(git var GIT_AUTHOR_IDENT | sed -E 's/.*<([^>]*)>.*/\1/')
   ident=$(git var GIT_COMMITTER_IDENT)
   read -r stamp _ <<<"${ident##*>}"
-  TZ=UTC0 printf -v day '%(%Y%m%d)T' "$stamp"
-  awk -v day="$day" '/^#/ || !NF { next }
-    match($0, /valid-before="?[0-9]+/) {
-      v = substr($0, RSTART, RLENGTH)
-      sub(/[^0-9]+/, "", v)
-      if (substr(v, 1, 8) <= day) next
-    }
-    { n = split($1, p, ","); for (i = 1; i <= n; i++) print p[i] }' <<<"$principals" |
-    grep -Fxq -- "$author" || die "author $author is not in $lists; set this repo's user.email"
+  require_author "$author" "$stamp"
 }
 
 cmd_check() {
@@ -287,9 +306,16 @@ cmd_approve() {
     die "only $file may have changes"
   fi
   [[ -n $key && -r $key ]] || die "no readable signing key: set user.signingkey in this repository (or PLAN_SIGNING_KEY)"
+  local saved
+  saved=$(cat "$file" && echo .)
   set_status "$slug" "approved"
   git -c gpg.format=ssh -c user.signingkey="$key" commit -S -m "docs(plans): approve $slug" -- "$file"
-  require_signed_approval "$slug"
+  # A refused signature leaves main, the index and the plan as they were.
+  if ! (require_signed_approval "$slug"); then
+    git reset -q HEAD~
+    printf '%s' "${saved%.}" >"$file"
+    die "approval refused; main is unchanged"
+  fi
   echo "approved: $file (signed)"
 }
 
@@ -326,6 +352,9 @@ cmd_merge() {
   # Every commit lands on main, so every commit's files must fit the plan, not just the net diff.
   read_paths git log --format= --name-only -z --no-renames "$base..$tip"
   printf '%s\0' "${PATHS[@]}" | check_paths "$slug"
+  # Hooks do not run for every way in (git am runs no pre-commit), so recheck each author.
+  local email stamp
+  while read -r email stamp; do require_author "$email" "$stamp"; done < <(git log --format='%ae %ct' "$base..$tip")
   linear "$base..$tip" || die "plan/$slug contains merge commits; rebase it onto main"
   git --no-pager log --abbrev=12 --format='  %h %s' "$base..$tip"
   git --no-pager diff --stat "$base...$tip"

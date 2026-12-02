@@ -53,12 +53,14 @@ read from its own `main`. Trust in one project grants nothing in another.
 | `trust/approvers` | keys whose SSH signature approves a plan                   |
 | `trust/authors`   | identities that may author commits (approvers may as well) |
 
-Until `trust/` exists on `main`, `allowed_signers` serves both roles, for one release.
+Until `trust/` exists on `main`, `allowed_signers` serves both roles, for one release. Once it
+does, every existing clone reruns `make setup` so git shows signatures against `trust/approvers`.
 
 - **Add a contributor:** a plan that adds their line to `trust/authors` (or `trust/approvers`),
   approved by the owner. It takes effect once merged.
 - **Remove one:** a plan that adds `valid-before="YYYYMMDD"` to their line. Signatures made
-  before that date still verify; from that date they approve and author nothing.
+  before that date still verify; from that date they approve and author nothing. Validity options
+  follow OpenSSH (local time unless the time ends in `Z`).
 
 ## Signing
 
@@ -72,7 +74,8 @@ against a rogue local process.
 ## Commit identity
 
 Every commit's author email must be a principal in `trust/authors` or `trust/approvers` on
-`main`; the pre-commit hook refuses any other. Set it per clone with `git config user.email`.
+`main` at the commit's date; the pre-commit hook refuses any other, and `make merge` rechecks
+every commit (a patch applied with `git am` skips pre-commit). Set it per clone with `git config user.email`.
 Agents commit with the clone's identity and are credited in `Co-Authored-By` trailers.
 
 ## Secret scanning
