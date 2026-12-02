@@ -27,7 +27,14 @@
           # introduces the first code in that language.
           default = pkgs.mkShell {
             packages = import ./assets/nix/tools.nix pkgs;
-            shellHook = ". ${./assets/nix/shell-hook.sh} assets/hooks";
+            # The tracker is the koryph-beads checkout beside the primary checkout; git's common
+            # directory gives the same answer from any worktree. A BEADS_DIR already set wins.
+            shellHook = ''
+              . ${./assets/nix/shell-hook.sh} assets/hooks
+              if common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
+                export BEADS_DIR="''${BEADS_DIR:-$(dirname "$(dirname "$common")")/koryph-beads/.beads}"
+              fi
+            '';
           };
         }
       );

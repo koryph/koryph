@@ -67,6 +67,8 @@ Implementers and reviewers follow [agents/roles/](agents/roles/); every review a
 
 Entering the directory loads the pinned toolchain through direnv; otherwise run `nix develop`.
 Every command assumes it. `make help` lists the targets.
+Work comes from the tracker: `bd ready` lists open issues, `bd show <id>` reads one. The tracker
+holds coordination only.
 
 ## Where things are
 
