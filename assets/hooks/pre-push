@@ -11,15 +11,6 @@ LIB_PREFIX=pre-push
 . "$scripts/lib.sh"
 trap_unexpected
 
-url=$2
-
-# git ls-remote resolves a configured remote's name before treating it as a URL: config, or the
-# legacy .git/remotes and .git/branches files.
-is_remote_name() {
-  git config --get "remote.$1.url" >/dev/null ||
-    [[ -e $(git rev-parse --git-path "remotes/$1") || -e $(git rev-parse --git-path "branches/$1") ]]
-}
-
 zero=0000000000000000000000000000000000000000
 while read -r _local_ref local_sha remote_ref remote_sha; do
   if [[ $local_sha == "$zero" ]]; then
@@ -28,21 +19,12 @@ while read -r _local_ref local_sha remote_ref remote_sha; do
   fi
   [[ $remote_sha == "$zero" ]] && remote_sha=""
   [[ $remote_ref != refs/heads/main ]] || "$scripts/plan.sh" check-range "$remote_sha" "$local_sha"
-  # Scan only what the destination lacks. Tracking refs are not proof of what it holds, so a new
-  # ref asks the destination; a base this clone lacks means a full scan.
+  # Scan what the ref's old tip lacks; a new ref, or an old tip this clone lacks, in full.
   range=$local_sha
   if [[ -n $remote_sha ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
     range=$remote_sha..$local_sha
-  elif [[ -z $remote_sha ]] && ! is_remote_name "$url"; then
-    # A new ref: exclude what the destination itself reports having (and this clone holds). If it
-    # cannot be asked, or its URL is spelled like a remote name (ls-remote would ask that remote
-    # instead), nothing is excluded and everything is scanned.
-    for tip in $(git ls-remote --refs "$url" </dev/null | cut -f1); do
-      git cat-file -e "$tip^{commit}" 2>/dev/null && range+=" ^$tip"
-    done
   fi
   # gitleaks exits 0 on a range git cannot walk, so check the range first.
-  # shellcheck disable=SC2086 # range is a list of revisions
-  git rev-list --quiet $range || die "cannot walk $range"
+  git rev-list --quiet "$range" || die "cannot walk $range"
   secret_scan --log-opts="$range"
 done

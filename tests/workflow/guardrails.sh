@@ -484,22 +484,8 @@ printf 'token = "ghp_%s"\n' Zq8mR2xT7vK4pL9wN3bY6cH1dF5gJ0sA2eU7 >docs/user/leak
 git add docs/user/leak.md
 git commit -q --no-verify -m "docs(user): leak" # setup only
 git push -q --no-verify origin leak             # setup only
-expect_fail "pre-push scans commits new to this remote, even if another has them" "leaks found" \
+expect_fail "pre-push scans a new ref's whole history, even if another remote has it" "leaks found" \
   git push -q other leak
-expect_ok "a new ref is not refused for history the remote already has" git push -q origin leak:refs/heads/leak2
-git update-ref refs/remotes/other/leak leak # a stale tracking ref: other never received it
-expect_fail "tracking refs are not taken as proof of what the remote has" "leaks found" git push -q other leak
-git init -q --bare dest.git # a push URL spelled like a remote name, which points elsewhere
-git remote add dest.git "$work/origin.git"
-git remote add x dest.git
-expect_fail "a push URL that is also a remote name is not used to skip commits" "leaks found" git push -q x leak
-git remote remove dest.git
-mkdir -p .git/remotes
-printf 'URL: %s\n' "$work/origin.git" >.git/remotes/dest.git # the legacy way to name a remote
-expect_fail "a push URL that is also a legacy remote name is not used either" "leaks found" git push -q x leak
-rm .git/remotes/dest.git
-git remote remove x
-rm -rf dest.git
 expect_fail "a base the clone does not have means a full scan" "leaks found" \
   bash -c 'printf "refs/heads/leak %s refs/heads/leak %s\n" "$(git rev-parse leak)" 1111111111111111111111111111111111111111 |
     .koryph/hooks/pre-push other "$0"' "$work/other.git"

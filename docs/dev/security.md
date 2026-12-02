@@ -76,7 +76,8 @@ Agents commit with the clone's identity and are credited in `Co-Authored-By` tra
 
 ## Secret scanning
 
-`gitleaks` scans staged changes on every commit and the pushed range on every push. A finding
+`gitleaks` scans staged changes on every commit and, on every push, what the ref's old tip
+lacks: a new ref's whole history. A finding
 blocks the commit. Never bypass it. Remove the secret and rotate it.
 
 ## Known limits
@@ -99,13 +100,6 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
 - **Harness deny rules match command text.** They cannot list every spelling of skipping hooks
   (for example `-n` grouped with other short options). A commit made that way is still checked
   at `make merge` (every commit's files against the plan) and at push (secrets).
-
-- **A new branch's secret scan can be wider than needed.** The pre-push hook skips only commits
-  the destination's branch and tag tips reach, if this clone has those tips. History reachable
-  only through an annotated tag the clone lacks is scanned again. If the destination
-  advertises more branch and tag tips that this clone has as commits than the system's argument
-  limit allows, a new ref's push fails. Both err toward
-  refusing, never toward skipping a secret.
 
 - **The trailer hook rewrites messages with `git interpret-trailers`.** Adding a trailer to a
   `git commit -F` message may drop a `#` line that sits between existing trailers. Clones with
