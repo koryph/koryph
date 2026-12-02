@@ -48,3 +48,11 @@ Answer each for every change; any "yes" needs a reason in the plan or the change
 Reply `PASS` or `FAIL`, then numbered findings with `file:line`, most severe first. Report only
 real problems; formatting is `make fmt`'s job. One full review per plan; after fixes, review
 only the fix.
+
+## Stopping
+
+- At most one fix round per plan, for findings that break or weaken a guard in an ordinary
+  setup.
+- A finding that only refuses, needs unusual configuration or paths, or lies outside the plan's
+  steps becomes one line under the page's known limits, or a new plan. Never another round.
+- A plan whose diffstat is more than twice its `size:` goes back to its planner before merge.

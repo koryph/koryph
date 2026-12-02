@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/project-assets.md
-status: approved
+status: draft
 files:
   - .koryph/*
   - .githooks/*
@@ -44,8 +44,8 @@ This is koryph adopting its own assets.
      and `assets/nix/tools.nix` (what the next version needs).
    - `.claude/settings.json` denies edits under `.koryph/`.
    - `VERSION` becomes `0.2.0-dev`.
-3. **Remove the forwarders.** Delete `.githooks/` in the last commit. After the merge the
-   owner runs `make setup`, which points `core.hooksPath` at `.koryph/hooks`.
+3. **Point the hooks at the release.** After the merge the owner runs `make setup`, which
+   points `core.hooksPath` at `.koryph/hooks` instead of `assets/hooks`.
 4. **Tests.** The suite keeps testing `assets/` through a CLI built from the working tree. Add
    one case: with `core.hooksPath` at `.koryph/hooks`, an edit to `assets/hooks/pre-commit`
    that would refuse everything does not affect a commit.
@@ -60,8 +60,7 @@ never edited).
 
 ## Risks
 
-- **Hooks are off between the merge and `make setup`.** The last commit removes the
-  forwarders, so `core.hooksPath` points at nothing until the owner runs `make setup`.
-  `make doctor` and the dev shell's notice both report it.
+- **Hooks run from `assets/hooks` until `make setup`.** `make doctor` reports the hooks path
+  until the owner runs it.
 - **A fix to a guard takes a release to reach koryph itself.** That delay is the point: a
   guard is tested and released before it guards anything.

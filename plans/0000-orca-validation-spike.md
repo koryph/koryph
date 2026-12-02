@@ -39,6 +39,9 @@ A development plugin loaded with `orca plugin dev watch .`, about a hundred line
 - `workspace.create.before` (`"onError": "deny"`): refuse a branch not named `plan/<slug>`.
 - No panel yet: first record what Orca's own worktree, status and usage views already show per
   project and account; a panel is added later only for what they lack.
+- Record whether Orca shows a plan branch's change against `main` (`main...plan/<slug>`) in its
+  own diff view. If it does, koryph's editor and Rex review views (plan 0018) are candidates
+  for removal.
 
 ## Checks
 

@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/project-assets.md
-status: approved
+status: draft
 files:
   - assets/ci/*
   - assets/scripts/plan.sh
@@ -55,19 +55,17 @@ Orca does not see what reaches a repository's `main`.
      pinned to a commit hash;
    - runs `make ci-check`.
 4. **CLI.** `init`, `update` and `check` handle an installed path outside `.koryph/`.
-5. **Remove the trust fallback.** The scripts stop reading `allowed_signers`
-   ([0008](0008-trust-lists.md)); doctor reports a leftover file.
-6. **Tests** (local, in the workflow suite; nothing calls GitHub).
+5. **Tests** (local, in the workflow suite; nothing calls GitHub).
    - `verify-range` passes a range of properly merged plans and direct docs commits.
    - It fails, naming the commit, on: a merge commit; a commit outside its plan's files; a plan
      whose approval was unsigned; a non-docs commit with no `Plan:` trailer; an edited
      installed file.
    - The CLI installs, updates and checks the workflow file at its GitHub path.
-7. **Docs.** `docs/dev/security.md`: what the re-check proves and what it cannot (someone who
+6. **Docs.** `docs/dev/security.md`: what the re-check proves and what it cannot (someone who
    can push can also change the trust lists; this catches mistakes and bypassed hooks, not a
    determined owner of the repository). `docs/user/config.md`: the `ci` group.
-8. **Upgrade note.** Add `ci` to the groups; delete a leftover `allowed_signers`.
-9. **Close the spec.** This is the last plan of `specs/project-assets.md`, so its Behaviour
+7. **Upgrade note.** Add `ci` to the groups.
+8. **Close the spec.** This is the last plan of `specs/project-assets.md`, so its Behaviour
    section becomes links to the docs pages that own each fact (`specs/README.md`). Before
    deleting a fact from the spec, confirm the owning page states it, and add it there if not.
    Problem, Acceptance criteria and Out of scope stay. Trim `docs/decisions/0003-project-assets.md`
