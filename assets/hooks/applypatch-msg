@@ -4,4 +4,8 @@
 #
 # git am skips commit-msg, so run its checks (subject rules, trailers) on the patch's message.
 set -euo pipefail
-exec "$(dirname "$0")/commit-msg" "$@"
+LIB_PREFIX=applypatch-msg
+# shellcheck source=assets/scripts/lib.sh
+. "$(dirname "$0")/../scripts/lib.sh"
+trap_unexpected
+"$(dirname "$0")/commit-msg" "$@"

@@ -9,6 +9,7 @@ scripts=$(dirname "$0")/../scripts
 LIB_PREFIX=pre-push
 # shellcheck source=assets/scripts/lib.sh
 . "$scripts/lib.sh"
+trap_unexpected
 
 url=$2
 
@@ -22,7 +23,7 @@ is_remote_name() {
 zero=0000000000000000000000000000000000000000
 while read -r _local_ref local_sha remote_ref remote_sha; do
   if [[ $local_sha == "$zero" ]]; then
-    [[ $remote_ref != refs/heads/main ]] || die "deleting main on the remote is refused"
+    [[ $remote_ref != refs/heads/main ]] || refuse "the push" "deleting main on the remote is not allowed" "push to another branch" you
     continue # deleting another branch
   fi
   [[ $remote_sha == "$zero" ]] && remote_sha=""

@@ -25,7 +25,7 @@ hosts_file=${KORYPH_HOSTS:-$HOME/.config/koryph/hosts}
 lock_dir=${XDG_CACHE_HOME:-$HOME/.cache}/koryph/slots
 
 pool() {
-  [[ -r $hosts_file ]] || die "no host pool at $hosts_file (see .koryph/docs/compute.md)"
+  [[ -r $hosts_file ]] || refuse "the job" "there is no host pool at $hosts_file" "create it as .koryph/docs/compute.md shows" owner
   sed 's/#.*//' "$hosts_file" | grep -Ev '^[[:space:]]*$' || true
 }
 
@@ -80,9 +80,10 @@ take_slot() {
 
 cmd_run() {
   local target=${1:?usage: remote.sh run TARGET [HOST|auto] [PLATFORM|any]} want=${2:-auto} platform=${3:-any}
-  [[ $target =~ ^[A-Za-z0-9_.-]+$ ]] || die "bad target name '$target'"
+  [[ $target =~ ^[A-Za-z0-9_.-]+$ ]] || refuse "the job" "bad target name '$target'" "name a make target (letters, digits, _ . -)" you
   require flock git base64
-  git rev-parse -q --verify refs/heads/main >/dev/null || die "no main branch to send with the job"
+  git rev-parse -q --verify refs/heads/main >/dev/null ||
+    refuse "the job" "there is no main branch to send with it" "create main from the project's main branch (git branch main origin/main)" you
   mkdir -p "$lock_dir"
   local hosts host plat state slots first
   while :; do
@@ -93,14 +94,16 @@ cmd_run() {
       [[ $state == on ]] || continue
       [[ $want == auto || $want == "$host" ]] || continue
       [[ $platform == any || $platform == "$plat" ]] || continue
-      [[ ${slots:=1} =~ ^[1-9][0-9]*$ ]] || die "bad slot count '$slots' for $host in $hosts_file"
+      [[ ${slots:=1} =~ ^[1-9][0-9]*$ ]] ||
+        refuse "the job" "bad slot count '$slots' for $host in $hosts_file" "correct that line of the pool" owner
       if take_slot "$host" "$slots"; then
         run_on "$host" "$target"
         return
       fi
       first=${first:-$host}
     done <<<"$hosts"
-    [[ -n $first ]] || die "no enabled host matches host '$want', platform '$platform'"
+    [[ -n $first ]] || refuse "the job" "no enabled host matches host '$want', platform '$platform'" \
+      "choose another HOST or PLATFORM, or enable a host (make host)" owner
     # Every slot is busy: block on the first matching host's first slot until its job ends.
     echo "remote: every slot is busy; waiting for $first" >&2
     exec 9>"$lock_dir/$first.1.lock"
@@ -116,7 +119,7 @@ cmd_run() {
 
 cmd_host() {
   local name=${1:?usage: remote.sh host NAME on|off} state=${2:?usage: remote.sh host NAME on|off}
-  [[ $state == on || $state == off ]] || die "state must be on or off"
+  [[ $state == on || $state == off ]] || refuse "the pool change" "the state must be on or off, not '$state'" "use STATE=on or STATE=off" you
   require flock
   mkdir -p "$lock_dir"
   # Concurrent edits each read the pool only after the previous one renamed its copy in.
@@ -124,7 +127,8 @@ cmd_host() {
   flock 9
   local hosts
   hosts=$(pool)
-  awk -v n="$name" '$1==n {f=1} END {exit !f}' <<<"$hosts" || die "no host '$name' in $hosts_file"
+  awk -v n="$name" '$1==n {f=1} END {exit !f}' <<<"$hosts" ||
+    refuse "the pool change" "there is no host '$name' in $hosts_file" "name a host that make hosts lists" you
   tmp=$(mktemp "$hosts_file.XXXXXX")
   trap 'rm -f "$tmp"' EXIT
   cp -p "$hosts_file" "$tmp" # keeps the pool's permissions
@@ -137,5 +141,5 @@ case ${1:-} in
   run) cmd_run "${@:2}" ;;
   hosts) pool ;;
   host) cmd_host "${2:-}" "${3:-}" ;;
-  *) die "usage: remote.sh run TARGET [HOST|auto] [PLATFORM|any] | hosts | host NAME on|off" ;;
+  *) refuse "the command" "'${1:-}' is not a remote.sh command" "use run TARGET [HOST|auto] [PLATFORM|any], hosts or host NAME on|off" you ;;
 esac

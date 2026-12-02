@@ -51,15 +51,30 @@ expect_ok() { # description command...
     sed 's/^/      /' "$work/out"
   fi
 }
-expect_fail() { # description reason-pattern command...: must fail, and for that reason
-  local d=$1 why=$2
-  shift 2
+failed_for() { # description reason-pattern form-pattern command...: must fail, for that reason, in that form
+  local d=$1 why=$2 form=$3
+  shift 3
   if "$@" >"$work/out" 2>&1; then
     no "$d (was allowed)"
-  elif grep -qE -- "$why" "$work/out"; then ok "$d"; else
-    no "$d (failed, but not with /$why/)"
-    sed 's/^/      /' "$work/out"
+    return
   fi
+  if ! grep -qE -- "$why" "$work/out"; then
+    no "$d (failed, but not with /$why/)"
+  elif ! grep -qE -- "$form" "$work/out"; then
+    no "$d (failed, but not in the form /$form/)"
+  else
+    ok "$d"
+    return
+  fi
+  sed 's/^/      /' "$work/out"
+}
+# Every refusal says what to do next and who does it.
+refusal='^koryph [a-z-]+: refused [^:]+: .+\. Next: .+ \((owner|you)\)$'
+expect_fail() { # description reason-pattern command...: refused, for that reason, in the refusal form
+  failed_for "$1" "$2" "$refusal" "${@:3}"
+}
+expect_error() { # description reason-pattern command...: fails for that reason, but is no refusal (a finding, a crash)
+  failed_for "$1" "$2" "" "${@:3}"
 }
 short() { git rev-parse "$1" | cut -c1-12; } # the token make merge and make push print
 
@@ -127,6 +142,9 @@ echo "x" >docs/user/a.md
 git add docs/user/a.md
 expect_fail "commit-msg refuses a non-conventional subject" "Conventional Commits" git commit -q -m "added a file"
 expect_ok "commit-msg accepts docs(user): ..." git commit -q -m "docs(user): add a"
+printf '# a comment only\n# ------------------------ >8 ------------------------\ndocs(user): a line of the diff\n' >"$work/msg"
+expect_fail "commit-msg takes no subject from below the git commit -v cut line" "Conventional Commits" \
+  .koryph/hooks/commit-msg "$work/msg"
 
 # --- 2. unsigned approval is refused ---------------------------------------------------
 fresh
@@ -214,7 +232,7 @@ mkdir -p "$work/bin" # a yq that fails only when editing in place, to fail the d
 # It also empties the file first, as a crash mid-write would.
 printf '#!/usr/bin/env bash\nfor a; do [[ $a == -i ]] && { : >"${@: -1}"; exit 73; }; done\nexec %q "$@"\n' "$(command -v yq)" >"$work/bin/yq"
 chmod +x "$work/bin/yq"
-expect_fail "make merge reports a failed done step" "marking it done failed" \
+expect_error "make merge reports a failed done step" "marking it done failed.*Next: make doctor" \
   env PATH="$work/bin:$PATH" make -s merge P=d CONFIRM="$(short plan/d)"
 expect_ok "main is at the confirmed tip" bash -c '[[ $(git rev-parse main) == $(git rev-parse plan/d) ]]'
 expect_ok "the index and working tree are clean" bash -c 'git diff --quiet && git diff --cached --quiet'
@@ -421,19 +439,19 @@ expect_fail "pre-push refuses deleting main on the remote" "deleting main" git p
 fresh
 expect_ok "make lint-docs passes on the indexed docs" make -s lint-docs
 echo "# orphan" >docs/dev/orphan.md
-expect_fail "make lint-docs refuses an unlisted page" "does not link orphan.md" make -s lint-docs
+expect_error "make lint-docs refuses an unlisted page" "does not link orphan.md" make -s lint-docs
 printf '\n~~~\n[orphan](orphan.md)\n~~~\n' >>docs/dev/README.md
-expect_fail "a link inside a ~~~ fence does not count" "does not link orphan.md" make -s lint-docs
+expect_error "a link inside a ~~~ fence does not count" "does not link orphan.md" make -s lint-docs
 git checkout -q docs/dev/README.md
 printf '\nSee `[orphan](orphan.md)`.\n' >>docs/dev/README.md
-expect_fail "a link inside inline code does not count" "does not link orphan.md" make -s lint-docs
+expect_error "a link inside inline code does not count" "does not link orphan.md" make -s lint-docs
 git checkout -q docs/dev/README.md
 printf '\n- [Orphan](orphan.md)\n' >>docs/dev/README.md
 expect_ok "a real link satisfies the index" make -s lint-docs
 git checkout -q docs/dev/README.md
 rm docs/dev/orphan.md
 echo "# orphan" >docs/orphan.md
-expect_fail "make lint-docs refuses an unlisted top-level page" "does not link orphan.md" make -s lint-docs
+expect_error "make lint-docs refuses an unlisted top-level page" "does not link orphan.md" make -s lint-docs
 rm docs/orphan.md
 
 # --- 18. make merge stops when git cannot read a branch's rebase state -------------------
@@ -447,7 +465,7 @@ rm -rf "$work/wt-v" # the worktree is still registered, but git cannot enter it
 echo "more" >>docs/user/a.md
 git add docs/user/a.md
 git commit -q -m "docs(user): extend a"
-expect_fail "make merge refuses when the rebase state cannot be read" "cannot read the rebase state" \
+expect_error "make merge refuses when the rebase state cannot be read" "cannot read the rebase state.*Next: make doctor" \
   make -s merge P=v CONFIRM=x
 git worktree prune
 
@@ -476,9 +494,9 @@ expect_fail "commit-msg without grep stops with the dev-shell message" "grep not
 fresh
 printf '# Title\n\n* bullet\n' >docs/user/unformatted.md
 cp docs/user/unformatted.md .koryph/unformatted.md
-expect_fail "fmt.sh check finds an unformatted project file" "make fmt" .koryph/scripts/fmt.sh check docs/user/unformatted.md
+expect_error "fmt.sh check finds an unformatted project file" "make fmt" .koryph/scripts/fmt.sh check docs/user/unformatted.md
 printf '#!/usr/bin/env -S bash -e\nif true;then\n echo x\nfi\n' >docs/user/hook-like
-expect_fail "fmt.sh check treats an env -S bash shebang as shell" "make fmt" .koryph/scripts/fmt.sh check docs/user/hook-like
+expect_error "fmt.sh check treats an env -S bash shebang as shell" "make fmt" .koryph/scripts/fmt.sh check docs/user/hook-like
 rm docs/user/hook-like
 expect_ok "fmt.sh check ignores an unformatted file under .koryph/" .koryph/scripts/fmt.sh check .koryph/unformatted.md
 expect_ok "fmt.sh write leaves it as it is" \
@@ -567,7 +585,7 @@ expect_fail "commit.types on main is enforced" "types: docs, build" git commit -
 expect_fail "commit.scopes on main is enforced" "not in commit.scopes: user" git commit -q -m "docs(other): add e"
 expect_fail "commit.subject_max on main is enforced" "keep it to 40" git commit -q -m "docs(user): add e with a subject over forty"
 expect_ok "a subject within all three is accepted" git commit -q -m "docs(user): add e"
-expect_fail "config-check fails on unknown keys" "unknown key" .koryph/scripts/config-check.sh
+expect_error "config-check fails on unknown keys" "unknown key" .koryph/scripts/config-check.sh
 cp "$work/out" "$work/check.out"
 expect_ok "it lists each one, and no known key" \
   bash -c 'diff <(grep -o "unknown key .*" "$0") <(printf "unknown key %s\n" commit.typo format.chek)' "$work/check.out"
@@ -612,7 +630,7 @@ git switch -q -C main
 on_main '[commit' # unparseable
 echo "p" >docs/user/p.md
 git add docs/user/p.md
-expect_fail "an unparseable koryph.toml on main fails closed" "does not parse.*Next: make doctor" \
+expect_error "an unparseable koryph.toml on main fails closed" "does not parse.*Next: make doctor" \
   git commit -q -m "docs(user): add p"
 
 # --- 23. trust lists: authors, adding a contributor, the fallback, per project ----------
@@ -737,7 +755,16 @@ expect_fail "a key that approves in one project is refused in another" "not sign
 expect_ok "where that project's own key approves" env PLAN_SIGNING_KEY="$work/other1" make -s approve P=p
 cd "$work/r"
 
-# --- 24. compute runner: a throwaway pool, a stub nix and ssh, no network ---------------
+# --- 24. read_paths fills the array it is named ------------------------------------------
+fresh
+expect_ok "read_paths fills the named array and keeps a tab in a path" bash -c '. .koryph/scripts/lib.sh
+  read_paths got printf "a\tb\0c\0" && printf -v tab "a\tb" &&
+  [[ ${#got[@]} == 2 && ${got[0]} == "$tab" && ${got[1]} == c && -z ${PATHS+set} ]]'
+expect_error "read_paths stops on a failed command" "failed: false\. Next: make doctor" \
+  bash -c '. .koryph/scripts/lib.sh; read_paths got false; echo "not reached"'
+expect_ok "no script or hook uses a PATHS global" bash -c '! grep -rqw PATHS .koryph/scripts .koryph/hooks'
+
+# --- 28. compute runner: a throwaway pool, a stub nix and ssh, no network ---------------
 fresh
 unset HOST PLATFORM T XDG_CACHE_HOME
 export HOME=$work/home KORYPH_HOSTS=$work/hosts PROBE=$work/probe
@@ -793,11 +820,11 @@ expect_ok "it receives exactly the committed HEAD" \
   bash -c '[[ $(cat "$PROBE/head") == $(git rev-parse HEAD) && ! -s $PROBE/status ]]'
 expect_ok "it runs in a job directory under ~/koryph-jobs, removed on success" \
   bash -c 'd=$(cat "$PROBE/dir") && [[ $d == "$HOME"/koryph-jobs/job.*/src && ! -e ${d%/src} ]]'
-expect_fail "a failing target fails the job" "broken\] Error 3" make -s remote T=broken HOST=local
+expect_error "a failing target fails the job" "broken\] Error 3" make -s remote T=broken HOST=local
 expect_ok "its job directory is removed on failure too" \
   bash -c 'd=$(cat "$PROBE/dir") && [[ $d == "$HOME"/koryph-jobs/job.*/src && ! -e ${d%/src} ]]'
 expect_fail "a bad target name is refused" "bad target name" make -s remote T='probe;true' HOST=local
-expect_fail "an option-shaped target is a target, not a make option" "No rule to make target" \
+expect_error "an option-shaped target is a target, not a make option" "No rule to make target" \
   make -s remote T=--version HOST=local
 
 # A held slot: the job blocks on the slot lock, has not run, and runs once the slot is released.
@@ -837,7 +864,7 @@ printf 'echo ok\n' >docs/user/r.bash
 git add docs/user/r.bash
 git commit -q --no-verify -m "test: a file the project formatter refuses" # setup only
 git switch -q -c plan/r
-expect_fail "a remote lint uses the formatters on main" "make fmt" make -s remote T=lint-format HOST=local
+expect_error "a remote lint uses the formatters on main" "make fmt" make -s remote T=lint-format HOST=local
 git switch -q main
 
 rm -f "$work/ssh-host" "$PROBE/head"

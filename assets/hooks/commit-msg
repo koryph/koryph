@@ -7,11 +7,12 @@ set -euo pipefail
 LIB_PREFIX=commit-msg
 # shellcheck source=assets/scripts/lib.sh
 . "$(dirname "$0")/../scripts/lib.sh"
-require grep
+trap_unexpected
+require grep awk
 msg=$1
-# grep -m1 stops at the first subject line itself: a pipe into head could die on SIGPIPE
-# under pipefail when the message is long.
-subject=$(grep -m1 -v '^#' "$msg" || true)
+# The first non-comment line above the `git commit -v` cut line: the diff below it is not part
+# of the message, so none of its lines may stand in for a missing subject.
+subject=$(awk '/^# -+ >8 -+$/ { exit } !/^#/ { print; exit }' "$msg")
 
 # No autosquash markers: make merge fast-forwards commits as they are, so they would reach main.
 config_load
@@ -20,26 +21,22 @@ scopes=$(config commit.scopes list)
 max=$(config commit.subject_max int 72)
 # Types and scopes are spliced into a regex or matched whole, so each must be a plain word.
 while IFS= read -r t; do
-  [[ $t =~ ^[a-z0-9-]+$ ]] || die "commit.types on main must be lowercase words. Next: make doctor"
+  [[ $t =~ ^[a-z0-9-]+$ ]] || config_refuse "commit.types on main must be lowercase words"
 done <<<"$types"
 while IFS= read -r s; do
-  [[ -z $scopes || $s =~ ^[a-z0-9][a-z0-9._/-]*$ ]] || die "commit.scopes on main must be scope names. Next: make doctor"
+  [[ -z $scopes || $s =~ ^[a-z0-9][a-z0-9._/-]*$ ]] || config_refuse "commit.scopes on main must be scope names"
 done <<<"$scopes"
 types=${types//$'\n'/|}
-[[ $max =~ ^[0-9]+$ ]] || die "commit.subject_max on main must be a number. Next: make doctor"
+[[ $max =~ ^[0-9]+$ ]] || config_refuse "commit.subject_max on main must be a number"
 if [[ ! $subject =~ ^($types)(\(([a-z0-9][a-z0-9._/-]*)\))?!?:\ [^\ ] ]]; then
-  echo "commit-msg: subject must be Conventional Commits: <type>(<scope>)!: <subject>" >&2
-  echo "  types: ${types//|/, }   got: $subject" >&2
-  exit 1
+  refuse "the commit" "the subject is not Conventional Commits <type>(<scope>)!: <subject> (types: ${types//|/, }; got: '$subject')" \
+    "reword the subject" you
 fi
 scope=${BASH_REMATCH[3]}
 if [[ -n $scope && -n $scopes ]] && ! grep -Fxq -- "$scope" <<<"$scopes"; then
-  echo "commit-msg: scope '$scope' is not in commit.scopes: ${scopes//$'\n'/, }" >&2
-  exit 1
+  refuse "the commit" "scope '$scope' is not in commit.scopes: ${scopes//$'\n'/, }" "use one of those scopes" you
 fi
-((${#subject} <= max)) || {
-  echo "commit-msg: subject is ${#subject} characters; keep it to $max" >&2
-  exit 1
-}
+((${#subject} <= max)) ||
+  refuse "the commit" "the subject is ${#subject} characters; keep it to $max" "shorten the subject" you
 
-exec "$(dirname "$0")/../scripts/plan.sh" trailers "$msg"
+"$(dirname "$0")/../scripts/plan.sh" trailers "$msg"

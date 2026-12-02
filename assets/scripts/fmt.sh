@@ -14,8 +14,7 @@ require git realpath
 mode=${1:?usage: fmt.sh check|write [FILE...]}
 shift
 if (($# == 0)); then
-  read_paths git ls-files -z --cached --others --exclude-standard
-  files=("${PATHS[@]}")
+  read_paths files git ls-files -z --cached --others --exclude-standard
 else
   files=("$@")
 fi
@@ -24,8 +23,7 @@ fi
 root=$(git rev-parse --show-toplevel 2>/dev/null) || root=$PWD
 rel=()
 if ((${#files[@]})); then
-  read_paths realpath -m -z --relative-to="$root" -- "${files[@]}"
-  rel=("${PATHS[@]}")
+  read_paths rel realpath -m -z --relative-to="$root" -- "${files[@]}"
 fi
 
 # Hooks have no extension; a shell shebang marks them.
@@ -40,14 +38,14 @@ shell_shebang() {
 config_load
 globs=() checks=() writes=()
 [[ $(config_query '.format | tag') == @('!!null'|'!!seq') ]] ||
-  die "format in koryph.toml on main must be [[format]] entries. Next: make doctor"
+  config_refuse "format in koryph.toml on main must be [[format]] entries"
 n=$(config_query '.format | length')
 for ((j = 0; j < n; j++)); do
   glob=$(config "format[$j].glob" str)
   check=$(config "format[$j].check" list)
   write=$(config "format[$j].write" list)
   [[ -n $glob && -n $check && -n $write ]] ||
-    die "every [[format]] entry in koryph.toml on main needs glob, check and write. Next: make doctor"
+    config_refuse "every [[format]] entry in koryph.toml on main needs glob, check and write"
   globs+=("$glob") checks+=("$check") writes+=("$write")
 done
 

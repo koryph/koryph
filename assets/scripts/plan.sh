@@ -15,12 +15,11 @@
 #
 # Plans and trust lists are always read from main, never from the working
 # branch, so a branch cannot widen its own scope or trust a new key.
-# A glob's * matches across directories.
+# A glob's * matches across directories. Sourced (by doctor.sh), it only defines its functions.
 set -euo pipefail
 LIB_PREFIX=plan
 # shellcheck source=assets/scripts/lib.sh
-. "$(dirname "$0")/lib.sh"
-require git yq
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # The full ref, shortened by hand: --short would print heads/main when a tag is named main.
 branch() {
@@ -34,7 +33,8 @@ MAIN=refs/heads/main
 
 # Print the plan file for SLUG as committed on main.
 plan_on_main() {
-  git show "$MAIN:plans/$1.md" 2>/dev/null || die "no plans/$1.md on main; the owner commits and approves the plan first"
+  git show "$MAIN:plans/$1.md" 2>/dev/null ||
+    refuse "work on plan/$1" "there is no plans/$1.md on main" "the owner commits the plan on main and runs make approve P=$1" owner
 }
 
 field() { yq --front-matter=extract "$1" -; }
@@ -61,26 +61,31 @@ rebase_in_progress() {
   return 1
 }
 
+# require_clean_main WHAT: the owner's commands run on a clean main.
 require_clean_main() {
-  [[ $(branch) == main ]] || die "run from main"
-  if ! git diff --quiet || ! git diff --cached --quiet; then die "working tree is not clean"; fi
-  ! rebase_in_progress . || die "a rebase is in progress; finish or abort it first"
+  local b changed
+  b=$(branch)
+  [[ $b == main ]] || refuse "$1" "the checkout is on '$b', not main" "git switch main" owner
+  changed=$(git diff --name-only HEAD)
+  [[ -z $changed ]] || refuse "$1" "the working tree has changes in ${changed//$'\n'/, }" "commit or stash them" owner
+  ! rebase_in_progress . || refuse "$1" "a rebase is in progress" "finish it (git rebase --continue) or abort it (git rebase --abort)" owner
 }
 
-# Succeed when the owner confirms COMMIT: CONFIRM is at least 12 characters of its id (git may
-# print more to disambiguate), or the owner answers y on a terminal.
+# confirmed WHAT COMMIT QUESTION: succeed when the owner confirms COMMIT: CONFIRM is at least 12
+# characters of its id (git may print more to disambiguate), or the owner answers y on a terminal.
 confirmed() {
-  local commit=$1 question=$2 answer token=${1:0:12}
+  local what=$1 commit=$2 question=$3 answer token=${2:0:12}
   if [[ -n ${CONFIRM:-} ]]; then
     if ((${#CONFIRM} < 12)) || [[ $commit != "$CONFIRM"* ]]; then
-      die "CONFIRM='$CONFIRM' does not match $token; nothing done"
+      refuse "$what" "CONFIRM='$CONFIRM' does not match $token, so nothing was done" \
+        "check the listing above, then re-run with CONFIRM=$token" owner
     fi
   elif { exec 3</dev/tty; } 2>/dev/null; then
     read -r -p "$question [y/N] " answer <&3
     exec 3<&-
-    [[ $answer == y ]] || die "nothing done"
+    [[ $answer == y ]] || refuse "$what" "it was not confirmed, so nothing was done" "run it again and answer y" owner
   else
-    die "no terminal to confirm on; re-run with CONFIRM=$token"
+    refuse "$what" "there is no terminal to confirm on" "re-run with CONFIRM=$token" owner
   fi
 }
 
@@ -89,7 +94,7 @@ confirmed() {
 # directory. A branch cannot change them. Until trust/ exists on main, allowed_signers serves
 # both roles, so the branch that splits it is checked against the old file (one release only).
 on_main() { git cat-file -e "$MAIN:$1" 2>/dev/null; }
-# Print the files that list ROLE (approvers or authors).
+# Print the files that list ROLE (approvers or authors); the last is where a new author goes.
 trust_files() {
   if ! on_main trust; then
     echo allowed_signers
@@ -140,26 +145,35 @@ require_signed_approval() {
   commit=$(git log -1 --format=%H "$MAIN" -- "plans/$slug.md")
   approvers=$(trust_names approvers)
   # Without a trust list nothing can be verified, so nothing is approved.
-  main_trust approvers >/dev/null || die "no $approvers on main: no approval can be verified"
+  main_trust approvers >/dev/null ||
+    refuse "plans/$slug.md" "there is no $approvers on main, so no approval can be verified" "the owner commits $approvers on main" owner
   # For an SSH signature, G means git verified its key against main's approvers. G alone
   # would also accept an OpenPGP signature trusted by the local keyring; the verified key's
   # fingerprint shows the kind (SSH: SHA256:..., OpenPGP: a hex key id).
   read -r status key < <(git_with_main_approvers log -1 --format='%G? %GK' "$commit")
   if [[ $status != G || $key != SHA256:* ]]; then
-    die "plans/$slug.md was last changed by ${commit:0:7}, which is not signed by a key in $approvers; the owner runs make approve P=$slug"
+    refuse "plans/$slug.md" "it was last changed by ${commit:0:7}, which is not signed by a key in $approvers" "make approve P=$slug" owner
   fi
+}
+
+# Print plans/SLUG.md from main when it is approved, and the approval is signed.
+approved_plan() {
+  local slug=$1 plan status
+  plan=$(plan_on_main "$slug")
+  status=$(field '.status' <<<"$plan")
+  [[ $status == approved ]] ||
+    refuse "work on plan/$slug" "plans/$slug.md on main has status '$status', not 'approved'" "make approve P=$slug" owner
+  require_signed_approval "$slug"
+  echo "$plan"
 }
 
 # Check NUL-separated paths (stdin) against the approved plan for SLUG.
 check_paths() {
-  local slug=$1 plan status path bad=0
-  plan=$(plan_on_main "$slug")
-  status=$(field '.status' <<<"$plan")
-  [[ $status == approved ]] || die "plans/$slug.md on main has status '$status', not 'approved'"
-  require_signed_approval "$slug"
+  local slug=$1 plan path bad=0
+  plan=$(approved_plan "$slug")
   local -a globs=()
   while IFS= read -r path; do globs+=("$path"); done < <(field '.files[]' <<<"$plan")
-  ((${#globs[@]})) || die "plans/$slug.md lists no files"
+  ((${#globs[@]})) || refuse "work on plan/$slug" "plans/$slug.md lists no files" "ask the owner to list the plan's files" owner
   while IFS= read -r -d '' path; do
     [[ -n $path ]] || continue
     if ! matches "$path" "${globs[@]}"; then
@@ -167,7 +181,8 @@ check_paths() {
       bad=1
     fi
   done
-  ((bad == 0)) || die "refused. Ask the owner to amend the plan on main if this file is needed."
+  ((bad == 0)) || refuse "the change" "files outside plans/$slug.md are listed above" \
+    "leave them out, or ask the owner to amend the plan on main" owner
 }
 
 # Set a plan's status in its frontmatter and stage it.
@@ -181,13 +196,13 @@ set_status() {
 # FROM is the remote tip (empty for a first push); TO is the commit being pushed.
 check_range() {
   local from=$1 to=$2 range=$2
-  git rev-parse --verify --quiet "$to^{commit}" >/dev/null || die "no commit $to"
+  git rev-parse --verify --quiet "$to^{commit}" >/dev/null || refuse "the push" "there is no commit $to" "push a commit this clone has" you
   if [[ -n $from ]]; then
     git merge-base --is-ancestor "$from" "$to" ||
-      die "not a fast-forward of origin/main; this needs an owner decision"
+      refuse "the push" "it is not a fast-forward of origin/main" "the owner decides how to reconcile the two" owner
     range=$from..$to
   fi
-  linear "$range" || die "the range contains merge commits; main stays linear (make merge rebases)"
+  linear "$range" || refuse "the push" "the range contains merge commits, and main stays linear" "rebase onto main (make merge does)" you
 }
 
 # Print the principals main's trust lists let author a commit made at STAMP (epoch seconds);
@@ -218,8 +233,10 @@ authors_at() {
 require_author() { # EMAIL STAMP
   local lists principals
   lists=$(trust_names authors)
-  principals=$(authors_at "$2") || die "no $lists on main: no author can be checked"
-  grep -Fxq -- "$1" <<<"$principals" || die "author $1 is not in $lists; set this repo's user.email"
+  principals=$(authors_at "$2") ||
+    refuse "the commit" "there is no $lists on main, so no author can be checked" "the owner commits the trust lists on main" owner
+  grep -Fxq -- "$1" <<<"$principals" ||
+    refuse "the commit" "author $1 is not in $lists" "ask the owner to add $1 to $(trust_files authors | tail -n1) through a plan" owner
 }
 
 # git exports --author to the hook's environment.
@@ -235,25 +252,28 @@ cmd_check() {
   local b
   b=$(branch)
   # --no-renames: a rename must show its source too, or moving a protected file looks like an add.
-  read_paths git diff --cached --name-only -z --no-renames
-  ((${#PATHS[@]})) || return 0
+  local -a paths
+  read_paths paths git diff --cached --name-only -z --no-renames
+  ((${#paths[@]})) || return 0
   case $b in
     main)
       local bad=0 path direct
       direct=$(config workflow.direct_on_main list 'specs/*' 'plans/*' 'docs/*')
       local -a globs=()
       [[ -z $direct ]] || mapfile -t globs <<<"$direct"
-      for path in "${PATHS[@]}"; do
+      for path in "${paths[@]}"; do
         # The policy itself always takes a plan, whatever direct_on_main says.
         if [[ $path == koryph.toml ]] || ! matches "$path" "${globs[@]}"; then
           echo "plan: $path cannot be committed directly on main" >&2
           bad=1
         fi
       done
-      ((bad == 0)) || die "on main only ${globs[*]:-nothing} change directly (workflow.direct_on_main); everything else goes through a plan/<slug> branch"
+      ((bad == 0)) || refuse "the commit" "on main only ${globs[*]:-nothing} change directly (workflow.direct_on_main)" \
+        "commit the other files on the plan/<slug> branch of an approved plan" you
       ;;
-    plan/*) printf '%s\0' "${PATHS[@]}" | check_paths "${b#plan/}" ;;
-    *) die "commits are only allowed on main or plan/<slug> branches (on '$b')" ;;
+    plan/*) printf '%s\0' "${paths[@]}" | check_paths "${b#plan/}" ;;
+    *) refuse "the commit" "commits go only on main or on plan/<slug> branches, not on '$b'" \
+      "commit on plan/<slug>, where <slug> names the approved plan" you ;;
   esac
 }
 
@@ -275,7 +295,9 @@ cmd_trailers() {
       issue) want=$issue has_issue=1 ;;
       *) continue ;;
     esac
-    [[ ${line#*: } == "$want" ]] || die "'$line' disagrees: Plan and Issue trailers come from the branch's plan ($want)"
+    [[ ${line#*: } == "$want" ]] ||
+      refuse "the commit message" "'$line' disagrees, and Plan and Issue trailers come from the branch's plan ($want)" \
+        "remove that trailer; the hook adds the right one" you
   done < <("${trailers[@]}" --parse "$msg")
   [[ -n $has_plan ]] || add+=(--trailer "Plan: plans/$slug.md")
   [[ -n $has_issue || $issue == none ]] || add+=(--trailer "Issue: $issue")
@@ -296,16 +318,17 @@ cmd_approve() {
   key=${PLAN_SIGNING_KEY:-$(git config --get user.signingkey || true)}
   key=${key/#\~/$HOME}
   local file="plans/$slug.md"
-  [[ $(branch) == main ]] || die "run from main"
-  [[ -f $file ]] || die "no $file"
+  [[ $(branch) == main ]] || refuse "the approval" "the checkout is on '$(branch)', not main" "git switch main" owner
+  [[ -f $file ]] || refuse "the approval" "there is no $file" "commit the plan on main first" owner
   # Only the plan itself may differ from HEAD, so the signed commit approves nothing else.
   if {
     git diff --name-only
     git diff --cached --name-only
   } | grep -vxF -- "$file" | grep -q .; then
-    die "only $file may have changes"
+    refuse "the approval" "only $file may have changes" "commit or stash the other changes" owner
   fi
-  [[ -n $key && -r $key ]] || die "no readable signing key: set user.signingkey in this repository (or PLAN_SIGNING_KEY)"
+  [[ -n $key && -r $key ]] ||
+    refuse "the approval" "there is no readable signing key" "set user.signingkey in this repository (or PLAN_SIGNING_KEY)" owner
   local saved staged
   saved=$(cat "$file" && echo .)
   staged=$(git ls-files -s -- "$file")
@@ -316,7 +339,8 @@ cmd_approve() {
     git reset -q HEAD~
     git update-index --index-info <<<"$staged"
     printf '%s' "${saved%.}" >"$file"
-    die "approval refused; main is unchanged"
+    refuse "the approval" "the signature does not verify against $(trust_names approvers) on main, so main is unchanged" \
+      "sign with a key listed there" owner
   fi
   echo "approved: $file (signed)"
 }
@@ -331,36 +355,38 @@ rebase_onto_main() {
     wt=$tmp/wt
   fi
   ! rebase_in_progress "$wt" ||
-    die "plan/$slug has a rebase in progress in $wt; finish or abort it there"
+    refuse "the merge" "plan/$slug has a rebase in progress in $wt" "finish or abort it there" owner
   if ! git -C "$wt" rebase --quiet "$MAIN"; then
     git -C "$wt" rebase --abort 2>/dev/null || true # the rebase may not have started (dirty worktree)
     [[ -z $tmp ]] || git worktree remove --force "$wt"
-    die "plan/$slug conflicts with main; resolve it on the branch (owner decision), then make merge again"
+    refuse "the merge" "plan/$slug conflicts with main" "resolve it on the branch, then make merge again" owner
   fi
   [[ -z $tmp ]] || git worktree remove "$wt"
 }
 
 cmd_merge() {
   local slug=${1:?usage: plan.sh merge SLUG} base tip
-  require_clean_main
-  tip=$(git rev-parse --verify --quiet "refs/heads/plan/$slug^{commit}") || die "no branch plan/$slug"
+  require_clean_main "the merge"
+  tip=$(git rev-parse --verify --quiet "refs/heads/plan/$slug^{commit}") ||
+    refuse "the merge" "there is no branch plan/$slug" "name an existing plan branch (P=<slug>)" owner
   base=$(git rev-parse --verify "$MAIN^{commit}")
   # Verification ran against the branch's base. If main has moved since, the result proves
   # nothing about the combined code, so rebase and stop until the checks run again.
   if ! git merge-base --is-ancestor "$base" "$tip"; then
     rebase_onto_main "$slug"
-    die "plan/$slug was rebased onto main. Re-run its verify commands, then make merge again."
+    refuse "the merge" "plan/$slug was rebased onto main" "re-run its verify commands, then make merge again" owner
   fi
   # Every commit lands on main, so every commit's files must fit the plan, not just the net diff.
-  read_paths git log --format= --name-only -z --no-renames "$base..$tip"
-  printf '%s\0' "${PATHS[@]}" | check_paths "$slug"
+  local -a paths
+  read_paths paths git log --format= --name-only -z --no-renames "$base..$tip"
+  printf '%s\0' "${paths[@]}" | check_paths "$slug"
   # Hooks do not run for every way in (git am runs no pre-commit), so recheck each author.
   local email stamp
   while read -r email stamp; do require_author "$email" "$stamp"; done < <(git log --format='%ae %ct' "$base..$tip")
-  linear "$base..$tip" || die "plan/$slug contains merge commits; rebase it onto main"
+  linear "$base..$tip" || refuse "the merge" "plan/$slug contains merge commits" "rebase it onto main" owner
   git --no-pager log --abbrev=12 --format='  %h %s' "$base..$tip"
   git --no-pager diff --stat "$base...$tip"
-  confirmed "$tip" "Fast-forward main to plan/$slug?"
+  confirmed "the merge" "$tip" "Fast-forward main to plan/$slug?"
   # The confirmed commit, not whatever the branch points at by now.
   git merge --quiet --ff-only "$tip"
   if ! { set_status "$slug" "done" && git commit --quiet -m "docs(plans): mark $slug done" -- "plans/$slug.md"; }; then
@@ -372,8 +398,9 @@ cmd_merge() {
 
 cmd_push() {
   local remote range head pending
-  require_clean_main
-  git fetch --quiet origin 2>/dev/null || die "cannot reach origin"
+  require_clean_main "the push"
+  git fetch --quiet origin 2>/dev/null ||
+    refuse "the push" "origin cannot be reached" "check the network and origin's URL, then make push again" owner
   remote=$(git rev-parse --verify --quiet refs/remotes/origin/main || true) # empty before the first push
   head=$(git rev-parse --verify "$MAIN^{commit}")
   range=${remote:+$remote..}$head
@@ -385,11 +412,13 @@ cmd_push() {
   check_range "$remote" "$head"
   echo "Commits to push (signature: G good, N none):"
   git_with_main_approvers --no-pager log --abbrev=12 --format='  %h %G? %s' "$range" 2>/dev/null
-  confirmed "$head" "Push these to origin/main?"
+  confirmed "the push" "$head" "Push these to origin/main?"
   # The confirmed commit, not whatever main points at by now.
   git push origin "$head:refs/heads/main"
 }
 
+[[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
+require git yq
 case ${1:-} in
   check) cmd_check ;;
   trailers) cmd_trailers "${2:?message file}" ;;
@@ -399,5 +428,6 @@ case ${1:-} in
   push) cmd_push ;;
   check-author) cmd_check_author ;;
   check-range) check_range "${2:-}" "${3:?usage: plan.sh check-range FROM TO}" ;;
-  *) die "usage: plan.sh check|trailers FILE|status|approve SLUG|merge SLUG|push|check-author|check-range FROM TO" ;;
+  *) refuse "the command" "'${1:-}' is not a plan.sh command" \
+    "use check, trailers FILE, status, approve SLUG, merge SLUG, push, check-author or check-range FROM TO" you ;;
 esac

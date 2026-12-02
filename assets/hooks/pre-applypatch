@@ -5,7 +5,11 @@
 # git am skips pre-commit, so run its checks here. git leaves the patch's author in
 # author-script, not in the environment, so the author check would see the committer instead.
 set -euo pipefail
+LIB_PREFIX=pre-applypatch
+# shellcheck source=assets/scripts/lib.sh
+. "$(dirname "$0")/../scripts/lib.sh"
+trap_unexpected
 # shellcheck source=/dev/null # written by git am, values single-quoted
 . "$(git rev-parse --git-path rebase-apply/author-script)"
 export GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_AUTHOR_DATE
-exec "$(dirname "$0")/pre-commit"
+"$(dirname "$0")/pre-commit"
