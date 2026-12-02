@@ -2,7 +2,7 @@
 issue: none
 spec: none
 status: draft
-size: 30
+size: 35
 files:
   - AGENTS.md
   - agents/roles/*
@@ -32,7 +32,7 @@ These are koryph's own working rules, later installed into projects by plan 0012
 
 ## Steps
 
-1. **`AGENTS.md`**, four hard rules:
+1. **`AGENTS.md`**, five hard rules:
    - build only what the plan's steps name: no new file, make target, option, environment
      variable, configuration key, fallback or test beyond them; if one is needed, stop and say
      so;
@@ -40,7 +40,9 @@ These are koryph's own working rules, later installed into projects by plan 0012
    - a plan's `size:` is its target in added lines; any session coordinating work follows
      `docs/dev/review.md`'s Supervising section;
    - guards stop an honest agent's mistake in a default setup; unusual configuration, odd paths
-     or a hostile local user get one line under known limits, never code or a test.
+     or a hostile local user get one line under known limits, never code or a test;
+   - no error handling, retry, logging, guard or single-use helper unless a step or the spec
+     asks for it or the input is untrusted, and no refactoring of code no step names.
 2. **`docs/dev/review.md`.**
    - The reviewer reports at most five findings, of three kinds:
      - an acceptance criterion is not met;
@@ -56,8 +58,9 @@ These are koryph's own working rules, later installed into projects by plan 0012
      - a plan is approved only when it is next to be built.
    - Delete runaway check 3 and the size bullets the gate (0015) replaces.
 3. **Roles.**
-   - `agents/roles/implementer.md`: report git-measured added lines against `size:`; rejecting
-     a finding with a reason is normal. Delete the size half of its step 6.
+   - `agents/roles/implementer.md`: step 6 becomes: before reporting, re-read your diff and
+     delete anything no step names. Report git-measured added lines against `size:`; rejecting
+     a finding with a reason is normal.
    - `agents/roles/reviewer.md` points at `docs/dev/review.md` instead of repeating it.
 4. **`docs/dev/workflow.md`:** step 3 says a plan starts from `main`, with no stacking.
 5. **Decision 0001:** add the row the first project's decision already has: no compatibility or parity
@@ -65,7 +68,7 @@ These are koryph's own working rules, later installed into projects by plan 0012
 
 ## Expected size
 
-About 30 lines added and 30 removed.
+About 35 lines added and 30 removed.
 
 ## Risks
 
