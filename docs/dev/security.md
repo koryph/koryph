@@ -43,20 +43,37 @@ the backstop that applies to every harness and every person:
 | Edit `AGENTS.md`, hooks, harness settings                    | through an approved plan; agents must ask first |
 | Run `pass-cli`                                               | owner only                                      |
 
+## Trust lists
+
+Each project commits two lists in git's allowed-signers format (ssh-keygen(1) ALLOWED SIGNERS),
+read from its own `main`. Trust in one project grants nothing in another.
+
+| File              | Lists                                                      |
+| ----------------- | ---------------------------------------------------------- |
+| `trust/approvers` | keys whose SSH signature approves a plan                   |
+| `trust/authors`   | identities that may author commits (approvers may as well) |
+
+Until `trust/` exists on `main`, `allowed_signers` serves both roles, for one release.
+
+- **Add a contributor:** a plan that adds their line to `trust/authors` (or `trust/approvers`),
+  approved by the owner. It takes effect once merged.
+- **Remove one:** a plan that adds `valid-before="YYYYMMDD"` to their line. Signatures made
+  before that date still verify; from that date they approve and author nothing.
+
 ## Signing
 
-Plan approvals are SSH-signed with the owner's key, and `allowed_signers` (as committed on
-`main`) lists the keys that count: an approval must be an SSH signature from one of them, so an
-OpenPGP signature trusted by the local keyring does not count. Without `allowed_signers` on
-`main`, nothing is approved and no commit is accepted. `make approve` signs with git's `user.signingkey` for this
-repository, unless `PLAN_SIGNING_KEY` names another key for one run. The key stays on disk for now, so a signature shows the owner's deliberate act,
-not proof against a rogue local process.
+An approval must be an SSH signature from a key in `trust/approvers` on `main`, so an OpenPGP
+signature trusted by the local keyring does not count. Without `trust/approvers` on `main`,
+nothing is approved and no plan's work is accepted. `make approve` signs with git's
+`user.signingkey` for this repository, unless `PLAN_SIGNING_KEY` names another key for one run.
+The key stays on disk for now, so a signature shows the owner's deliberate act, not proof
+against a rogue local process.
 
 ## Commit identity
 
-Every commit's author email must be a principal in `allowed_signers` on `main`; the pre-commit
-hook refuses any other. Set it per clone with `git config user.email`. Agents commit with the
-clone's identity and are credited in `Co-Authored-By` trailers.
+Every commit's author email must be a principal in `trust/authors` or `trust/approvers` on
+`main`; the pre-commit hook refuses any other. Set it per clone with `git config user.email`.
+Agents commit with the clone's identity and are credited in `Co-Authored-By` trailers.
 
 ## Secret scanning
 

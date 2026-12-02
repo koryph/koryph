@@ -59,8 +59,8 @@ after you looked is refused.
 | Secret scan         | `hooks/pre-commit`, `hooks/pre-push`              | Credentials in a commit or a push                                                                                                                     |
 | Format check        | `hooks/pre-commit` → `scripts/fmt.sh`             | Unformatted staged content (what is committed, not the working tree)                                                                                  |
 | Commit messages     | `hooks/commit-msg`                                | Subjects that are not Conventional Commits (`type(scope)!: subject`, 72 characters by default); adds `Plan:` and `Issue:` (when set) on plan branches |
-| Author identity     | `hooks/pre-commit`                                | Commits whose author email is not in `allowed_signers` (for example a global work address)                                                            |
-| Signed approval     | `scripts/plan.sh`, `allowed_signers`              | Implementing or merging a plan whose approval is not signed by a key in `allowed_signers` on `main`                                                   |
+| Author identity     | `hooks/pre-commit`                                | Commits whose author email is not in `trust/authors` or `trust/approvers` (for example a global work address)                                         |
+| Signed approval     | `scripts/plan.sh`, `trust/approvers`              | Implementing or merging a plan whose approval is not signed by a key in `trust/approvers` on `main`                                                   |
 | Linear history      | `scripts/plan.sh merge`/`push`, `hooks/pre-push`  | Merge commits on `main`; pushes to `main` that are not fast-forwards; deleting `main` on the remote                                                   |
 | Harness permissions | `.claude/settings.json` (Claude and Grok read it) | Approve, merge, raw push, git config, hook bypass, vault access                                                                                       |
 
