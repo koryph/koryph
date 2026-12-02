@@ -412,12 +412,6 @@ cmd_push() {
 }
 
 [[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
-# The owner's commands need the dev shell's GNU tools. macOS's own realpath lacks -m, which once
-# let make merge move main and then fail to mark the plan done.
-case ${1:-} in
-  approve | merge | push) realpath -m / >/dev/null 2>&1 ||
-    refuse "make $1" "it was run outside the dev shell" "nix develop --command make $1" owner ;;
-esac
 require git yq
 case ${1:-} in
   check) cmd_check ;;

@@ -527,19 +527,11 @@ echo "# orphan" >docs/orphan.md
 expect_error "make lint-docs refuses an unlisted top-level page" "does not link orphan.md" make -s lint-docs
 rm docs/orphan.md
 
-# --- 19. a script started outside the dev shell stops with one line ----------------------
+# --- 19. a missing tool stops a script with the dev-shell message -----------------------
 fresh
-mkdir -p "$work/bash3" # bash 3 as a script sees it: the version lib.sh reads
-printf '#!%s\nexec %q -c %q "$@"\n' "$(command -v bash)" "$(command -v bash)" 'BASH_VERSION=3.2.57; . "$0" "$@"' >"$work/bash3/bash"
-chmod +x "$work/bash3/bash"
-expect_fail "a script under bash 3 stops with the dev-shell message" "bash 3\.2\.57 is older than 4.*dev shell" \
-  env PATH="$work/bash3:$PATH" .koryph/scripts/plan.sh status
-cp "$work/out" "$work/bash3.out"
-expect_ok "in one line" bash -c '[[ $(wc -l <"$0") == 1 ]]' "$work/bash3.out"
-
 # A missing tool must stop the script with the dev-shell message, not look like "no files".
 mkdir -p "$work/nogit"
-for t in bash dirname; do ln -s "$(command -v "$t")" "$work/nogit/$t"; done
+for t in bash dirname realpath; do ln -s "$(command -v "$t")" "$work/nogit/$t"; done
 expect_fail "fmt.sh check without git stops with the dev-shell message" "git not found.*dev shell" \
   env PATH="$work/nogit" .koryph/scripts/fmt.sh check
 expect_fail "docs-index.sh without git stops with the dev-shell message" "git not found.*dev shell" \
@@ -1107,7 +1099,7 @@ refs=$(git for-each-ref)
 expect_fail "a slug that climbs out of refs is refused" "is not a plan name" make -s merge P=a/../b CONFIRM=x
 expect_ok "and nothing moved" bash -c '[[ $(git for-each-ref) == "$0" ]]' "$refs"
 
-# --- 31. the owner's commands refuse outside the dev shell ------------------------------
+# --- 31. the scripts refuse outside the dev shell ---------------------------------------
 fresh
 plan n draft
 git add plans/n.md
@@ -1118,7 +1110,7 @@ mkdir -p "$work/bsd" # a realpath without -m, as macOS ships outside the dev she
 printf '#!/usr/bin/env bash\necho "realpath: illegal option -- m" >&2\nexit 1\n' >"$work/bsd/realpath"
 chmod +x "$work/bsd/realpath"
 for target in merge push approve; do
-  expect_fail "make $target outside the dev shell refuses" "outside the dev shell.*Next: nix develop --command make $target \\(owner" \
+  expect_fail "make $target outside the dev shell refuses" "outside the dev shell.*Next: run inside the dev shell \\(direnv or nix develop\\) \\(you" \
     env PATH="$work/bsd:$PATH" make -s "$target" P=n CONFIRM=x
 done
 expect_ok "leaving main, the branch and the plans as they were" \

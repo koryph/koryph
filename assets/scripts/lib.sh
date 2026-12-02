@@ -32,8 +32,8 @@ on_exit() {
 
 dev_shell="run inside the dev shell (direnv or nix develop)"
 
-# macOS ships bash 3; the dev shell's bash is the one the scripts are written for.
-[[ ${BASH_VERSION%%.*} -ge 4 ]] || refuse "to run" "bash $BASH_VERSION is older than 4" "$dev_shell" you
+# The scripts need the dev shell's GNU tools and bash; macOS's own realpath lacks -m.
+realpath -m / >/dev/null 2>&1 || refuse "to run" "it runs outside the dev shell" "$dev_shell" you
 
 # Every tool comes from the pinned dev shell; a missing one means the caller is outside it.
 require() {

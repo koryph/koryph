@@ -50,7 +50,7 @@ flowchart LR
    commits that would reach `origin/main` and pushes only a fast-forward with no merge
    commits. A diverged `origin/main` stops for the owner.
 
-`make approve`, `make merge` and `make push` refuse outside the dev shell. Without a terminal
+Every script and hook refuses outside the dev shell. Without a terminal
 (for example `!` inside a harness), confirm `make merge` and `make push`
 with `CONFIRM=<commit>`: the short id of the commit they print, the one `main` moves to, so a
 change after you looked is refused.

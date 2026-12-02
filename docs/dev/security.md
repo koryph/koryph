@@ -114,8 +114,4 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
   side of that rule. The result is a file formatted or checked when it should not be, never a
   guard skipped.
 
-- **The bash version guard is tested by simulation.** The suite runs scripts with
-  `BASH_VERSION` set to 3.2 under the dev shell's bash; it does not prove the scripts parse
-  under a real bash 3.
-
 The owner's review of each merge and push is the backstop for all of these.
