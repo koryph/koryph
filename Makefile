@@ -12,7 +12,7 @@ lint:: lint-shell lint-go
 lint-go: ## go vet
 	go vet ./...
 
-package: ## Build the static koryph binary (nix build .#koryph)
+package: ## Build the koryph binary (nix build .#koryph)
 	nix build .#koryph
 
 lint-shell: ## shellcheck the scripts and hooks

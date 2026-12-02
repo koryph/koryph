@@ -9,7 +9,7 @@ into a project's `.koryph/`. The project never needs the CLI to build, test or c
 
 ## Install the CLI
 
-Build it from a signed release tag. The result is one static binary.
+Build it from a signed release tag. The result is one binary (static on Linux).
 
 ```sh
 git clone https://github.com/koryph/koryph && cd koryph

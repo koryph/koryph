@@ -17,7 +17,7 @@
       perSystem = nixpkgs.lib.genAttrs systems;
     in
     {
-      # A static binary: the assets are embedded, so it needs nothing from the host.
+      # Static on Linux; on macOS Go links only the system library. The assets are embedded, so it needs nothing from the host.
       packages = perSystem (system: {
         koryph = nixpkgs.legacyPackages.${system}.buildGoModule {
           pname = "koryph";

@@ -11,8 +11,8 @@ types = ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "c
 scopes = []
 subject_max = 72
 
-# gofmt -l exits 0 when it lists files, so the check turns a listing into a failure.
+# gofmt -l exits 0 when it lists files, so the check also fails on a listing.
 [[format]]
 glob = "*.go"
-check = ["bash", "-c", 'out=$(gofmt -l "$@"); [[ -z $out ]] || { echo "$out"; exit 1; }', "gofmt"]
+check = ["bash", "-c", 'out=$(gofmt -l "$@") || exit; [[ -z $out ]] || { echo "$out"; exit 1; }', "gofmt"]
 write = ["gofmt", "-w"]
