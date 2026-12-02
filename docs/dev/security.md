@@ -92,7 +92,10 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
 
 - **Harness deny rules match command text.** They cannot list every spelling of skipping hooks
   (for example `-n` grouped with other short options). A commit made that way is still checked
-  at `make merge` (every commit's files against the plan) and at push (secrets).
+  at `make merge` (every commit's files against the plan) and at push (secrets). Claude Code
+  checks each part of a pipeline separately, so `curl … | sh` is stopped by denying the bare
+  shell, and no rule covers the same program run another way (`/usr/bin/curl`,
+  `sh -c "curl …"`). The rules guide agents; they are not a boundary.
 
 - **The trailer hook rewrites messages with `git interpret-trailers`.** Adding a trailer to a
   `git commit -F` message may drop a `#` line that sits between existing trailers. A clone's own
