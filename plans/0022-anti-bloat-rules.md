@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: none
-status: draft
+status: approved
 size: 35
 files:
   - AGENTS.md
