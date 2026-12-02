@@ -2,7 +2,7 @@
 issue: none
 spec: specs/review-flow.md
 status: draft
-size: 470
+size: 520
 files:
   - assets/scripts/*
   - assets/workflow.mk
@@ -84,7 +84,14 @@ diff viewer, editor extension or orchestration.
    - **Refusals:** it refuses, changing nothing, when a suggested key is already bound to
      something else, and names the binding. `KEYS=` chooses other keys.
    - **Re-runs** change nothing.
-   - **Doctor** gains an `info` line per editor: configured or not, never a failure.
+   - **Preferred editor:** each developer's choice lives in their own
+     `~/.config/koryph/user.toml` (`[review] open = "code" | "cursor" | "rex" | "term"`), never
+     in a repository. `make review-setup EDITOR=…` offers to record it in the same
+     confirmation, and plain `make review-setup` uses it.
+   - **Which value wins:** `OPEN=` on the command line, then `KORYPH_OPEN` in the environment,
+     then `user.toml`, then `term`. So `make review P=<slug>` opens the developer's own choice.
+   - **Doctor** gains `info` lines: each editor configured or not, and the effective choice
+     with where it came from. Never a failure.
    - **Later:** these are machine-level settings, so this moves into the CLI's machine assets
      once those exist (plan 0002).
 
@@ -113,7 +120,9 @@ diff viewer, editor extension or orchestration.
      - a second run changes nothing;
      - a conflicting key is refused with no change;
      - `--dry-run` writes nothing;
-     - a backup exists after a write.
+     - a backup exists after a write;
+     - with `HOME` pointing at a throwaway directory, `OPEN=`, `KORYPH_OPEN` and `user.toml`
+       win in that order, and with none set the review opens in the terminal.
    - Chat hook, if shipped, fed sample hook inputs:
      - it merges on a typed `merge <slug> <tip>`;
      - it refuses a stale id;
@@ -128,8 +137,8 @@ diff viewer, editor extension or orchestration.
 
 ## Expected size
 
-About 370 lines added (scripts about 100, configurator about 80, editor and Rex files about 50,
-tests about 140) and 10 removed; about 100 more if the chat hook ships.
+About 420 lines added (scripts about 100, configurator and preference about 110, editor and Rex
+files about 50, tests about 160) and 10 removed; about 100 more if the chat hook ships.
 
 ## Risks
 
