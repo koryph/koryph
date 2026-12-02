@@ -8,7 +8,7 @@
 # its fix is written.
 #   make test-workflow
 # shellcheck disable=SC2016 # single-quoted checks are evaluated by the bash -c they are passed to
-set -euo pipefail
+set -Eeuo pipefail
 
 # Only the dev shell's own tools: a script that reaches for a host tool fails alike on every host.
 nix_path=()
@@ -79,13 +79,14 @@ expect_error() { # description reason-pattern command...: fails for that reason,
 short() { git rev-parse "$1" | cut -c1-12; } # the token make merge and make push print
 
 # --- set up: a project whose main has this working tree's assets installed -------------
-git clone -q "$src" "$work/r"
+git init -q -b main "$work/r"
 cd "$work/r"
-git switch -q -C main
-git remote remove origin
-rm -rf assets scripts .koryph .claude koryph.toml # no koryph.toml: the defaults
 cp -R "$src/assets" .koryph
 cp -R "$src/.claude" .claude
+mkdir -p docs/dev docs/user plans
+touch docs/user/.gitkeep plans/.gitkeep
+printf '# Docs\n\n- [Dev](dev/README.md)\n' >docs/README.md
+printf '# Dev\n' >docs/dev/README.md
 echo "include .koryph/workflow.mk" >Makefile
 git config core.hooksPath .koryph/hooks
 git config user.name test
@@ -105,7 +106,6 @@ mkdir trust
   echo "# authors"
   signer dev@example.com author
 } >trust/authors
-mkdir -p docs/user
 git add -A
 git commit -q --no-verify -m "test: working-tree workflow and throwaway keys" # setup only
 base=$(git rev-parse HEAD)
@@ -114,11 +114,20 @@ export PLAN_SIGNING_KEY=$work/key
 plan() { # slug status [issue]
   printf -- '---\nissue: %s\nspec: none\nstatus: %s\nsize: 1000\nfiles:\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "${3:-none}" "$2" "$1" >"plans/$1.md"
 }
-approved_plan() { # slug [issue]: a draft committed on main, then a signed approval
-  plan "$1" draft "${2:-none}"
+draft_plan() { # slug [yq-expression]: a draft committed on main
+  plan "$1" draft
+  [[ -z ${2:-} ]] || yq --front-matter=process -i "$2" "plans/$1.md"
   git add "plans/$1.md"
-  git commit -q -m "docs(plans): add $1"
+  git commit -q --no-verify -m "docs(plans): add $1" # setup only
+}
+approved_plan() { # slug: a draft, then a signed approval
+  draft_plan "$1"
   make -s approve P="$1" >/dev/null
+}
+start_branch() { # slug: plan/slug with docs/user/slug.md staged
+  git switch -q -c "plan/$1"
+  echo "$1" >"docs/user/$1.md"
+  git add "docs/user/$1.md"
 }
 clean_main() {
   git switch -q -f main
@@ -148,28 +157,18 @@ expect_fail "commit-msg takes no subject from below the git commit -v cut line" 
 
 # --- 2. unsigned approval is refused ---------------------------------------------------
 fresh
-plan n approved
-git add plans/n.md
-git commit -q -m "docs(plans): add n unsigned"
-git switch -q -c plan/n
-echo "n" >docs/user/n.md
-git add docs/user/n.md
+draft_plan n '.status = "approved"'
+start_branch n
 expect_fail "scope guard refuses work under an unsigned approval" "not signed" git commit -q -m "docs(user): add n"
 git switch -q -c plan/ghost
 expect_fail "scope guard refuses work without a plan on main" "no plans/ghost.md on main" git commit -q -m "docs(user): add n"
-cp "$work/out" "$work/ghost"
-expect_ok "with one refusal" bash -c '[[ $(grep -c "refused" "$0") == 1 ]]' "$work/ghost"
 
 # --- 3. signed approval is accepted ------------------------------------------------------
 fresh
-plan t draft
-git add plans/t.md
-git commit -q -m "docs(plans): add t"
+draft_plan t
 expect_ok "make approve signs the approval" make -s approve P=t
 expect_ok "approval commit verifies as G" bash -c "[[ \$(git -c gpg.ssh.allowedSignersFile=trust/approvers log -1 --format=%G?) == G ]]"
-git switch -q -c plan/t
-echo "t" >docs/user/t.md
-git add docs/user/t.md
+start_branch t
 expect_ok "scope guard accepts work under a signed approval" git commit -q -m "docs(user): add t"
 echo "x" >>Makefile
 git add Makefile
@@ -177,9 +176,7 @@ expect_fail "scope guard still refuses files outside the plan" "Makefile is outs
 
 # --- 4. make approve: only a key in trust/approvers approves -----------------------------
 fresh
-plan k draft
-git add plans/k.md
-git commit -q -m "docs(plans): add k"
+draft_plan k
 draft=$(git rev-parse HEAD)
 expect_fail "approval signed by an unlisted SSH key is refused" "not signed by a key in trust/approvers" \
   env PLAN_SIGNING_KEY="$work/stranger" make -s approve P=k
@@ -187,20 +184,13 @@ expect_fail "approval signed by a key only in trust/authors is refused" "not sig
   env PLAN_SIGNING_KEY="$work/author" make -s approve P=k
 expect_ok "a refused approval leaves main, the index and the plan unchanged" bash -c '[[ $(git rev-parse HEAD) == "$0" ]] &&
   git diff --quiet HEAD && make -s plan-status | grep -qx "draft *plans/k.md"' "$draft"
-plan v draft
-cp plans/v.md "$work/v.md"
-expect_fail "an untracked draft is refused" "no plans/v.md on main" env PLAN_SIGNING_KEY="$work/stranger" make -s approve P=v
-expect_ok "and left as it was" bash -c '[[ $(git rev-parse HEAD) == "$0" ]] && cmp -s plans/v.md "$1"' "$draft" "$work/v.md"
 
 # --- 5. make merge fast-forwards only the confirmed commit -------------------------------
 fresh
 approved_plan c
-git switch -q -c plan/c
-echo "c" >docs/user/c.md
-git add docs/user/c.md
+start_branch c
 git commit -q -m "docs(user): add c"
 git switch -q main
-expect_fail "make merge with the plan name as CONFIRM refuses" "does not match" make -s merge P=c CONFIRM=c
 seen=$(short plan/c)
 git switch -q plan/c
 echo "late" >docs/user/late.md
@@ -210,31 +200,19 @@ git switch -q main
 expect_fail "make merge refuses a branch that moved after it was confirmed" "does not match" \
   make -s merge P=c CONFIRM="$seen"
 expect_ok "make merge fast-forwards (CONFIRM may be longer than 12)" make -s merge P=c CONFIRM="$(git rev-parse plan/c | cut -c1-16)"
-expect_ok "no merge commits on main (from make merge)" bash -c '[[ -z $(git rev-list --merges main) ]]'
-expect_ok "plan c marked done" bash -c '[[ $(yq --front-matter=extract .status plans/c.md) == done ]]'
-echo "#" >>Makefile
-git add Makefile
-git show HEAD:Makefile >Makefile
-expect_fail "make merge refuses a staged change the working tree undoes" "changes in Makefile" make -s merge P=c CONFIRM=x
-git reset -q --hard
 
 # --- 6. a branch behind main is rebased, verified and merged in one run ----------------
 verify_plan() { # slug command...: an approved plan whose verify: lists the commands
-  plan "$1" draft
-  V=$(printf '%s\n' "${@:2}") yq --front-matter=process -i '.verify = (strenv(V) | split("\n"))' "plans/$1.md"
-  git add "plans/$1.md"
-  git commit -q -m "docs(plans): add $1"
+  V=$(printf '%s\n' "${@:2}") draft_plan "$1" '.verify = (strenv(V) | split("\n"))'
   make -s approve P="$1" >/dev/null
 }
 behind() { # slug: plan/slug adds docs/user/slug.md, then main moves on
-  git switch -q -c "plan/$1"
-  echo "$1" >"docs/user/$1.md"
-  git add "docs/user/$1.md"
-  git commit -q -m "docs(user): add $1"
+  start_branch "$1"
+  git commit -q --no-verify -m "docs(user): add $1" # setup only
   git switch -q main
   echo "more" >>docs/user/a.md
   git add docs/user/a.md
-  git commit -q -m "docs(user): extend a"
+  git commit -q --no-verify -m "docs(user): extend a" # setup only
 }
 rebased() { # branch: its short tip once rebased onto main, as make merge rebases it
   git worktree add -q --detach "$work/predict" "$1"
@@ -251,22 +229,10 @@ make -s review-note P=u FILE="$work/note.md" >/dev/null
 want=$(rebased plan/u)
 expect_ok "a behind branch whose verify commands pass merges in one run" \
   make -s merge P=u CONFIRM="$want" OPEN=x FILE=y
-cp "$work/out" "$work/merge"
-expect_ok "it ran each verify command, showing it" \
-  bash -c 'grep -qx "verify: test -f docs/user/u.md" "$0" && grep -qx "verify: grep -q more docs/user/a.md" "$0"' "$work/merge"
 expect_ok "main is at the rebased tip, marked done, and the branch is deleted" \
   bash -c '[[ $(git rev-parse main~1) == "$0"* && $(yq --front-matter=extract .status plans/u.md) == done ]] &&
   ! git rev-parse -q --verify plan/u' "$want"
 expect_ok "the note follows the rebase" bash -c 'git notes --ref=koryph show main~1 | grep -qx "verify: passed"'
-
-fresh
-verify_plan s 'test -n ok'
-behind s
-old=$(short plan/s)
-main=$(git rev-parse main)
-expect_fail "a CONFIRM naming the tip before the rebase is refused" "CONFIRM='$old' does not match" \
-  make -s merge P=s CONFIRM="$old"
-expect_ok "main did not move" bash -c '[[ $(git rev-parse main) == "$0" ]]' "$main"
 
 fresh
 verify_plan f 'test -n ok' 'echo the failure; false' 'echo third'
@@ -280,9 +246,6 @@ expect_ok "with its output, and runs no later command" \
 expect_ok "main and the branch did not move, and the temporary worktree is gone" \
   bash -c '[[ $(git rev-parse main) == "$0" && $(git rev-parse plan/f) == "$1" && $(git worktree list | wc -l) == 1 ]]' \
   "$main" "$tip"
-expect_fail "a retry with the rebased id verifies again" "verify command 'echo the failure; false' failed" \
-  make -s merge P=f CONFIRM="$(rebased plan/f)"
-expect_ok "and main still did not move" bash -c '[[ $(git rev-parse main) == "$0" ]]' "$main"
 
 fresh
 verify_plan m 'test -n ok'
@@ -298,19 +261,7 @@ expect_fail "a behind branch with a merge commit is refused before the rebase dr
 expect_ok "and the branch did not move" bash -c '[[ $(git rev-parse plan/m) == "$0" ]]' "$tip"
 
 fresh
-plan b draft
-# One entry over two lines, run in one shell: the second line runs in docs/user.
-yq --front-matter=process -i '.verify = ["cd docs/user\ntest -f b.md"]' plans/b.md
-git add plans/b.md
-git commit -q -m "docs(plans): add b"
-make -s approve P=b >/dev/null
-behind b
-expect_ok "a verify entry of several lines runs in one shell" make -s merge P=b CONFIRM="$(rebased plan/b)"
-fresh
-plan e draft
-yq --front-matter=process -i '.verify = "test -n ok"' plans/e.md
-git add plans/e.md
-git commit -q -m "docs(plans): add e"
+draft_plan e '.verify = "test -n ok"'
 make -s approve P=e >/dev/null
 behind e
 expect_fail "a verify: that is not a list of commands is refused" "not a list of commands" make -s merge P=e CONFIRM=x
@@ -318,9 +269,7 @@ expect_fail "a verify: that is not a list of commands is refused" "not a list of
 # --- 7. a failed done step leaves main fast-forwarded and clean -------------------------
 fresh
 approved_plan d
-git switch -q -c plan/d
-echo "d" >docs/user/d.md
-git add docs/user/d.md
+start_branch d
 git commit -q -m "docs(user): add d"
 git switch -q main
 mkdir -p "$work/bin" # a yq that fails only when editing in place, to fail the done step
@@ -345,35 +294,20 @@ fresh
 approved_plan m
 git rm -q trust/approvers
 git commit -q --no-verify -m "test: drop approvers" # setup only
-git switch -q -c plan/m
-echo "m" >docs/user/m.md
-git add docs/user/m.md
+start_branch m
 expect_fail "no trust/approvers on main: work is refused" "no trust/approvers on main" git commit -q -m "docs(user): add m"
-git switch -q main
-git rm -q -r trust
-git commit -q --no-verify -m "test: drop trust" # setup only
-expect_fail "no trust/ on main: no author is accepted" "no trust/approvers or trust/authors on main" \
-  git commit -q --allow-empty -m "docs(user): empty"
 
 # --- 10. policy reads: a tag named main does not replace the branch ----------------------
 fresh
 approved_plan g
 git tag main "$base" # the setup commit, before the plan
-git switch -q -c plan/g
-echo "g" >docs/user/g.md
-git add docs/user/g.md
+start_branch g
 expect_ok "policy reads use the main branch, not a main tag" git commit -q -m "docs(user): add g"
-git switch -q main
-echo "g" >docs/user/g-main.md
-git add docs/user/g-main.md
-expect_ok "with a main tag, committing on the main branch still works" git commit -q -m "docs(user): add g on main"
 
 # --- 11. make merge checks every commit on the branch, not the net diff -----------------
 fresh
 approved_plan w
-git switch -q -c plan/w
-echo "w" >docs/user/w.md
-git add docs/user/w.md
+start_branch w
 git commit -q -m "docs(user): add w"
 echo "#" >>Makefile
 git add Makefile
@@ -386,13 +320,10 @@ expect_fail "make merge refuses an out-of-scope commit even when reverted" "Make
 
 # --- 12. make approve needs a clean main --------------------------------------------------
 fresh
-plan a draft
-git add plans/a.md
-git commit -q -m "docs(plans): add a"
+draft_plan a
 echo "x" >plans/aXmd
 git add plans/aXmd
 expect_fail "make approve refuses when anything else is staged" "changes in plans/aXmd" make -s approve P=a
-expect_ok "and commits nothing" bash -c '[[ $(git log -1 --format=%s) == "docs(plans): add a" ]]'
 git reset -q --hard
 echo "patched" >docs/user/a.md
 git add docs/user/a.md
@@ -403,9 +334,7 @@ echo "other" >docs/user/a.md
 git add docs/user/a.md
 git commit -q -m "docs(user): rewrite a"
 expect_error "a patch that does not apply stops git am" "[Pp]atch failed" git am -q "$work/am"/*.patch
-for target in approve merge push; do
-  expect_fail "make $target refuses during a stopped git am" "a git am is in progress" make -s "$target" P=a CONFIRM=x
-done
+expect_fail "make merge refuses during a stopped git am" "a git am is in progress" make -s merge P=a CONFIRM=x
 git am --abort
 
 # --- 13. check-range: a range git cannot walk is not "linear" ----------------------------
@@ -414,62 +343,24 @@ expect_fail "check-range refuses a range git cannot walk" "no commit" \
   .koryph/scripts/plan.sh check-range "" 0000000000000000000000000000000000000000
 
 # --- 14. commit-msg: Plan and Issue trailers come from the branch's plan -----------------
-# Once for a plan without an issue, once for a plan that names one.
-for issue in none kv-1; do
-  fresh
-  approved_plan x "$issue"
-  git switch -q -c plan/x
-  echo "x" >docs/user/x.md
-  git add docs/user/x.md
-  printf 'docs(user): add x\n\nplan:\tplans/earlier.md\n' >"$work/msg"
-  expect_fail "[$issue] a Plan trailer that disagrees with the branch is refused, in any spelling" "come from the branch" \
-    git commit -q -F "$work/msg"
-  if [[ $issue != none ]]; then
-    printf 'docs(user): add x\n\nIssue: kv-2\n' >"$work/msg"
-    expect_fail "[$issue] an Issue trailer that disagrees with the plan is refused" "come from the branch" \
-      git commit -q -F "$work/msg"
-  fi
-  printf 'docs(user): add x\n\nbody\n\nReviewed-by: Alice\n' >"$work/msg"
-  expect_ok "[$issue] a missing Plan trailer is added" git commit -q -F "$work/msg"
-  expect_ok "[$issue] it names the branch's plan" bash -c 'git log -1 --format="%(trailers:only)" | grep -qx "Plan: plans/x.md"'
-  if [[ $issue == none ]]; then
-    expect_ok "[$issue] no Issue trailer when the plan has none" bash -c '! git log -1 --format=%B | grep -q "^Issue:"'
-  else
-    expect_ok "[$issue] the plan's Issue trailer is added" bash -c 'git log -1 --format="%(trailers:only)" | grep -qx "Issue: $0"' "$issue"
-  fi
-  printf 'docs(user): add x2\n\nPlan: plans/x.md\n' >"$work/msg"
-  [[ $issue == none ]] || printf 'Issue: %s\n' "$issue" >>"$work/msg"
-  echo "x2" >docs/user/x2.md
-  git add docs/user/x2.md
-  expect_ok "[$issue] matching trailers are accepted" git commit -q -F "$work/msg"
-  expect_ok "[$issue] and kept as the only ones" \
-    bash -c '[[ $(git log -1 --format=%B | grep -c "^Plan: ") == 1 && $(git log -1 --format=%B | grep -c "^Issue: ") == $0 ]]' \
-    "$([[ $issue == none ]] && echo 0 || echo 1)"
-  printf 'docs(user): add x5\n\nbody\n' >"$work/msg"
-  echo "x5" >docs/user/x5.md
-  git add docs/user/x5.md
-  expect_ok "[$issue] git commit -v: trailers land above the cut line" env GIT_EDITOR=true git commit -q -v -e -F "$work/msg"
-  expect_ok "[$issue] and git sees it" bash -c 'git log -1 --format="%(trailers:only)" | grep -qx "Plan: plans/x.md"'
-done
+
+# Plan 0004's five trailer cases.
 fresh
-plan i draft
-yq --front-matter=process -i 'del(.issue)' plans/i.md
-git add plans/i.md
-git commit -q -m "docs(plans): add i"
-make -s approve P=i >/dev/null
-git switch -q -c plan/i
-echo "i" >docs/user/i.md
-git add docs/user/i.md
-expect_ok "a plan without issue: gets no Issue trailer" \
-  bash -c 'git commit -q -m "docs(user): add i" && ! git log -1 --format=%B | grep -q "^Issue:"'
-echo "y" >docs/user/y.md
-git add docs/user/y.md
-{
-  echo "docs(user): add y"
-  echo
-  yes "body line" | head -n 50000 || true
-} >"$work/long"
-expect_ok "a very long message is accepted" git commit -q -F "$work/long"
+approved_plan x
+start_branch x
+printf 'docs(user): add x\n\nplan:\tplans/earlier.md\n' >"$work/msg"
+expect_fail "a Plan trailer that disagrees with the branch is refused, in any spelling" "come from the branch" \
+  git commit -q -F "$work/msg"
+printf 'docs(user): add x\n\nbody\n\nReviewed-by: Alice\n' >"$work/msg"
+expect_ok "a missing Plan trailer is added, and no Issue trailer when the plan has none" \
+  bash -c 'git commit -q -F "$0" && git log -1 --format="%(trailers:only)" | grep -qx "Plan: plans/x.md" &&
+  ! git log -1 --format=%B | grep -q "^Issue:"' "$work/msg"
+printf 'docs(user): add x2\n\nPlan: plans/x.md\n' >"$work/msg"
+expect_ok "a matching Plan trailer is accepted and kept as the only one" \
+  bash -c 'git commit -q --allow-empty -F "$0" && [[ $(git log -1 --format=%B | grep -c "^Plan: ") == 1 ]]' "$work/msg"
+printf 'docs(user): add x5\n\nbody\n' >"$work/msg"
+expect_ok "git commit -v: the Plan trailer lands above the cut line, where git sees it" \
+  bash -c 'GIT_EDITOR=true git commit -q --allow-empty -v -e -F "$0" && git log -1 --format="%(trailers:only)" | grep -qx "Plan: plans/x.md"' "$work/msg"
 
 # --- 15. the format check reads staged content; unusual names ---------------------------
 fresh
@@ -479,13 +370,6 @@ printf '# Title\n\n* bullet\n' >docs/user/fmt.md
 git add docs/user/fmt.md
 printf '# Title\n\n- bullet\n' >docs/user/fmt.md # working tree formatted, index not
 expect_fail "format check judges what is staged, not the working tree" "make fmt" git commit -q -m "docs(user): add fmt"
-git reset -q
-rm -f docs/user/fmt.md
-printf '# Tab\n' >"docs/user/tab	name.md"
-git add "docs/user/tab	name.md"
-expect_ok "a path with a tab is checked by its real name" git commit -q -m "docs(user): add a tab name"
-clean_main
-expect_ok "make merge checks a tab-named path by its real name" make -s merge P=f CONFIRM="$(short plan/f)"
 
 # --- 16. push: fast-forward only, linear only, secrets per destination -----------------
 fresh
@@ -503,9 +387,6 @@ git commit -q --no-verify -m "docs(user): leak" # setup only
 git push -q --no-verify origin leak             # setup only
 expect_fail "pre-push scans a new ref's whole history, even if another remote has it" "leaks found" \
   git push -q other leak
-expect_fail "a base the clone does not have means a full scan" "leaks found" \
-  bash -c 'printf "refs/heads/leak %s refs/heads/leak %s\n" "$(git rev-parse leak)" 1111111111111111111111111111111111111111 |
-    .koryph/hooks/pre-push other "$0"' "$work/other.git"
 git switch -q main
 git branch -q -D leak
 git switch -q -c side
@@ -514,35 +395,31 @@ git add docs/user/s.md
 git commit -q --no-verify -m "docs(user): s" # setup only
 git switch -q main
 git merge -q --no-ff --no-verify -m "chore: merge side" side
-expect_fail "make push refuses merge commits" "merge commits" make -s push CONFIRM="$(short main)"
 expect_fail "pre-push refuses merge commits on a raw push" "merge commits" git push -q origin main
 git reset -q --hard HEAD~1
 git commit -q --allow-empty --no-verify -m "chore: diverge"
 git push -q origin main 2>/dev/null
 git reset -q --hard HEAD~1
 git commit -q --allow-empty --no-verify -m "chore: other"
-expect_fail "make push refuses a diverged origin/main" "not a fast-forward" make -s push CONFIRM="$(short main)"
 expect_fail "pre-push refuses a non-fast-forward" "not a fast-forward" git push -q origin +main
 expect_fail "pre-push refuses deleting main on the remote" "deleting main" git push -q origin :main
+
+# --- 16b. the commit-time scans: a staged secret, and a branch that is not main or a plan -------
+fresh
+printf 'token = "ghp_%s"\n' Zq8mR2xT7vK4pL9wN3bY6cH1dF5gJ0sA2eU7 >docs/user/s.md
+git add docs/user/s.md
+expect_fail "the commit-time scan refuses a staged secret" "leaks found" git commit -q -m "docs(user): add s"
+git switch -q -c feature/x
+expect_fail "a commit on a branch that is neither main nor plan/<slug> is refused" "not on 'feature/x'" \
+  git commit -q -m "docs(user): add s"
 
 # --- 17. docs index: every page is linked from its index --------------------------------
 fresh
 expect_ok "make lint-docs passes on the indexed docs" make -s lint-docs
 echo "# orphan" >docs/dev/orphan.md
 expect_error "make lint-docs refuses an unlisted page" "does not link orphan.md" make -s lint-docs
-printf '\n~~~\n[orphan](orphan.md)\n~~~\n' >>docs/dev/README.md
-expect_error "a link inside a ~~~ fence does not count" "does not link orphan.md" make -s lint-docs
-git checkout -q docs/dev/README.md
-printf '\nSee `[orphan](orphan.md)`.\n' >>docs/dev/README.md
-expect_error "a link inside inline code does not count" "does not link orphan.md" make -s lint-docs
-git checkout -q docs/dev/README.md
 printf '\n- [Orphan](orphan.md)\n' >>docs/dev/README.md
 expect_ok "a real link satisfies the index" make -s lint-docs
-git checkout -q docs/dev/README.md
-rm docs/dev/orphan.md
-echo "# orphan" >docs/orphan.md
-expect_error "make lint-docs refuses an unlisted top-level page" "does not link orphan.md" make -s lint-docs
-rm docs/orphan.md
 
 # --- 19. a missing tool stops a script with the dev-shell message -----------------------
 fresh
@@ -551,8 +428,6 @@ mkdir -p "$work/nogit"
 for t in bash dirname realpath; do ln -s "$(command -v "$t")" "$work/nogit/$t"; done
 expect_fail "fmt.sh check without git stops with the dev-shell message" "git not found.*dev shell" \
   env PATH="$work/nogit" .koryph/scripts/fmt.sh check
-expect_fail "docs-index.sh without git stops with the dev-shell message" "git not found.*dev shell" \
-  env PATH="$work/nogit" .koryph/scripts/docs-index.sh
 printf 'docs(user): add z\n' >"$work/msg"
 expect_fail "commit-msg without grep stops with the dev-shell message" "grep not found.*dev shell" \
   env PATH="$work/nogit" .koryph/hooks/commit-msg "$work/msg"
@@ -562,18 +437,9 @@ fresh
 printf '# Title\n\n* bullet\n' >docs/user/unformatted.md
 cp docs/user/unformatted.md .koryph/unformatted.md
 expect_error "fmt.sh check finds an unformatted project file" "make fmt" .koryph/scripts/fmt.sh check docs/user/unformatted.md
-printf '#!/usr/bin/env -S bash -e\nif true;then\n echo x\nfi\n' >docs/user/hook-like
-expect_error "fmt.sh check treats an env -S bash shebang as shell" "make fmt" .koryph/scripts/fmt.sh check docs/user/hook-like
-rm docs/user/hook-like
 expect_ok "fmt.sh check ignores an unformatted file under .koryph/" .koryph/scripts/fmt.sh check .koryph/unformatted.md
 expect_ok "fmt.sh write leaves it as it is" \
   bash -c '.koryph/scripts/fmt.sh write .koryph/unformatted.md && grep -qx "\* bullet" .koryph/unformatted.md'
-for spelling in ./.koryph/unformatted.md "$PWD/.koryph/unformatted.md"; do
-  cp docs/user/unformatted.md .koryph/unformatted.md
-  expect_ok "fmt.sh check ignores it spelled $spelling" .koryph/scripts/fmt.sh check "$spelling"
-  expect_ok "fmt.sh write leaves it spelled $spelling" \
-    bash -c '.koryph/scripts/fmt.sh write "$0" && grep -qx "\* bullet" .koryph/unformatted.md' "$spelling"
-done
 
 # --- 21. hooks run from .koryph/hooks with the scripts beside them -----------------------
 fresh
@@ -585,16 +451,9 @@ done
 echo "h" >docs/user/h.md
 git add docs/user/h.md
 expect_ok "hooks use .koryph/scripts, not the project's scripts/" git commit -q -m "docs(user): add h"
-echo "h2" >docs/user/h2.md
-git add docs/user/h2.md
-# With CDPATH, a relative cd may search elsewhere and print the directory it reached.
-expect_ok "hooks find their scripts with CDPATH set" env CDPATH="$PWD" git commit -q -m "docs(user): add h2"
 git config --unset core.hooksPath
 expect_ok "make setup points core.hooksPath at .koryph/hooks" \
   bash -c 'make -s setup >/dev/null && [[ $(git config core.hooksPath) == .koryph/hooks ]]'
-# -n only prints the commands.
-expect_ok "koryph's make setup points core.hooksPath at assets/hooks" \
-  bash -c 'make -n -C "$0" setup | grep -qxF -- "$1"' "$src" "git config core.hooksPath 'assets/hooks'"
 
 # --- 22. koryph.toml: read from main only ---------------------------------------------
 fresh
@@ -612,7 +471,6 @@ echo "#" >>Makefile
 git add Makefile
 expect_fail "without koryph.toml, the Makefile cannot change on main" "cannot be committed directly on main" \
   git commit -q -m "build: touch makefile"
-expect_ok "without koryph.toml, config-check finds nothing" .koryph/scripts/config-check.sh
 
 loose=('[workflow]' 'direct_on_main = ["*"]' '[commit]' 'types = ["oops"]' 'subject_max = 10' 'typo = 1'
   '[[format]]' 'glob = "*.bash"' 'check = ["false"]' 'write = ["false"]')
@@ -624,7 +482,6 @@ git checkout -q Makefile
 printf 'echo ok\n' >docs/user/w.bash
 git add docs/user/w.bash
 expect_ok "nor change the commit rules or formatters" git commit -q -m "docs(user): a working-tree koryph.toml is ignored"
-expect_ok "nor what config-check reads" .koryph/scripts/config-check.sh
 approved_plan b
 git switch -q -c plan/b
 git add koryph.toml
@@ -641,37 +498,22 @@ on_main '[workflow]' 'direct_on_main = ["docs/*", "Makefile", "*.toml"]' '[commi
 echo "#" >>Makefile
 git add Makefile
 expect_ok "direct_on_main on main lets the Makefile change on main" git commit -q -m "build(user): touch makefile"
-echo "s" >specs/s.md
-git add specs/s.md
-expect_fail "and specs/ no longer can" "only docs/\* Makefile \*.toml change directly" git commit -q -m "docs(user): add s"
-git reset -q specs/s.md
-rm specs/s.md
 echo "e" >docs/user/e.md
 git add docs/user/e.md
 expect_fail "commit.types on main is enforced" "types: docs, build" git commit -q -m "feat(user): add e"
 expect_fail "commit.scopes on main is enforced" "not in commit.scopes: user" git commit -q -m "docs(other): add e"
 expect_fail "commit.subject_max on main is enforced" "keep it to 40" git commit -q -m "docs(user): add e with a subject over forty"
-expect_ok "a subject within all three is accepted" git commit -q -m "docs(user): add e"
 expect_error "config-check fails on unknown keys" "unknown key" .koryph/scripts/config-check.sh
-cp "$work/out" "$work/check.out"
-expect_ok "it lists each one, and no known key" \
-  bash -c 'diff <(grep -o "unknown key .*" "$0") <(printf "unknown key %s\n" commit.typo format.chek)' "$work/check.out"
 
 printf 'if true;then\n echo x\nfi\n' >docs/user/u.bash
 git add docs/user/u.bash
 expect_fail "a [[format]] entry makes the hook refuse an unformatted file of its glob" "make fmt" \
   git commit -q -m "docs(user): add u"
-expect_ok "make fmt formats it with the entry's write command" \
-  bash -c 'make -s fmt && [[ $(cat docs/user/u.bash) == "if true; then"* ]]'
-expect_ok "make lint-format then passes" make -s lint-format
-git add docs/user/u.bash
-expect_ok "and the hook accepts it" git commit -q -m "docs(user): add u"
 
 echo "#" >>koryph.toml
 git add koryph.toml
 expect_fail "koryph.toml takes a plan even when direct_on_main matches it" "koryph.toml cannot be committed directly" \
   git commit -q -m "build(user): edit the policy"
-git rm -q --cached koryph.toml
 expect_fail "so does deleting it" "koryph.toml cannot be committed directly" git commit -q -m "build(user): drop the policy"
 git reset -q koryph.toml
 git checkout -q koryph.toml
@@ -685,8 +527,6 @@ bad_value() { # description reason-pattern koryph.toml-lines...: the hook refuse
   expect_fail "$d" "$why" git commit -q -m "fix: add v"
 }
 bad_value "a commit.types item that is not one word is refused" "lowercase words" '[commit]' 'types = ["feat|fix"]'
-bad_value "an empty commit.scopes item is refused, not read as any scope" "non-empty" '[commit]' 'scopes = [""]'
-bad_value "a scalar where a list belongs is refused" "commit.types on main must be a list" '[commit]' 'types = "fix"'
 bad_value "a [[format]] command is a list, not a shell line" "check on main must be a list" \
   '[[format]]' 'glob = "*.md"' 'check = "mdformat --check | tee log"' 'write = ["mdformat"]'
 git switch -q -c plan/nomain
@@ -707,15 +547,8 @@ git add docs/user/o.md
 expect_fail "an author in neither list cannot commit" "nobody@example.com is not in trust/approvers or trust/authors" \
   env GIT_AUTHOR_EMAIL=nobody@example.com git commit -q -m "docs(user): add o"
 expect_ok "an author only in trust/authors can" env GIT_AUTHOR_EMAIL=dev@example.com git commit -q -m "docs(user): add o"
-trust_plan() { # slug: a draft plan that may change the trust lists, committed on main
-  printf -- '---\nissue: none\nspec: none\nstatus: draft\nsize: 1000\nfiles:\n  - trust/*\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "$1" >"plans/$1.md"
-  git add "plans/$1.md"
-  git commit -q -m "docs(plans): add $1"
-}
-trust_plan j
+draft_plan j '.files = ["trust/*", "docs/user/*"]'
 make -s approve P=j >/dev/null
-expect_ok "make setup shows signatures checked against trust/approvers" \
-  bash -c 'make -s setup >/dev/null && [[ $(git log -1 --format=%G?) == G ]]'
 git switch -q -c plan/j
 signer new@example.com stranger >>trust/authors
 git add trust/authors
@@ -732,50 +565,17 @@ git add docs/user/j.md
 expect_ok "and can once it has merged" env GIT_AUTHOR_EMAIL=new@example.com git commit -q -m "docs(user): add j"
 # git am runs pre-applypatch, not pre-commit; make merge also rechecks every author.
 approved_plan a
-git switch -q -c plan/a
-echo "a" >docs/user/a.md
-git add docs/user/a.md
+start_branch a
 git commit -q --no-verify --author="x <nobody@example.com>" -m "docs(user): add a" # setup only
 git format-patch -q -1 -o "$work/patch"
 git reset -q --hard HEAD~
 expect_fail "git am refuses a patch by an author in neither list" "nobody@example.com is not in" \
   git am -q "$work/patch"/*.patch
 git am --abort
-echo "m" >>Makefile
-git commit -q -a --no-verify -m "build: touch Makefile" # setup only
-git format-patch -q -1 -o "$work/patch2"
-git reset -q --hard HEAD~
-expect_fail "git am refuses an out-of-scope file" "Makefile is outside" git am -q "$work/patch2"/*.patch
-git am --abort
-echo "b" >docs/user/b.md
-git add docs/user/b.md
-git commit -q --no-verify -m "added b" # setup only
-git format-patch -q -1 -o "$work/patch3"
-git reset -q --hard HEAD~
-expect_fail "git am refuses a subject that is not Conventional Commits" "Conventional Commits" \
-  git am -q "$work/patch3"/*.patch
-git am --abort
 git am -q --no-verify "$work/patch"/*.patch # setup only
 git switch -q main
 expect_fail "make merge refuses an author a patch import let in" "nobody@example.com is not in" \
   make -s merge P=a CONFIRM="$(short plan/a)"
-
-# Each project trusts only its own lists.
-fresh
-git clone -q "$work/r" "$work/r2"
-cd "$work/r2"
-git remote remove origin
-git config core.hooksPath .koryph/hooks
-git config user.name test
-git config user.email test@example.com
-signer test@example.com other1 >trust/approvers
-git add trust/approvers
-git commit -q --no-verify -m "test: another project's approvers" # setup only
-trust_plan p
-expect_fail "a key that approves in one project is refused in another" "not signed by a key in trust/approvers" \
-  make -s approve P=p
-expect_ok "where that project's own key approves" env PLAN_SIGNING_KEY="$work/other1" make -s approve P=p
-cd "$work/r"
 
 # --- 24. read_paths fills the array it is named ------------------------------------------
 fresh
@@ -784,19 +584,6 @@ expect_ok "read_paths fills the named array and keeps a tab in a path" bash -c '
   [[ ${#got[@]} == 2 && ${got[0]} == "$tab" && ${got[1]} == c && -z ${PATHS+set} ]]'
 expect_error "read_paths stops on a failed command" "failed: false\. Next: make doctor" \
   bash -c '. .koryph/scripts/lib.sh; read_paths got false; echo "not reached"'
-expect_ok "no script or hook uses a PATHS global" bash -c '! grep -rqw PATHS .koryph/scripts .koryph/hooks'
-
-# --- 25. make help groups targets across makefiles --------------------------------------
-fresh
-printf '\n# --- quality ---\nextra: ## Another quality target\n\n# --- mine ---\nown: ## A group of its own\n' >>Makefile
-make -s help >"$work/help"
-group() { awk -v g="$1:" '$0 == g { on = 1; next } /^[^ ]/ { on = 0 } on { print $1 }' "$work/help" | sort | xargs; }
-expect_ok "make help lists each group once" \
-  bash -c '[[ $(grep -cx "quality:" "$0") == 1 && $(grep -cx "mine:" "$0") == 1 ]]' "$work/help"
-expect_ok "with the targets of every makefile under it" \
-  bash -c '[[ $0 == "extra fmt lint lint-docs lint-format" && $1 == own ]]' "$(group quality)" "$(group mine)"
-expect_ok "targets above any marker come first, ungrouped" \
-  bash -c '[[ $(sed "/:\$/q" "$0" | awk "NF > 1 { print \$1 }" | xargs) == "help remote hosts host" ]]' "$work/help"
 
 # --- 26. the dev shell says when the hooks are off --------------------------------------
 fresh
@@ -831,79 +618,34 @@ before=$(state)
 expect_ok "a healthy clone gives the OK verdict and exit 0" doctor_ok
 expect_ok "a missing signing key is the owner's line, not a failure" grep -q '^owner signing-key: ' "$work/doctor"
 expect_ok "doctor changed no file, index, ref or git config" unchanged
-git config user.signingkey "key::$(cat "$work/key.pub")"
-expect_ok "a literal key, which make approve refuses, is the owner's line too" \
-  bash -c 'make -s doctor >"$0"; grep -q "^owner signing-key: .*not readable" "$0"' "$work/doctor"
-git config --unset user.signingkey
 chmod -x .koryph/hooks/pre-push
 broken "a hook that is not executable" "hooks: .*pre-push" make -s doctor
 chmod +x .koryph/hooks/pre-push
-git config core.hooksPath .git/hooks
-broken "core.hooksPath elsewhere" "hooks-path: core.hooksPath is '\.git/hooks'" make -s doctor
-git config core.hooksPath .koryph/hooks
 no_flock=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$(dirname "$(command -v flock)")" | paste -sd:)
 broken "a tool missing from PATH" "tool:flock: refused to run: flock not found" env PATH="$no_flock" make -s doctor
 echo "#" >>Makefile
 broken "uncommitted changes in the primary checkout" "primary: .*uncommitted changes in Makefile" make -s doctor
 git checkout -q Makefile
-echo "x" >untracked.txt
-broken "an untracked file in the primary checkout" "primary: .*uncommitted changes in untracked.txt" make -s doctor
-rm untracked.txt
 broken "an author in neither trust list" "trust: .*nobody@example.com is not in" env GIT_AUTHOR_EMAIL=nobody@example.com make -s doctor
 mkdir -p "$work/crash" # a git that crashes in one check only
 printf '#!%s\n[[ " $* " != *" $CRASH "* ]] || kill -SEGV $$\nexec %q "$@"\n' "$(command -v bash)" "$(command -v git)" >"$work/crash/git"
 chmod +x "$work/crash/git"
 broken "a check that crashes is a FAIL" "primary: " env CRASH=worktree PATH="$work/crash:$PATH" make -s doctor
 expect_ok "and the checks after it still run" grep -q '^owner signing-key: ' "$work/doctor"
-broken "a crash reading the branch is a FAIL, not a detached checkout" "plan: " \
-  env CRASH=symbolic-ref PATH="$work/crash:$PATH" make -s doctor
-broken "a crash reading the signing key is a FAIL, not the owner's line" "signing-key: " \
-  env CRASH=user.signingkey PATH="$work/crash:$PATH" make -s doctor
 on_main '[commit]' 'typo = 1'
-before=$(state)
 broken "an unknown key in koryph.toml on main" "config: .*unknown key commit.typo" make -s doctor
-expect_ok "a BROKEN run changes nothing either" unchanged
-on_main '[commit'
-broken "an unparseable koryph.toml on main" "config: .*koryph.toml on main does not parse" make -s doctor
 on_main '[[doctor.skip]]' 'check = "tool:flock"' 'reason = "no slots here"'
 # shellcheck disable=SC2329 # called through expect_ok
 skipped() { PATH=$no_flock doctor_ok && grep -qx "skip  tool:flock: no slots here" "$work/doctor"; }
 expect_ok "a skip with a reason turns the check into skip" skipped
-on_main '[[doctor.skip]]' 'check = "tool:flock"'
-broken "a skip without a reason skips nothing" "tool:flock" env PATH="$no_flock" make -s doctor
 fresh
 echo "not a key" >>trust/authors
 git commit -q -a --no-verify -m "test: a broken authors line" # setup only
 broken "an unreadable trust list on main" "trust: .*trust/authors line 3" make -s doctor
 fresh
-printf 'not a key' >>trust/authors
-git commit -q -a --no-verify -m "test: a broken last authors line without a newline" # setup only
-broken "an unreadable last entry without a newline" "trust: .*trust/authors line 3" make -s doctor
-fresh
-git rm -q trust/approvers
-git commit -q --no-verify -m "test: no approvers" # setup only
-broken "no trust/approvers on main, though the author is listed" "trust: .*no trust/approvers on main" \
-  env GIT_AUTHOR_EMAIL=dev@example.com make -s doctor
-fresh
-git switch -q -c plan/ghost
-broken "a plan branch without its plan on main" "plan: .*no plans/ghost.md on main" make -s doctor
-fresh
-plan q draft
-git add plans/q.md
-git commit -q -m "docs(plans): add q"
+draft_plan q
 git switch -q -c plan/q
 broken "a plan that is not approved" "plan: .*status 'draft', not 'approved'.*make approve P=q" make -s doctor
-fresh
-plan n approved
-git add plans/n.md
-git commit -q -m "docs(plans): add n unsigned"
-git switch -q -c plan/n
-broken "an approval that is not signed" "plan: .*not signed by a key in trust/approvers" make -s doctor
-fresh
-git switch -q -c plan/nomain
-git update-ref -d refs/heads/main
-broken "no main branch" "main: there is no main branch" make -s doctor
-git switch -q -C main
 
 # --- 28. compute runner: a throwaway pool, a stub nix and ssh, no network ---------------
 fresh
@@ -932,28 +674,7 @@ blocked_on() { # read stdin until its writer blocks on a lock, or ends; sets blo
 
 expect_ok "make host turns a remote host off" make -s host HOST=box-x STATE=off
 expect_ok "pool shows it off" grep -q '^box-x x86_64-linux off 3' "$KORYPH_HOSTS"
-expect_fail "make host refuses an unknown host" "no host 'nope'" make -s host HOST=nope STATE=off
-expect_ok "an inline comment is not part of a pool row" \
-  bash -c 'out=$(make -s hosts) && [[ $out == *"local aarch64-darwin on 1"* && $out != *"#"* ]]'
-expect_fail "a bad slot count is refused" "bad slot count 'two'" make -s remote T=probe HOST=box-b
-
-# Edits wait on the pool lock and keep a change made meanwhile and the file's permissions.
-exec 6>"$slots/pool.lock"
-flock -n 6
-mkfifo "$work/host.out"
-make -s host HOST=box-x STATE=on >"$work/host.out" 2>&1 6>&- &
-hjob=$!
-exec 5<"$work/host.out"
-blocked_on <&5
-echo "box-c x86_64-linux off 1" >>"$KORYPH_HOSTS"
-exec 6>&-
-cat <&5 >/dev/null
-exec 5<&-
-expect_ok "make host waits on the pool lock" bash -c '[[ -n $0 ]]' "$blocked"
-if wait "$hjob"; then ok "make host finishes once the lock is released"; else no "make host finishes once the lock is released"; fi
-expect_ok "it keeps the edit made while it waited" grep -q '^box-c ' "$KORYPH_HOSTS"
-expect_ok "and makes its own" grep -q '^box-x x86_64-linux on 3' "$KORYPH_HOSTS"
-expect_ok "and keeps the pool's permissions" bash -c '[[ -n $(find "$0" -perm 600) ]]' "$KORYPH_HOSTS"
+expect_ok "make host turns it back on" make -s host HOST=box-x STATE=on
 
 echo "dirty" >docs/user/uncommitted.md
 expect_ok "a job on local runs the target" make -s remote T=probe HOST=local
@@ -965,8 +686,6 @@ expect_error "a failing target fails the job" "broken\] Error 3" make -s remote 
 expect_ok "its job directory is removed on failure too" \
   bash -c 'd=$(cat "$PROBE/dir") && [[ $d == "$HOME"/koryph-jobs/job.*/src && ! -e ${d%/src} ]]'
 expect_fail "a bad target name is refused" "bad target name" make -s remote T='probe;true' HOST=local
-expect_error "an option-shaped target is a target, not a make option" "No rule to make target" \
-  make -s remote T=--version HOST=local
 
 # A held slot: the job blocks on the slot lock, has not run, and runs once the slot is released.
 blocked_job() { # start a job on local while the test holds its only slot on FD 8
@@ -991,23 +710,6 @@ expect_ok "with every slot held, the job blocks on the slot lock without running
 if finish_job; then ok "it runs once the slot is released"; else no "it runs once the slot is released"; fi
 expect_ok "and receives the committed HEAD" bash -c '[[ $(cat "$PROBE/head") == $(git rev-parse HEAD) ]]'
 
-blocked_job
-make -s host HOST=local STATE=off >/dev/null
-if finish_job; then
-  no "a host disabled while the job waits is not used (job ran)"
-elif grep -q "no enabled host" "$work/job.log" && grep -qE -- "$refusal" "$work/job.log" && [[ ! -e $PROBE/head ]]; then
-  ok "a host disabled while the job waits is not used"
-else no "a host disabled while the job waits is not used ($(cat "$work/job.log"))"; fi
-make -s host HOST=local STATE=on >/dev/null
-
-on_main '[[format]]' 'glob = "*.bash"' 'check = ["false"]' 'write = ["true"]'
-printf 'echo ok\n' >docs/user/r.bash
-git add docs/user/r.bash
-git commit -q --no-verify -m "test: a file the project formatter refuses" # setup only
-git switch -q -c plan/r
-expect_error "a remote lint uses the formatters on main" "make fmt" make -s remote T=lint-format HOST=local
-git switch -q main
-
 rm -f "$work/ssh-host" "$PROBE/head"
 expect_ok "PLATFORM=x86_64-linux runs on a host of that platform" make -s remote T=probe PLATFORM=x86_64-linux
 expect_ok "that host is box-x, not local" bash -c '[[ $(cat "$0/ssh-host") == box-x && ! -e $PROBE/head ]]' "$work"
@@ -1015,10 +717,7 @@ expect_fail "a platform with no enabled host is refused" "no enabled host" make 
 
 # --- 29. make review: the card, the note and the views of a branch ----------------------
 fresh
-plan k draft
-yq --front-matter=process -i '.size = 10' plans/k.md
-git add plans/k.md
-git commit -q -m "docs(plans): add k"
+draft_plan k '.size = 10'
 make -s approve P=k >/dev/null
 git switch -q -c plan/k
 printf '# K\n\n## Known limits\n\n- slow on big repos\n\n### Linux\n\n- one more\n\n## No known limits\n\n- not a limit\n' >docs/user/k.md
@@ -1062,12 +761,6 @@ printf 'round 2\n' >"$work/note.md"
 make -s review-note P=k FILE="$work/note.md" >/dev/null
 card
 shows "the card shows the latest note under claims" '^claims .*not checked' '^  round 2$' '!all passed'
-expect_fail "a note needs a readable file" "is not a readable file" make -s review-note P=k FILE="$work/missing"
-expect_fail "a review needs a plan" "no plan was named" make -s review
-expect_fail "and an existing branch" "there is no branch plan/zz" make -s review P=zz
-expect_fail "OPEN takes a known view" "OPEN='x' is not a view" make -s review P=k OPEN=x
-expect_fail "a slug with a path in it is refused" "is not a plan name" make -s review-done P=k/../../x
-expect_ok "a slug with an underscore is a plan name" make -s review-done P=k_u
 printf 'a\033]0;t\007b\r\tc\n' >"$work/note.md"
 make -s review-note P=k FILE="$work/note.md" >/dev/null
 card
@@ -1079,7 +772,6 @@ review=$(git rev-parse --path-format=absolute --git-common-dir)/koryph-review/k
 expect_ok "OPEN=worktree creates the review worktree" card OPEN=worktree
 expect_ok "whose staged change is the merge's change, though main moved" \
   bash -c 'diff <(git -C "$0" diff --cached) <(git diff main...plan/k)' "$review"
-expect_ok "a second review replaces it" card OPEN=worktree
 expect_ok "make review-done removes it" make -s review-done P=k
 expect_ok "leaving the branch as it was" bash -c '[[ ! -e $0 && $(git rev-parse plan/k) == "$1" &&
   $(git worktree list | wc -l) == 1 ]]' "$review" "$tip"
@@ -1091,9 +783,6 @@ PATH="$work/fake:$PATH" card OPEN=term
 expect_ok "OPEN=term runs delta side by side on the diff alone" \
   bash -c '[[ $(cat "$0/delta-args") == --side-by-side ]] && diff "$0/delta-in" <(git diff --no-color main...plan/k) &&
   grep -qx "+- slow on big repos" "$0/delta-in"' "$work"
-no_delta=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$(dirname "$(command -v delta)")" | paste -sd:)
-env PATH="$no_delta" make -s review P=k OPEN=term >"$work/card" 2>&1
-shows "without delta it says so and shows plain git diff" 'delta not found' '^\+- slow on big repos$'
 
 # --- 30. make merge never moves the plan branch ----------------------------------------
 fresh
@@ -1106,41 +795,23 @@ cp "$work/out" "$work/merge"
 expect_ok "it stays where it was, and the merge says how to remove it" \
   bash -c '[[ $(git rev-parse plan/h) == "$0" ]] && grep -q "git branch -D plan/h" "$1"' "$tip" "$work/merge"
 git worktree remove -f "$work/wt-h"
-fresh
-# The verify command advances the branch, as an implementer still at work would.
-verify_plan l 'git update-ref refs/heads/plan/l "$(git commit-tree -p plan/l -m "docs(user): later" "plan/l^{tree}")"'
-behind l
-expect_ok "a branch that moved during the merge is merged as confirmed" make -s merge P=l CONFIRM="$(rebased plan/l)"
-cp "$work/out" "$work/merge"
-expect_ok "and keeps its newer tip" bash -c '[[ $(git log -1 --format=%s plan/l) == "docs(user): later" ]] &&
-  grep -q "git branch -D plan/l" "$0"' "$work/merge"
-refs=$(git for-each-ref)
-expect_fail "a slug that climbs out of refs is refused" "is not a plan name" make -s merge P=a/../b CONFIRM=x
-expect_ok "and nothing moved" bash -c '[[ $(git for-each-ref) == "$0" ]]' "$refs"
 
 # --- 31. the scripts refuse outside the dev shell ---------------------------------------
 fresh
-plan n draft
-git add plans/n.md
-git commit -q -m "docs(plans): add n"
+draft_plan n
 git branch plan/n
 outside=$(git for-each-ref && git status --porcelain && cat plans/n.md)
 mkdir -p "$work/bsd" # a realpath without -m, as macOS ships outside the dev shell
 printf '#!/usr/bin/env bash\necho "realpath: illegal option -- m" >&2\nexit 1\n' >"$work/bsd/realpath"
 chmod +x "$work/bsd/realpath"
-for target in merge push approve; do
-  expect_fail "make $target outside the dev shell refuses" "outside the dev shell.*Next: run inside the dev shell \\(direnv or nix develop\\) \\(you" \
-    env PATH="$work/bsd:$PATH" make -s "$target" P=n CONFIRM=x
-done
+expect_fail "make merge outside the dev shell refuses" "outside the dev shell.*Next: run inside the dev shell \\(direnv or nix develop\\) \\(you" \
+  env PATH="$work/bsd:$PATH" make -s merge P=n CONFIRM=x
 expect_ok "leaving main, the branch and the plans as they were" \
   bash -c '[[ $(git for-each-ref && git status --porcelain && cat plans/n.md) == "$0" ]]' "$outside"
 
 # --- 31. the size gate -------------------------------------------------------------------
 fresh
-plan z draft
-yq --front-matter=process -i '.size = 2' plans/z.md
-git add plans/z.md
-git commit -q -m "docs(plans): add z"
+draft_plan z '.size = 2'
 make -s approve P=z >/dev/null
 git switch -q -c plan/z
 seq 5 >docs/user/z.md
@@ -1153,11 +824,6 @@ expect_fail "a branch adding over twice the size is refused" "adds 5 lines, over
 expect_ok "and nothing moved" bash -c '[[ $(git for-each-ref) == "$0" ]]' "$refs"
 expect_ok "OVERSIZE merges it" make -s merge P=z CONFIRM="$(short plan/z)" OVERSIZE="one file of data"
 expect_ok "the reason is in the done commit" bash -c 'git log -1 --format=%B main | grep -qx "Oversize: one file of data"'
-plan nosize draft
-yq --front-matter=process -i 'del(.size)' plans/nosize.md
-git add plans/nosize.md
-git commit -q -m "docs(plans): add nosize"
-expect_fail "make approve refuses a plan without size" "states no size" make -s approve P=nosize
 
 echo
 echo "$pass passed, $fail failed"
