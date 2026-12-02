@@ -26,6 +26,8 @@ verify:
 
 # 0016: Re-check the guard rails on GitHub
 
+**Deferred (owner, 2026-12-02).** Trigger: the first contributor with push access.
+
 Every guard today runs on the pusher's machine, where hooks can be off. Once contributors push,
 a second check that does not depend on local setup is needed. It detects; it cannot prevent,
 because the free private plan has no branch protection. Last plan of `v0.2.0`; follows

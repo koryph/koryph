@@ -13,6 +13,14 @@ Why each choice was made: [decision 0003](../docs/decisions/0003-project-assets.
 - A blocked agent cannot tell "the rule refused me" from "the installation is broken".
 - Setting up a project takes about ten manual steps.
 
+## First release (owner, 2026-12-02)
+
+The first release is plan 0010. Each deferred piece returns when its trigger happens.
+
+| Kept                                                                                                                                                            | Deferred until                                                                                                                                                                | Cut                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `init`, `check`, `update`, `version`, `--dry-run`, pin, new-release notice, merge's installed-file check, `make repair` from git, governance assets (plan 0012) | `make release` automation and self-hosting: a second release. GitHub re-check: the first contributor with push access. Asset groups: a second project with a different bundle | seed files, generated upgrade plans, `koryph repair` and `koryph doctor` in the CLI, `-dev` lock checks |
+
 ## Behaviour
 
 koryph is a scaffolding tool. A versioned `koryph` CLI carries the workflow files of its own
@@ -238,7 +246,7 @@ a plan that the project's owner approves.
 
 ## Acceptance criteria
 
-- [ ] AC1: from `git init`, the new-project flow reaches a commit that the scope guard refuses
+- [ ] AC1: (cut: seed files) from `git init`, the new-project flow reaches a commit that the scope guard refuses
   for being out of scope, using only the commands in the flow.
 
 - [ ] AC2: `koryph init` over existing files changes none of them and lists each one kept. On an
@@ -254,13 +262,13 @@ a plan that the project's owner approves.
 - [ ] AC5: `koryph update` writes nothing and names the cause for each refusal: a dirty tree, a
   drifted installed file, a CLI older than the lock.
 
-- [ ] AC6: `koryph update --plan` across two versions writes one plan containing both versions'
+- [ ] AC6: (cut: generated upgrade plans) `koryph update --plan` across two versions writes one plan containing both versions'
   upgrade notes in order.
 
 - [ ] AC7: `koryph check` fails on an edited, missing or extra installed file, and on a file
   edited together with `SHA256SUMS` when the versions match.
 
-- [ ] AC8: `make release` refuses when `assets/` differs from the previous tag and `VERSION` does
+- [ ] AC8: (deferred: second release) `make release` refuses when `assets/` differs from the previous tag and `VERSION` does
   not.
 
 - [ ] AC9: `make doctor` changes nothing, reports a crashing check as `FAIL`, and its verdict and
@@ -281,13 +289,13 @@ a plan that the project's owner approves.
 - [ ] AC14: an edit to an installed file is refused at commit on a branch whose plan does not
   list it, and `make merge` refuses a branch whose installed files do not match `SHA256SUMS`.
 
-- [ ] AC15: doctor fails on a `-dev` lock and `make merge` refuses it.
+- [ ] AC15: (cut: -dev checks) doctor fails on a `-dev` lock and `make merge` refuses it.
 
 - [ ] AC16: a `[[format]]` entry makes the pre-commit hook and `make fmt` cover that glob.
 
 - [ ] AC17: `make repair` restores an edited and a deleted installed file and removes a stray
   one after confirmation, changes nothing without it, and leaves every other file untouched.
-  `koryph repair` restores a committed edit at the lock's version and refuses at any other.
+  `koryph repair` (cut).
 
 - [ ] AC18: the whole test suite passes on `aarch64-darwin` and on `x86_64-linux`, with `PATH`
   reduced to the dev shell's own tools, and no test's outcome depends on the host.

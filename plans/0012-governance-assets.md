@@ -2,6 +2,7 @@
 issue: none
 spec: specs/project-assets.md
 status: draft
+size: 450
 files:
   - assets/AGENTS.md
   - assets/roles/*

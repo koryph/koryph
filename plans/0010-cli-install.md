@@ -2,13 +2,13 @@
 issue: none
 spec: specs/project-assets.md
 status: draft
+size: 900
 files:
   - go.mod
   - go.sum
   - cmd/*
   - internal/*
   - assets/*
-  - seeds/*
   - VERSION
   - ORCA_MIN
   - koryph.toml
@@ -16,8 +16,7 @@ files:
   - flake.lock
   - Makefile
   - tests/workflow/*
-  - docs/dev/architecture.md
-  - docs/dev/testing.md
+  - docs/dev/*
   - docs/user/*
   - README.md
 verify:
@@ -32,109 +31,105 @@ verify:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# 0010: The `koryph` CLI: install, check, version
+# 0010: The `koryph` CLI, first release
 
-The first half of the CLI: it installs the assets into a project and checks them. Updating is
-[0011](0011-cli-update.md). Covers AC1, AC2, AC3, AC7, AC14, AC15 and the `make repair` half of AC17 of the
-[spec](../specs/project-assets.md). Follows [0009](0009-doctor.md).
+The least that puts koryph's assets into the first project as read-only installed files with a recorded
+version, and lets the owner update them later. It replaces the earlier install, update and
+release plans (0010, 0011, 0013), cut by a review on 2026-12-02. On top of the minimum, the
+owner kept:
+
+- `--dry-run`, so agents can test what a command would do;
+- version pinning;
+- the new-release notice;
+- `make repair` from git.
+
+What was cut or deferred, and the trigger for each, is in [specs/project-assets.md](../specs/project-assets.md).
 
 ## Why koryph, not Orca
 
-Orca registers repositories and installs plugins. It does not scaffold a repository's
-governance files.
+Orca does not install or upgrade files committed in a repository.
 
 ## Steps
 
-01. **Go module** at the repository root.
-    - `cmd/koryph/` is the entry point; `internal/` holds the packages.
-    - `assets/embed.go` and `seeds/embed.go` export the embedded file trees.
-    - One dependency: a TOML parser. Everything else is the standard library.
-02. **Toolchain.** The flake adds Go and builds `packages.<system>.koryph` as a static binary
-    for `aarch64-darwin`, `x86_64-linux` and `aarch64-linux`. A `package` target runs
-    `nix build .#koryph`, so a compute host can build it too. Paths go through `path/filepath`. koryph's
-    `koryph.toml` gains a `[[format]]` entry for `*.go` (`gofmt`). `make lint` runs `go vet`;
-    `make test` is `test-workflow` plus `test-cli` (`go test ./...`).
-03. **Version.** `VERSION` holds `0.1.0-dev` and `ORCA_MIN` holds `none`; both are embedded.
-    `koryph version` prints the version, the commit and the minimum Orca.
-04. **`koryph init [DIR] [--dry-run]`.**
-    - Installs `core` and the groups listed in `koryph.toml` (all groups when there is no
-      `koryph.toml` yet).
-    - Writes `.koryph/lock.toml` (version, commit, minimum Orca, groups, harnesses) and
-      `.koryph/SHA256SUMS`.
-    - Creates each seed that is absent and lists each existing file it kept:
-      - `koryph.toml`, `Makefile`, `flake.nix`, `.envrc`, `.gitignore`, `.editorconfig`;
-      - `AGENTS.md`, `CLAUDE.md`;
-      - `trust/approvers`, `trust/authors`;
-      - `plans/README.md`, `specs/README.md` and the `docs/` indexes.
-    - On a project that already has `.koryph/` it writes nothing and reports the state it
-      found, each with its next step:
-    - same version: already installed, run `koryph check`;
-    - lock older than the CLI: `koryph update --plan`;
-    - lock newer than the CLI: the CLI version to install;
-    - installed files damaged: `make repair`.
-    - Prints the remaining steps in order: add your key to `trust/`, set `user.email`, make the
-      first commit, run `make setup`, run `make doctor`.
-    - Never commits, pushes or changes git config.
-05. **`koryph check [DIR]`.** Every installed file matches `SHA256SUMS`, with none missing and
-    none extra. When the CLI's version equals the lock's, each file must also equal the embedded
-    copy byte for byte. It says which comparison it made.
-06. **`koryph doctor [DIR]`.** Runs the installed `make doctor`, then adds: lock version against
-    CLI version, and the result of `check`.
-07. **Repair from git.** `assets/scripts/repair.sh` and a `repair` target in `workflow.mk`.
-    - For each installed file that fails its checksum or is missing, it restores the copy at
-      `HEAD` when that copy matches `SHA256SUMS`. Stray files under `.koryph/` are removed.
-    - It first prints the diff it will discard and a token derived from it. It proceeds on a
-      `y` at a terminal, or on `CONFIRM=<token>` without one, as `make merge` does.
-    - A file whose `HEAD` copy also fails its checksum is left alone and reported with
-      `Next: koryph repair (owner)`.
-    - It writes nothing outside the installed paths.
-08. **Doctor and merge know the lock.**
-    - `doctor.sh` gains: installed files match `SHA256SUMS` (a failure ends with
-      `Next: make repair (owner)`); the lock names a released version (a `-dev` lock is a
-      `FAIL`).
-    - `plan.sh merge` refuses a branch whose installed files do not match `SHA256SUMS` at its
-      tip, or whose lock is `-dev`.
-09. **Tests.**
-    - `go test`, in temporary directories, no network, no clock:
-      - init from an empty repository;
-      - init over existing seeds keeps every one;
-      - init on an installed project writes nothing and names the right next step for each of
-        the four states;
+01. **Go module and package.**
+    - `cmd/koryph/` holds the entry point, with assets embedded from `assets/`.
+    - One dependency, a TOML parser.
+    - The flake builds a static `packages.<system>.koryph` for `aarch64-darwin`, `x86_64-linux`
+      and `aarch64-linux`; `make package` runs `nix build .#koryph`.
+    - `make test` adds `go test ./...`; `make lint` adds `go vet`.
+    - `koryph.toml` gains a `[[format]]` entry for `*.go`.
+02. **Version.** `VERSION` holds the version and `ORCA_MIN` holds `none`. `koryph version` prints
+    both and the commit.
+03. **`koryph init [DIR] [--dry-run]`.**
+    - It installs `assets/` into `.koryph/` with exact bytes and modes, and writes
+      `.koryph/lock.toml` (version, commit, minimum Orca) and `.koryph/SHA256SUMS`.
+    - It creates no other file. It prints the steps the project takes itself:
+      - include `.koryph/workflow.mk`;
+      - import `.koryph/nix/tools.nix`;
+      - `trust/` lists;
+      - `make setup`.
+    - On a project that already has `.koryph/` it writes nothing and names the next step:
+      - already at this version;
+      - `koryph update`;
+      - a newer CLI is needed;
+      - `make repair`.
+04. **`koryph check [DIR]`.** Installed files match `SHA256SUMS`, with none missing or extra. At
+    the lock's version, they also match the embedded copy byte for byte.
+05. **`koryph update [DIR] [--dry-run]`.**
+    - It adds, replaces and removes installed files to match the CLI's version, then rewrites
+      the lock and sums.
+    - It refuses, writing nothing and naming the cause, on any of:
+      - uncommitted changes;
+      - a drifted installed file;
+      - a CLI older than the lock;
+      - a version outside `koryph.pin`.
+    - At the same version it does nothing.
+    - `--dry-run` on `init` and `update` prints exactly what would be written and writes nothing.
+06. **Pin.** `koryph.pin` in `koryph.toml` on `main`, either an exact version or a release line
+    (`0.1`), limits `update`.
+07. **New-release notice.**
+    - At most daily, a CLI command runs `git ls-remote --tags` against the release source and
+      caches the highest version under `~/.cache/koryph/`. It is silent on failure, and
+      `KORYPH_NO_UPDATE_CHECK=1` turns it off.
+    - The CLI prints one line when a newer version exists.
+    - `make doctor` and the dev-shell notice read only the cache.
+08. **Merge checks installed files.** `plan.sh merge` refuses a branch whose `.koryph/` files do
+    not match its `SHA256SUMS`.
+09. **`make repair`** (installed script, no CLI needed).
+    - It restores edited or missing installed files from `HEAD` when that copy matches
+      `SHA256SUMS`, and removes stray files under `.koryph/`.
+    - It shows the diff it discards and asks for confirmation, or takes `CONFIRM=` without a
+      terminal.
+    - It refers a file whose committed copy is also wrong to `koryph update`.
+10. **Tests.**
+    - `go test` in temporary directories, with no network and an injected clock:
+      - init and its four states;
       - check on an edited, missing and extra file;
-      - check on a file edited together with `SHA256SUMS`;
-      - `--dry-run` writes nothing;
-    - the embedded assets contain no symbolic link and no two paths that differ only by
-      letter case;
-    - installed files keep their modes (hooks and scripts executable) and exact bytes.
+      - update adds, replaces and removes;
+      - each refusal;
+      - same version;
+      - dry-run writes nothing;
+      - the pin;
+      - the notice (cached and unreachable).
     - Workflow suite:
-      - its clone is now created by `koryph init` from the working tree's build;
-      - a run from `git init` through the printed steps reaches a commit the scope guard
-        refuses for scope;
-      - with `koryph` removed from `PATH`, `make lint`, `make doctor` and a guarded commit
-        still work;
-      - an installed-file edit is refused at commit and at merge;
-      - `make repair` restores an edited and a deleted installed file and removes a stray one
-        with the right `CONFIRM`, changes nothing with a wrong or missing one, and leaves a
-        file outside `.koryph/` that was also edited exactly as it was;
-      - a damaged file that was committed is not restored and is reported for `koryph repair`;
-      - a `-dev` lock is refused at merge. The suite's own install is `-dev`, so it rewrites
-        the lock to a release version for the other cases and says why.
-10. **Docs.**
-
-- `docs/user/install.md` (indexed): installing the CLI and the new-project flow.
-- `docs/dev/architecture.md`: the CLI installs files and never drives Orca in this plan.
-- README status.
+      - the clone is installed by the CLI;
+      - with `koryph` absent from `PATH`, lint, doctor and a guarded commit still work;
+      - merge refuses a drifted installed file;
+      - `make repair` restores on confirmation and changes nothing without it.
+11. **Docs.**
+    - `docs/user/install.md` (indexed): install the CLI from a signed tag, `init`, `update`,
+      `check`, `repair`, the pin and the notice.
+    - The README status line.
+12. **The first release.** The last commit sets `VERSION` to `0.1.0`. After the merge the owner
+    signs and pushes the tag `v0.1.0` by hand (`docs/user/install.md` gives the commands); the
+    release automation is deferred.
 
 ## Expected size
 
-About 450 lines of Go, 350 of Go tests, 120 of seeds, 150 of shell, Make and their tests, 100
-of docs.
+About 900 added lines: Go about 450, Go tests about 300, shell and Make about 80, docs about 70.
 
 ## Risks
 
-- **First dependency.** The TOML parser is pinned by `go.sum` and the Nix vendor hash. A
-  second dependency needs a reason in its plan.
-- **Seeds are starting points.** Once created they are the project's. Later changes to a seed
-  template reach existing projects only as upgrade notes.
-- **Content that is not a release.** A `-dev` build installs, so the tests can run. Doctor and
-  merge refuse its lock, so it cannot land in a project.
+- **First dependency.** The TOML parser is pinned by `go.sum` and the Nix vendor hash.
+- **Release by hand until a second release exists.** The owner checks `VERSION` against the
+  tag; the release plan returns with that trigger.

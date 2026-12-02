@@ -26,6 +26,8 @@ verify:
 
 # 0014: koryph runs on its own release
 
+**Deferred (owner, 2026-12-02).** Trigger: a second koryph release, so koryph has a release to run on.
+
 koryph becomes a project like any other: its guard rails are the installed `v0.1.0`, not the
 working copy under `assets/`. Starts after the owner has released `v0.1.0`
 ([0013](0013-release.md)) and installed that CLI.

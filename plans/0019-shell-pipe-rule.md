@@ -2,7 +2,7 @@
 issue: none
 spec: none
 status: draft
-size: 30
+size: 25
 files:
   - .claude/settings.json
   - docs/dev/security.md
@@ -32,8 +32,9 @@ These are koryph's own harness rules.
 1. **Rules.** In `.claude/settings.json`:
 
    - deny a shell reading its input, which is the part of a pipe-to-shell that Claude Code
-     checks on its own: `Bash(sh)`, `Bash(bash)`, `Bash(zsh)`, `Bash(sh -)`, `Bash(bash -)`,
-     `Bash(sh -s*)`, `Bash(bash -s*)`;
+     checks on its own: the 15 rules the first project tested against Claude Code 2.1.332 (its
+     `shell-pipe-rule` plan): `sh`, `bash` and `zsh`, each bare and with `-`, `-s*`, `-e` and
+     `-eu`;
    - ask before downloads: `Bash(curl *)`, `Bash(wget *)`. Agents read pages with WebFetch;
    - remove `Bash(curl *|*sh*)`.
 

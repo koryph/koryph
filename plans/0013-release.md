@@ -27,6 +27,8 @@ verify:
 
 # 0013: Release koryph
 
+**Deferred (owner, 2026-12-02).** Trigger: a second koryph release. Until then the owner tags by hand, as plan 0010's last step describes.
+
 How a vetted koryph becomes a version projects can install. Covers AC8 of the
 [spec](../specs/project-assets.md). Follows [0012](0012-governance-assets.md). When it merges,
 the owner releases `v0.1.0`.
