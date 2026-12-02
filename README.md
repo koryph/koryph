@@ -14,7 +14,7 @@ over the [Orca](https://github.com/stablyai/orca) orchestrator:
   accounts and compute hosts, keeping all of it outside the project's repository;
 - **a compute runner**: build and test jobs on the user's SSH hosts, which never run agents.
 
-**Status:** only the development scaffold exists. The plans in [plans/](plans/) show what comes
+**Status:** the `koryph` CLI installs and checks a project's workflow files ([install](docs/user/install.md)); the rest is the development scaffold. The plans in [plans/](plans/) show what comes
 next; nothing is built on Orca until its validation spike passes.
 
 ## Quick start
