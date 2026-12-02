@@ -514,9 +514,10 @@ echo "#" >>koryph.toml
 git add koryph.toml
 expect_fail "koryph.toml takes a plan even when direct_on_main matches it" "koryph.toml cannot be committed directly" \
   git commit -q -m "build(user): edit the policy"
+git checkout -q HEAD koryph.toml
+git rm -q koryph.toml
 expect_fail "so does deleting it" "koryph.toml cannot be committed directly" git commit -q -m "build(user): drop the policy"
-git reset -q koryph.toml
-git checkout -q koryph.toml
+git checkout -q HEAD koryph.toml
 
 bad_value() { # description reason-pattern koryph.toml-lines...: the hook refuses a commit under it
   local d=$1 why=$2
@@ -824,6 +825,8 @@ expect_fail "a branch adding over twice the size is refused" "adds 5 lines, over
 expect_ok "and nothing moved" bash -c '[[ $(git for-each-ref) == "$0" ]]' "$refs"
 expect_ok "OVERSIZE merges it" make -s merge P=z CONFIRM="$(short plan/z)" OVERSIZE="one file of data"
 expect_ok "the reason is in the done commit" bash -c 'git log -1 --format=%B main | grep -qx "Oversize: one file of data"'
+draft_plan nosize 'del(.size)'
+expect_fail "make approve refuses a plan without size" "states no size" make -s approve P=nosize
 
 echo
 echo "$pass passed, $fail failed"
