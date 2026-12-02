@@ -204,6 +204,11 @@ expect_fail "make merge refuses a branch that moved after it was confirmed" "doe
 expect_ok "make merge fast-forwards (CONFIRM may be longer than 12)" make -s merge P=c CONFIRM="$(git rev-parse plan/c | cut -c1-16)"
 expect_ok "no merge commits on main (from make merge)" bash -c '[[ -z $(git rev-list --merges main) ]]'
 expect_ok "plan c marked done" bash -c '[[ $(yq --front-matter=extract .status plans/c.md) == done ]]'
+echo "#" >>Makefile
+git add Makefile
+git show HEAD:Makefile >Makefile
+expect_fail "make merge refuses a staged change the working tree undoes" "changes in Makefile" make -s merge P=c CONFIRM=x
+git reset -q --hard
 
 # --- 6. a branch behind main is rebased, then merged on the second run -----------------
 fresh
@@ -815,20 +820,37 @@ chmod +x .koryph/hooks/pre-push
 git config core.hooksPath .git/hooks
 broken "core.hooksPath elsewhere" "hooks-path: core.hooksPath is '\.git/hooks'" make -s doctor
 git config core.hooksPath .koryph/hooks
+mkdir "$work/fwd" # a project whose active hooks forward to the installed ones, like koryph's own
+for h in pre-commit commit-msg pre-push pre-applypatch applypatch-msg; do
+  printf '#!/usr/bin/env bash\nexec %q "$@"\n' "$PWD/.koryph/hooks/$h" >"$work/fwd/$h"
+  chmod +x "$work/fwd/$h"
+done
+git config core.hooksPath "$work/fwd"
+expect_ok "forwarders in core.hooksPath to the installed hooks are healthy" make -s doctor KORYPH_HOOKS="$work/fwd"
+rm "$work/fwd/pre-commit"
+broken "a missing forwarder in core.hooksPath" "hooks: .*fwd/pre-commit" make -s doctor KORYPH_HOOKS="$work/fwd"
+git config core.hooksPath .koryph/hooks
 no_flock=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$(dirname "$(command -v flock)")" | paste -sd:)
 broken "a tool missing from PATH" "tool:flock: refused to run: flock not found" env PATH="$no_flock" make -s doctor
 mkdir .git/rebase-merge
 broken "a rebase in the primary checkout" "primary: .*rebase in progress" make -s doctor
 rmdir .git/rebase-merge
 echo "#" >>Makefile
-broken "uncommitted changes in the primary checkout" "primary: .*uncommitted changes" make -s doctor
+broken "uncommitted changes in the primary checkout" "primary: .*uncommitted changes in Makefile" make -s doctor
 git checkout -q Makefile
+echo "x" >untracked.txt
+broken "an untracked file in the primary checkout" "primary: .*uncommitted changes in untracked.txt" make -s doctor
+rm untracked.txt
 broken "an author in neither trust list" "trust: .*nobody@example.com is not in" env GIT_AUTHOR_EMAIL=nobody@example.com make -s doctor
 mkdir -p "$work/crash" # a git that crashes in one check only
-printf '#!%s\n[[ $1 != worktree ]] || kill -SEGV $$\nexec %q "$@"\n' "$(command -v bash)" "$(command -v git)" >"$work/crash/git"
+printf '#!%s\n[[ " $* " != *" $CRASH "* ]] || kill -SEGV $$\nexec %q "$@"\n' "$(command -v bash)" "$(command -v git)" >"$work/crash/git"
 chmod +x "$work/crash/git"
-broken "a check that crashes is a FAIL" "primary: " env PATH="$work/crash:$PATH" make -s doctor
+broken "a check that crashes is a FAIL" "primary: " env CRASH=worktree PATH="$work/crash:$PATH" make -s doctor
 expect_ok "and the checks after it still run" grep -q '^owner signing-key: ' "$work/doctor"
+broken "a crash reading the branch is a FAIL, not a detached checkout" "plan: " \
+  env CRASH=symbolic-ref PATH="$work/crash:$PATH" make -s doctor
+broken "a crash reading the signing key is a FAIL, not the owner's line" "signing-key: " \
+  env CRASH=user.signingkey PATH="$work/crash:$PATH" make -s doctor
 on_main '[commit]' 'typo = 1'
 before=$(state)
 broken "an unknown key in koryph.toml on main" "config: .*unknown key commit.typo" make -s doctor
@@ -845,6 +867,15 @@ fresh
 echo "not a key" >>trust/authors
 git commit -q -a --no-verify -m "test: a broken authors line" # setup only
 broken "an unreadable trust list on main" "trust: .*trust/authors line 3" make -s doctor
+fresh
+printf 'not a key' >>trust/authors
+git commit -q -a --no-verify -m "test: a broken last authors line without a newline" # setup only
+broken "an unreadable last entry without a newline" "trust: .*trust/authors line 3" make -s doctor
+fresh
+git rm -q trust/approvers
+git commit -q --no-verify -m "test: no approvers" # setup only
+broken "no trust/approvers on main, though the author is listed" "trust: .*no trust/approvers on main" \
+  env GIT_AUTHOR_EMAIL=dev@example.com make -s doctor
 fresh
 git switch -q -c plan/ghost
 broken "a plan branch without its plan on main" "plan: .*no plans/ghost.md on main" make -s doctor
@@ -956,7 +987,7 @@ blocked_job
 make -s host HOST=local STATE=off >/dev/null
 if finish_job; then
   no "a host disabled while the job waits is not used (job ran)"
-elif grep -q "no enabled host" "$work/job.log" && [[ ! -e $PROBE/head ]]; then
+elif grep -q "no enabled host" "$work/job.log" && grep -qE -- "$refusal" "$work/job.log" && [[ ! -e $PROBE/head ]]; then
   ok "a host disabled while the job waits is not used"
 else no "a host disabled while the job waits is not used ($(cat "$work/job.log"))"; fi
 make -s host HOST=local STATE=on >/dev/null

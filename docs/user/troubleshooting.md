@@ -33,17 +33,17 @@ without refusing.
 | `owner` | Only the owner needs this (a signing key); never a failure                      |
 | `skip`  | Skipped by a `[[doctor.skip]]` entry with a reason ([configuration](config.md)) |
 
-| Check         | Passes when                                                                                         |
-| ------------- | --------------------------------------------------------------------------------------------------- |
-| `hooks`       | Every installed hook is present and executable                                                      |
-| `hooks-path`  | `core.hooksPath` is the hooks directory `make setup` enables                                        |
-| `tool:<name>` | The tool is on `PATH`: the dev shell is active                                                      |
-| `config`      | `koryph.toml` on `main` parses and has no unknown keys                                              |
-| `main`        | The `main` branch exists                                                                            |
-| `trust`       | Every entry of the trust lists on `main` reads as OpenSSH reads it, and your author email is listed |
-| `plan`        | On `plan/<slug>`: the plan is on `main`, approved, and its approval is signed                       |
-| `primary`     | The primary checkout is on `main`, has no uncommitted changes and no rebase                         |
-| `signing-key` | `user.signingkey` is set and readable (`owner`)                                                     |
+| Check         | Passes when                                                                                          |
+| ------------- | ---------------------------------------------------------------------------------------------------- |
+| `hooks`       | Every hook in the enabled directory, and every installed hook it forwards to, is executable          |
+| `hooks-path`  | `core.hooksPath` is the hooks directory `make setup` enables                                         |
+| `tool:<name>` | The tool is on `PATH`: the dev shell is active                                                       |
+| `config`      | `koryph.toml` on `main` parses and has no unknown keys                                               |
+| `main`        | The `main` branch exists                                                                             |
+| `trust`       | Every trust list is on `main`, each entry reads as OpenSSH reads it, and your author email is listed |
+| `plan`        | On `plan/<slug>`: the plan is on `main`, approved, and its approval is signed                        |
+| `primary`     | The primary checkout is on `main`, has no uncommitted or untracked changes and no rebase             |
+| `signing-key` | `user.signingkey` is set and readable (`owner`)                                                      |
 
 Doctor only reads. It never fixes anything, fetches, changes git config, reads key contents,
 runs lint or tests, or judges scope (`make plan-check` does).

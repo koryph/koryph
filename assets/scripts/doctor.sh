@@ -25,13 +25,17 @@ finding() {
   exit 1
 }
 
+# The entry points git runs (KORYPH_HOOKS) and, when those forward, the installed hooks.
 check_hooks() {
-  local h missing=()
-  for h in pre-commit commit-msg pre-push pre-applypatch applypatch-msg; do
-    [[ -f $hooks/$h && -x $hooks/$h ]] || missing+=("$h")
+  local want=${KORYPH_HOOKS:-$hooks} d h missing=()
+  for d in "$want" "$hooks"; do
+    for h in pre-commit commit-msg pre-push pre-applypatch applypatch-msg; do
+      [[ -f $d/$h && -x $d/$h ]] || missing+=("$d/$h")
+    done
+    [[ $(realpath -m -- "$d") != $(realpath -m -- "$hooks") ]] || break
   done
   ((${#missing[@]} == 0)) ||
-    finding "not present and executable in $hooks: ${missing[*]}" "restore them from git (git restore -- $hooks)" you
+    finding "not present and executable: ${missing[*]}" "restore them from git, or ask the owner to add them through a plan" you
 }
 
 check_hooks_path() {
@@ -54,21 +58,25 @@ check_main() {
     finding "there is no main branch" "create it from the project's main branch (git branch main origin/main)" you
 }
 
-# Each entry of each list on main reads as OpenSSH reads it; then the guard's own author check.
-# ssh-keygen checks only the entries that match the principal it is asked about, so each entry
-# is asked about its own first principal.
+# Every list of main's trust layout exists, and each entry reads as OpenSSH reads it; then the
+# guard's own author check. ssh-keygen checks only the entries that match the principal it is
+# asked about, so each entry is asked about its own first principal.
 check_trust() {
-  local f line n tmp bad=()
+  local f line n tmp list bad=()
+  for f in $(trust_files authors); do
+    on_main "$f" || finding "there is no $f on main, so no approval or author can be verified" "the owner commits $f on main" owner
+  done
   tmp=$(mktemp)
   for f in $(trust_files authors); do
-    on_main "$f" || continue
+    list=$(git show "$MAIN:$f")
     n=0
+    # The here-string ends every entry with a newline, so an unterminated last one is read too.
     while IFS= read -r line; do
       n=$((n + 1))
       [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
       echo "$line" >"$tmp"
       ssh-keygen -Y match-principals -I "${line%%[,[:space:]]*}" -f "$tmp" >/dev/null 2>&1 || bad+=("$f line $n")
-    done < <(git show "$MAIN:$f")
+    done <<<"$list"
   done
   rm -f "$tmp"
   ((${#bad[@]} == 0)) || finding "unreadable entries on main: ${bad[*]}" "ask the owner to correct them" owner
@@ -92,17 +100,19 @@ check_primary() {
   [[ $ref == "$MAIN" ]] ||
     finding "the primary checkout $primary is on '${ref#refs/heads/}', not main" "switch it back (git -C $primary switch main)" you
   # --no-optional-locks: status must not refresh the index, since doctor only reads.
-  changed=$(git -C "$primary" --no-optional-locks status --porcelain --untracked-files=no)
+  changed=$(git -C "$primary" --no-optional-locks status --porcelain | cut -c4-)
   [[ -z $changed ]] ||
-    finding "the primary checkout $primary has uncommitted changes" "commit or stash them there" you
+    finding "the primary checkout $primary has uncommitted changes in ${changed//$'\n'/, }" "commit, stash or remove them there" you
   ! rebase_in_progress "$primary" ||
     finding "the primary checkout $primary has a rebase in progress" "finish or abort it there" you
 }
 
 # Only the owner signs approvals; an agent without a key is normal.
 check_signing_key() {
-  local key
-  key=$(git config --get user.signingkey) || key=""
+  local key rc=0
+  key=$(git config --get user.signingkey) || rc=$?
+  # Status 1 means the key is not set; anything else is a failure.
+  ((rc <= 1)) || exit $rc
   key=${key/#\~/$HOME}
   [[ -n $key ]] || {
     echo "no user.signingkey; only the owner needs one, to approve plans"

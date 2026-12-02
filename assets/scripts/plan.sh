@@ -23,8 +23,11 @@ LIB_PREFIX=plan
 
 # The full ref, shortened by hand: --short would print heads/main when a tag is named main.
 branch() {
-  local ref
-  ref=$(git symbolic-ref --quiet HEAD) || ref="(detached)"
+  local ref rc=0
+  ref=$(git symbolic-ref --quiet HEAD) || rc=$?
+  # Status 1 means HEAD names a commit, not a branch; anything else is a failure.
+  ((rc != 1)) || ref="(detached)"
+  ((rc <= 1)) || die "cannot read the checkout's branch (git exit status $rc)"
   echo "${ref#refs/heads/}"
 }
 
@@ -66,7 +69,11 @@ require_clean_main() {
   local b changed
   b=$(branch)
   [[ $b == main ]] || refuse "$1" "the checkout is on '$b', not main" "git switch main" owner
-  changed=$(git diff --name-only HEAD)
+  # The index and the working tree each: a staged edit the working tree undoes is a change too.
+  changed=$({
+    git diff --name-only
+    git diff --cached --name-only
+  } | sort -u)
   [[ -z $changed ]] || refuse "$1" "the working tree has changes in ${changed//$'\n'/, }" "commit or stash them" owner
   ! rebase_in_progress . || refuse "$1" "a rebase is in progress" "finish it (git rebase --continue) or abort it (git rebase --abort)" owner
 }
