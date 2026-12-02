@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: none
-status: approved
+status: done
 size: 250
 files:
   - tests/workflow/*
