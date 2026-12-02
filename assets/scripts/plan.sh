@@ -70,10 +70,10 @@ require_clean_main() {
   b=$(branch)
   [[ $b == main ]] || refuse "$1" "the checkout is on '$b', not main" "git switch main" owner
   # The index and the working tree each: a staged edit the working tree undoes is a change too.
-  changed=$({
-    git diff --name-only
-    git diff --cached --name-only
-  } | sort -u)
+  local unstaged staged
+  unstaged=$(git diff --name-only) || die "cannot list unstaged changes"
+  staged=$(git diff --cached --name-only) || die "cannot list staged changes"
+  changed=$(printf '%s\n%s\n' "$unstaged" "$staged" | sed '/^$/d' | sort -u)
   [[ -z $changed ]] || refuse "$1" "the working tree has changes in ${changed//$'\n'/, }" "commit or stash them" owner
   ! rebase_in_progress . || refuse "$1" "a rebase is in progress" "finish it (git rebase --continue) or abort it (git rebase --abort)" owner
 }

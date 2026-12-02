@@ -49,3 +49,10 @@ Doctor only reads. It never fixes anything, fetches, changes git config, reads k
 runs lint or tests, or judges scope (`make plan-check` does).
 
 Entering the dev shell prints one line when the hooks are not enabled in this clone.
+
+## Known limits
+
+- Doctor reads git's own settings, so with `status.showUntrackedFiles=no` an untracked file
+  does not count against a clean checkout.
+- A check whose temporary file cannot be read mid-check may leave that file behind in the
+  system's temporary directory.
