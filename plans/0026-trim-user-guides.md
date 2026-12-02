@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: none
-status: draft
+status: approved
 size: 30
 files:
   - assets/docs/compute.md
