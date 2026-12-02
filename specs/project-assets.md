@@ -15,7 +15,8 @@ Why each choice was made: [decision 0003](../docs/decisions/0003-project-assets.
 
 ## First release (owner, 2026-12-02)
 
-The first release is plan 0010. Each deferred piece returns when its trigger happens.
+The first release is plan 0010; `update`, the pin, the notice and `make repair` follow in plan
+0025, before the second. Each deferred piece returns when its trigger happens.
 
 | Kept                                                                                                                                                            | Deferred until                                                                                                                                                                | Cut                                                                                                     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
