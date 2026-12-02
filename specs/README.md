@@ -27,3 +27,8 @@ What this spec deliberately does not cover.
 ```
 
 Every acceptance criterion must map to a test or an explicit check named in the plan's `verify:`.
+
+A spec is the approved intent for the plans that implement it, not documentation. While those
+plans are in flight it is frozen: behaviour that changes during implementation is changed in the
+docs page that owns it. When the last plan merges, the Behaviour section is replaced by links to
+the docs pages that now own each fact; Problem, Acceptance criteria and Out of scope stay.

@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/project-assets.md
-status: approved
+status: draft
 files:
   - assets/ci/*
   - assets/scripts/plan.sh
@@ -12,6 +12,8 @@ files:
   - upgrade/pending/*
   - docs/dev/security.md
   - docs/user/*
+  - specs/project-assets.md
+  - docs/decisions/0003-project-assets.md
 verify:
   - make lint
   - make test
@@ -65,10 +67,16 @@ Orca does not see what reaches a repository's `main`.
    can push can also change the trust lists; this catches mistakes and bypassed hooks, not a
    determined owner of the repository). `docs/user/config.md`: the `ci` group.
 8. **Upgrade note.** Add `ci` to the groups; delete a leftover `allowed_signers`.
+9. **Close the spec.** This is the last plan of `specs/project-assets.md`, so its Behaviour
+   section becomes links to the docs pages that own each fact (`specs/README.md`). Before
+   deleting a fact from the spec, confirm the owning page states it, and add it there if not.
+   Problem, Acceptance criteria and Out of scope stay. Trim `docs/decisions/0003-project-assets.md`
+   to the why and the rejected alternatives; the what lives in the docs.
 
 ## Expected size
 
-About 200 lines added (`verify-range` about 70, tests about 90) and 20 removed.
+About 200 lines added (`verify-range` about 70, tests about 90) and 20 removed, plus the spec
+and decision trimmed by about 150 lines.
 
 ## Risks
 
