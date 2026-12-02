@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/project-assets.md
-status: approved
+status: draft
 files:
   - assets/scripts/*
   - assets/workflow.mk
@@ -33,7 +33,7 @@ Orca shows diffs. It does not compare a change with what its plan said it would 
 ## Steps
 
 1. **Change size at merge.**
-   - A plan's front matter may carry `size: <lines>`: the lines it expects to add plus remove.
+   - A plan's front matter may carry `size: <lines>` (added by [0017](0017-review-card.md)).
    - `plan.sh merge` prints the branch's added plus removed lines (installed files excluded)
      beside that number, and a warning line when the branch is more than twice the plan.
    - It never refuses: the owner sees it at the confirmation they already give.
@@ -43,8 +43,8 @@ Orca shows diffs. It does not compare a change with what its plan said it would 
    - `workflow.mk` adds it to `lint` as `lint-size`. It never runs in a hook.
    - Each finding uses the refusal form and says: split the file, or add an exclusion with a
      plan.
-3. **Formats.** `assets/docs/plans.md` documents `size:`. The reviewer role compares it with
-   the diffstat, as today, now from one number.
+3. **Formats.** The reviewer role compares `size:` with the diffstat, as today, now from one
+   number.
 4. **Tests.**
    - Merge prints the comparison, and warns only past twice the plan's size.
    - A plan without `size:` merges with a "no size given" line.

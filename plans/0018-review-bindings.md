@@ -1,0 +1,119 @@
+---
+issue: none
+spec: specs/review-flow.md
+status: draft
+size: 350
+files:
+  - assets/scripts/*
+  - assets/workflow.mk
+  - assets/editor/*
+  - assets/rex/*
+  - assets/harness/*
+  - .claude/settings.json
+  - tests/workflow/*
+  - docs/user/*
+  - docs/dev/security.md
+  - upgrade/pending/*
+verify:
+  - make lint
+  - make test-workflow
+  - make remote T=test PLATFORM=x86_64-linux
+---
+
+<!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
+
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# 0018: Review and approve from VS Code, Cursor, Rex or the chat
+
+The second half of the [review flow](../specs/review-flow.md): open the review in an editor or
+Rex, and approve with a key or a typed message. Covers AC7 to AC9. Follows
+[0017](0017-review-card.md).
+
+## Why koryph, not Orca
+
+These bind koryph's own review and merge commands to keys the owner presses. They add no
+diff viewer, editor extension or orchestration.
+
+## Steps
+
+1. **Spike first, recorded in the plan's notes.** Before writing code, check by hand in VS Code
+   and in Cursor:
+
+   - that `make review OPEN=worktree` followed by Git: Open Staged Changes shows every changed
+     file in the multi-file diff;
+   - that a keybinding to `workbench.action.tasks.runTask` runs a task in that window;
+   - whether Claude Code's `UserPromptSubmit` hook input lets a hook tell a prompt the owner
+     typed in this session from a message delivered by another session, a scheduled task or a
+     subagent.
+
+   Record the answers in the branch's review note. If the last answer is no, skip step 5.
+
+2. **Editor.** `make review P=<slug> OPEN=code|cursor` creates the review worktree (0017) and
+   opens it with that editor's command.
+
+   - `assets/editor/tasks.json` goes into the review worktree's `.vscode/` (the worktree is
+     throwaway, so no project file changes). It holds two tasks:
+     - "koryph: review diff" runs Git: Open Staged Changes;
+     - "koryph: merge this plan" runs `make -C <primary checkout> merge P=<slug>` in the
+       integrated terminal, where the owner answers `y`.
+   - `docs/user/review.md` gives the two user keybindings to add once. Keybindings are per
+     user, never installed. The suggestions are `cmd+alt+d` for the diff and `cmd+alt+m` for
+     the merge.
+
+3. **Rex.** `make review P=<slug> OPEN=rex` opens a Rex tab named after the plan, with the card
+   in one pane, the `delta` diff in another and a shell below. Panes are created with `rex window new` and `rex split`.
+
+   - `assets/rex/review.lua` holds a binding the owner adds to `~/.config/rex/init.lua` once.
+     It runs `make merge` for the plan named in the tab.
+   - With `rex` absent, `OPEN=rex` refuses and names `OPEN=term`.
+
+4. **Push.** Each surface gets the same form for `make push`: a task in the editor, a binding
+   in Rex.
+
+5. **Chat approval, only if step 1 found a way to tell the owner's typing apart.**
+   `assets/harness/claude/approve-hook.sh` is a `UserPromptSubmit` hook.
+
+   - It acts only on a typed message of exactly `merge <slug> <short id>` or `push <short id>`,
+     and only when the prompt is the owner's own typing.
+   - It runs `make merge P=<slug> CONFIRM=<id>` (or `make push CONFIRM=<id>`), shows the output
+     to the owner and blocks the message, so the model never sees it.
+   - Any other message passes through untouched.
+   - It is added to koryph's `.claude/settings.json` and to the harness baseline. Edits to it
+     ask the owner, as for every file under `.claude/`.
+
+6. **Tests.**
+
+   - `make review OPEN=code` and `OPEN=cursor`, with stub editor commands, open the review
+     worktree, and it contains the tasks file.
+   - The merge task's command, run as written, merges a reviewed branch on `y` and does
+     nothing on `n`.
+   - `OPEN=rex`, with a stub `rex`, issues the expected window and split commands. Without
+     `rex` it refuses.
+   - Chat hook, if shipped, fed sample hook inputs:
+     - it merges on a typed `merge <slug> <tip>`;
+     - it refuses a stale id;
+     - it refuses a message from another origin;
+     - it passes every other message through.
+
+7. **Docs.** `docs/user/review.md` gains a section for each surface: one-time setup, then the
+   review loop. `docs/dev/security.md` records that approval keys and the chat hook run only on
+   the owner's action, and what the hook checks.
+
+8. **Upgrade note.** Add the keybindings, or the Rex binding, once per user.
+
+## Expected size
+
+About 250 lines added (scripts about 100, editor and Rex files about 50, tests about 100) and 10
+removed; about 100 more if the chat hook ships.
+
+## Risks
+
+- **Editor behaviour is not testable in the suite.** The tests cover the commands koryph runs
+  and the files it writes; the diff view and keybindings are checked by hand in the spike and
+  in the owner's review.
+- **Cursor diverges from VS Code.** Cursor's built-in git lacks the branch-compare commands,
+  which is why the review worktree uses staged changes, a command both editors have.
+- **The chat hook is a new route onto `main`.** It ships only with proof of the prompt's
+  origin, merges only the id the owner typed, and is visible and owner-approved in
+  `.claude/settings.json`.
