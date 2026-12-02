@@ -108,12 +108,8 @@ cmd_card() {
 }
 
 view_term() {
-  if command -v delta >/dev/null; then
-    git --no-pager diff --no-color --no-ext-diff "$2...$1" | delta --side-by-side
-  else
-    echo "koryph review: delta not found, so this is plain git diff; the dev shell has delta" >&2
-    git diff --no-ext-diff "$2...$1"
-  fi
+  require delta
+  git --no-pager diff --no-color --no-ext-diff "$2...$1" | delta --side-by-side
 }
 
 remove_review() {
