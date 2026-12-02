@@ -87,18 +87,12 @@ confirmed() {
 
 # The trust lists as committed on main are the one trust source: trust/approvers for approvals
 # and the push listing, both lists for commit authors, whatever this clone's config or
-# directory. A branch cannot change them. Until trust/ exists on main, allowed_signers serves
-# both roles, so the branch that splits it is checked against the old file (one release only).
+# directory. A branch cannot change them.
 on_main() { git cat-file -e "$MAIN:$1" 2>/dev/null; }
 # Print the files that list ROLE (approvers or authors); the last is where a new author goes.
 trust_files() {
-  if ! on_main trust; then
-    echo allowed_signers
-  elif [[ $1 == approvers ]]; then
-    echo trust/approvers
-  else
-    printf '%s\n' trust/approvers trust/authors
-  fi
+  echo trust/approvers
+  [[ $1 == approvers ]] || echo trust/authors
 }
 # Print ROLE's lists from main; fail when main has none of them.
 main_trust() {

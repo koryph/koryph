@@ -92,7 +92,7 @@ git config user.name test
 git config user.email test@example.com # the throwaway key's principal, so the author check passes
 for k in key other1 other2 stranger author; do ssh-keygen -q -t ed25519 -N "" -C "$k" -f "$work/$k"; done
 signer() { echo "$1 $(cut -d' ' -f1,2 "$work/$2.pub")"; } # principals key-name: one list line
-rm -rf trust allowed_signers
+rm -rf trust
 mkdir trust
 # Several approvers, ours last, one principal that looks like a key type: approval must still work.
 {
@@ -344,7 +344,7 @@ expect_fail "no trust/approvers on main: work is refused" "no trust/approvers on
 git switch -q main
 git rm -q -r trust
 git commit -q --no-verify -m "test: drop trust" # setup only
-expect_fail "no trust/ and no allowed_signers on main: no author is accepted" "no allowed_signers on main" \
+expect_fail "no trust/ on main: no author is accepted" "no trust/approvers or trust/authors on main" \
   git commit -q --allow-empty -m "docs(user): empty"
 
 # --- 10. policy reads: a tag named main does not replace the branch ----------------------
@@ -705,7 +705,7 @@ git add docs/user/p.md
 expect_error "an unparseable koryph.toml on main fails closed" "does not parse.*Next: make doctor" \
   git commit -q -m "docs(user): add p"
 
-# --- 23. trust lists: authors, adding a contributor, the fallback, per project ----------
+# --- 23. trust lists: authors, adding a contributor, per project ------------------------
 fresh
 echo "o" >docs/user/o.md
 git add docs/user/o.md
@@ -713,16 +713,14 @@ expect_fail "an author in neither list cannot commit" "nobody@example.com is not
   env GIT_AUTHOR_EMAIL=nobody@example.com git commit -q -m "docs(user): add o"
 expect_ok "an author only in trust/authors can" env GIT_AUTHOR_EMAIL=dev@example.com git commit -q -m "docs(user): add o"
 trust_plan() { # slug: a draft plan that may change the trust lists, committed on main
-  printf -- '---\nissue: none\nspec: none\nstatus: draft\nfiles:\n  - trust/*\n  - allowed_signers\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "$1" >"plans/$1.md"
+  printf -- '---\nissue: none\nspec: none\nstatus: draft\nfiles:\n  - trust/*\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "$1" >"plans/$1.md"
   git add "plans/$1.md"
   git commit -q -m "docs(plans): add $1"
 }
 trust_plan j
 make -s approve P=j >/dev/null
-signer test@example.com stranger >allowed_signers # a stale legacy file in the worktree
-expect_ok "make setup shows signatures checked against trust/approvers, not a stale allowed_signers" \
+expect_ok "make setup shows signatures checked against trust/approvers" \
   bash -c 'make -s setup >/dev/null && [[ $(git log -1 --format=%G?) == G ]]'
-rm allowed_signers
 git switch -q -c plan/j
 signer new@example.com stranger >>trust/authors
 git add trust/authors
@@ -766,29 +764,6 @@ git am -q --no-verify "$work/patch"/*.patch # setup only
 git switch -q main
 expect_fail "make merge refuses an author a patch import let in" "nobody@example.com is not in" \
   make -s merge P=a CONFIRM="$(short plan/a)"
-
-# Before a project splits its old list, allowed_signers serves both roles, including on the
-# branch that performs the split.
-fresh
-git rm -q -r trust
-{
-  echo "# one list"
-  signer test@example.com key
-} >allowed_signers
-git add allowed_signers
-git commit -q --no-verify -m "test: allowed_signers, no trust/" # setup only
-trust_plan l
-expect_ok "with no trust/ on main, allowed_signers approves" make -s approve P=l
-git switch -q -c plan/l
-mkdir trust
-git mv allowed_signers trust/approvers
-signer dev@example.com author >trust/authors
-git add trust
-expect_ok "and the branch that splits it can commit" git commit -q -m "chore(trust): split allowed_signers"
-echo "l" >docs/user/l.md
-git add docs/user/l.md
-expect_fail "main's allowed_signers still decides authors" "dev@example.com is not in allowed_signers" \
-  env GIT_AUTHOR_EMAIL=dev@example.com git commit -q -m "docs(user): add l"
 
 # Each project trusts only its own lists.
 fresh

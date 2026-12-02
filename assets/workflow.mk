@@ -17,10 +17,9 @@ help: ## List targets by group
 	@$(KORYPH_DIR)scripts/help.sh $(MAKEFILE_LIST)
 
 # --- setup -----------------------------------------------------------------
-# Until main has trust/, signatures show against allowed_signers (the guards' rule); rerun once it does.
 setup: ## Enable the hooks and direnv; show signatures checked against trust/approvers
 	git config core.hooksPath '$(KORYPH_HOOKS)'
-	git config gpg.ssh.allowedSignersFile $(if $(shell git cat-file -e refs/heads/main:trust 2>/dev/null && echo y),trust/approvers,allowed_signers)
+	git config gpg.ssh.allowedSignersFile trust/approvers
 	@if command -v direnv >/dev/null; then direnv allow; else echo "direnv not installed: use 'nix develop' instead"; fi
 
 doctor: ## Check the installation, so a refusal reads as policy, not breakage; changes nothing

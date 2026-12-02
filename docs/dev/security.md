@@ -53,9 +53,6 @@ read from its own `main`. Trust in one project grants nothing in another.
 | `trust/approvers` | keys whose SSH signature approves a plan                   |
 | `trust/authors`   | identities that may author commits (approvers may as well) |
 
-Until `trust/` exists on `main`, `allowed_signers` serves both roles, for one release. Once it
-does, every existing clone reruns `make setup` so git shows signatures against `trust/approvers`.
-
 - **Add a contributor:** a plan that adds their line to `trust/authors` (or `trust/approvers`),
   approved by the owner. It takes effect once merged.
 - **Remove one:** a plan that deletes their line. It takes effect once merged.
