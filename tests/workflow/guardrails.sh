@@ -75,15 +75,21 @@ echo "include .koryph/workflow.mk" >Makefile
 git config core.hooksPath .koryph/hooks
 git config user.name test
 git config user.email test@example.com # the throwaway key's principal, so the author check passes
-for k in key other1 other2 stranger; do ssh-keygen -q -t ed25519 -N "" -C "$k" -f "$work/$k"; done
-# Several signers, ours last, one principal that looks like a key type: approval must still work.
+for k in key other1 other2 stranger author; do ssh-keygen -q -t ed25519 -N "" -C "$k" -f "$work/$k"; done
+signer() { echo "$1 $(cut -d' ' -f1,2 "$work/$2.pub")"; } # principals key-name: one list line
+rm -rf trust allowed_signers
+mkdir trust
+# Several approvers, ours last, one principal that looks like a key type: approval must still work.
 {
-  grep '^#' allowed_signers || true
-  echo "ssh-bot@example.com $(cut -d' ' -f1,2 "$work/other1.pub")"
-  echo "a@example.com,b@example.com $(cut -d' ' -f1,2 "$work/other2.pub")"
-  echo "test@example.com $(cut -d' ' -f1,2 "$work/key.pub")"
-} >"$work/signers"
-mv "$work/signers" allowed_signers
+  echo "# approvers"
+  signer ssh-bot@example.com other1
+  signer a@example.com,b@example.com other2
+  signer test@example.com key
+} >trust/approvers
+{
+  echo "# authors"
+  signer dev@example.com author
+} >trust/authors
 mkdir -p docs/user
 git add -A
 git commit -q --no-verify -m "test: working-tree workflow and throwaway keys" # setup only
@@ -138,7 +144,7 @@ plan t draft
 git add plans/t.md
 git commit -q -m "docs(plans): add t"
 expect_ok "make approve signs the approval" make -s approve P=t
-expect_ok "approval commit verifies as G" bash -c "[[ \$(git -c gpg.ssh.allowedSignersFile=allowed_signers log -1 --format=%G?) == G ]]"
+expect_ok "approval commit verifies as G" bash -c "[[ \$(git -c gpg.ssh.allowedSignersFile=trust/approvers log -1 --format=%G?) == G ]]"
 git switch -q -c plan/t
 echo "t" >docs/user/t.md
 git add docs/user/t.md
@@ -147,13 +153,17 @@ echo "x" >>Makefile
 git add Makefile
 expect_fail "scope guard still refuses files outside the plan" "Makefile is outside" git commit -q -m "build: touch makefile"
 
-# --- 4. make approve: only a key in allowed_signers approves -----------------------------
+# --- 4. make approve: only a key in trust/approvers approves -----------------------------
 fresh
 plan k draft
 git add plans/k.md
 git commit -q -m "docs(plans): add k"
-expect_fail "approval signed by an unlisted SSH key is refused" "not signed by a key" \
+draft=$(git rev-parse HEAD)
+expect_fail "approval signed by an unlisted SSH key is refused" "not signed by a key in trust/approvers" \
   env PLAN_SIGNING_KEY="$work/stranger" make -s approve P=k
+git reset -q --hard "$draft" # the refused approval stays committed; drop it
+expect_fail "approval signed by a key only in trust/authors is refused" "not signed by a key in trust/approvers" \
+  env PLAN_SIGNING_KEY="$work/author" make -s approve P=k
 
 # --- 5. make merge fast-forwards only the confirmed commit -------------------------------
 fresh
@@ -213,18 +223,23 @@ expect_ok "the plan on main is intact, still approved" bash -c '[[ $(yq --front-
 fresh
 approved_plan r
 git switch -q -c plan/r
-git mv allowed_signers docs/user/moved
-expect_fail "scope guard sees the source of a rename" "allowed_signers is outside" git commit -q -m "docs(user): move signers"
+git mv trust/approvers docs/user/moved
+expect_fail "scope guard sees the source of a rename" "trust/approvers is outside" git commit -q -m "docs(user): move signers"
 
 # --- 9. scope guard: a missing trust file fails closed -----------------------------------
 fresh
 approved_plan m
-git rm -q allowed_signers
-git commit -q --no-verify -m "test: drop signers" # setup only
+git rm -q trust/approvers
+git commit -q --no-verify -m "test: drop approvers" # setup only
 git switch -q -c plan/m
 echo "m" >docs/user/m.md
 git add docs/user/m.md
-expect_fail "no allowed_signers on main: work is refused" "no allowed_signers on main" git commit -q -m "docs(user): add m"
+expect_fail "no trust/approvers on main: work is refused" "no trust/approvers on main" git commit -q -m "docs(user): add m"
+git switch -q main
+git rm -q -r trust
+git commit -q --no-verify -m "test: drop trust" # setup only
+expect_fail "no trust/ and no allowed_signers on main: no author is accepted" "no allowed_signers on main" \
+  git commit -q --allow-empty -m "docs(user): empty"
 
 # --- 10. policy reads: a tag named main does not replace the branch ----------------------
 fresh
@@ -591,7 +606,91 @@ git add docs/user/p.md
 expect_fail "an unparseable koryph.toml on main fails closed" "does not parse.*Next: make doctor" \
   git commit -q -m "docs(user): add p"
 
-# --- 23. compute runner: a throwaway pool, a stub nix and ssh, no network ---------------
+# --- 23. trust lists: authors, adding a contributor, the fallback, per project ----------
+fresh
+echo "o" >docs/user/o.md
+git add docs/user/o.md
+expect_fail "an author in neither list cannot commit" "nobody@example.com is not in trust/approvers or trust/authors" \
+  env GIT_AUTHOR_EMAIL=nobody@example.com git commit -q -m "docs(user): add o"
+expect_ok "an author only in trust/authors can" env GIT_AUTHOR_EMAIL=dev@example.com git commit -q -m "docs(user): add o"
+{
+  signer 'old@example.com valid-before="20191231"' other1
+  signer 'soon@example.com valid-before="202001020000"' other2
+} >>trust/approvers
+git add trust/approvers
+git commit -q --no-verify -m "test: one retired approver, one retiring" # setup only
+expect_fail "an approver whose valid-before has passed cannot commit" "old@example.com is not in" \
+  env GIT_AUTHOR_EMAIL=old@example.com GIT_COMMITTER_DATE=2020-01-01T12:00:00Z git commit -q --allow-empty -m "docs(user): old"
+expect_ok "one whose valid-before is still ahead can" \
+  env GIT_AUTHOR_EMAIL=soon@example.com GIT_COMMITTER_DATE=2020-01-01T12:00:00Z git commit -q --allow-empty -m "docs(user): soon"
+expect_ok "make setup shows signatures checked against trust/approvers" \
+  bash -c 'make -s setup >/dev/null && [[ $(git config gpg.ssh.allowedSignersFile) == trust/approvers ]]'
+
+trust_plan() { # slug: a draft plan that may change the trust lists, committed on main
+  printf -- '---\nissue: none\nspec: none\nstatus: draft\nfiles:\n  - trust/*\n  - allowed_signers\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "$1" >"plans/$1.md"
+  git add "plans/$1.md"
+  git commit -q -m "docs(plans): add $1"
+}
+trust_plan j
+make -s approve P=j >/dev/null
+git switch -q -c plan/j
+signer new@example.com stranger >>trust/authors
+git add trust/authors
+git commit -q -m "chore(trust): add a contributor"
+echo "j" >docs/user/j.md
+git add docs/user/j.md
+expect_fail "a contributor a plan adds cannot commit before it merges" "new@example.com is not in" \
+  env GIT_AUTHOR_EMAIL=new@example.com git commit -q -m "docs(user): add j"
+git reset -q --hard
+git switch -q main
+make -s merge P=j CONFIRM="$(short plan/j)" >/dev/null
+echo "j" >docs/user/j.md
+git add docs/user/j.md
+expect_ok "and can once it has merged" env GIT_AUTHOR_EMAIL=new@example.com git commit -q -m "docs(user): add j"
+
+# Before a project splits its old list, allowed_signers serves both roles, including on the
+# branch that performs the split.
+fresh
+git rm -q -r trust
+{
+  echo "# one list"
+  signer test@example.com key
+} >allowed_signers
+git add allowed_signers
+git commit -q --no-verify -m "test: allowed_signers, no trust/" # setup only
+trust_plan l
+expect_ok "with no trust/ on main, allowed_signers approves" make -s approve P=l
+git switch -q -c plan/l
+mkdir trust
+git mv allowed_signers trust/approvers
+signer dev@example.com author >trust/authors
+git add trust
+expect_ok "and the branch that splits it can commit" git commit -q -m "chore(trust): split allowed_signers"
+echo "l" >docs/user/l.md
+git add docs/user/l.md
+expect_fail "main's allowed_signers still decides authors" "dev@example.com is not in allowed_signers" \
+  env GIT_AUTHOR_EMAIL=dev@example.com git commit -q -m "docs(user): add l"
+
+# Each project trusts only its own lists.
+fresh
+git clone -q "$work/r" "$work/r2"
+cd "$work/r2"
+git remote remove origin
+git config core.hooksPath .koryph/hooks
+git config user.name test
+git config user.email test@example.com
+signer test@example.com other1 >trust/approvers
+git add trust/approvers
+git commit -q --no-verify -m "test: another project's approvers" # setup only
+trust_plan p
+draft=$(git rev-parse HEAD)
+expect_fail "a key that approves in one project is refused in another" "not signed by a key in trust/approvers" \
+  make -s approve P=p
+git reset -q --hard "$draft"
+expect_ok "where that project's own key approves" env PLAN_SIGNING_KEY="$work/other1" make -s approve P=p
+cd "$work/r"
+
+# --- 24. compute runner: a throwaway pool, a stub nix and ssh, no network ---------------
 fresh
 unset HOST PLATFORM T XDG_CACHE_HOME
 export HOME=$work/home KORYPH_HOSTS=$work/hosts PROBE=$work/probe

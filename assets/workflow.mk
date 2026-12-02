@@ -17,9 +17,10 @@ help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
 
 # --- setup -----------------------------------------------------------------
-setup: ## Enable the hooks and direnv; show signatures checked against allowed_signers
+# Until a project splits its allowed_signers into trust/, signatures show against the old file.
+setup: ## Enable the hooks and direnv; show signatures checked against trust/approvers
 	git config core.hooksPath '$(KORYPH_HOOKS)'
-	git config gpg.ssh.allowedSignersFile allowed_signers
+	git config gpg.ssh.allowedSignersFile $(if $(wildcard allowed_signers),allowed_signers,trust/approvers)
 	@if command -v direnv >/dev/null; then direnv allow; else echo "direnv not installed: use 'nix develop' instead"; fi
 
 # --- quality ---------------------------------------------------------------

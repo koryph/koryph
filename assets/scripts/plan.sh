@@ -10,10 +10,10 @@
 #   plan.sh approve SLUG     owner: mark plans/SLUG.md approved in an SSH-signed commit
 #   plan.sh merge SLUG       owner: fast-forward main to plan/SLUG (rebasing it first if needed)
 #   plan.sh push             owner: push main to origin as a fast-forward
-#   plan.sh check-author     the commit author must be in allowed_signers (pre-commit)
+#   plan.sh check-author     the commit author must be in trust/approvers or trust/authors (pre-commit)
 #   plan.sh check-range FROM TO   TO may replace FROM on main (pre-push; FROM empty if new)
 #
-# Plans and allowed_signers are always read from main, never from the working
+# Plans and trust lists are always read from main, never from the working
 # branch, so a branch cannot widen its own scope or trust a new key.
 # A glob's * matches across directories.
 set -euo pipefail
@@ -84,10 +84,37 @@ confirmed() {
   fi
 }
 
-# allowed_signers as committed on main is the one trust source: for approvals, commit authors
-# and the push listing, whatever this clone's config or directory. A branch cannot change it.
-has_main_signers() { git cat-file -e "$MAIN:allowed_signers" 2>/dev/null; }
-main_signers() { git show "$MAIN:allowed_signers" 2>/dev/null || true; }
+# The trust lists as committed on main are the one trust source: trust/approvers for approvals
+# and the push listing, both lists for commit authors, whatever this clone's config or
+# directory. A branch cannot change them. Until trust/ exists on main, allowed_signers serves
+# both roles, so the branch that splits it is checked against the old file (one release only).
+on_main() { git cat-file -e "$MAIN:$1" 2>/dev/null; }
+# Print the files that list ROLE (approvers or authors).
+trust_files() {
+  if ! on_main trust; then
+    echo allowed_signers
+  elif [[ $1 == approvers ]]; then
+    echo trust/approvers
+  else
+    printf '%s\n' trust/approvers trust/authors
+  fi
+}
+# Print ROLE's lists from main; fail when main has none of them.
+main_trust() {
+  local f found=1
+  for f in $(trust_files "$1"); do
+    on_main "$f" || continue
+    git show "$MAIN:$f"
+    found=0
+  done
+  return $found
+}
+# The files that list ROLE, for messages: "trust/approvers or trust/authors".
+trust_names() {
+  local names
+  names=$(trust_files "$1")
+  echo "${names//$'\n'/ or }"
+}
 
 # Succeed when every commit in RANGE has no merge commits; a range git cannot walk fails.
 linear() {
@@ -96,29 +123,30 @@ linear() {
   [[ -z $out ]]
 }
 
-# Run git with signatures verified against main's allowed_signers.
-git_with_main_signers() {
+# Run git with signatures verified against main's approvers.
+git_with_main_approvers() {
   local signers rc=0
   signers=$(mktemp)
-  main_signers >"$signers"
+  main_trust approvers >"$signers" || true
   git -c gpg.ssh.allowedSignersFile="$signers" "$@" || rc=$?
   rm -f "$signers"
   return $rc
 }
 
 # The approval is the plan's last change on main; it must carry a signature from a key in
-# allowed_signers as committed on main, so an unsigned edit after approval also fails here.
+# the approvers as committed on main, so an unsigned edit after approval also fails here.
 require_signed_approval() {
-  local slug=$1 commit status key
+  local slug=$1 commit status key approvers
   commit=$(git log -1 --format=%H "$MAIN" -- "plans/$slug.md")
+  approvers=$(trust_names approvers)
   # Without a trust list nothing can be verified, so nothing is approved.
-  has_main_signers || die "no allowed_signers on main: no approval can be verified"
-  # For an SSH signature, G means git verified its key against main's allowed_signers. G alone
+  main_trust approvers >/dev/null || die "no $approvers on main: no approval can be verified"
+  # For an SSH signature, G means git verified its key against main's approvers. G alone
   # would also accept an OpenPGP signature trusted by the local keyring; the verified key's
   # fingerprint shows the kind (SSH: SHA256:..., OpenPGP: a hex key id).
-  read -r status key < <(git_with_main_signers log -1 --format='%G? %GK' "$commit")
+  read -r status key < <(git_with_main_approvers log -1 --format='%G? %GK' "$commit")
   if [[ $status != G || $key != SHA256:* ]]; then
-    die "plans/$slug.md was last changed by ${commit:0:7}, which is not signed by a key in allowed_signers; the owner runs make approve P=$slug"
+    die "plans/$slug.md was last changed by ${commit:0:7}, which is not signed by a key in $approvers; the owner runs make approve P=$slug"
   fi
 }
 
@@ -162,14 +190,26 @@ check_range() {
   linear "$range" || die "the range contains merge commits; main stays linear (make merge rebases)"
 }
 
-# The author must be a principal in main's allowed_signers, so a global identity (for example a
-# work address) never enters history. git exports --author to the hook's environment.
+# The author must be a principal in main's trust lists (an approver is also an author), so a
+# global identity (for example a work address) never enters history. git exports --author to
+# the hook's environment. A line whose valid-before has passed, by the commit's date, removes
+# its principals: their older signatures still verify, but they author nothing new.
 cmd_check_author() {
-  has_main_signers || die "no allowed_signers on main: no author can be checked"
-  local author
+  local author lists principals ident stamp day
+  lists=$(trust_names authors)
+  principals=$(main_trust authors) || die "no $lists on main: no author can be checked"
   author=$(git var GIT_AUTHOR_IDENT | sed -E 's/.*<([^>]*)>.*/\1/')
-  main_signers | awk '!/^#/ && NF {n = split($1, p, ","); for (i = 1; i <= n; i++) print p[i]}' |
-    grep -Fxq -- "$author" || die "author $author is not in allowed_signers; set this repo's user.email"
+  ident=$(git var GIT_COMMITTER_IDENT)
+  read -r stamp _ <<<"${ident##*>}"
+  TZ=UTC0 printf -v day '%(%Y%m%d)T' "$stamp"
+  awk -v day="$day" '/^#/ || !NF { next }
+    match($0, /valid-before="?[0-9]+/) {
+      v = substr($0, RSTART, RLENGTH)
+      sub(/[^0-9]+/, "", v)
+      if (substr(v, 1, 8) <= day) next
+    }
+    { n = split($1, p, ","); for (i = 1; i <= n; i++) print p[i] }' <<<"$principals" |
+    grep -Fxq -- "$author" || die "author $author is not in $lists; set this repo's user.email"
 }
 
 cmd_check() {
@@ -313,7 +353,7 @@ cmd_push() {
   }
   check_range "$remote" "$head"
   echo "Commits to push (signature: G good, N none):"
-  git_with_main_signers --no-pager log --abbrev=12 --format='  %h %G? %s' "$range" 2>/dev/null
+  git_with_main_approvers --no-pager log --abbrev=12 --format='  %h %G? %s' "$range" 2>/dev/null
   confirmed "$head" "Push these to origin/main?"
   # The confirmed commit, not whatever main points at by now.
   git push origin "$head:refs/heads/main"
