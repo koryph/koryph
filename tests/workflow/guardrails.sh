@@ -4,8 +4,8 @@
 #
 # The shared workflow's guard rails, exercised end to end in a throwaway clone with throwaway
 # SSH keys and local bare remotes: never the real key, never a real remote. The clone is set up
-# as a project with this working tree's assets/ installed in .koryph/, so a test can fail before
-# its fix is written.
+# as a project with this working tree's assets/ installed in .koryph/ by the koryph CLI built from
+# it, so a test can fail before its fix is written.
 #   make test-workflow
 # shellcheck disable=SC2016 # single-quoted checks are evaluated by the bash -c they are passed to
 set -Eeuo pipefail
@@ -79,9 +79,10 @@ expect_error() { # description reason-pattern command...: fails for that reason,
 short() { git rev-parse "$1" | cut -c1-12; } # the token make merge and make push print
 
 # --- set up: a project whose main has this working tree's assets installed -------------
+(cd "$src" && go build -ldflags "-X main.version=$(cat VERSION) -X main.orcaMin=$(cat ORCA_MIN) -X main.commit=$(git rev-parse HEAD)" -o "$work/koryph" ./cmd/koryph)
 git init -q -b main "$work/r"
 cd "$work/r"
-cp -R "$src/assets" .koryph
+"$work/koryph" init . >/dev/null
 cp -R "$src/.claude" .claude
 mkdir -p docs/dev docs/user plans
 touch docs/user/.gitkeep plans/.gitkeep
@@ -827,6 +828,27 @@ expect_ok "OVERSIZE merges it" make -s merge P=z CONFIRM="$(short plan/z)" OVERS
 expect_ok "the reason is in the done commit" bash -c 'git log -1 --format=%B main | grep -qx "Oversize: one file of data"'
 draft_plan nosize 'del(.size)'
 expect_fail "make approve refuses a plan without size" "states no size" make -s approve P=nosize
+
+# --- 32. the CLI installs the project; the project needs no CLI ---------------------------
+fresh
+expect_ok "koryph check passes on the project the CLI installed" "$work/koryph" check .
+expect_ok "koryph is not on PATH" bash -c '! command -v koryph'
+expect_ok "make lint works without the CLI" make -s lint
+expect_ok "make doctor works without the CLI" doctor_ok
+approved_plan cli
+start_branch cli
+expect_ok "a guarded commit works without the CLI" git commit -q -m "docs(user): add cli"
+git switch -q main
+draft_plan drift '.files += [".koryph/*"]'
+make -s approve P=drift >/dev/null
+git switch -q -c plan/drift
+echo "#" >>.koryph/docs/compute.md
+git commit -q -a -m "docs(user): edit an installed file"
+git switch -q main
+refs=$(git for-each-ref)
+expect_fail "make merge refuses a drifted installed file, naming it" "docs/compute.md \(changed\)" \
+  make -s merge P=drift CONFIRM="$(short plan/drift)"
+expect_ok "and nothing moved" bash -c '[[ $(git for-each-ref) == "$0" ]]' "$refs"
 
 echo
 echo "$pass passed, $fail failed"

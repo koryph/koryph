@@ -370,6 +370,30 @@ check_size() {
       "split the plan, or merge anyway with OVERSIZE=<reason>" owner
 }
 
+# Refuse a branch whose .koryph/ files differ from its own SHA256SUMS: an installed file is
+# changed only by a koryph release. A project without .koryph/ has nothing to check.
+check_installed() {
+  local slug=$1 tip=$2 want path bad=() listed=()
+  local -A in_sums
+  git cat-file -e "$tip:.koryph/SHA256SUMS" 2>/dev/null || return 0
+  while read -r want path; do
+    in_sums[$path]=1
+    if ! git cat-file -e "$tip:.koryph/$path" 2>/dev/null; then
+      bad+=("$path (missing)")
+    elif [[ $(git show "$tip:.koryph/$path" | sha256sum) != "$want  -" ]]; then
+      bad+=("$path (changed)")
+    fi
+  done < <(git show "$tip:.koryph/SHA256SUMS")
+  read_paths listed git ls-tree -r --name-only -z "$tip" -- .koryph
+  for path in "${listed[@]}"; do
+    path=${path#.koryph/}
+    [[ $path == @(lock.toml|SHA256SUMS) || -n ${in_sums[$path]:-} ]] || bad+=("$path (extra)")
+  done
+  ((${#bad[@]} == 0)) ||
+    refuse "the merge" "plan/$slug's installed files differ from .koryph/SHA256SUMS: ${bad[*]}" \
+      "have plan/$slug restore them from main" owner
+}
+
 cmd_merge() {
   local slug=$1 base tip fork plan REBASED orig
   require_slug "the merge" "$slug"
@@ -382,6 +406,7 @@ cmd_merge() {
   check_size "$slug" "$fork" "$tip"
   # Checked before anything of the branch runs, and before a rebase could drop a merge commit.
   check_commits "$slug" "$fork..$tip"
+  check_installed "$slug" "$tip"
   linear "$fork..$tip" || refuse "the merge" "plan/$slug contains merge commits" "rebase it onto main" owner
   # Verification ran against the branch's base. If main has moved since, the result proves
   # nothing about the combined code: rebase, verify again, and check the rewritten commits.
