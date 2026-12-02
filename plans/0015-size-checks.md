@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: none
-status: draft
+status: approved
 size: 40
 files:
   - assets/scripts/plan.sh
