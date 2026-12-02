@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 # SPDX-License-Identifier: Apache-2.0
 #
-# SSH keys whose signatures approve plans (scripts/plan.sh reads this file from main).
-# Format: ssh-keygen(1) ALLOWED SIGNERS.
+# Keys whose SSH signature approves a plan; approvers may also author commits.
+# Read from main (docs/dev/security.md). Format: ssh-keygen(1) ALLOWED SIGNERS.
 mccodeman@proton.me ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGrwWeIt96EyPjatAOWqL5U18CRAwdO2pLZyugF+VtuS

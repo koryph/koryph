@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+# SPDX-License-Identifier: Apache-2.0
+#
+# Identities that may author commits, besides trust/approvers.
+# Read from main (docs/dev/security.md). Format: ssh-keygen(1) ALLOWED SIGNERS.
