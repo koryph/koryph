@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: none
-status: approved
+status: draft
 size: 30
 files:
   - .claude/settings.json

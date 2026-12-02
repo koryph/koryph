@@ -1,18 +1,18 @@
 ---
 issue: none
-spec: specs/project-assets.md
-status: approved
+spec: none
+status: draft
+size: 40
 files:
-  - assets/scripts/*
-  - assets/workflow.mk
-  - assets/docs/*
-  - koryph.toml
+  - assets/scripts/plan.sh
+  - assets/scripts/review.sh
   - tests/workflow/*
-  - upgrade/pending/*
-  - docs/user/*
+  - plans/README.md
+  - docs/dev/workflow.md
+  - docs/decisions/0003-project-assets.md
 verify:
   - make lint
-  - make test
+  - make test-workflow
   - make remote T=test PLATFORM=x86_64-linux
 ---
 
@@ -20,43 +20,42 @@ verify:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# 0015: Size checks
+# 0015: The size gate
 
-Unchecked growth is what ended the previous codebase. Large agent-built projects cap change and
-file size mechanically (Codex: modules near 500 lines, changes near 800). This plan adds two
-cheap size signals. First plan of `v0.2.0`; follows [0014](0014-self-host.md).
+Plans 0003 to 0017 grew to 1.7x their estimates, and three merged above twice their size with
+none sent back: the 2x rule was advice. The owner decided (2026-12-02) that `make merge`
+refuses an oversized plan unless the owner overrides it, and that every plan states its size.
+This replaces the earlier warn-only step and the file-size lint. Follows
+[0020](0020-trim-guards.md).
 
 ## Why koryph, not Orca
 
-Orca shows diffs. It does not compare a change with what its plan said it would cost.
+It is part of koryph's own merge.
 
 ## Steps
 
-1. **Change size at merge.**
-   - A plan's front matter may carry `size: <lines>` (added by [0017](0017-review-card.md)).
-   - `plan.sh merge` prints the branch's added plus removed lines (installed files excluded)
-     beside that number, and a warning line when the branch is more than twice the plan.
-   - It never refuses: the owner sees it at the confirmation they already give.
-2. **File size lint.**
-   - `assets/scripts/size.sh` lists tracked text files longer than `lint.max_file_lines`
-     (default 500), skipping installed files, Markdown and `lint.max_file_lines_exclude`.
-   - `workflow.mk` adds it to `lint` as `lint-size`. It never runs in a hook.
-   - Each finding uses the refusal form and says: split the file, or add an exclusion with a
-     plan.
-3. **Formats.** The reviewer role compares `size:` with the diffstat, as today, now from one
-   number.
-4. **Tests.**
-   - Merge prints the comparison, and warns only past twice the plan's size.
-   - A plan without `size:` merges with a "no size given" line.
-   - A 501-line file fails `make lint`; excluding it passes; an installed file is ignored.
-5. **Upgrade note.** A project with files over the default raises the limit or excludes them
-   in `koryph.toml`.
+1. **`size:` is required and counts added lines** across every file the plan changes, tests and
+   docs included, plan files and installed files excluded. Removal is free. `plans/README.md`
+   says so in one line.
+2. **`make approve` refuses a plan with no `size:`** (or one that is not a positive number),
+   before signing anything.
+3. **`make merge` refuses** when the lines the branch adds exceed twice `size:`, counted with
+   the same function `review.sh` uses for the card, before rebasing or running any verify
+   command. `OVERSIZE=<reason>` lets the owner merge anyway, and the reason goes into the
+   commit that marks the plan done.
+4. **Tests.** Two cases: over twice the size is refused with nothing moved, and the same branch
+   with `OVERSIZE` merges, with the reason in the done commit. Plus one: approve refuses a plan
+   without `size:`.
+5. **Docs.** `docs/dev/workflow.md` step 6 mentions the gate in one sentence. Decision 0003's
+   row on size checks says the gate refuses.
 
 ## Expected size
 
-About 110 lines added.
+About 15 lines of script, 20 of tests and 5 of docs added.
 
 ## Risks
 
-A line limit can be met by splitting a file badly. It is a prompt for review, not proof of
-good structure; the auditor role covers what a count cannot.
+- **Twice a large plan is still large.** The audit after each release and every few plans
+  watches totals.
+- **Planners may inflate `size:`.** The owner reads it when signing, and the audit reports
+  actual against planned.

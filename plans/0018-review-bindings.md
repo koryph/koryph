@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/review-flow.md
-status: approved
+status: draft
 size: 520
 files:
   - assets/scripts/*
@@ -25,6 +25,10 @@ verify:
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
 # 0018: Review and approve from VS Code, Cursor, Rex or the chat
+
+**Shelved (owner, 2026-12-02).** Built on `plan/0018-review-bindings` at 815 lines against size
+520 and not merged. The Orca spike (plan 0000) checks whether Orca already shows a plan branch's
+diff; this plan is then cut to what Orca lacks, re-planned smaller, or dropped.
 
 The second half of the [review flow](../specs/review-flow.md): open the review in an editor or
 Rex, and approve with a key or a typed message. Covers AC7 to AC9. Follows
