@@ -6,7 +6,6 @@
 # for secrets (budget: under 10 seconds).
 set -euo pipefail
 scripts=$(dirname "$0")/../scripts
-LIB_PREFIX=pre-push
 # shellcheck source=assets/scripts/lib.sh
 . "$scripts/lib.sh"
 trap_unexpected

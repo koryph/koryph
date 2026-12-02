@@ -16,7 +16,6 @@ pkgs: [
   pkgs.flock
   pkgs.gnumake
   pkgs.gitleaks
-  pkgs.jq
   pkgs.yq-go
   pkgs.delta
   pkgs.shellcheck

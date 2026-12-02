@@ -7,7 +7,6 @@
 # targets above a makefile's first marker come first, ungrouped.
 #   help.sh MAKEFILE...   (make help)
 set -euo pipefail
-LIB_PREFIX=help
 # shellcheck source=assets/scripts/lib.sh
 . "$(dirname "$0")/lib.sh"
 require awk

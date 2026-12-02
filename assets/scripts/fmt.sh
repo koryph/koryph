@@ -6,7 +6,6 @@
 # koryph.toml. Files under .koryph/ are skipped.
 #   fmt.sh check|write [FILE...]   (no files: every tracked or new, non-ignored file)
 set -euo pipefail
-LIB_PREFIX=fmt
 # shellcheck source=assets/scripts/lib.sh
 . "$(dirname "$0")/lib.sh"
 

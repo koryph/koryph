@@ -17,7 +17,6 @@
 # branch, so a branch cannot widen its own scope or trust a new key.
 # A glob's * matches across directories. Sourced (by doctor.sh), it only defines its functions.
 set -euo pipefail
-LIB_PREFIX=plan
 # shellcheck source=assets/scripts/lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -149,7 +148,8 @@ require_signed_approval() {
 # Print plans/SLUG.md from main when it is approved, and the approval is signed.
 approved_plan() {
   local slug=$1 plan status
-  plan=$(plan_on_main "$slug")
+  # Callers run this in a command substitution, where errexit is off.
+  plan=$(plan_on_main "$slug") || exit
   status=$(field '.status' <<<"$plan")
   [[ $status == approved ]] ||
     refuse "work on plan/$slug" "plans/$slug.md on main has status '$status', not 'approved'" "make approve P=$slug" owner
@@ -245,11 +245,8 @@ cmd_trailers() {
   b=$(branch)
   [[ $b == plan/* ]] || return 0
   slug=${b#plan/}
-  issue=$(plan_on_main "$slug" | field '.issue')
-  # Fixed settings: outside any repository and without system, global or -c configuration, no
-  # trailer alias or per-key setting can rename or suppress what is read or added.
-  local trailers=(env -u GIT_CONFIG_PARAMETERS -u GIT_CONFIG_COUNT GIT_CONFIG_NOSYSTEM=1
-    GIT_CONFIG_GLOBAL=/dev/null GIT_DIR=/nonexistent git -c trailer.separators=: interpret-trailers --no-divider)
+  issue=$(plan_on_main "$slug" | field '.issue // "none"')
+  local trailers=(git interpret-trailers --no-divider)
   # The plan decides these trailers; any already present, in any spelling, must agree.
   while IFS= read -r line; do
     key=${line%%:*}

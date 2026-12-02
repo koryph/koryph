@@ -4,7 +4,6 @@
 #
 # Enforce Conventional Commits and add Plan:/Issue: trailers on plan/<slug> branches.
 set -euo pipefail
-LIB_PREFIX=commit-msg
 # shellcheck source=assets/scripts/lib.sh
 . "$(dirname "$0")/../scripts/lib.sh"
 trap_unexpected

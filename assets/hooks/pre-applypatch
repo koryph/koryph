@@ -5,7 +5,6 @@
 # git am skips pre-commit, so run its checks here. git leaves the patch's author in
 # author-script, not in the environment, so the author check would see the committer instead.
 set -euo pipefail
-LIB_PREFIX=pre-applypatch
 # shellcheck source=assets/scripts/lib.sh
 . "$(dirname "$0")/../scripts/lib.sh"
 trap_unexpected

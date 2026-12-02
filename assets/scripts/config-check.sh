@@ -4,7 +4,6 @@
 #
 # Print every key in koryph.toml on main that is not a known key; fail when there is one.
 set -euo pipefail
-LIB_PREFIX=config-check
 # shellcheck source=assets/scripts/lib.sh
 . "$(dirname "$0")/lib.sh"
 

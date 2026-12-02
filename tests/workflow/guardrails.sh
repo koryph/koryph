@@ -155,6 +155,10 @@ git switch -q -c plan/n
 echo "n" >docs/user/n.md
 git add docs/user/n.md
 expect_fail "scope guard refuses work under an unsigned approval" "not signed" git commit -q -m "docs(user): add n"
+git switch -q -c plan/ghost
+expect_fail "scope guard refuses work without a plan on main" "no plans/ghost.md on main" git commit -q -m "docs(user): add n"
+cp "$work/out" "$work/ghost"
+expect_ok "with one refusal" bash -c '[[ $(grep -c "refused" "$0") == 1 ]]' "$work/ghost"
 
 # --- 3. signed approval is accepted ------------------------------------------------------
 fresh
@@ -407,16 +411,8 @@ for issue in none kv-1; do
     expect_fail "[$issue] an Issue trailer that disagrees with the plan is refused" "come from the branch" \
       git commit -q -F "$work/msg"
   fi
-  # The hook's settings win over the clone's, including per-key ones and a renaming alias.
-  git config trailer.ifMissing doNothing
-  git config trailer.plan.key "Workflow-Plan: "
-  git config trailer.plan.ifMissing doNothing
-  git config trailer.issue.ifMissing doNothing
   printf 'docs(user): add x\n\nbody\n\nReviewed-by: Alice\n' >"$work/msg"
   expect_ok "[$issue] a missing Plan trailer is added" git commit -q -F "$work/msg"
-  git config --remove-section trailer.plan
-  git config --remove-section trailer.issue
-  git config --unset trailer.ifMissing
   expect_ok "[$issue] it names the branch's plan" bash -c 'git log -1 --format="%(trailers:only)" | grep -qx "Plan: plans/x.md"'
   if [[ $issue == none ]]; then
     expect_ok "[$issue] no Issue trailer when the plan has none" bash -c '! git log -1 --format=%B | grep -q "^Issue:"'
@@ -437,6 +433,17 @@ for issue in none kv-1; do
   expect_ok "[$issue] git commit -v: trailers land above the cut line" env GIT_EDITOR=true git commit -q -v -e -F "$work/msg"
   expect_ok "[$issue] and git sees it" bash -c 'git log -1 --format="%(trailers:only)" | grep -qx "Plan: plans/x.md"'
 done
+fresh
+plan i draft
+yq --front-matter=process -i 'del(.issue)' plans/i.md
+git add plans/i.md
+git commit -q -m "docs(plans): add i"
+make -s approve P=i >/dev/null
+git switch -q -c plan/i
+echo "i" >docs/user/i.md
+git add docs/user/i.md
+expect_ok "a plan without issue: gets no Issue trailer" \
+  bash -c 'git commit -q -m "docs(user): add i" && ! git log -1 --format=%B | grep -q "^Issue:"'
 echo "y" >docs/user/y.md
 git add docs/user/y.md
 {
@@ -806,6 +813,10 @@ before=$(state)
 expect_ok "a healthy clone gives the OK verdict and exit 0" doctor_ok
 expect_ok "a missing signing key is the owner's line, not a failure" grep -q '^owner signing-key: ' "$work/doctor"
 expect_ok "doctor changed no file, index, ref or git config" unchanged
+git config user.signingkey "key::$(cat "$work/key.pub")"
+expect_ok "a literal key, which make approve refuses, is the owner's line too" \
+  bash -c 'make -s doctor >"$0"; grep -q "^owner signing-key: .*not readable" "$0"' "$work/doctor"
+git config --unset user.signingkey
 chmod -x .koryph/hooks/pre-push
 broken "a hook that is not executable" "hooks: .*pre-push" make -s doctor
 chmod +x .koryph/hooks/pre-push

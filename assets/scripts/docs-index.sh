@@ -6,7 +6,6 @@
 # own directory, each directory's README.md from its parent's. Agents load indexes, not
 # directories, so an unlisted page is invisible to them. See docs/dev/context.md.
 set -euo pipefail
-LIB_PREFIX=docs-index
 # shellcheck source=assets/scripts/lib.sh
 . "$(dirname "$0")/lib.sh"
 require git awk grep sed find sort dirname basename

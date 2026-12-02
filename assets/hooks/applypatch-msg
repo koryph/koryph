@@ -3,9 +3,4 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # git am skips commit-msg, so run its checks (subject rules, trailers) on the patch's message.
-set -euo pipefail
-LIB_PREFIX=applypatch-msg
-# shellcheck source=assets/scripts/lib.sh
-. "$(dirname "$0")/../scripts/lib.sh"
-trap_unexpected
-"$(dirname "$0")/commit-msg" "$@"
+exec "$(dirname "$0")/commit-msg" "$@"

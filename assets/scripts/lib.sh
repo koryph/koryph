@@ -2,8 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 # SPDX-License-Identifier: Apache-2.0
 #
-# Helpers shared by scripts/ and hooks/. Source it; set LIB_PREFIX first so messages name
-# the caller.
+# Helpers shared by scripts/ and hooks/. Source it; messages name the script that runs.
+
+LIB_PREFIX=${0##*/}
+LIB_PREFIX=${LIB_PREFIX%.sh}
 
 # Exit statuses that mean the message is already printed: a hook's exit trap stays quiet.
 REFUSED=3
@@ -12,13 +14,13 @@ FAILED=4
 # refuse WHAT WHY NEXT WHO: stop on a policy decision, saying what to do next and who does it
 # (owner or you). Messages carry no trailing period; the form adds it.
 refuse() {
-  echo "koryph ${LIB_PREFIX:-script}: refused $1: $2. Next: $3 ($4)" >&2
+  echo "koryph $LIB_PREFIX: refused $1: $2. Next: $3 ($4)" >&2
   exit $REFUSED
 }
 
 # An unexpected failure: the installation, not the policy, may be at fault.
 die() {
-  echo "koryph ${LIB_PREFIX:-script}: $*. Next: make doctor" >&2
+  echo "koryph $LIB_PREFIX: $*. Next: make doctor" >&2
   exit $FAILED
 }
 
@@ -27,7 +29,7 @@ die() {
 trap_unexpected() { trap 'on_exit $?' EXIT; }
 on_exit() {
   (($1 == 0 || $1 == REFUSED || $1 == FAILED)) ||
-    echo "koryph ${LIB_PREFIX:-script}: stopped unexpectedly (exit status $1). Next: make doctor" >&2
+    echo "koryph $LIB_PREFIX: stopped unexpectedly (exit status $1). Next: make doctor" >&2
 }
 
 dev_shell="run inside the dev shell (direnv or nix develop)"

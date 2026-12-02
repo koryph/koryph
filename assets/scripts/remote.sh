@@ -17,7 +17,6 @@
 # for remote hosts) into a fresh job directory that is removed afterwards.
 # Hosts receive no keys and no credentials.
 set -euo pipefail
-LIB_PREFIX=remote
 # shellcheck source=assets/scripts/lib.sh
 . "$(dirname "$0")/lib.sh"
 

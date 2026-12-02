@@ -11,7 +11,6 @@ set -euo pipefail
 here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 # shellcheck source=assets/scripts/plan.sh
 . "$here/plan.sh"
-LIB_PREFIX=doctor
 require git
 top=$(git rev-parse --show-toplevel 2>/dev/null) ||
   refuse "to check" "this is not a git checkout" "run make doctor inside the project" you
@@ -116,7 +115,7 @@ check_signing_key() {
     echo "no user.signingkey; only the owner needs one, to approve plans"
     exit "$OWNER"
   }
-  [[ $key == key::* || -r $key ]] || {
+  [[ -r $key ]] || {
     echo "user.signingkey $key is not readable; only the owner needs it, to approve plans"
     exit "$OWNER"
   }
@@ -169,7 +168,7 @@ run() {
 
 run hooks check_hooks
 run hooks-path check_hooks_path
-for tool in bash git sed grep awk find diff realpath mktemp ssh-keygen flock make gitleaks jq yq shellcheck shfmt nixfmt mdformat; do
+for tool in bash git sed grep awk find diff realpath mktemp ssh-keygen flock make gitleaks yq shellcheck shfmt nixfmt mdformat; do
   run "tool:$tool" require "$tool"
 done
 run config check_config
