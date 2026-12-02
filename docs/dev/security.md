@@ -58,9 +58,7 @@ does, every existing clone reruns `make setup` so git shows signatures against `
 
 - **Add a contributor:** a plan that adds their line to `trust/authors` (or `trust/approvers`),
   approved by the owner. It takes effect once merged.
-- **Remove one:** a plan that adds `valid-before="YYYYMMDD"` to their line. Signatures made
-  before that date still verify; from that date they approve and author nothing. Validity options
-  follow OpenSSH (local time unless the time ends in `Z`).
+- **Remove one:** a plan that deletes their line. It takes effect once merged.
 
 ## Signing
 
@@ -74,7 +72,7 @@ against a rogue local process.
 ## Commit identity
 
 Every commit's author email must be a principal in `trust/authors` or `trust/approvers` on
-`main` at the commit's date; the pre-commit hook refuses any other, `git am` runs the same
+`main`; the pre-commit hook refuses any other, `git am` runs the same
 checks through pre-applypatch and applypatch-msg, and `make merge` rechecks every commit. koryph's own checkout
 gets pre-applypatch when it self-hosts. Set it per clone with `git config user.email`.
 Agents commit with the clone's identity and are credited in `Co-Authored-By` trailers.

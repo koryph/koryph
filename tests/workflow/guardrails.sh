@@ -712,26 +712,6 @@ git add docs/user/o.md
 expect_fail "an author in neither list cannot commit" "nobody@example.com is not in trust/approvers or trust/authors" \
   env GIT_AUTHOR_EMAIL=nobody@example.com git commit -q -m "docs(user): add o"
 expect_ok "an author only in trust/authors can" env GIT_AUTHOR_EMAIL=dev@example.com git commit -q -m "docs(user): add o"
-{
-  signer 'old@example.com valid-before="20191231"' other1
-  signer 'soon@example.com cert-authority,VALID-BEFORE="20200101120000Z"' other2
-  signer 'later@example.com valid-after="202001011300Z"' other1
-  signer 'local@example.com valid-before="202001011300"' other2
-  signer $'tab@example.com\tvalid-before="20191231"' other1
-} >>trust/approvers
-git add trust/approvers
-git commit -q --no-verify -m "test: retired, retiring and future approvers" # setup only
-# shellcheck disable=SC2329 # called through expect_ok and expect_fail
-dated() { env TZ="$1" GIT_AUTHOR_EMAIL="$2" GIT_COMMITTER_DATE="2020-01-01T$3Z" git commit -q --allow-empty -m "docs(user): $2"; }
-expect_fail "an approver whose valid-before has passed cannot commit" "old@example.com is not in" dated UTC0 old@example.com 12:00:00
-expect_ok "VALID-BEFORE in UTC admits its last second" dated UTC0 soon@example.com 12:00:00
-expect_fail "and refuses the next" "soon@example.com is not in" dated UTC0 soon@example.com 12:00:01
-expect_fail "valid-after refuses a commit before it" "later@example.com is not in" dated UTC0 later@example.com 12:59:59
-expect_ok "and admits one from it" dated UTC0 later@example.com 13:00:00
-expect_ok "a time without Z is local time" dated UTC0 local@example.com 12:30:00
-expect_fail "so two hours east it has passed" "local@example.com is not in" dated UTC-2 local@example.com 12:30:00
-expect_fail "options after a tab still apply" "tab@example.com is not in" dated UTC0 tab@example.com 12:00:00
-
 trust_plan() { # slug: a draft plan that may change the trust lists, committed on main
   printf -- '---\nissue: none\nspec: none\nstatus: draft\nfiles:\n  - trust/*\n  - allowed_signers\n  - docs/user/*\nverify: []\n---\n\n# %s\n' "$1" >"plans/$1.md"
   git add "plans/$1.md"

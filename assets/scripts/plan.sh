@@ -201,48 +201,20 @@ check_range() {
   linear "$range" || refuse "the push" "the range contains merge commits, and main stays linear" "rebase onto main (make merge does)" you
 }
 
-# Print the principals main's trust lists let author a commit made at STAMP (epoch seconds);
-# fail when main has none. Validity follows OpenSSH: option names in any case, times as
-# YYYYMMDD[HHMM[SS]] in local time or UTC with a Z suffix, valid-after through valid-before.
-authors_at() {
-  local utc loc
-  TZ=UTC0 printf -v utc '%(%Y%m%d%H%M%S)T' "$1"
-  printf -v loc '%(%Y%m%d%H%M%S)T' "$1"
-  main_trust authors | awk -v utc="$utc" -v loc="$loc" '
-    function at(name,   v) {
-      if (!match(tolower($0), "[[:space:],]" name "=\"?[0-9]+z?")) return ""
-      v = substr($0, RSTART, RLENGTH)
-      sub(/^[^=]*="?/, "", v)
-      now = v ~ /[zZ]$/ ? utc : loc
-      sub(/[zZ]$/, "", v)
-      return substr(v "000000", 1, 14)
-    }
-    /^#/ || !NF { next }
-    { a = at("valid-after"); if (a != "" && now < a) next }
-    { b = at("valid-before"); if (b != "" && now > b) next }
-    { n = split($1, p, ","); for (i = 1; i <= n; i++) print p[i] }'
-}
-
 # The author must be a principal in main's trust lists (an approver is also an author), so a
-# global identity (for example a work address) never enters history. Validity is judged at the
-# commit's date: a retired line's older signatures still verify, but it authors nothing new.
-require_author() { # EMAIL STAMP
+# global identity (for example a work address) never enters history. An author email is
+# self-declared, so validity options on its line would protect nothing and are not read.
+require_author() {
   local lists principals
   lists=$(trust_names authors)
-  principals=$(authors_at "$2") ||
+  principals=$(main_trust authors | awk '/^#/ || !NF { next } { n = split($1, p, ","); for (i = 1; i <= n; i++) print p[i] }') ||
     refuse "the commit" "there is no $lists on main, so no author can be checked" "the owner commits the trust lists on main" owner
   grep -Fxq -- "$1" <<<"$principals" ||
     refuse "the commit" "author $1 is not in $lists" "ask the owner to add $1 to $(trust_files authors | tail -n1) through a plan" owner
 }
 
 # git exports --author to the hook's environment.
-cmd_check_author() {
-  local author ident stamp
-  author=$(git var GIT_AUTHOR_IDENT | sed -E 's/.*<([^>]*)>.*/\1/')
-  ident=$(git var GIT_COMMITTER_IDENT)
-  read -r stamp _ <<<"${ident##*>}"
-  require_author "$author" "$stamp"
-}
+cmd_check_author() { require_author "$(git var GIT_AUTHOR_IDENT | sed -E 's/.*<([^>]*)>.*/\1/')"; }
 
 cmd_check() {
   local b
@@ -379,12 +351,12 @@ rebase_and_verify() {
 
 # Every commit lands on main, so every commit's files must fit the plan, not just the net diff.
 check_commits() {
-  local slug=$1 range=$2 email stamp
+  local slug=$1 range=$2 email
   local -a paths
   read_paths paths git log --format= --name-only -z --no-renames "$range"
   printf '%s\0' "${paths[@]}" | check_paths "$slug"
   # Hooks do not run for every way in (git am runs no pre-commit), so recheck each author.
-  while read -r email stamp; do require_author "$email" "$stamp"; done < <(git log --format='%ae %ct' "$range")
+  while read -r email; do require_author "$email"; done < <(git log --format=%ae "$range")
 }
 
 cmd_merge() {
