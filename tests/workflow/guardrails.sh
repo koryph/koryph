@@ -764,6 +764,108 @@ expect_error "read_paths stops on a failed command" "failed: false\. Next: make 
   bash -c '. .koryph/scripts/lib.sh; read_paths got false; echo "not reached"'
 expect_ok "no script or hook uses a PATHS global" bash -c '! grep -rqw PATHS .koryph/scripts .koryph/hooks'
 
+# --- 25. make help groups targets across makefiles --------------------------------------
+fresh
+printf '\n# --- quality ---\nextra: ## Another quality target\n\n# --- mine ---\nown: ## A group of its own\n' >>Makefile
+make -s help >"$work/help"
+group() { awk -v g="$1:" '$0 == g { on = 1; next } /^[^ ]/ { on = 0 } on { print $1 }' "$work/help" | sort | xargs; }
+expect_ok "make help lists each group once" \
+  bash -c '[[ $(grep -cx "quality:" "$0") == 1 && $(grep -cx "mine:" "$0") == 1 ]]' "$work/help"
+expect_ok "with the targets of every makefile under it" \
+  bash -c '[[ $0 == "extra fmt lint lint-docs lint-format" && $1 == own ]]' "$(group quality)" "$(group mine)"
+expect_ok "targets above any marker come first, ungrouped" \
+  bash -c '[[ $(sed "/:\$/q" "$0" | awk "NF > 1 { print \$1 }" | xargs) == "help remote hosts host" ]]' "$work/help"
+
+# --- 26. the dev shell says when the hooks are off --------------------------------------
+fresh
+expect_ok "the dev shell is silent when the hooks are enabled" bash -c '[[ -z $(. .koryph/nix/shell-hook.sh 2>&1) ]]'
+git config --unset core.hooksPath
+expect_ok "and prints one line when they are not" \
+  bash -c '[[ $(. .koryph/nix/shell-hook.sh 2>&1 | grep -c "Next: make setup") == 1 ]]'
+git config core.hooksPath .koryph/hooks
+
+# --- 27. make doctor: one line per check and a verdict; it changes nothing ---------------
+fresh
+state() { cat .git/config && git --no-optional-locks status --porcelain && sha256sum .git/index && git for-each-ref; }
+# shellcheck disable=SC2329 # called through expect_ok
+unchanged() { [[ $(state) == "$before" ]]; }
+broken() { # description FAIL-line-pattern command...: doctor run by command reports it, with the BROKEN verdict
+  local d=$1 line=$2
+  shift 2
+  if "$@" >"$work/doctor" 2>&1; then
+    no "$d (doctor passed)"
+  elif grep -qE "^FAIL  $line" "$work/doctor" &&
+    grep -v '^make' "$work/doctor" | tail -n1 | grep -qE '^installation BROKEN: [0-9]+ findings$'; then
+    ok "$d"
+    return
+  else
+    no "$d (no FAIL line /$line/)"
+  fi
+  grep -v '^ok ' "$work/doctor" | sed 's/^/      /'
+}
+# shellcheck disable=SC2329 # called through expect_ok and skipped
+doctor_ok() { make -s doctor >"$work/doctor" && [[ $(tail -n1 "$work/doctor") == "installation OK: a refusal is policy, not breakage" ]]; }
+before=$(state)
+expect_ok "a healthy clone gives the OK verdict and exit 0" doctor_ok
+expect_ok "a missing signing key is the owner's line, not a failure" grep -q '^owner signing-key: ' "$work/doctor"
+expect_ok "doctor changed no file, index, ref or git config" unchanged
+chmod -x .koryph/hooks/pre-push
+broken "a hook that is not executable" "hooks: .*pre-push" make -s doctor
+chmod +x .koryph/hooks/pre-push
+git config core.hooksPath .git/hooks
+broken "core.hooksPath elsewhere" "hooks-path: core.hooksPath is '\.git/hooks'" make -s doctor
+git config core.hooksPath .koryph/hooks
+no_flock=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$(dirname "$(command -v flock)")" | paste -sd:)
+broken "a tool missing from PATH" "tool:flock: refused to run: flock not found" env PATH="$no_flock" make -s doctor
+mkdir .git/rebase-merge
+broken "a rebase in the primary checkout" "primary: .*rebase in progress" make -s doctor
+rmdir .git/rebase-merge
+echo "#" >>Makefile
+broken "uncommitted changes in the primary checkout" "primary: .*uncommitted changes" make -s doctor
+git checkout -q Makefile
+broken "an author in neither trust list" "trust: .*nobody@example.com is not in" env GIT_AUTHOR_EMAIL=nobody@example.com make -s doctor
+mkdir -p "$work/crash" # a git that crashes in one check only
+printf '#!%s\n[[ $1 != worktree ]] || kill -SEGV $$\nexec %q "$@"\n' "$(command -v bash)" "$(command -v git)" >"$work/crash/git"
+chmod +x "$work/crash/git"
+broken "a check that crashes is a FAIL" "primary: " env PATH="$work/crash:$PATH" make -s doctor
+expect_ok "and the checks after it still run" grep -q '^owner signing-key: ' "$work/doctor"
+on_main '[commit]' 'typo = 1'
+before=$(state)
+broken "an unknown key in koryph.toml on main" "config: .*unknown key commit.typo" make -s doctor
+expect_ok "a BROKEN run changes nothing either" unchanged
+on_main '[commit'
+broken "an unparseable koryph.toml on main" "config: .*koryph.toml on main does not parse" make -s doctor
+on_main '[[doctor.skip]]' 'check = "tool:flock"' 'reason = "no slots here"'
+# shellcheck disable=SC2329 # called through expect_ok
+skipped() { PATH=$no_flock doctor_ok && grep -qx "skip  tool:flock: no slots here" "$work/doctor"; }
+expect_ok "a skip with a reason turns the check into skip" skipped
+on_main '[[doctor.skip]]' 'check = "tool:flock"'
+broken "a skip without a reason skips nothing" "tool:flock" env PATH="$no_flock" make -s doctor
+fresh
+echo "not a key" >>trust/authors
+git commit -q -a --no-verify -m "test: a broken authors line" # setup only
+broken "an unreadable trust list on main" "trust: .*trust/authors line 3" make -s doctor
+fresh
+git switch -q -c plan/ghost
+broken "a plan branch without its plan on main" "plan: .*no plans/ghost.md on main" make -s doctor
+fresh
+plan q draft
+git add plans/q.md
+git commit -q -m "docs(plans): add q"
+git switch -q -c plan/q
+broken "a plan that is not approved" "plan: .*status 'draft', not 'approved'.*make approve P=q" make -s doctor
+fresh
+plan n approved
+git add plans/n.md
+git commit -q -m "docs(plans): add n unsigned"
+git switch -q -c plan/n
+broken "an approval that is not signed" "plan: .*not signed by a key in trust/approvers" make -s doctor
+fresh
+git switch -q -c plan/nomain
+git update-ref -d refs/heads/main
+broken "no main branch" "main: there is no main branch" make -s doctor
+git switch -q -C main
+
 # --- 28. compute runner: a throwaway pool, a stub nix and ssh, no network ---------------
 fresh
 unset HOST PLATFORM T XDG_CACHE_HOME
