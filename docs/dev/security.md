@@ -75,7 +75,7 @@ against a rogue local process.
 
 Every commit's author email must be a principal in `trust/authors` or `trust/approvers` on
 `main` at the commit's date; the pre-commit hook refuses any other, `git am` runs the same
-checks through pre-applypatch, and `make merge` rechecks every commit. koryph's own checkout
+checks through pre-applypatch and applypatch-msg, and `make merge` rechecks every commit. koryph's own checkout
 gets pre-applypatch when it self-hosts. Set it per clone with `git config user.email`.
 Agents commit with the clone's identity and are credited in `Co-Authored-By` trailers.
 
@@ -88,8 +88,15 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
 
 - **Hooks run from the worktree they check.** git loads `.githooks/` (the forwarders) and the
   `assets/hooks/` and `assets/scripts/` they call from the working tree, so an edit to any of
-  them, staged or not, takes effect at the next hook run. `make merge` re-checks every commit's files against the plan on `main`, from `main`'s
+  them, staged or not, takes effect at the next hook run. With `git am` the patch is applied
+  before its hooks run, so a patch that changes the checks is checked by its own version. `make merge` re-checks every commit's files against the plan on `main`, from `main`'s
   scripts.
+
+- **Patch imports and approvals, edge cases.** Each refuses rather than admits:
+  `git rebase --apply` on a plan branch is refused (the scope guard sees a detached `HEAD`;
+  `make merge` uses the default backend); `git am --committer-date-is-author-date` checks an
+  author's validity at the current time; a key comment that starts with `valid-before=` is read
+  as an expiry; restoring an untracked draft plan after a refused approval stops with an error.
 
 - **gitleaks does not scan merge commits' diffs.** `main` has none, and `make merge` refuses a
   branch that contains one.

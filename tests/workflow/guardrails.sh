@@ -684,6 +684,14 @@ git format-patch -q -1 -o "$work/patch2"
 git reset -q --hard HEAD~
 expect_fail "git am refuses an out-of-scope file" "Makefile is outside" git am -q "$work/patch2"/*.patch
 git am --abort
+echo "b" >docs/user/b.md
+git add docs/user/b.md
+git commit -q --no-verify -m "added b" # setup only
+git format-patch -q -1 -o "$work/patch3"
+git reset -q --hard HEAD~
+expect_fail "git am refuses a subject that is not Conventional Commits" "Conventional Commits" \
+  git am -q "$work/patch3"/*.patch
+git am --abort
 git am -q --no-verify "$work/patch"/*.patch # setup only
 git switch -q main
 expect_fail "make merge refuses an author a patch import let in" "nobody@example.com is not in" \
