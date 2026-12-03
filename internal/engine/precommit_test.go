@@ -16,7 +16,7 @@ import (
 // Every refusal says what to do next and who does it.
 var refusal = regexp.MustCompile(`(?m)^koryph [a-z-]+: refused [^:]+: .+\. Next: .+ \((owner|you)\)$`)
 
-// keys holds the throwaway SSH keys; hooks holds the one-line pre-commit hook.
+// keys holds the throwaway SSH keys; hooks holds the one-line hooks.
 var keys, hooks string
 
 func TestMain(m *testing.M) {
@@ -54,8 +54,10 @@ func setup(tmp string) error {
 	if err := os.WriteFile(filepath.Join(tmp, "gitconfig"), nil, 0o644); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(hooks, "pre-commit"), []byte("#!/bin/sh\nexec koryph hook pre-commit\n"), 0o755); err != nil {
-		return err
+	for _, h := range []string{"pre-commit", "commit-msg", "pre-push", "pre-applypatch", "applypatch-msg"} {
+		if err := os.WriteFile(filepath.Join(hooks, h), []byte("#!/bin/sh\nexec koryph hook "+h+" \"$@\"\n"), 0o755); err != nil {
+			return err
+		}
 	}
 	if out, err := exec.Command("go", "build", "-o", filepath.Join(bin, "koryph"), "../../cmd/koryph").CombinedOutput(); err != nil {
 		return fmt.Errorf("%v: %s", err, out)
@@ -159,14 +161,26 @@ func (r *repo) stage(path, content string) {
 
 // commit runs a guarded commit that must succeed; env sets variables such as GIT_AUTHOR_EMAIL.
 func (r *repo) commit(t *testing.T, env ...string) {
-	if out, err := r.try(append(env, "commit", "-q", "-m", "docs(user): change")...); err != nil {
+	r.ok(t, append(env, "commit", "-q", "-m", "docs(user): change")...)
+}
+
+// ok runs a guarded git command that must succeed and returns its output.
+func (r *repo) ok(t *testing.T, args ...string) string {
+	out, err := r.try(args...)
+	if err != nil {
 		t.Errorf("refused: %v\n%s", err, out)
 	}
+	return out
 }
 
 // refused runs a guarded commit that must fail for reason why, in form unless form is nil.
 func (r *repo) refused(t *testing.T, why string, form *regexp.Regexp, env ...string) {
-	out, err := r.try(append(env, "commit", "-q", "-m", "docs(user): change")...)
+	r.fails(t, why, form, append(env, "commit", "-q", "-m", "docs(user): change")...)
+}
+
+// fails runs a guarded git command that must fail for reason why, in form unless form is nil.
+func (r *repo) fails(t *testing.T, why string, form *regexp.Regexp, args ...string) {
+	out, err := r.try(args...)
 	if err == nil {
 		t.Errorf("was allowed:\n%s", out)
 	} else if !regexp.MustCompile(why).MatchString(out) {
