@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -20,6 +21,9 @@ func Command(name string, args []string) (int, bool) {
 		return run(name, func() { approve(strings.Join(args, " ")) }), true
 	case "review":
 		args = append(args, "", "")
+		if args[1] != "" {
+			args[1], _ = filepath.Abs(args[1])
+		}
 		return run(name, func() { review(args[0], args[1]) }), true
 	case "status":
 		return run(name, status), true

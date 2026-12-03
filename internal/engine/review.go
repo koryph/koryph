@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 func review(slug, note string) {
@@ -37,7 +38,6 @@ func card(slug, tip, main, note string) {
 		fail("plan/%s shares no history with main", slug)
 	}
 	base := strings.TrimSpace(out)
-
 	added, removed := 0, 0
 	for _, line := range strings.Split(must("diff", "--numstat", "--no-renames", base, tip, "--", ".", ":(exclude)plans"), "\n") {
 		var a, r int
@@ -45,42 +45,44 @@ func card(slug, tip, main, note string) {
 		added, removed = added+a, removed+r
 	}
 	ratio := "plans/" + slug + ".md states no size"
-	if regexp.MustCompile(`^[1-9][0-9]*$`).MatchString(p.Size) {
-		size, _ := strconv.Atoi(p.Size)
+	if size, err := strconv.Atoi(p.Size); err == nil && regexp.MustCompile(`^[1-9][0-9]*$`).MatchString(p.Size) {
 		ratio = fmt.Sprintf("%.2fx of the expected %d", float64(added)/float64(size), size)
 	}
 	fmt.Printf("plan/%s against main; every line but the claims comes from git\n", slug)
 	fmt.Printf("size     %d lines (+%d -%d), %s\n", added+removed, added, removed, ratio)
-
 	fmt.Printf("files    in: inside the files: of plans/%s.md on main; OUT: outside\n", slug)
 	for _, path := range strings.FieldsFunc(must("diff", "--name-only", "-z", "--no-renames", base, tip), func(r rune) bool { return r == 0 }) {
 		mark := "OUT"
 		if matches(path, p.Files) {
 			mark = "in"
 		}
-		fmt.Printf("  %-4s %s\n", mark, path)
+		fmt.Printf("  %-4s %s\n", mark, printable(path, ""))
 	}
-
-	fmt.Print("commits\n" + must("log", "--abbrev=12", "--format=  %h %s", base+".."+tip))
-
+	fmt.Print("commits\n" + printable(must("log", "--abbrev=12", "--format=  %h %s", base+".."+tip), "\n"))
 	if base == main {
 		fmt.Printf("rebase   none needed: plan/%s is on top of main\n", slug)
 	} else {
 		fmt.Printf("rebase   main has moved: koryph merge rebases plan/%s and runs the plan's verify commands first\n", slug)
 	}
-
 	if note == "" {
 		fmt.Println("claims   none: no note was given")
 	} else {
-		// Control characters could move the cursor or rewrite the card's other lines on a terminal.
-		text := regexp.MustCompile(`[\x00-\x08\x0b-\x1f\x7f]`).ReplaceAll(claims, nil)
 		fmt.Println("claims   the reviewer's note, not checked by koryph:")
-		fmt.Println("  " + strings.ReplaceAll(strings.TrimRight(string(text), "\n"), "\n", "\n  "))
+		fmt.Println("  " + strings.ReplaceAll(strings.TrimRight(printable(string(claims), "\t\n"), "\n"), "\n", "\n  "))
 	}
-
 	if base == main {
 		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s, or with CONFIRM=%.12s\n", slug, tip, slug, tip)
 	} else {
 		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s; the rebase gives a new id to confirm\n", slug, tip, slug)
 	}
+}
+
+// printable drops control characters but keep's: one could redraw or forge a row of the card.
+func printable(s, keep string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && !strings.ContainsRune(keep, r) {
+			return -1
+		}
+		return r
+	}, s)
 }

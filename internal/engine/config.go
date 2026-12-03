@@ -5,6 +5,7 @@ package engine
 
 import (
 	"errors"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -55,6 +56,12 @@ func loadConfig() config {
 	c.Commit.Types = strings.Fields("feat fix docs style refactor perf test build ci chore revert")
 	c.Commit.SubjectMax = 72
 	c.Autonomy.Approve = "owner"
+	// git reads paths from where it runs, so every command runs from the top (a NOTE is made absolute first).
+	if top, code := git("rev-parse", "--show-toplevel"); code == 0 {
+		if err := os.Chdir(strings.TrimSpace(top)); err != nil {
+			fail("cannot change to the repository's top: %v", err)
+		}
+	}
 	id, code := git("rev-parse", "-q", "--verify", mainRef+"^{commit}")
 	if mainID = strings.TrimSpace(id); code != 0 {
 		if _, code := git("rev-parse", "-q", "--verify", "HEAD"); code == 0 {
