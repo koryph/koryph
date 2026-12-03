@@ -323,7 +323,7 @@ expect_fail "make approve refuses a working-tree-only change" "changes in plans/
 git reset -q --hard
 echo "x" >>plans/a.md
 git add plans/a.md
-git checkout -q -- plans/a.md
+git show HEAD:plans/a.md >plans/a.md
 expect_fail "make approve refuses a staged edit the working tree undoes" "changes in plans/a.md" make -s approve P=a
 git reset -q --hard
 echo "patched" >docs/user/a.md

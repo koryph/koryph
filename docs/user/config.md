@@ -6,9 +6,9 @@
 
 A project changes workflow behaviour only here, never by editing installed files. The guards
 read the file as committed on `main`: an uncommitted edit or one on a plan branch changes
-nothing, and changing a setting takes an approved plan. A missing file or key means the default;
+nothing, and changing a setting takes an approved plan, whatever `workflow.direct_on_main` says. A missing file or key means the default;
 a missing `main` branch, an unparseable file or a value of the wrong type stops the guard.
-`.koryph/scripts/config-check.sh` fails on any unknown key on `main`.
+`.koryph/scripts/config-check.sh` lists every unknown key on `main` and fails when there is one.
 
 ## Keys
 
