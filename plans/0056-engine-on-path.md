@@ -1,10 +1,11 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
-size: 30
+status: draft
+size: 45
 files:
   - flake.nix
+  - tests/workflow/guardrails.sh
 verify:
   - make lint
   - make test
@@ -37,6 +38,9 @@ flowchart LR
    source is only what the build reads, so a change to a plan or a doc rebuilds nothing.
 2. **The dev shell** puts this tree's package on `PATH` beside what it has. Its shell hook,
    the make targets and the git hooks stay v0.3.0's.
+3. **The shell suite** takes the dev shell's `koryph` off `PATH` before its section on a
+   project that needs no CLI, so "koryph is not on PATH" and the three assertions after it
+   still prove what they say.
 
 ## What follows
 
@@ -46,7 +50,7 @@ answer; a difference is fixed by its own plan first.
 
 ## Expected size
 
-About 30 lines added, all in `flake.nix`.
+About 45 lines added: `flake.nix` about 40, the suite about 5.
 
 ## Risks
 
