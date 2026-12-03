@@ -44,6 +44,20 @@ func Command(name string, args []string) (int, bool) {
 	case "enter":
 		run(name, enter)
 		return 0, true
+	case "remote":
+		a, code := append(args, "", "", ""), 0
+		status := run(name, func() { code = remote(a[0], cmp.Or(a[1], "auto"), cmp.Or(a[2], "any")) })
+		return cmp.Or(status, code), true
+	case "hosts":
+		return run(name, func() {
+			file, _ := places()
+			for _, line := range pool(file) {
+				fmt.Println(line)
+			}
+		}), true
+	case "host":
+		a := append(args, "", "")
+		return run(name, func() { setHost(a[0], a[1]) }), true
 	}
 	return 0, false
 }
