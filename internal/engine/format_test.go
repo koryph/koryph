@@ -61,6 +61,7 @@ func TestLint(t *testing.T) {
 			t.Errorf("after fmt:\n%s\n.koryph/:\n%s", r.read("unformatted.md"), r.read(".koryph/unformatted.md"))
 		}
 	})
+	r.write(".koryph/unformatted.md", unformatted)
 	t.Run("lint ignores an unformatted file under .koryph/", func(t *testing.T) { r.ok(t, "koryph", "lint") })
 
 	r.write("docs/README.md", "# Docs\n\n- [User](user/README.md)\n")
