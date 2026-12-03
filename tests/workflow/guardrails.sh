@@ -853,7 +853,7 @@ expect_ok "make doctor shows the saved newer release" bash -c 'XDG_CACHE_HOME="$
 expect_ok "the dev-shell notice shows it too" bash -c '[[ $(XDG_CACHE_HOME="$0" bash -c ". .koryph/nix/shell-hook.sh" 2>&1 | grep -c "99.0.0 is available") == 1 ]]' "$work/cache"
 on_main "[koryph]" 'pin = "0.1"'
 expect_ok "a pinned project is told it is pinned" bash -c 'XDG_CACHE_HOME="$0" make -s doctor | grep -q "info  release: koryph 99.0.0 is available, but this project is pinned to 0.1"' "$work/cache"
-expect_ok "without a saved answer both stay silent" bash -c '! XDG_CACHE_HOME=/nonexistent make -s doctor | grep -q "info  release"'
+expect_ok "without a saved answer both stay silent" bash -c 'out=$(XDG_CACHE_HOME=/nonexistent make -s doctor 2>&1); [[ $out == *"installation "* && $out != *"info  release"* ]]'
 
 echo
 echo "$pass passed, $fail failed"
