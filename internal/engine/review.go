@@ -16,7 +16,6 @@ func review(slug, note string) {
 	card(c, slug, planTip("the review", slug), mainID, note)
 }
 
-// planTip is the commit of plan/<slug>; what is refused unless that branch exists.
 func planTip(what, slug string) string {
 	requireSlug(what, slug)
 	tip, code := git("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
@@ -26,7 +25,6 @@ func planTip(what, slug string) string {
 	return strings.TrimSpace(tip)
 }
 
-// diff shows plan/<slug>, or the plan checked out, against main in delta and returns its status.
 func diff(slug string) int {
 	view := exec.Command("delta", "--side-by-side")
 	if view.Err != nil {
@@ -42,15 +40,13 @@ func diff(slug string) int {
 	d := exec.Command("git", "--no-pager", "diff", "--no-color", "--no-ext-diff", mainID+"..."+planTip("the diff", slug))
 	pipe, _ := d.StdoutPipe()
 	view.Stdin, view.Stdout, view.Stderr, d.Stderr = pipe, os.Stdout, os.Stderr, os.Stderr
-	if err := d.Start(); err != nil {
-		fail("cannot start git diff: %v", err)
-	}
+	_ = d.Start()
 	err := view.Run()
 	// Closing our read end lets git end when delta stopped reading early, as a quit pager does.
 	pipe.Close()
 	_ = d.Wait()
 	if view.ProcessState == nil {
-		fail("cannot run delta: %v", err)
+		panic(err)
 	}
 	return view.ProcessState.ExitCode()
 }

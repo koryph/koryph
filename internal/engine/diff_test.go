@@ -6,13 +6,12 @@ package engine
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
 func TestDiff(t *testing.T) {
 	r, stub := newRepo(t), t.TempDir()
-	_ = os.WriteFile(filepath.Join(stub, "delta"), []byte("#!/bin/sh\necho \"$@\" >"+stub+"/args\ncat >"+stub+"/input\n"), 0o755)
+	_ = os.WriteFile(filepath.Join(stub, "delta"), []byte("#!/bin/sh\necho \"$@\" >"+stub+"/args\ntee "+stub+"/input\n"), 0o755)
 	read := func(name string) string { b, _ := os.ReadFile(filepath.Join(stub, name)); return string(b) }
 	path := "PATH=" + stub + string(os.PathListSeparator) + os.Getenv("PATH")
 	r.git("config", "color.diff", "always")
@@ -22,14 +21,11 @@ func TestDiff(t *testing.T) {
 	r.stage("docs/user/later.md", "later\n")
 	r.git("commit", "-q", "--no-verify", "-m", "docs(user): later") // setup only
 
-	r.ok(t, path, "koryph", "diff", "k")
-	shown := read("input")
+	want := r.ok(t, "diff", "--no-color", "--no-ext-diff", "main...plan/k")
+	out := r.ok(t, path, "koryph", "diff", "k")
 	t.Run("diff runs delta side by side on the plan's diff alone", func(t *testing.T) {
-		if args := read("args"); args != "--side-by-side\n" {
-			t.Errorf("delta's arguments: %q", args)
-		}
-		if !strings.Contains(shown, "+++ b/docs/user/k.md\n") || strings.Contains(shown, "later") || strings.Contains(shown, "\x1b") {
-			t.Errorf("delta's input:\n%q", shown)
+		if args, in := read("args"), read("input"); args != "--side-by-side\n" || in != want || out != want {
+			t.Errorf("delta's arguments %q, input:\n%s\noutput:\n%s\nwanted:\n%s", args, in, out, want)
 		}
 	})
 	t.Run("on main without a slug it is refused", func(t *testing.T) {
@@ -37,10 +33,10 @@ func TestDiff(t *testing.T) {
 	})
 	r.git("switch", "-q", "plan/k")
 	_ = os.Remove(filepath.Join(stub, "input"))
-	r.ok(t, path, "koryph", "diff")
+	out = r.ok(t, path, "koryph", "diff")
 	t.Run("without a slug on plan/k it shows plan/k", func(t *testing.T) {
-		if again := read("input"); again != shown {
-			t.Errorf("delta's input:\n%q\nwanted:\n%q", again, shown)
+		if in := read("input"); in != want || out != want {
+			t.Errorf("delta's input:\n%s\noutput:\n%s\nwanted:\n%s", in, out, want)
 		}
 	})
 	t.Run("without delta it is refused", func(t *testing.T) {
