@@ -18,7 +18,6 @@ verify:
   - make test
   - make package
   - make remote T=test PLATFORM=x86_64-linux
-  - make remote T=test PLATFORM=aarch64-linux
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -106,5 +105,6 @@ ported tests about 30, and room for what the deletions uncover. About 5,000 line
   for the make targets.
 - **The engine guards with the tree's own build** until a release exists to pin; the plan
   that follows the first tag switches the dev shell to the flake input.
-- **`aarch64-linux` has no enabled host** in every pool; where the last `verify:` line cannot
-  run, the record says so and the release audit carries it.
+- **`aarch64-linux` is not verified here**: the pool has no enabled host of that platform, and
+  a `verify:` line that cannot run would refuse the merge. The record says so and the release
+  audit carries AC3's third platform.
