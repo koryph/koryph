@@ -15,6 +15,8 @@ What koryph is: [README.md](README.md). The shared rules apply to every harness.
 - Components reach each other only through their contracts ([architecture](docs/dev/architecture.md)).
 - Before proposing a new tool, gate, check or orchestration feature, check it against
   [decision 0001](docs/decisions/0001-reboot.md). Reuse what Orca already does.
+- Until the engine cutover the review rules in force here are `assets/docs/review.md` on `main`,
+  not the installed copy.
 
 ## Delegation
 

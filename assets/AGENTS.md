@@ -31,12 +31,14 @@ Implementers and reviewers follow [roles/](roles/); every review applies
 - Stay inside the plan's component. Reach other components only through their contracts,
   never their internals or their data.
 - Never add a list, registry or configuration file that every feature must edit; let each
-  component register itself.
+  component register itself ([reusable](docs/review.md#expectations)).
 - Build only what the plan's steps name: no new file, make target, option, environment variable,
-  configuration key, fallback or test beyond them. If one is needed, stop and say so.
+  configuration key, fallback or test beyond them. If one is needed, stop and say so
+  ([concise](docs/review.md#expectations)).
 - No compatibility, migration or fallback path for anything no release has shipped.
-- A plan's `size:` is its target in added lines. Any session coordinating work follows the
-  Supervising section of [docs/review.md](docs/review.md).
+- A plan's `size:` is its target in added lines. Every change is held to the
+  [expectations](docs/review.md#expectations); fix cycles follow the
+  [budget](docs/review.md#refinement).
 - Guards stop an honest agent's mistake in a default setup. Unusual configuration, odd paths or
   a hostile local user get one line under known limits, never code or a test.
 - No error handling, retry, logging, guard or single-use helper unless a step or the spec asks
