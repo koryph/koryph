@@ -37,7 +37,7 @@ compares the two files before the merge.
 
 The owner's settings file lists the harnesses they have and gives the reviewer another
 harness than the implementer: `koryph doctor` shows `ok    review: harness`. Without it
-step 4 would refuse every merge here, this plan's among them.
+step 4 would refuse every merge here after this plan's.
 
 ## Steps
 
