@@ -102,6 +102,7 @@ func TestRoles(t *testing.T) {
 				strings.Join(roles, ", ")+". Next: koryph role ROLE (you)\n", args...)
 		}
 	})
+	// split runs koryph, which must succeed, and returns its standard output and standard error apart.
 	split := func(t *testing.T, args ...string) (string, string) {
 		var stderr strings.Builder
 		cmd := exec.Command("koryph", args...)
@@ -140,8 +141,7 @@ func TestRoles(t *testing.T) {
 	})
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"gork\"]\n[gork]\nstandard = \"mid\"\n[roles]\nreviewer = \"gork\"\n")
 	t.Run("a listed name koryph does not know warns, a role entry naming it falls back, and a table named after it is not refused", func(t *testing.T) {
-		falls(t, "reviewer", "claude", "claude --agent koryph-reviewer\n", "harnesses in "+file+" names 'gork', which koryph does not know (claude, codex, grok); it uses claude",
-			"roles.reviewer in "+file+" names 'gork', which is not among the known harnesses it lists; reviewer runs in claude")
+		falls(t, "reviewer", "claude", "claude --agent koryph-reviewer\n", "harnesses in "+file+" names 'gork', which koryph does not know (claude, codex, grok); it uses claude", "roles.reviewer in "+file+" names 'gork', which is not among the known harnesses it lists; reviewer runs in claude")
 	})
 	level := func(t *testing.T, want string) {
 		if out, _ := c.try(append(env, "koryph", "doctor")...); !strings.Contains(out, "\n"+want+"\n") {
@@ -205,7 +205,7 @@ func TestRoles(t *testing.T) {
 			}
 		}
 		if outside() != before || c.state(".grok") != "" || c.read(".claude/agents/koryph-reviewer.md") != "" {
-			t.Errorf("beside the clone:\n%s\nin .grok:\n%s", outside(), c.state(".grok"))
+			t.Errorf("beside the clone:\n%s", outside())
 		}
 	})
 

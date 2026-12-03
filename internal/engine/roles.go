@@ -19,8 +19,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// settings is the user's tiers.toml: the known harnesses they list, the model each tier means in each, the harness that
-// runs each role (the first known listed one when its own is not), and the warnings for what was left out.
+// settings is the user's tiers.toml: the harnesses they have, the model each tier means in each, the harness that runs
+// each role (the first known listed one when its own is not), and the warnings for what was left out.
 type settings struct {
 	Harnesses           []string
 	Claude, Codex, Grok map[string]string
@@ -93,7 +93,7 @@ func (s settings) model(h, role string) string {
 var levels = []string{"session", "model", "harness"}
 
 // independence is the level the user's settings give a review, the line that states it, and the
-// next step when they give no known harness.
+// next step when they give no harness.
 func (s settings) independence() (level int, line, next string) {
 	hi, hr := s.Roles["implementer"], s.Roles["reviewer"]
 	mi, mr := s.model(hi, "implementer"), s.model(hr, "reviewer")
@@ -185,15 +185,17 @@ func role(args []string) {
 	if len(s.Harnesses) == 0 {
 		refuse("to start "+name, "the user lists no known harness", "set harnesses in "+s.file, "you")
 	}
-	if h := s.Roles[name]; h == "claude" {
+	h := s.Roles[name]
+	if h == "claude" {
 		fmt.Println("claude --agent koryph-" + name)
 		return
 	}
 	// Single quotes keep the line one shell word per argument when pasted.
 	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-	cmd := map[string][3]string{"codex": {"codex exec", "workspace-write", ""}, "grok": {"grok", "workspace", " --single"}}[s.Roles[name]]
+	// Each harness's command, its writing sandbox and what precedes the prompt.
+	cmd := map[string][3]string{"codex": {"codex exec", "workspace-write", ""}, "grok": {"grok", "workspace", " --single"}}[h]
 	line := cmd[0] + " --sandbox " + map[bool]string{false: "read-only", true: cmd[1]}[r.Write]
-	if m := s.model(s.Roles[name], name); m != "" {
+	if m := s.model(h, name); m != "" {
 		line += " --model " + quote(m)
 	}
 	fmt.Println(line + cmd[2] + " " + quote("Read and follow .koryph/roles/"+name+".md."))
