@@ -74,9 +74,16 @@ func TestRelease(t *testing.T) {
 	})
 	r.git("push", "-q", "--no-verify", "origin", ":refs/tags/v1.2.3")
 	r.git("tag", "v1.2.3")
+	tagged := r.id(t, "refs/tags/v1.2.3")
 	t.Run("release refuses a tag only here", func(t *testing.T) {
 		r.fails(t, "the tag v1.2.3 already exists", refusal, release("1.2.3", "key", token())...)
+		if r.id(t, "refs/tags/v1.2.3") != tagged {
+			t.Error("the existing tag v1.2.3 was replaced")
+		}
 	})
+	r.onMain("VERSION", "1.2.3 \n")
+	r.git("push", "-q", "--no-verify", "origin", "main")
+	r.fails(t, `'1\.2\.3' is not VERSION \(1\.2\.3 \)`, refusal, release("1.2.3", "key", token())...)
 
 	r.git("rm", "-q", "VERSION")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: no VERSION")

@@ -30,8 +30,10 @@ func push() {
 	}
 	approvers, _ := onMain("trust/approvers")
 	delegates, _ := onMain("trust/delegates")
-	// rng was walked above, so the listing cannot fail.
-	listing, _ := withSigners(approvers+"\n"+delegates, "log", "--abbrev=12", "--format=  %h %G? %s", rng)
+	listing, code := withSigners(approvers+"\n"+delegates, "log", "--abbrev=12", "--format=  %h %G? %s", rng)
+	if code != 0 {
+		fail("git log of the commits to push failed with exit status %d", code)
+	}
 	fmt.Print("Commits to push (signature: G good, N none):\n" + listing)
 	if c.Autonomy["push"] == "owner" {
 		confirm("the push", mainID, "Push these to origin/main?")

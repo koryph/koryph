@@ -94,7 +94,10 @@ func requireSigned(step, slug, commit string, files []string, c config, oversize
 func signedBy(commit, allowed string) bool {
 	// G alone would also accept an OpenPGP signature the local keyring trusts; the verified key's
 	// fingerprint shows the kind (SSH: SHA256:..., OpenPGP: a hex key id).
-	out, _ := withSigners(allowed, "log", "-1", "--format=%G? %GK", commit)
+	out, code := withSigners(allowed, "log", "-1", "--format=%G? %GK", commit)
+	if code != 0 {
+		fail("git log of %s's signature failed with exit status %d", commit, code)
+	}
 	status, key, _ := strings.Cut(strings.TrimSpace(out), " ")
 	return status == "G" && strings.HasPrefix(key, "SHA256:")
 }
