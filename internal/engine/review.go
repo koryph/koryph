@@ -6,8 +6,6 @@ package engine
 import (
 	"fmt"
 	"os"
-	"regexp"
-	"strconv"
 	"strings"
 	"unicode"
 )
@@ -23,8 +21,9 @@ func review(slug, note string) {
 }
 
 // card prints what merging tip into main brings for plan slug; every line but the claims comes
-// from git. note is the path of the reviewer's note, or empty.
-func card(slug, tip, main, note string) {
+// from git. note is the path of the reviewer's note, or empty. It returns the added lines and the
+// claims as printed.
+func card(slug, tip, main, note string) (int, string) {
 	var claims []byte
 	if note != "" {
 		var err error
@@ -38,14 +37,9 @@ func card(slug, tip, main, note string) {
 		fail("plan/%s shares no history with main", slug)
 	}
 	base := strings.TrimSpace(out)
-	added, removed := 0, 0
-	for _, line := range strings.Split(must("diff", "--numstat", "--no-renames", base, tip, "--", ".", ":(exclude)plans"), "\n") {
-		var a, r int
-		_, _ = fmt.Sscan(line, &a, &r) // a binary file's - counts 0
-		added, removed = added+a, removed+r
-	}
+	added, removed := lines(base, tip)
 	ratio := "plans/" + slug + ".md states no size"
-	if size, err := strconv.Atoi(p.Size); err == nil && regexp.MustCompile(`^[1-9][0-9]*$`).MatchString(p.Size) {
+	if size := p.size(); size > 0 {
 		ratio = fmt.Sprintf("%.2fx of the expected %d", float64(added)/float64(size), size)
 	}
 	fmt.Printf("plan/%s against main; every line but the claims comes from git\n", slug)
@@ -64,17 +58,29 @@ func card(slug, tip, main, note string) {
 	} else {
 		fmt.Printf("rebase   main has moved: koryph merge rebases plan/%s and runs the plan's verify commands first\n", slug)
 	}
+	text := strings.TrimRight(printable(string(claims), "\t\n"), "\n")
 	if note == "" {
 		fmt.Println("claims   none: no note was given")
 	} else {
 		fmt.Println("claims   the reviewer's note, not checked by koryph:")
-		fmt.Println("  " + strings.ReplaceAll(strings.TrimRight(printable(string(claims), "\t\n"), "\n"), "\n", "\n  "))
+		fmt.Println("  " + strings.ReplaceAll(text, "\n", "\n  "))
 	}
 	if base == main {
 		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s, or with CONFIRM=%.12s\n", slug, tip, slug, tip)
 	} else {
 		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s; the rebase gives a new id to confirm\n", slug, tip, slug)
 	}
+	return added, text
+}
+
+// lines counts the lines base..tip adds and removes, plans/ left out.
+func lines(base, tip string) (added, removed int) {
+	for _, line := range strings.Split(must("diff", "--numstat", "--no-renames", base, tip, "--", ".", ":(exclude)plans"), "\n") {
+		var a, r int
+		_, _ = fmt.Sscan(line, &a, &r) // a binary file's - counts 0
+		added, removed = added+a, removed+r
+	}
+	return added, removed
 }
 
 // printable drops control characters but keep's: one could redraw or forge a row of the card.

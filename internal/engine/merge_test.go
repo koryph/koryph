@@ -1,0 +1,261 @@
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+package engine
+
+import (
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// merging is the arguments that run koryph merge slug with note.md, signing with our approver's
+// key unless env sets PLAN_SIGNING_KEY.
+func merging(slug string, env ...string) []string {
+	return append(append([]string{"PLAN_SIGNING_KEY=" + filepath.Join(keys, "key")}, env...), "koryph", "merge", slug, "note.md")
+}
+
+// approved commits plans/slug.md on main with front as its front matter and approves it with our key.
+func (r *repo) approved(t *testing.T, slug, front string) {
+	r.stage("plans/"+slug+".md", "---\nstatus: draft\n"+front+"---\n")
+	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add "+slug)
+	r.ok(t, approveAs("key", slug)...)
+}
+
+// behind commits docs/user/slug.md on plan/slug, then moves main on.
+func (r *repo) behind(t *testing.T, slug string) {
+	r.startBranch(slug)
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	r.stage("docs/user/a.md", "more "+slug+"\n")
+	r.git("commit", "-q", "--no-verify", "-m", "docs(user): extend a")
+}
+
+// rebased is plan/slug's tip rebased onto main as koryph merge rebases it.
+func (r *repo) rebased(t *testing.T, slug string) string {
+	wt := filepath.Join(t.TempDir(), "wt")
+	r.git("worktree", "add", "-q", "--detach", wt, "plan/"+slug)
+	r.git("-C", wt, "rebase", "-q", "--committer-date-is-author-date", "main")
+	id := strings.TrimSpace(r.ok(t, "-C", wt, "rev-parse", "HEAD"))
+	r.git("worktree", "remove", "-f", wt)
+	return id
+}
+
+// id is the commit rev names.
+func (r *repo) id(t *testing.T, rev string) string {
+	return strings.TrimSpace(r.ok(t, "rev-parse", rev))
+}
+
+const plain = "size: 1000\nfiles:\n  - docs/user/*\nverify: []\n"
+
+func TestMerge(t *testing.T) {
+	r := newRepo(t)
+	r.write("note.md", "round 1: fine\n\tindented\x1b[2J\n")
+	r.approved(t, "c", plain)
+	r.startBranch("c")
+	r.commit(t)
+	seen := r.id(t, "plan/c")
+	r.stage("docs/user/late.md", "late\n")
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	t.Run("make merge refuses a branch that moved after it was confirmed", func(t *testing.T) {
+		r.fails(t, "does not match", refusal, merging("c", "CONFIRM="+seen[:12])...)
+	})
+	t.Run("make merge fast-forwards (CONFIRM may be longer than 12)", func(t *testing.T) {
+		r.ok(t, merging("c", "CONFIRM="+r.id(t, "plan/c")[:16])...)
+	})
+	t.Run("the done commit's body is the note and its trailers the measured numbers", func(t *testing.T) {
+		want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\n\nAdded: 2\nSize: 1000\n\n"
+		if out := r.ok(t, "log", "-1", "--format=%B", "main"); out != want {
+			t.Errorf("message:\n%q", out)
+		}
+	})
+	t.Run("a merge without a note is refused", func(t *testing.T) {
+		r.fails(t, "no note was given", refusal, "koryph", "merge", "c")
+	})
+
+	r.approved(t, "u", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - test -f docs/user/u.md\n"+
+		"  - grep -q more docs/user/a.md\n  - 'test -z \"${CONFIRM+x}${OVERSIZE+x}\"'\n")
+	r.behind(t, "u")
+	want := r.rebased(t, "u")
+	t.Run("a behind branch whose verify commands pass merges in one run", func(t *testing.T) {
+		r.ok(t, merging("u", "CONFIRM="+want[:12], "OVERSIZE=x")...)
+	})
+	t.Run("main is at the rebased tip, marked done, and the branch is deleted", func(t *testing.T) {
+		if r.id(t, "main~1") != want || !strings.Contains(r.ok(t, "show", "main:plans/u.md"), "\nstatus: done\n") {
+			t.Errorf("main~1 is not %s marked done:\n%s", want, r.ok(t, "log", "-2", "--stat", "main"))
+		}
+		r.fails(t, "", nil, "rev-parse", "-q", "--verify", "plan/u")
+	})
+
+	r.approved(t, "f", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - test -n ok\n  - echo the failure; false\n  - echo third\n")
+	r.behind(t, "f")
+	main, tip := r.id(t, "main"), r.id(t, "plan/f")
+	out, _ := r.try(merging("f", "CONFIRM=x")...)
+	t.Run("a failing verify command stops the merge, naming it", func(t *testing.T) {
+		r.fails(t, "verify command 'echo the failure; false' failed with exit status 1", refusal, merging("f", "CONFIRM=x")...)
+	})
+	t.Run("with its output, and runs no later command", func(t *testing.T) {
+		if !regexp.MustCompile(`(?m)^the failure$`).MatchString(out) || strings.Contains(out, "verify: echo third") {
+			t.Errorf("output:\n%s", out)
+		}
+	})
+	t.Run("main and the branch did not move, and the temporary worktree is gone", func(t *testing.T) {
+		if r.id(t, "main") != main || r.id(t, "plan/f") != tip || strings.Count(r.ok(t, "worktree", "list"), "\n") != 1 {
+			t.Errorf("main %s, plan/f %s, worktrees:\n%s", r.id(t, "main"), r.id(t, "plan/f"), r.ok(t, "worktree", "list"))
+		}
+	})
+
+	r.approved(t, "m", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - test -n ok\n")
+	r.behind(t, "m")
+	r.git("switch", "-q", "plan/m")
+	r.git("merge", "-q", "--no-verify", "-m", "chore(plans): merge main", "main")
+	r.git("switch", "-q", "main")
+	r.stage("docs/user/a.md", "again\n")
+	r.git("commit", "-q", "--no-verify", "-m", "docs(user): extend a again")
+	tip = r.id(t, "plan/m")
+	t.Run("a behind branch with a merge commit is refused before the rebase drops it", func(t *testing.T) {
+		r.fails(t, "contains merge commits", refusal, merging("m", "CONFIRM=x")...)
+	})
+	t.Run("and the branch did not move", func(t *testing.T) {
+		if r.id(t, "plan/m") != tip {
+			t.Errorf("plan/m moved to %s", r.id(t, "plan/m"))
+		}
+	})
+
+	r.approved(t, "e", "size: 1000\nfiles:\n  - docs/user/*\nverify: test -n ok\n")
+	r.behind(t, "e")
+	t.Run("a verify: that is not a list of commands is refused", func(t *testing.T) {
+		r.fails(t, "not a list of commands", refusal, merging("e", "CONFIRM=x")...)
+	})
+
+	r.approved(t, "d", plain)
+	r.startBranch("d")
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	main = r.id(t, "main")
+	r.write("../bad-key", "not a key\n")
+	out, _ = r.try(merging("d", "CONFIRM="+r.id(t, "plan/d")[:12], "PLAN_SIGNING_KEY="+filepath.Join(r.dir, "..", "bad-key"))...)
+	t.Run("a failed done step leaves main where it was", func(t *testing.T) {
+		if r.id(t, "main") != main || r.ok(t, "status", "--porcelain", "--untracked-files=no") != "" ||
+			!strings.Contains(r.ok(t, "show", "main:plans/d.md"), "\nstatus: approved\n") {
+			t.Errorf("main %s (was %s):\n%s", r.id(t, "main"), main, r.ok(t, "status", "--porcelain"))
+		}
+	})
+	t.Run("and says the done step failed", func(t *testing.T) {
+		if !regexp.MustCompile(`(?m)^koryph merge: the signed commit setting plans/d.md to done failed .*so main is unchanged\. Next: koryph doctor$`).MatchString(out) {
+			t.Errorf("output:\n%s", out)
+		}
+	})
+
+	r.approved(t, "w", plain)
+	r.startBranch("w")
+	r.commit(t)
+	r.stage("Makefile", "all:\n#\n")
+	r.git("commit", "-q", "--no-verify", "-m", "build: sneak")
+	r.stage("Makefile", "all:\n")
+	r.git("commit", "-q", "--no-verify", "-m", "build: unsneak")
+	r.git("switch", "-q", "main")
+	t.Run("make merge refuses an out-of-scope commit even when reverted", func(t *testing.T) {
+		r.fails(t, "Makefile is outside", refusal, merging("w", "CONFIRM="+r.id(t, "plan/w")[:12])...)
+	})
+
+	r.approved(t, "a", plain)
+	r.startBranch("a")
+	r.git("commit", "-q", "--no-verify", "--author=x <nobody@example.com>", "-m", "docs(user): add a")
+	r.git("switch", "-q", "main")
+	t.Run("make merge refuses an author a patch import let in", func(t *testing.T) {
+		r.fails(t, "nobody@example.com is not in", refusal, merging("a", "CONFIRM="+r.id(t, "plan/a")[:12])...)
+	})
+
+	r.approved(t, "h", plain)
+	r.behind(t, "h")
+	r.git("worktree", "add", "-q", filepath.Join(t.TempDir(), "wt-h"), "plan/h")
+	tip, want = r.id(t, "plan/h"), r.rebased(t, "h")
+	out, _ = r.try(merging("h", "CONFIRM="+want[:12])...)
+	t.Run("a checked-out plan branch does not stop the merge", func(t *testing.T) {
+		if r.id(t, "main~1") != want {
+			t.Errorf("not merged:\n%s", out)
+		}
+	})
+	t.Run("it stays where it was, and the merge says how to remove it", func(t *testing.T) {
+		if r.id(t, "plan/h") != tip || !strings.Contains(out, "git branch -D plan/h") {
+			t.Errorf("plan/h at %s (was %s):\n%s", r.id(t, "plan/h"), tip, out)
+		}
+	})
+
+	r.approved(t, "z", "size: 2\nfiles:\n  - docs/user/*\nverify: []\n")
+	r.git("switch", "-q", "-c", "plan/z")
+	r.stage("docs/user/z.md", "1\n2\n3\n4\n5\n")
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	refs := r.ok(t, "for-each-ref")
+	t.Run("a branch adding over twice the size is refused", func(t *testing.T) {
+		r.fails(t, `adds 5 lines, over twice its size: 2.*OVERSIZE=<reason>`, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12])...)
+	})
+	t.Run("and nothing moved", func(t *testing.T) {
+		if out := r.ok(t, "for-each-ref"); out != refs {
+			t.Errorf("refs:\n%s", out)
+		}
+	})
+	t.Run("OVERSIZE merges it", func(t *testing.T) {
+		r.ok(t, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE=one file of data")...)
+	})
+	t.Run("the reason is in the done commit", func(t *testing.T) {
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != "Added: 5\nSize: 2\nOversize: one file of data\n\n" {
+			t.Errorf("trailers:\n%s", out)
+		}
+	})
+
+	r.stage("docs/user/a.md", "patched\n")
+	r.git("commit", "-q", "--no-verify", "-m", "docs(user): patch a")
+	r.git("format-patch", "-q", "-1", "-o", filepath.Join(r.dir, "..", "am"))
+	r.git("reset", "-q", "--hard", "HEAD~")
+	r.stage("docs/user/a.md", "other\n")
+	r.git("commit", "-q", "--no-verify", "-m", "docs(user): rewrite a")
+	r.fails(t, "", nil, "am", "-q", filepath.Join(r.dir, "..", "am", "0001-docs-user-patch-a.patch"))
+	t.Run("make merge refuses during a stopped git am", func(t *testing.T) {
+		r.fails(t, "a git am is in progress", refusal, merging("z", "CONFIRM=x")...)
+	})
+}
+
+func TestMergeDelegate(t *testing.T) {
+	r := newRepo(t)
+	r.write("note.md", "fine\n")
+	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
+	r.stage("koryph.toml", "[autonomy]\nmerge = \"delegate\"\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: delegate merges")
+	delegate := "PLAN_SIGNING_KEY=" + filepath.Join(keys, "delegate")
+	r.approved(t, "d", plain)
+	r.approved(t, "t", "size: 1000\nfiles:\n  - docs/user/*\n  - trust/*\nverify: []\n")
+	r.approved(t, "o", plain)
+	for _, slug := range []string{"d", "t", "o"} {
+		r.startBranch(slug)
+		r.commit(t)
+		r.git("switch", "-q", "main")
+	}
+	t.Run("a delegate merges without confirming when autonomy.merge on main is delegate", func(t *testing.T) {
+		r.ok(t, merging("d", delegate)...)
+	})
+	t.Run("and the done commit carries the Delegated trailer", func(t *testing.T) {
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != "Added: 1\nSize: 1000\nDelegated: merge\n\n" {
+			t.Errorf("trailers:\n%s", out)
+		}
+	})
+	refused := func(t *testing.T, slug string, env ...string) {
+		main, tip := r.id(t, "main"), r.id(t, "plan/"+slug)
+		r.fails(t, "not signed by a key in trust/approvers", refusal, merging(slug, append(env, delegate)...)...)
+		if r.id(t, "main") != main || r.id(t, "plan/"+slug) != tip || r.ok(t, "status", "--porcelain", "--untracked-files=no") != "" {
+			t.Errorf("main %s (was %s), plan/%s %s (was %s)", r.id(t, "main"), main, slug, r.id(t, "plan/"+slug), tip)
+		}
+	}
+	t.Run("a delegate cannot merge a plan that reaches trust/", func(t *testing.T) { refused(t, "t") })
+	t.Run("a delegate cannot merge with OVERSIZE", func(t *testing.T) { refused(t, "o", "OVERSIZE=x") })
+
+	r.stage("koryph.toml", "[autonomy]\nmerge = \"owner\"\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: owner merges")
+	t.Run("the same key is refused with main unchanged while the setting is owner", func(t *testing.T) {
+		refused(t, "o", "CONFIRM="+r.rebased(t, "o")[:12])
+	})
+}

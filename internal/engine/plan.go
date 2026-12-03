@@ -9,6 +9,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -30,6 +31,16 @@ type plan struct {
 	Size   string
 	Issue  string
 	Files  []string
+	Verify any // checked to be a list of commands when they run
+}
+
+// size is the plan's size: when it is a positive number of added lines, else 0.
+func (p plan) size() int {
+	n, err := strconv.Atoi(p.Size)
+	if err != nil || !regexp.MustCompile(`^[1-9][0-9]*$`).MatchString(p.Size) {
+		return 0
+	}
+	return n
 }
 
 func readPlan(slug string) plan {
@@ -53,6 +64,15 @@ func approvedPlan(slug string, c config) plan {
 		refuse("work on plan/"+slug, fmt.Sprintf("plans/%s.md on main has status '%s', not 'approved'", slug, p.Status),
 			"koryph approve "+slug, "owner")
 	}
+	// The approval is the plan's last change on main, so an unsigned edit after it fails too.
+	requireSigned("approve", slug, strings.TrimSpace(must("log", "-1", "--format=%H", mainID, "--", "plans/"+slug+".md")), p.Files, c)
+	return p
+}
+
+// requireSigned refuses unless commit, plan slug's last change, is signed by a key that counts for
+// step: main's approvers always; main's delegates only when autonomy.<step> on main is delegate,
+// the plan's files leave koryph.toml and trust/ alone, and no OVERSIZE was given to a merge.
+func requireSigned(step, slug, commit string, files []string, c config) {
 	file := "plans/" + slug + ".md"
 	// Without a trust list nothing can be verified, so nothing is approved.
 	approvers, ok := onMain("trust/approvers")
@@ -60,17 +80,14 @@ func approvedPlan(slug string, c config) plan {
 		refuse(file, "there is no trust/approvers on main, so no approval can be verified",
 			"the owner commits trust/approvers on main", "owner")
 	}
-	if delegates, ok := onMain("trust/delegates"); ok && c.Autonomy.Approve == "delegate" &&
-		!matches("koryph.toml", p.Files) && !slices.ContainsFunc(p.Files, reachesTrust) {
+	if delegates, ok := onMain("trust/delegates"); ok && c.Autonomy[step] == "delegate" && (step != "merge" || os.Getenv("OVERSIZE") == "") &&
+		!matches("koryph.toml", files) && !slices.ContainsFunc(files, reachesTrust) {
 		approvers += "\n" + delegates
 	}
-	// The approval is the plan's last change on main, so an unsigned edit after it fails too.
-	commit := strings.TrimSpace(must("log", "-1", "--format=%H", mainID, "--", file))
 	if !signedBy(commit, approvers) {
 		refuse(file, fmt.Sprintf("it was last changed by %.7s, which is not signed by a key in trust/approvers", commit),
-			"koryph approve "+slug, "owner")
+			"koryph "+step+" "+slug, "owner")
 	}
-	return p
 }
 
 // signedBy reports whether commit carries an SSH signature by a key in allowed, an allowed-signers text.

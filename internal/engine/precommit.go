@@ -28,7 +28,7 @@ func preCommit(author func() string) func() {
 			case b == "main":
 				checkMain(paths, c.Workflow.DirectOnMain)
 			case onPlan:
-				checkPlan(slug, paths, c)
+				checkPlan(slug, approvedPlan(slug, c), paths)
 			default:
 				refuse("the commit", "commits go only on main or on plan/<slug> branches, not on '"+b+"'",
 					"commit on plan/<slug>, where <slug> names the approved plan", "you")
@@ -89,8 +89,8 @@ func checkMain(paths, direct []string) {
 	}
 }
 
-func checkPlan(slug string, paths []string, c config) {
-	p := approvedPlan(slug, c)
+// checkPlan refuses paths outside the files: of plan p, the approved plan of slug.
+func checkPlan(slug string, p plan, paths []string) {
 	if len(p.Files) == 0 {
 		refuse("work on plan/"+slug, "plans/"+slug+".md lists no files", "ask the owner to list the plan's files", "owner")
 	}
