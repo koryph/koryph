@@ -59,9 +59,9 @@ only the fix and re-check each finding still open, which stays in the count.
 
 ```mermaid
 flowchart LR
-  I[implement<br/>up to size_cap x size] --> R[review:<br/>count gating findings]
+  I[implement<br/>up to size_cap x size] --> R[review:<br/>count open gating findings]
   R -->|none| D[done: record the numbers]
-  R -->|first cycle, or fewer than last review<br/>and the budget is at least fix_floor| F["fix cycle k<br/>budget = fix_share x size x fix_decay^(k-1),<br/>cycle 1 at least fix_floor"]
+  R -->|first cycle, or fewer than last review<br/>and the budget is at least fix_floor| F[fix cycle k,<br/>within its budget below]
   F --> R
   R -->|otherwise| O[stop: the owner splits the plan,<br/>re-plans it, or accepts known limits]
 ```
