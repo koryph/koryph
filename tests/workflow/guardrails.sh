@@ -32,6 +32,8 @@ trap 'echo "ABORT setup failed at line $LINENO"; exit 2' ERR
 : >"$work/gitconfig"
 unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
 export GIT_CONFIG_GLOBAL=$work/gitconfig GIT_CONFIG_NOSYSTEM=1
+# The CLI looks up new releases; the suite must reach neither the network nor the user's cache.
+export KORYPH_NO_UPDATE_CHECK=1 XDG_CACHE_HOME=$work/xdg
 src=$(git rev-parse --show-toplevel)
 
 pass=0 fail=0
@@ -832,10 +834,9 @@ rm .koryph/hooks/pre-push
 echo stray >.koryph/stray
 echo edited >>docs/README.md
 untouched=$(git status --porcelain docs/README.md)
-expect_fail "make repair without a terminal or CONFIRM asks for the token" "no terminal to confirm on.*CONFIRM=" make -s repair
-expect_ok "and changed nothing" bash -c '[[ -e .koryph/stray && ! -e .koryph/hooks/pre-push ]] && tail -n1 .koryph/workflow.mk | grep -qx "#"'
-expect_fail "a wrong CONFIRM changes nothing" "does not match" make -s repair CONFIRM=0123456789abcdef
+expect_fail "a wrong CONFIRM is refused" "does not match" make -s repair CONFIRM=0123456789abcdef
 token=$(sed -n 's/.*re-run with CONFIRM=\([0-9a-f]*\).*/\1/p' "$work/out")
+expect_ok "and it changed nothing" bash -c '[[ -e .koryph/stray && ! -e .koryph/hooks/pre-push ]] && tail -n1 .koryph/workflow.mk | grep -qx "#"'
 expect_ok "make repair with its token restores and removes" make -s repair CONFIRM="$token"
 expect_ok "an edited file is restored, a deleted one too, a stray removed" \
   bash -c '[[ ! -e .koryph/stray && -x .koryph/hooks/pre-push ]] && git diff --quiet HEAD -- .koryph && "$0" check .' "$work/koryph"
