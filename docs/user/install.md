@@ -9,11 +9,11 @@ into a project's `.koryph/`. The project never needs the CLI to build, test or c
 
 ## Install the CLI
 
-Build it from a signed release tag. The result is one binary (static on Linux).
+Build it from a signed release tag: one binary, static on Linux.
 
 ```sh
 git clone https://github.com/koryph/koryph && cd koryph
-git tag -v v0.1.0            # the tag must verify against a key you trust
+git -c gpg.ssh.allowedSignersFile=trust/approvers tag -v v0.1.0   # trust that key independently
 git switch --detach v0.1.0
 nix build .#koryph           # ./result/bin/koryph
 ```
@@ -27,10 +27,8 @@ koryph init [DIR] --dry-run   # list what would be written; writes nothing
 koryph init [DIR]
 ```
 
-`init` writes `.koryph/` (the files, `lock.toml` and `SHA256SUMS`) and nothing else, then prints
-what the project does itself: include `.koryph/workflow.mk` in the Makefile, import
-`.koryph/nix/tools.nix` in the dev shell, list keys in `trust/`, run `make setup`. On a project
-that already has `.koryph/` it writes nothing and names `koryph check`.
+`init` writes only `.koryph/` and prints the steps the project does itself. On a project that
+already has `.koryph/` it writes nothing and names `koryph check`.
 
 ## Check a project
 
@@ -38,15 +36,14 @@ that already has `.koryph/` it writes nothing and names `koryph check`.
 koryph check [DIR]
 ```
 
-It fails on an installed file that is edited, missing or extra, and, when the CLI and the
-lock have the same version, on any file that differs from the CLI's own copy. Installed files
-change only through a koryph release.
+It fails on an installed file that is edited, missing or extra, and, at the lock's version, on
+any file that differs from the CLI's copy. Installed files change only through a koryph release.
 
 ## Release (owner)
 
 Set `VERSION`, merge, then sign and push the tag by hand:
 
 ```sh
-git tag -s v0.1.0 -m "koryph 0.1.0"
+git -c gpg.format=ssh tag -s v0.1.0 -m "koryph 0.1.0"
 git push origin v0.1.0
 ```

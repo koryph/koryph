@@ -11,17 +11,11 @@ merge. Editor bindings are planned.
 
 `make review P=<slug>` prints one card for `plan/<slug>` against `main`. It changes nothing.
 
-| Line      | Shows                                                                                                   |
-| --------- | ------------------------------------------------------------------------------------------------------- |
-| `size`    | Lines added and removed; added lines against the plan's `size:`; installed `.koryph/` files left out    |
-| `files`   | Every changed file, `in` or `OUT` of the plan's `files:` on `main`                                      |
-| `commits` | The branch's commits                                                                                    |
-| `limits`  | Lines the branch adds under a `Known limits` heading in any file; limits written elsewhere are not seen |
-| `rebase`  | Whether the branch is on top of `main`, or `make merge` will rebase it first                            |
-| `claims`  | The implementer's note, not checked by koryph, or that there is none                                    |
-| `approve` | The plan, the short id of the tip the card was made for, and the command that merges it                 |
-
-Every line except `claims` comes from git.
+The card labels its lines: `size` (added and removed lines against the plan's `size:`, installed
+`.koryph/` files left out), `files` (each `in` or `OUT` of the plan's `files:`), `commits`,
+`limits` (lines added under a `Known limits` heading; limits written elsewhere are not seen),
+`rebase`, `claims` and `approve` (the tip's short id and the merge command). Every line except
+`claims`, the implementer's unchecked note, comes from git.
 
 ## Seeing the change
 
@@ -46,9 +40,8 @@ file and attaches it to the branch tip:
 make review-note P=<slug> FILE=<path>
 ```
 
-A new note replaces the old one. Notes live under `refs/notes/koryph` in the local clone:
-`make push` pushes only `main`, never notes. `make merge`'s rebase copies each note to the
-rebased commit; a commit added later has none until a new note is attached.
+A new note replaces the old one. Notes live under `refs/notes/koryph` in the local clone;
+`make push` never pushes them. `make merge`'s rebase copies each note to the rebased commit.
 
 ## Merging
 

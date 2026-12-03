@@ -4,27 +4,20 @@
 
 # Troubleshooting
 
-A hook or script that stops you either refused on policy or found the installation broken.
-The message says which.
-
 ## Refusals
 
 ```text
 koryph <where>: refused <what>: <why>. Next: <one action> (owner|you)
 ```
 
-`(you)` means the next action is yours; `(owner)` means ask the owner, for example to amend
-or approve a plan. A refusal is the workflow working: do the `Next:` action and never bypass
-it.
-
-Any other stop ends with `Next: make doctor`: an unexpected failure, or a hook that stopped
-without refusing.
+`(you)` means the action is yours; `(owner)` means ask the owner, for example to approve a
+plan. A refusal is the workflow working: do the `Next:` action, never bypass it. Any other stop
+ends with `Next: make doctor`.
 
 ## make doctor
 
-`make doctor` prints one line per check, then a verdict. The exit status is 0 for
-`installation OK: a refusal is policy, not breakage` and 1 for
-`installation BROKEN: <n> findings`.
+`make doctor` prints one line per check, then a verdict: exit 0 for `installation OK`, exit 1
+for `installation BROKEN: <n> findings`.
 
 | Line    | Meaning                                                                         |
 | ------- | ------------------------------------------------------------------------------- |
@@ -42,7 +35,7 @@ without refusing.
 | `main`        | The `main` branch exists                                                                             |
 | `trust`       | Every trust list is on `main`, each entry reads as OpenSSH reads it, and your author email is listed |
 | `plan`        | On `plan/<slug>`: the plan is on `main`, approved, and its approval is signed                        |
-| `primary`     | The primary checkout is on `main`, has no uncommitted or untracked changes and no rebase             |
+| `primary`     | The primary checkout is on `main`, has no uncommitted or untracked changes                           |
 | `signing-key` | `user.signingkey` is set and readable (`owner`)                                                      |
 
 Doctor only reads. It never fixes anything, fetches, changes git config, reads key contents,
@@ -52,7 +45,5 @@ Entering the dev shell prints one line when the hooks are not enabled in this cl
 
 ## Known limits
 
-- Doctor reads git's own settings, so with `status.showUntrackedFiles=no` an untracked file
-  does not count against a clean checkout.
-- A check whose temporary file cannot be read mid-check may leave that file behind in the
-  system's temporary directory.
+- With `status.showUntrackedFiles=no`, an untracked file does not count against a clean checkout.
+- A check whose temporary file cannot be read may leave it in the system's temporary directory.

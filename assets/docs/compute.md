@@ -5,14 +5,7 @@
 # Compute hosts
 
 The optional `compute` group runs a `make` target on a build host from a pool kept outside the
-repository, so tests run on every platform the project supports.
-
-```mermaid
-flowchart LR
-  W[workstation<br/>harnesses, git, keys] -->|git bundle over ssh stdin| H1[host<br/>x86_64-linux]
-  W --> H2[host<br/>aarch64-darwin]
-  W -->|same job script| L[local<br/>when enabled]
-```
+repository, so tests run on every supported platform.
 
 ## Targets
 
@@ -52,11 +45,8 @@ build1       x86_64-linux    on     3
 
 ## Known limits
 
-- **SSH settings are the owner's.** Jobs use the owner's `ssh` configuration as it is. Set
-  `ForwardAgent no` for compute hosts, so a host never reaches the workstation's agent.
-- **A background process can hold a slot.** A job that leaves a process running after it exits
-  keeps its slot lock until that process ends.
-- **Pool edits serialize per cache directory.** Two `make host` runs with different
-  `XDG_CACHE_HOME` values can overwrite each other's change.
-- **Strict pool rows.** A slot count with a leading zero (`02`) is refused, and a read-only pool
-  file cannot be changed with `make host`. Both refuse; neither runs a job wrongly.
+- Jobs use the owner's `ssh` configuration as it is. Set `ForwardAgent no` for compute hosts.
+- A process a job leaves running keeps its slot lock until it ends.
+- Two `make host` runs with different `XDG_CACHE_HOME` values can overwrite each other's change.
+- A slot count with a leading zero (`02`) is refused, and `make host` cannot change a read-only
+  pool file.

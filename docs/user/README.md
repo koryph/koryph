@@ -4,8 +4,6 @@
 
 # User guides
 
-Each feature adds its guide here when it ships.
-
 | Guide                                       | Read when                                             |
 | ------------------------------------------- | ----------------------------------------------------- |
 | [Install the CLI and a project](install.md) | Setting up a project, or checking its installed files |
