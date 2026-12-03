@@ -5,6 +5,7 @@ package engine
 
 import (
 	"bufio"
+	"cmp"
 	"fmt"
 	"os"
 	"os/exec"
@@ -38,7 +39,7 @@ func push() {
 	cmd := exec.Command("git", "push", "origin", mainID+":"+mainRef)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
-		fail("git push failed (%v, output above)", err)
+		refuse("the push", "git push did not succeed (output above)", "fix what it reports, then koryph push again", "owner")
 	}
 }
 
@@ -63,37 +64,49 @@ func confirm(what, id, question string) {
 	}
 }
 
+// planOf is the plan every Plan trailer of commit names, or empty when they name none or several.
+func planOf(commit string) string {
+	values := strings.TrimSpace(must("log", "-1", "--format=%(trailers:key=Plan,valueonly,separator=%x20)", commit))
+	slug, _ := strings.CutSuffix(strings.TrimPrefix(strings.SplitN(values, " ", 2)[0], "plans/"), ".md")
+	if !slugPattern.MatchString(slug) || slices.ContainsFunc(strings.Fields(values), func(v string) bool { return v != "plans/"+slug+".md" }) {
+		return ""
+	}
+	return slug
+}
+
 // requireRecord refuses a commit of from..to that reached main without the record a merge
 // leaves: outside direct_on_main, a plan's commits carry its Plan trailer and are followed
 // directly by its done commit, signed by a key that counts for the merge step.
 func requireRecord(from, to string) {
 	c := loadConfig()
-	open, id := "", ""
+	open, first, id := "", "", ""
 walk:
 	for _, id = range strings.Fields(must("rev-list", "--reverse", from+".."+to)) {
-		paths := strings.FieldsFunc(must("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--no-renames", id),
-			func(r rune) bool { return r == 0 })
+		paths := strings.FieldsFunc(must("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--no-renames", id), func(r rune) bool { return r == 0 })
 		trailer := func(key string) string {
 			return strings.TrimSpace(must("log", "-1", "--format=%(trailers:key="+key+",valueonly)", id))
 		}
-		file := "plans/" + open + ".md"
+		slug := planOf(id)
+		done, _ := strings.CutSuffix(strings.TrimPrefix(strings.Join(paths, " "), "plans/"), ".md")
 		switch {
-		case open != "" && trailer("Plan") == file:
-		case open != "" && must("log", "-1", "--format=%s", id) == "docs(plans): mark "+open+" done\n" && slices.Equal(paths, []string{file}):
-			requireSigned("merge", open, id, readPlan(open).Files, c, trailer("Oversize") != "")
-			open = ""
+		case (open == "" || done == open) && must("log", "-1", "--format=%s", id) == "docs(plans): mark "+done+" done\n" && slices.Equal(paths, []string{"plans/" + done + ".md"}):
+			// Base: is where the plan's commits begin; with none, where the done commit does.
+			if base := strings.TrimSpace(must("rev-parse", cmp.Or(first, id)+"^")); trailer("Base") != base {
+				refuse("the push", fmt.Sprintf("done commit %.12s of plans/%s.md does not record Base: %s, where its commits begin", id, done, base),
+					"drop the plan's commits from main and merge the plan with koryph merge", "owner")
+			}
+			requireSigned("merge", done, id, readPlan(done).Files, c, trailer("Oversize") != "")
+			open, first = "", ""
+		case slug != "" && (open == "" || slug == open):
+			open, first = slug, cmp.Or(first, id)
 		case open != "":
 			break walk
-		case slices.ContainsFunc(paths, func(p string) bool { return !directOnMain(p, c.Workflow.DirectOnMain) }):
-			slug, inPlans := strings.CutPrefix(trailer("Plan"), "plans/")
-			slug, isMarkdown := strings.CutSuffix(slug, ".md")
-			if !inPlans || !isMarkdown {
+		default:
+			if slices.ContainsFunc(paths, func(p string) bool { return !directOnMain(p, c.Workflow.DirectOnMain) }) {
 				refuse("the push", fmt.Sprintf("commit %.12s changes files outside workflow.direct_on_main without a Plan trailer, "+
 					"and a change to those files reaches main only through a merged plan", id),
 					"drop it from main and bring the change through a plan", "owner")
 			}
-			requireSlug("the push", slug)
-			open = slug
 		}
 	}
 	if open != "" {

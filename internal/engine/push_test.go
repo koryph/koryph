@@ -88,9 +88,28 @@ func TestPush(t *testing.T) {
 	r.building(t, "s")
 	r.git("merge", "-q", "--ff-only", "plan/s")
 	r.write("plans/s.md", strings.Replace(r.ok(t, "show", "main:plans/s.md"), "status: approved", "status: done", 1))
-	r.git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(keys, "stranger"), "commit", "-q", "-S", "--no-verify", "-am", "docs(plans): mark s done")
+	r.git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(keys, "stranger"), "commit", "-q", "-S", "--no-verify", "-am", "docs(plans): mark s done",
+		"--trailer", "Base: "+r.id(t, "main~1"))
 	t.Run("a done commit signed by a key in neither list is refused", func(t *testing.T) {
 		r.fails(t, "(?m)^koryph pre-push: refused plans/s.md: it was last changed by "+r.id(t, "main")[:7]+", which is not signed", refusal, r.pushing(t)...)
+	})
+	r.git("reset", "-q", "--hard", "origin/main")
+	r.approved(t, "u", plain)
+	r.startBranch("u")
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	r.git("merge", "-q", "--ff-only", "plan/u")
+	r.write("plans/u.md", strings.Replace(r.ok(t, "show", "main:plans/u.md"), "status: approved", "status: done", 1))
+	r.git("commit", "-q", "--no-verify", "-am", "docs(plans): mark u done", "--trailer", "Base: "+r.id(t, "main~1"))
+	t.Run("an unsigned done commit of a plan whose files are all direct is refused", func(t *testing.T) {
+		r.fails(t, "(?m)^koryph pre-push: refused plans/u.md: it was last changed by "+r.id(t, "main")[:7]+", which is not signed", refusal, r.pushing(t)...)
+	})
+	r.git("reset", "-q", "--hard", "origin/main")
+	r.building(t, "c")
+	r.git("cherry-pick", "plan/c")
+	r.ok(t, merging("c", "CONFIRM="+r.rebased(t, "c")[:12])...)
+	t.Run("a commit cherry-picked from a plan branch before its merge is refused at push", func(t *testing.T) {
+		r.fails(t, "(?m)^koryph pre-push: refused the push: .*plans/c.md", refusal, r.pushing(t)...)
 	})
 }
 

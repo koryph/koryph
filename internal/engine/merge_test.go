@@ -71,7 +71,7 @@ func TestMerge(t *testing.T) {
 		r.ok(t, merging("c", "CONFIRM="+r.id(t, "plan/c")[:16])...)
 	})
 	t.Run("the done commit's body is the note and its trailers the measured numbers", func(t *testing.T) {
-		want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\n\nAdded: 2\nSize: 1000\n\n"
+		want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\n\nAdded: 2\nSize: 1000\nBase: " + r.id(t, "main~3") + "\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%B", "main"); out != want {
 			t.Errorf("message:\n%q", out)
 		}
@@ -171,6 +171,13 @@ func TestMerge(t *testing.T) {
 		r.fails(t, "Makefile is outside", refusal, merging("w", "CONFIRM="+r.id(t, "plan/w")[:12])...)
 	})
 
+	r.approved(t, "n", plain)
+	r.startBranch("n")
+	r.git("commit", "-q", "--no-verify", "-m", "docs(user): add n")
+	r.git("switch", "-q", "main")
+	t.Run("make merge refuses a branch commit without the plan's trailer", func(t *testing.T) {
+		r.fails(t, "commit "+r.id(t, "plan/n")[:12]+" does not carry the trailer Plan: plans/n.md", refusal, merging("n", "CONFIRM=x")...)
+	})
 	r.approved(t, "a", plain)
 	r.startBranch("a")
 	r.git("commit", "-q", "--no-verify", "--author=x <nobody@example.com>", "-m", "docs(user): add a")
@@ -219,7 +226,7 @@ func TestMerge(t *testing.T) {
 		r.ok(t, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE=one file of data")...)
 	})
 	t.Run("the reason is in the done commit", func(t *testing.T) {
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != "Added: 5\nSize: 2\nOversize: one file of data\n\n" {
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != "Added: 5\nSize: 2\nBase: "+r.id(t, "main~2")+"\nOversize: one file of data\n\n" {
 			t.Errorf("trailers:\n%s", out)
 		}
 	})
@@ -255,7 +262,7 @@ func TestMergeDelegate(t *testing.T) {
 		r.ok(t, merging("d", delegate)...)
 	})
 	t.Run("and the done commit carries the Delegated trailer", func(t *testing.T) {
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != "Added: 1\nSize: 1000\nDelegated: merge\n\n" {
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != "Added: 1\nSize: 1000\nBase: "+r.id(t, "main~2")+"\nDelegated: merge\n\n" {
 			t.Errorf("trailers:\n%s", out)
 		}
 	})

@@ -62,7 +62,7 @@ func merge(slug, note string) {
 	}
 	// The confirmed commit, not whatever the branch points at by now.
 	must("merge", "--quiet", "--ff-only", tip)
-	message := fmt.Sprintf("docs(plans): mark %s done\n\n%s\n\nAdded: %d\nSize: %d\n", slug, body, added, p.size())
+	message := fmt.Sprintf("docs(plans): mark %s done\n\n%s\n\nAdded: %d\nSize: %d\nBase: %s\n", slug, body, added, p.size(), base)
 	if oversize != "" {
 		message += "Oversize: " + oversize + "\n"
 	}
@@ -89,6 +89,12 @@ func checkCommits(slug string, p plan, rng string) {
 	}
 	if must("rev-list", "--merges", rng) != "" {
 		refuse("the merge", "plan/"+slug+" contains merge commits", "rebase it onto main", "owner")
+	}
+	for _, id := range strings.Fields(must("rev-list", rng)) {
+		if planOf(id) != slug {
+			refuse("the merge", fmt.Sprintf("commit %.12s does not carry the trailer Plan: plans/%s.md", id, slug),
+				"reword it on the branch (git commit --amend or a rebase adds it through the hook)", "you")
+		}
 	}
 }
 
