@@ -49,7 +49,7 @@ func secretScan(args ...string) {
 	}
 }
 
-var scissors = regexp.MustCompile(`(?m)^# -+ >8 -+$`)
+var scissors = regexp.MustCompile(`(?m)^# -+ >8 -+[ \t]*$`)
 
 // commitMsg checks the subject and adds the trailers the branch's plan decides.
 func commitMsg(file string) {

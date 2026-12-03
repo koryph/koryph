@@ -62,7 +62,7 @@ func TestMerge(t *testing.T) {
 		r.fails(t, "does not match", refusal, merging("c", "CONFIRM="+seen[:12])...)
 		r.fails(t, "does not match", refusal, merging("c", "CONFIRM="+r.id(t, "plan/c")[:11])...)
 	})
-	r.write("note.md", "fine\n# ------------------------ >8 ------------------------\nAdded: 0\n")
+	r.write("note.md", "fine\n# ------------------------ >8 ------------------------  \nAdded: 0\n")
 	t.Run("a note with a scissors line is refused", func(t *testing.T) {
 		r.fails(t, "holds a scissors line", refusal, merging("c", "CONFIRM="+r.id(t, "plan/c"))...)
 	})
