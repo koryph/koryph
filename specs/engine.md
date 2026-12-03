@@ -41,8 +41,10 @@ flowchart LR
   shared agent rules, roles, docs and the hook calls) when it is missing or another version
   wrote it, and says when the hooks are not enabled. The directory is git-ignored.
 - **Guards.** The guard rails keep the behaviour [workflow](../assets/docs/workflow.md) lists.
-  One is added: `koryph push` refuses a commit on `main` that has no approved plan and touches a
-  file outside `workflow.direct_on_main`, which closes `git cherry-pick` and `git revert`.
+  One is added. `koryph merge` ends with a signed commit that marks the plan done and carries
+  its review record, and `koryph push` refuses a range in which a commit touching a file outside
+  `workflow.direct_on_main` is not followed by the signed done commit of the plan its `Plan:`
+  trailer names. That closes `git cherry-pick` and `git revert`.
 - **Doctor.** `koryph doctor` changes nothing. It reports the version in use, the hooks path,
   the trust lists, `koryph.toml`, the project's pointer to the shared rules and the harness
   baseline rules, and its verdict and exit status agree.
@@ -55,10 +57,12 @@ flowchart LR
   role in the form that harness loads, with the tier resolved to a model by the user's
   `~/.config/koryph/`. Generated paths are ignored through the clone's `.git/info/exclude`, so
   the project's own files do not change.
-- **Autonomy.** `koryph.toml` on `main` says who may approve a plan, merge and push: the owner,
-  or a delegate listed under `trust/`. The owner is the default for all three, and changing the
-  setting takes a plan the owner signs. A delegated step is recorded as delegated in the plan's
-  record.
+- **Autonomy.** `[autonomy]` in `koryph.toml` on `main` sets `approve`, `merge` and `push` to
+  `owner` (the default) or `delegate`. An approval and a merge are signed commits: a key in
+  `trust/approvers` always signs them; a key in `trust/delegates` only when the step is set to
+  `delegate`, and the commit then says it was delegated. A plan that changes `koryph.toml` or
+  `trust/` takes an approver's key in either mode. `push` set to `owner` puts a deny rule for
+  `koryph push` in each harness baseline, which `koryph doctor` checks.
 - **No rule in memory.** A session is started with a role and a plan and needs nothing else:
   no rule or constraint of the workflow lives in a harness's memory or in a hand-written brief.
 - **Self-hosting.** koryph's own repository takes its last release as a flake input, so a
@@ -80,7 +84,8 @@ flowchart LR
 - [ ] AC3: every assertion of v0.3.0's workflow suite has a Go test of the same behaviour, and
   the tests pass on `aarch64-darwin`, `x86_64-linux` and `aarch64-linux`.
 - [ ] AC4: `koryph push` refuses a cherry-picked or reverted commit on `main` that touches a
-  file outside `workflow.direct_on_main`.
+  file outside `workflow.direct_on_main`, and a done commit no approver or allowed delegate
+  signed.
 - [ ] AC5: with the flake input moved to a newer tag, the next dev-shell entry rewrites
   `.koryph/` and `koryph doctor` reports the new version; nothing else is needed to update.
 - [ ] AC6: `koryph doctor` changes nothing, reports a crashing check as `FAIL`, and its verdict
@@ -99,9 +104,11 @@ flowchart LR
   rule tells an agent to use its memory for a rule.
 - [ ] AC13: neither the tree nor any commit reachable from the public `main` names a consuming
   project.
-- [ ] AC14: with a step set to delegate, a delegate's key completes it without the owner; with
-  it set to owner, the delegate is refused; an edit of the setting that is not on `main`
-  changes nothing.
+- [ ] AC14: with `approve` or `merge` set to `delegate`, a key in `trust/delegates` completes
+  the step and the commit records it; set to `owner`, that key is refused; a plan that changes
+  `koryph.toml` or `trust/` takes an approver's key in either mode; a setting that is not on
+  `main` changes nothing; with `push` set to `owner`, doctor fails a harness that lacks the deny
+  rule.
 
 ## Out of scope
 
