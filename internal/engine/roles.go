@@ -19,8 +19,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// settings is the user's tiers.toml: the harnesses they have, the model each tier means in each, the harness that runs
-// each role once a missing one falls back to the first listed, and the warnings for those fallbacks.
+// settings is the user's tiers.toml: the known harnesses they list, the model each tier means in each, the harness that
+// runs each role (the first known listed one when its own is not), and the warnings for what was left out.
 type settings struct {
 	Harnesses           []string
 	Claude, Codex, Grok map[string]string
@@ -60,12 +60,15 @@ func userSettings() settings {
 			s.warnings = append(s.warnings, "harnesses in "+s.file+" names '"+h+"', which koryph does not know (claude, codex, grok); it uses "+cmp.Or(strings.Join(s.Harnesses, ", "), "none"))
 		}
 	}
+	if len(s.Harnesses) == 0 {
+		return settings{file: s.file, warnings: s.warnings}
+	}
 	resolved, unset := map[string]string{}, []string{}
 	for _, r := range slices.Sorted(maps.Keys(pages)) {
 		h, set := s.Roles[r]
-		if len(s.Harnesses) > 0 && !slices.Contains(s.Harnesses, h) {
+		if !slices.Contains(s.Harnesses, h) {
 			if set {
-				s.warnings = append(s.warnings, "roles."+r+" in "+s.file+" names '"+h+"', which harnesses there does not list; "+r+" runs in "+s.Harnesses[0])
+				s.warnings = append(s.warnings, "roles."+r+" in "+s.file+" names '"+h+"', which is not among the known harnesses it lists; "+r+" runs in "+s.Harnesses[0])
 			} else if len(s.Harnesses) > 1 {
 				unset = append(unset, "roles."+r)
 			}
@@ -80,22 +83,6 @@ func userSettings() settings {
 	return s
 }
 
-// find is the harness that runs role, or why the user's settings name none and what to set.
-func (s settings) find(role string) (h, why, next string) {
-	if len(s.Harnesses) == 0 {
-		return "", "the user lists no known harness", "set harnesses in " + s.file
-	}
-	return s.Roles[role], "", ""
-}
-
-func (s settings) harness(role string) string {
-	h, why, next := s.find(role)
-	if why != "" {
-		refuse("to start "+role, why, next, "you")
-	}
-	return h
-}
-
 // model is role's model in harness h: its own, else its tier's.
 func (s settings) model(h, role string) string {
 	m := map[string]map[string]string{"claude": s.Claude, "codex": s.Codex, "grok": s.Grok}[h]
@@ -106,13 +93,13 @@ func (s settings) model(h, role string) string {
 var levels = []string{"session", "model", "harness"}
 
 // independence is the level the user's settings give a review, the line that states it, and the
-// next step when they give no harness.
+// next step when they give no known harness.
 func (s settings) independence() (level int, line, next string) {
-	hi, _, next := s.find("implementer")
-	hr, _, _ := s.find("reviewer")
+	hi, hr := s.Roles["implementer"], s.Roles["reviewer"]
 	mi, mr := s.model(hi, "implementer"), s.model(hr, "reviewer")
 	switch {
-	case hi == "" || hr == "":
+	case hi == "":
+		next = "set harnesses in " + s.file
 	case hi != hr:
 		level = 2
 	case mi != "" && mr != "" && mi != mr:
@@ -195,17 +182,18 @@ func role(args []string) {
 	for _, w := range s.warnings {
 		fmt.Fprintln(os.Stderr, "koryph role: warning: "+w)
 	}
-	h := s.harness(name)
-	if h == "claude" {
+	if len(s.Harnesses) == 0 {
+		refuse("to start "+name, "the user lists no known harness", "set harnesses in "+s.file, "you")
+	}
+	if h := s.Roles[name]; h == "claude" {
 		fmt.Println("claude --agent koryph-" + name)
 		return
 	}
 	// Single quotes keep the line one shell word per argument when pasted.
 	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-	// Each harness's command, its writing sandbox and what precedes the prompt.
-	cmd := map[string][3]string{"codex": {"codex exec", "workspace-write", ""}, "grok": {"grok", "workspace", " --single"}}[h]
+	cmd := map[string][3]string{"codex": {"codex exec", "workspace-write", ""}, "grok": {"grok", "workspace", " --single"}}[s.Roles[name]]
 	line := cmd[0] + " --sandbox " + map[bool]string{false: "read-only", true: cmd[1]}[r.Write]
-	if m := s.model(h, name); m != "" {
+	if m := s.model(s.Roles[name], name); m != "" {
 		line += " --model " + quote(m)
 	}
 	fmt.Println(line + cmd[2] + " " + quote("Read and follow .koryph/roles/"+name+".md."))
