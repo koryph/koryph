@@ -45,8 +45,8 @@ flowchart LR
   pinned nixpkgs revision. A build of uncommitted or unreleased source says so. It names no
   branch and no wall-clock time: a flake build sees neither, and the same commit always
   builds the same binary.
-- **The main branch** is the one `origin/HEAD` names in the clone, or the name the owner gave
-  `koryph setup`, or `main` when the clone records neither. Settings are read from it, and
+- **The main branch** is the name the owner gave `koryph setup`, else the one `origin/HEAD`
+  names in the clone, else `main`. Settings are read from it, and
   every guard, message and remote ref uses its name.
 - **Setup.** The owner runs `koryph setup` once per clone; it writes the one-line hook calls
   into the clone's git directory, where every worktree runs them, and refuses when
@@ -101,8 +101,9 @@ flowchart LR
   `owner` (the default) or `delegate`. An approval and a merge are signed commits: a key in
   `trust/approvers` always signs them; a key in `trust/delegates` only when the step is set to
   `delegate`, and the commit then says it was delegated. A plan that changes `koryph.toml` or
-  `trust/` takes an approver's key in either mode. `push` set to `owner` puts a deny rule for
-  `koryph push` in each harness baseline, which `koryph doctor` checks.
+  `trust/` takes an approver's key in either mode. The harness
+  baseline denies an agent `koryph approve`, `merge` and `push` and the make include's
+  targets for them; `koryph doctor` requires each rule while its step is `owner`.
 - **No rule in memory.** A session is started with a role and a plan and needs nothing else:
   no rule or constraint of the workflow lives in a harness's memory or in a hand-written brief.
 - **Self-hosting.** koryph's own repository takes its last release as a flake input, so a
@@ -190,7 +191,9 @@ flowchart LR
 
 - [ ] AC20: a project whose `Makefile` includes `.koryph/koryph.mk` runs each engine action
   as a make target and extends `fmt` and `lint` with its own steps; a project that does not
-  include it has none of the targets and every `koryph` command still works.
+  include it has none of the targets and every `koryph` command still works; the harness
+  baseline denies an agent the include's `approve`, `merge`, `push`, `release` and `setup`
+  targets as it denies the commands.
 
 ## Out of scope
 
