@@ -15,4 +15,4 @@ Load only the index for the area you work in, then only the pages it points to
 
 Something not built yet is marked `**Status:** planned`. Indexing and writing rules:
 [AGENTS.md](../AGENTS.md) and [context](dev/context.md). Every page is listed in its directory's
-`README.md` (`make lint-docs` checks).
+`README.md` (`koryph lint` checks).

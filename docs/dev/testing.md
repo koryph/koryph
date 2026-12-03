@@ -6,20 +6,17 @@
 
 ## Targets
 
-| Target               | Runs                                                                    |
-| -------------------- | ----------------------------------------------------------------------- |
-| `make test`          | everything below                                                        |
-| `make test-unit`     | the Go unit tests                                                       |
-| `make test-workflow` | the shared workflow's guard rails, end to end in a throwaway repository |
+| Target         | Runs                                              |
+| -------------- | ------------------------------------------------- |
+| `make test`    | `go test ./...`: the engine's tests               |
+| `make lint`    | `koryph lint`, then `go vet ./...`                |
+| `make package` | `nix build .#koryph`: the package a project takes |
 
-`make test-workflow` runs every hook and the workflow `make` targets (approve, merge, push,
-lint-docs) in a throwaway `git init` repository with a throwaway SSH key and a local fake origin.
-A CLI built from the working tree installs this tree's `assets/` into its `.koryph/`, never
-koryph's own installed release, so a test can fail before its fix exists. It runs with `PATH`
-reduced to the dev shell's own entries (under
-`/nix/store`), so a script that reaches for a host tool fails on every host.
+The tests build `koryph` from the tree once and run its hooks and commands in throwaway
+repositories, with throwaway SSH keys, a local bare origin, fixed commit dates and git and
+koryph settings isolated from the host's.
 
-Every koryph plan's `verify:` runs its tests on the owner's Mac (`make test`) and on a Linux host
-(`make remote T=test PLATFORM=x86_64-linux`, see [compute hosts](../../assets/docs/compute.md)).
+A plan's `verify:` can also run them on a Linux host:
+`make remote T=test PLATFORM=x86_64-linux` ([compute hosts](../../assets/docs/compute.md)).
 
 The rules every project follows: [testing rules](../../assets/docs/testing.md).

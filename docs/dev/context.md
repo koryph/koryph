@@ -17,9 +17,9 @@ flowchart LR
 Load only what the task needs, by following indexes from `AGENTS.md`, never by reading
 directories: [docs/README.md](../README.md) (index of indexes), then one directory index
 (`docs/*/README.md`, a "read when" line per page), then one page or decision record. The plan
-you work on, and its spec if it names one, are always relevant. `make lint-docs` fails when a page is missing from
-its index; `make plan-status` lists plans from their frontmatter, so plans and specs need no
-hand-kept index. A nested `AGENTS.md` per component (Codex and Grok read it by directory) is
+you work on, and its spec if it names one, are always relevant. `koryph lint` fails when a page
+is missing from its index; `koryph status` lists plans from their frontmatter, so plans and
+specs need no hand-kept index. A nested `AGENTS.md` per component (Codex and Grok read it by directory) is
 **Status:** planned; add a `CLAUDE.md` containing `@AGENTS.md` beside it.
 
 ## Where memory lives

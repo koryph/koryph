@@ -8,17 +8,18 @@ koryph lets one person run several AI coding harnesses (Claude Code, Codex, Grok
 several projects at once, on their own subscriptions and their own machines. It is a thin layer
 over the [Orca](https://github.com/stablyai/orca) orchestrator.
 
-**Status:** shipped are the `koryph` CLI, which installs and checks a project's workflow files
-([install](docs/user/install.md)), and a compute runner for build and test jobs on the user's SSH
-hosts, which never run agents. Nothing is built on Orca until its validation spike passes
+**Status:** built on `main` is the engine: one `koryph` binary that a project takes as a flake
+input, with its guards, workflow steps and a compute runner for build and test jobs on the
+user's SSH hosts, which never run agents ([install](docs/user/install.md)). No release of it
+exists yet. Nothing is built on Orca until its validation spike passes
 ([plan 0000](plans/0000-orca-validation-spike.md)); [plans/](plans/) show what comes next.
 
 ## Quick start
 
 ```sh
-nix develop -c make setup   # once: git hooks, signature display, direnv allow
-cd .                        # direnv loads the pinned toolchain from now on
-make help                   # list targets
+nix develop   # the pinned toolchain and koryph built from this tree
+make help     # list targets
+koryph        # list the engine's commands
 ```
 
 ## Documentation
