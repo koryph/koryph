@@ -49,6 +49,12 @@ func doctor() int {
 		defer func() { loadErr = recover() }()
 		c = loadConfig()
 	}()
+	var u settings
+	var userErr any
+	func() {
+		defer func() { userErr = recover() }()
+		u = userSettings()
+	}()
 	checks := []check{
 		{"version", func() string {
 			b, _ := os.ReadFile(".koryph/VERSION")
@@ -146,8 +152,17 @@ func doctor() int {
 			}
 			return ""
 		}},
+		{"harnesses", func() string {
+			if userErr != nil {
+				panic(userErr)
+			}
+			if len(u.Harnesses) == 0 {
+				panic(skipped("the user lists none in " + u.file + ", so no role or harness check runs"))
+			}
+			return strings.Join(u.Harnesses, ", ")
+		}},
 	}
-	for _, h := range c.Koryph.Harnesses {
+	for _, h := range u.Harnesses {
 		checks = append(checks, check{"roles:" + h, func() string {
 			if stale := outdated(definitions([]string{h})); stale != nil {
 				finding(fmt.Sprintf("%d role definitions are missing or out of date: %s", len(stale), stale[0]),
@@ -156,7 +171,7 @@ func doctor() int {
 			return ""
 		}})
 	}
-	if slices.Contains(c.Koryph.Harnesses, "claude") {
+	if slices.Contains(u.Harnesses, "claude") {
 		checks = append(checks, check{"harness:claude", func() string {
 			var base, have struct{ Permissions struct{ Ask, Deny []string } }
 			b, _ := fs.ReadFile(Assets, "harness/claude/settings.json")

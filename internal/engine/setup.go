@@ -102,11 +102,13 @@ func enter() {
 		wrote(dir, os.WriteFile(filepath.Join(dir, "VERSION"), []byte(Stamp+"\n"), 0o644))
 	}
 	exclude("/.koryph/")
-	c := loadConfig()
-	if slices.Contains(c.Koryph.Harnesses, "claude") {
+	// loadConfig also moves to the top, where the definitions' paths start.
+	loadConfig()
+	harnesses := userSettings().Harnesses
+	if slices.Contains(harnesses, "claude") {
 		exclude("/.claude/agents/koryph-*.md")
 	}
-	defs := definitions(c.Koryph.Harnesses)
+	defs := definitions(harnesses)
 	for _, p := range outdated(defs) {
 		wrote(p, os.MkdirAll(filepath.Dir(p), 0o755))
 		wrote(p, os.WriteFile(p, []byte(defs[p]), 0o644))

@@ -101,7 +101,7 @@ func TestDoctor(t *testing.T) {
 		out = c.broken(t, "primary: git worktree failed with exit status 139$", "PATH="+crash+string(os.PathListSeparator)+os.Getenv("PATH"))
 	})
 	t.Run("and the checks after it still run", func(t *testing.T) {
-		if !strings.Contains(out, "\nok    pointer\nowner signing-key: ") {
+		if !strings.Contains(out, "\nok    pointer\nskip  harnesses: the user lists none in ") {
 			t.Errorf("doctor:\n%s", out)
 		}
 	})
@@ -149,7 +149,7 @@ func TestDoctor(t *testing.T) {
 }
 
 func TestHarness(t *testing.T) {
-	c, env := roled(t, `"claude"`)
+	c, env := roled(t, "harnesses = [\"claude\"]\n")
 	c.ok(t, append(env, "koryph", "enter")...)
 	t.Run("a project with every baseline rule passes", func(t *testing.T) {
 		if out := c.healthy(t, env...); !strings.Contains(out, "\nok    roles:claude\nok    harness:claude\n") {
@@ -168,27 +168,26 @@ func TestHarness(t *testing.T) {
 	// An ask rule moved to deny is still in place.
 	settings(append(without(base.Permissions.Ask, "Bash(curl *)"), "Bash(git push)"), append(without(base.Permissions.Deny, "Bash(git push)"), "Bash(curl *)"))
 	t.Run("a baseline deny rule moved to ask", func(t *testing.T) { c.broken(t, `harness:claude: .*Bash\(git push\)`, env...) })
-	toml := "[koryph]\nharnesses = [\"claude\"]\n"
-	c.onMain("koryph.toml", toml+"[[harness.waive]]\nharness = \"claude\"\nrule = \"Bash(git push)\"\nreason = \"pushes by hand\"\n")
+	c.onMain("koryph.toml", "[[harness.waive]]\nharness = \"claude\"\nrule = \"Bash(git push)\"\nreason = \"pushes by hand\"\n")
 	t.Run("a waiver with a reason turns it into skip", func(t *testing.T) {
 		if out := c.healthy(t, env...); !strings.Contains(out, "\nskip  harness:claude: Bash(git push): pushes by hand\n") {
 			t.Errorf("doctor:\n%s", out)
 		}
 	})
-	c.onMain("koryph.toml", toml+"[[harness.waive]]\nharness = \"claude\"\nrule = \"Bash(git push)\"\nreason = \"\"\n")
+	c.onMain("koryph.toml", "[[harness.waive]]\nharness = \"claude\"\nrule = \"Bash(git push)\"\nreason = \"\"\n")
 	t.Run("a waiver without a reason", func(t *testing.T) { c.broken(t, `harness:claude: .*has no reason`, env...) })
-	c.onMain("koryph.toml", toml)
+	c.onMain("koryph.toml", "")
 	settings(base.Permissions.Ask, without(base.Permissions.Deny, "Bash(koryph push)", "Bash(koryph push *)"))
 	t.Run("with push set to owner a project without the deny rule for koryph push fails", func(t *testing.T) {
 		c.broken(t, `harness:claude: missing from deny in \.claude/settings\.json: Bash\(koryph push\);missing from deny in \.claude/settings\.json: Bash\(koryph push \*\)\. Next: add the rules`, env...)
 	})
-	c.onMain("koryph.toml", toml+"[autonomy]\npush = \"delegate\"\n")
+	c.onMain("koryph.toml", "[autonomy]\npush = \"delegate\"\n")
 	t.Run("set to delegate it passes", func(t *testing.T) {
 		if out := c.healthy(t, env...); !strings.Contains(out, "\nok    harness:claude\n") {
 			t.Errorf("doctor:\n%s", out)
 		}
 	})
-	c.onMain("koryph.toml", toml+"[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\npush = \"delegate\"\nrelease = \"delegate\"\n")
+	c.onMain("koryph.toml", "[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\npush = \"delegate\"\nrelease = \"delegate\"\n")
 	settings(base.Permissions.Ask, without(base.Permissions.Deny, "Bash(koryph release)", "Bash(koryph release *)"))
 	t.Run("doctor fails a project whose settings lack the release deny rules even with every step delegated", func(t *testing.T) {
 		out := c.broken(t, `harness:claude: missing from deny in \.claude/settings\.json: Bash\(koryph release\);missing from deny in \.claude/settings\.json: Bash\(koryph release \*\)\. Next`, env...)

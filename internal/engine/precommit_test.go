@@ -48,6 +48,8 @@ func setup(tmp string) error {
 	os.Setenv("GIT_COMMITTER_DATE", "2026-01-01T00:00:00Z")
 	os.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(tmp, "gitconfig"))
 	os.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	// No test reads the user's own koryph settings; a test that needs them sets its own.
+	os.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "config"))
 	os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	for _, d := range []string{keys, hooks} {
 		if err := os.Mkdir(d, 0o755); err != nil {

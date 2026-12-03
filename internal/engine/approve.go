@@ -55,6 +55,8 @@ func Command(name string, args []string) (int, bool) {
 		a, code := append(args, "", "", ""), 0
 		status := run(name, func() { code = remote(a[0], cmp.Or(a[1], "auto"), cmp.Or(a[2], "any")) })
 		return cmp.Or(status, code), true
+	case "role":
+		return run(name, func() { role(args) }), true
 	case "hosts":
 		return run(name, func() {
 			file, _ := places()
