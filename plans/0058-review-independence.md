@@ -50,7 +50,8 @@ flowchart TD
    step.
 5. **`assets/docs/review.md`** defines the three levels in one section, with the setting and
    the rule that a session that saw the implementation never reviews it.
-6. **Tests**: one harness with different models for the two tiers gives `model`; the same
+6. **Tests**: one harness, `claude` or `codex` alike, with different models for the two tiers
+   gives `model`; the same
    model gives `session`; the reviewer in another harness gives `harness`; with the floor at
    `harness` and one harness the merge is refused and doctor fails, naming another harness;
    the card and the done commit state the level; a bad `review.independence` is refused.

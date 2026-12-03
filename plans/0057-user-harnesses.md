@@ -26,15 +26,17 @@ AC11).
 
 ```mermaid
 flowchart LR
-  U["~/.config/koryph/tiers.toml<br/>[claude], [codex]: tier to model<br/>[roles]: role to harness"] --> E[koryph enter]
+  U["~/.config/koryph/tiers.toml<br/>harnesses: the ones the user has<br/>[claude], [codex]: tier to model<br/>[roles]: role to harness"] --> E[koryph enter]
   U --> R["koryph role ROLE"]
   E --> C[".claude/agents/koryph-ROLE.md<br/>in the clone, ignored"]
   R --> L["the command that starts the role:<br/>harness, model, read-only or not"]
 ```
 
-1. **The user's harnesses.** A harness the user has is a table of that name in
-   `~/.config/koryph/tiers.toml` (`claude`, `codex`); any other table name but `roles` is a
-   refusal naming the two. `koryph.harnesses` leaves `koryph.toml`: it is an unknown key.
+1. **The user's harnesses.** The user names the harnesses they have in `harnesses` at the
+   top of `~/.config/koryph/tiers.toml` (`claude`, `codex`); another name is a refusal naming
+   the two. Each has its table of tiers as now. `koryph.harnesses` leaves `koryph.toml`: it is
+   an unknown key. Nothing else is specific to a harness: a user with only `codex` is treated
+   as one with only `claude`.
 2. **Which harness runs a role.** `[roles]` in the same file maps a role to one of the user's
    harnesses. A role without an entry runs in the user's only harness; with several harnesses
    and no entry it is a refusal naming the key to set.
@@ -47,8 +49,9 @@ flowchart LR
    roles.
 5. **Doctor** checks `roles:<harness>` and `harness:claude` for the user's harnesses, and says
    `skip` with the reason when the user has none.
-6. **Tests**: with only `[claude]`, entering writes the sub-agent files and nothing outside
-   the clone; with `[claude]` and `[codex]` and `reviewer = "codex"`, `koryph role reviewer`
+6. **Tests**: with only `claude`, entering writes the sub-agent files and nothing outside
+   the clone; with only `codex`, every role's command is a `codex exec` line and no file is
+   written; with both and `reviewer = "codex"`, `koryph role reviewer`
    prints a `codex exec` line with the read-only sandbox and the planning model, and
    `koryph role implementer` without an entry is refused naming `roles.implementer`; a
    `koryph.toml` with `koryph.harnesses` is refused as an unknown key; no test reads the real
