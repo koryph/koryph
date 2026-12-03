@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 80
 files:
   - assets/*
@@ -57,7 +57,9 @@ About 80 lines added: the include about 35, tests about 45.
 
 ## Risks
 
-- **A target name a project already uses** makes make warn about an overridden recipe. The
-  project then leaves the include out and calls `koryph` in its own targets.
+- **A target name a project already uses**: make warns and the project's recipe wins. For
+  `fmt` and `lint` an ordinary single-colon rule of the project's stops every make run
+  ("has both : and :: entries"). The project makes those two rules double-colon, or leaves
+  the include out and calls `koryph` in its own targets.
 - **koryph's own `Makefile`** repeats these targets until the
   [self-hosting plan](0054-engine-self-hosting.md) replaces them with the include.

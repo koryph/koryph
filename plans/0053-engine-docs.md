@@ -63,8 +63,9 @@ flowchart LR
    `koryph setup` once per clone; a new version is a changed flake input, merged through a
    plan; `koryph release <version>` and protecting `main` and `v*` tags on the platform.
    `init`, `check`, `update`, the pin, the release notice and `repair` go. The optional
-   make include: the one `include` line, its targets and variables, and extending `fmt` and
-   `lint`. `koryph version`
+   make include: the one `include` line, its targets and variables, extending `fmt` and
+   `lint` with double-colon rules, and what make does with a target name the project
+   already uses. `koryph version`
    is shown as the engine prints it, for a release and for a development build.
 4. **`docs/user/config.md`**: the table lists exactly the keys the engine decodes, among them
    `[autonomy]`, `[refinement]`, `review.independence` and `[[harness.waive]]`; the user's
