@@ -2,7 +2,7 @@
 issue: none
 spec: specs/engine.md
 status: draft
-size: 160
+size: 180
 files:
   - internal/engine/*
   - assets/docs/review.md
@@ -37,29 +37,34 @@ flowchart TD
   C -- no --> X[merge refused,<br/>doctor fails]
 ```
 
-1. **The level.** From the user's settings ([0057](0057-user-harnesses.md)): `harness` when
-   the reviewer's harness is not the implementer's; `model` when it is and the two roles'
-   tiers give different models there; `session` otherwise.
-2. **The project's floor.** `review.independence` in `koryph.toml` on `main` is `harness`,
+1. **A role's own model.** In a harness's table of the user's settings
+   ([0057](0057-user-harnesses.md)) a key that is a role's name gives that role its model
+   there and wins over its tier's: the reviewer and the implementer share a tier, so this is
+   how a user with one harness has another model review. The sub-agent file and
+   `koryph role` use it.
+2. **The level.** `harness` when the reviewer's harness is not the implementer's; `model`
+   when it is and the two roles' models there differ; `session` otherwise, and when the user
+   names no model for either.
+3. **The project's floor.** `review.independence` in `koryph.toml` on `main` is `harness`,
    `model` or `session` (the default); another value is a refusal naming the three.
-3. **Where it shows.** The review card has an `independence` row with the level and the two
+4. **Where it shows.** The review card has an `independence` row with the level and the two
    harnesses and models; `koryph doctor` has a `review` check that says the same and fails
-   below the floor, naming what the user lacks (another harness, or another model for the
-   reviewer's tier); the done commit carries an `Independence:` trailer.
-4. **The merge** refuses a level below the floor before it confirms, with the doctor's next
+   below the floor, naming what the user lacks (another harness, or a model of its own for
+   the reviewer); the done commit carries an `Independence:` trailer.
+5. **The merge** refuses a level below the floor before it confirms, with the doctor's next
    step.
-5. **`assets/docs/review.md`** defines the three levels in one section, with the setting and
+6. **`assets/docs/review.md`** defines the three levels in one section, with the setting and
    the rule that a session that saw the implementation never reviews it.
-6. **Tests**: one harness, `claude` or `codex` alike, with different models for the two tiers
-   gives `model`; the same
+7. **Tests**: one harness, `claude` or `codex` alike, with a model of its own for the reviewer
+   gives `model`, and the reviewer's sub-agent file and command carry that model; the same
    model gives `session`; the reviewer in another harness gives `harness`; with the floor at
    `harness` and one harness the merge is refused and doctor fails, naming another harness;
    the card and the done commit state the level; a bad `review.independence` is refused.
-7. **Measurement.** The record gives the product lines added and the running total.
+8. **Measurement.** The record gives the product lines added and the running total.
 
 ## Expected size
 
-About 160 lines added: product code about 50, tests about 95, the page about 15.
+About 180 lines added: product code about 60, tests about 105, the page about 15.
 
 ## Risks
 
