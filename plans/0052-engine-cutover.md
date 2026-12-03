@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 260
 files:
   - flake.nix
@@ -64,8 +64,9 @@ flowchart LR
    `assets/nix/`, `assets/harness/codex/`, `tests/workflow/`, `internal/koryph/`,
    `scripts/release.sh`. `koryph enter` then writes every embedded file, and its comment about
    the cutover goes.
-6. **The suite's assertions.** Each has a Go subtest of the same name except those below; a
-   test in this plan checks nothing, the record lists the count.
+6. **The suite's assertions.** Each has a Go subtest of the same behaviour, under the same
+   name unless a command's name changed or it is listed below; the record lists the count
+   by group.
    - **Ported here**: a patch that does not apply stops `git am` with the hooks installed; a
      contributor a plan adds can commit once it has merged.
    - **Under another name, by design**: a failed done step (the engine rolls `main` back,
@@ -73,7 +74,8 @@ flowchart LR
      says the done step failed"); unknown keys ("an unknown key in koryph.toml on main");
      seeds ("doctor fails when AGENTS.md no longer pulls in the installed files").
    - **Dropped**, with the reason: the review note as a git note and its following a rebase
-     (the note is the done commit's body); the review worktree and `review-done`
+     (the note is the done commit's body); the card's row of lines added under a Known
+     limits heading (the note states the limits); the review worktree and `review-done`
      (`koryph diff` and the card show the change); `make setup` pointing
      `core.hooksPath` (the hooks live in the git directory); `read_paths` (a shell helper);
      merge refusing outside the dev shell (no tool with a platform-specific option is left);
