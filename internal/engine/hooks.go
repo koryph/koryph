@@ -69,7 +69,7 @@ func commitMsg(file string) {
 		refuse("the commit", fmt.Sprintf("scope '%s' is not in commit.scopes: %s", m[3], strings.Join(c.Commit.Scopes, ", ")),
 			"use one of those scopes", "you")
 	}
-	if n := utf8.RuneCountInString(subject); n > int(c.Commit.SubjectMax) {
+	if n := utf8.RuneCountInString(subject); n > c.Commit.SubjectMax {
 		refuse("the commit", fmt.Sprintf("the subject is %d characters; keep it to %d", n, c.Commit.SubjectMax), "shorten the subject", "you")
 	}
 	slug, onPlan := strings.CutPrefix(branch(), "plan/")
@@ -109,7 +109,7 @@ func prePush() {
 	lines := bufio.NewScanner(os.Stdin)
 	for lines.Scan() {
 		f := strings.Split(lines.Text(), " ")
-		if len(f) != 4 {
+		if len(f) != 4 || slices.Contains(f, "") {
 			fail("cannot read the push line '%s'", lines.Text())
 		}
 		local, remoteRef, remote := f[1], f[2], f[3]

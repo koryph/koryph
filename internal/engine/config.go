@@ -36,7 +36,7 @@ type config struct {
 	Commit struct {
 		Types      []string
 		Scopes     []string
-		SubjectMax uint `toml:"subject_max"`
+		SubjectMax int `toml:"subject_max"`
 	}
 }
 
@@ -83,6 +83,9 @@ func loadConfig() config {
 	}
 	if slices.ContainsFunc(c.Commit.Scopes, func(s string) bool { return !regexp.MustCompile(`^` + scope + `$`).MatchString(s) }) {
 		configRefuse("commit.scopes on main must be scope names")
+	}
+	if c.Commit.SubjectMax < 0 {
+		configRefuse("commit.subject_max on main must be a number")
 	}
 	return c
 }

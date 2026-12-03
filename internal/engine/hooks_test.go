@@ -144,6 +144,12 @@ func TestCommitConfig(t *testing.T) {
 	t.Run("a commit.types item that is not one word is refused", func(t *testing.T) {
 		r.fails(t, "lowercase words", refusal, "commit", "-q", "-m", "fix: add v")
 	})
+	r.stage("koryph.toml", "[commit]\nsubject_max = -1\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
+	r.stage("docs/user/n.md", "n")
+	t.Run("a negative commit.subject_max is refused, naming the key", func(t *testing.T) {
+		r.fails(t, "commit.subject_max on main must be a number", refusal, "commit", "-q", "-m", "fix: add v")
+	})
 }
 
 func TestApplyPatch(t *testing.T) {
