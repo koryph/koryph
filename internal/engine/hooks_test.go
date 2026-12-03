@@ -40,7 +40,7 @@ func TestTrailers(t *testing.T) {
 	r.plan("x", "approved", true)
 	r.startBranch("x")
 	t.Run("a Plan trailer that disagrees with the branch is refused, in any spelling", func(t *testing.T) {
-		r.fails(t, "come from the branch", refusal, "commit", "-q", "-F", message(t, "docs(user): add x\n\nplan:\tplans/earlier.md\n"))
+		r.fails(t, "come from the branch", refusal, "commit", "-q", "-F", message(t, "docs(user): add x\n\nPlan: plans/x.md\nplan:\tplans/earlier.md\n"))
 	})
 	t.Run("a missing Plan trailer is added, and no Issue trailer when the plan has none", func(t *testing.T) {
 		r.ok(t, "commit", "-q", "-F", message(t, "docs(user): add x\n\nbody\n\nReviewed-by: Alice\n"))
@@ -57,6 +57,16 @@ func TestTrailers(t *testing.T) {
 	t.Run("git commit -v: the Plan trailer lands above the cut line, where git sees it", func(t *testing.T) {
 		r.ok(t, "GIT_EDITOR=true", "commit", "-q", "--allow-empty", "-v", "-e", "-F", message(t, "docs(user): add x5\n\nbody\n"))
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)"); out != "Plan: plans/x.md\n\n" {
+			t.Errorf("trailers:\n%s", out)
+		}
+	})
+	r = newRepo(t)
+	r.stage("plans/i.md", "---\nissue: x-1\nstatus: draft\n---\n")
+	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add i")
+	r.git("switch", "-q", "-c", "plan/i")
+	t.Run("an Issue trailer is added when the plan names an issue", func(t *testing.T) {
+		r.ok(t, "commit", "-q", "--allow-empty", "-m", "docs(user): i")
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)"); out != "Plan: plans/i.md\nIssue: x-1\n\n" {
 			t.Errorf("trailers:\n%s", out)
 		}
 	})
@@ -147,5 +157,13 @@ func TestApplyPatch(t *testing.T) {
 	patch, _ := filepath.Glob(filepath.Join(patches, "*.patch"))
 	t.Run("git am refuses a patch by an author in neither list", func(t *testing.T) {
 		r.fails(t, "nobody@example.com is not in", refusal, append([]string{"am", "-q"}, patch...)...)
+	})
+	r.git("am", "--abort")
+	r.stage("docs/user/a.md", "b")
+	r.git("commit", "-q", "--no-verify", "--author=x <o'x@example.com>", "-m", "docs(user): add a")
+	r.git("format-patch", "-q", "-1", "-o", patches)
+	r.git("reset", "-q", "--hard", "HEAD~")
+	t.Run("git am refuses an author address it cannot read", func(t *testing.T) {
+		r.fails(t, "not in the form", refusal, append([]string{"am", "-q"}, patch...)...)
 	})
 }

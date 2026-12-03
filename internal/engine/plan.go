@@ -53,7 +53,7 @@ func approvedPlan(slug string) plan {
 			"the owner commits trust/approvers on main", "owner")
 	}
 	// The approval is the plan's last change on main, so an unsigned edit after it fails too.
-	commit := strings.TrimSpace(must("log", "-1", "--format=%H", mainRef, "--", file))
+	commit := strings.TrimSpace(must("log", "-1", "--format=%H", mainID, "--", file))
 	signers, err := os.CreateTemp("", "koryph-signers")
 	if err == nil {
 		defer os.Remove(signers.Name())

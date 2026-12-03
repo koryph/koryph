@@ -15,13 +15,16 @@ import (
 // Policy is read from the main branch by its full name: a tag called main must not stand in.
 const mainRef = "refs/heads/main"
 
+// mainID is main's commit, set once by loadConfig so a run reads one revision; empty without main.
+var mainID string
+
 // onMain returns path as committed on main, and whether it is there. Without main it is absent;
-// once the tree lists it, a failed read stops the command instead of reading as absent.
+// with main, a failed lookup or read stops the command instead of reading as absent.
 func onMain(path string) (string, bool) {
-	if entry, _ := git("ls-tree", mainRef, "--", path); entry == "" {
+	if mainID == "" || must("ls-tree", mainID, "--", path) == "" {
 		return "", false
 	}
-	return must("show", mainRef+":"+path), true
+	return must("show", mainID+":"+path), true
 }
 
 // config is koryph.toml as committed on main, so a branch or an uncommitted edit cannot change
@@ -33,7 +36,7 @@ type config struct {
 	Commit struct {
 		Types      []string
 		Scopes     []string
-		SubjectMax int `toml:"subject_max"`
+		SubjectMax uint `toml:"subject_max"`
 	}
 }
 
@@ -48,7 +51,8 @@ func loadConfig() config {
 	c.Workflow.DirectOnMain = []string{"specs/*", "plans/*", "docs/*"}
 	c.Commit.Types = strings.Fields("feat fix docs style refactor perf test build ci chore revert")
 	c.Commit.SubjectMax = 72
-	if _, code := git("rev-parse", "-q", "--verify", mainRef+"^{commit}"); code != 0 {
+	id, code := git("rev-parse", "-q", "--verify", mainRef+"^{commit}")
+	if mainID = strings.TrimSpace(id); code != 0 {
 		if _, code := git("rev-parse", "-q", "--verify", "HEAD"); code == 0 {
 			refuse("to read koryph.toml", "there is no main branch to read it from",
 				"create main from the project's main branch (git branch main origin/main)", "you")
@@ -79,9 +83,6 @@ func loadConfig() config {
 	}
 	if slices.ContainsFunc(c.Commit.Scopes, func(s string) bool { return !regexp.MustCompile(`^` + scope + `$`).MatchString(s) }) {
 		configRefuse("commit.scopes on main must be scope names")
-	}
-	if c.Commit.SubjectMax < 0 {
-		configRefuse("commit.subject_max on main must be a number")
 	}
 	return c
 }
