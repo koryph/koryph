@@ -55,6 +55,10 @@ flowchart LR
   role in the form that harness loads, with the tier resolved to a model by the user's
   `~/.config/koryph/`. Generated paths are ignored through the clone's `.git/info/exclude`, so
   the project's own files do not change.
+- **Autonomy.** `koryph.toml` on `main` says who may approve a plan, merge and push: the owner,
+  or a delegate listed under `trust/`. The owner is the default for all three, and changing the
+  setting takes a plan the owner signs. A delegated step is recorded as delegated in the plan's
+  record.
 - **No rule in memory.** A session is started with a role and a plan and needs nothing else:
   no rule or constraint of the workflow lives in a harness's memory or in a hand-written brief.
 - **Self-hosting.** koryph's own repository takes its last release as a flake input, so a
@@ -95,6 +99,9 @@ flowchart LR
   rule tells an agent to use its memory for a rule.
 - [ ] AC13: neither the tree nor any commit reachable from the public `main` names a consuming
   project.
+- [ ] AC14: with a step set to delegate, a delegate's key completes it without the owner; with
+  it set to owner, the delegate is refused; an edit of the setting that is not on `main`
+  changes nothing.
 
 ## Out of scope
 
