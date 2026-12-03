@@ -59,7 +59,7 @@ func run(args []string) error {
 	case "version":
 		fmt.Printf("koryph %s\n", version)
 		for _, l := range [][2]string{{"commit", cmp.Or(commit, "development build")}, {"date", date}, {"source", source},
-			{"go", runtime.Version() + " " + runtime.GOOS + "/" + runtime.GOARCH}, {"nixpkgs", nixpkgs}} {
+			{"go", runtime.Version()}, {"system", runtime.GOOS + "/" + runtime.GOARCH}, {"nixpkgs", nixpkgs}} {
 			if l[1] != "" {
 				fmt.Printf("%-8s %s\n", l[0], l[1])
 			}

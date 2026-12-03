@@ -172,7 +172,7 @@ func TestSetup(t *testing.T) {
 }
 
 func TestVersion(t *testing.T) {
-	goLine := "go       " + runtime.Version() + " " + runtime.GOOS + "/" + runtime.GOARCH + "\n"
+	goLine := "go       " + runtime.Version() + "\nsystem   " + runtime.GOOS + "/" + runtime.GOARCH + "\n"
 	for _, c := range []struct{ name, flags, want string }{
 		{"a build with every flag names each fact",
 			"-X main.version=1.2.3 -X main.orcaMin=none -X main.commit=c0ffee -X main.date=2026-12-03T17:50:50Z -X main.source=abc1234 -X main.nixpkgs=e713fda",

@@ -35,7 +35,6 @@
             "-X main.version=${nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION)}"
             "-X main.orcaMin=${nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./ORCA_MIN)}"
             "-X main.source=${source}"
-            "-X main.nixpkgs=${nixpkgs.rev}"
           ]
           ++ flags;
           nativeBuildInputs = [ pkgs.makeWrapper ];
@@ -61,6 +60,7 @@
         koryph = koryph nixpkgs.legacyPackages.${system} [
           "-X main.commit=${self.rev or self.dirtyRev or "unknown"}"
           "-X main.date=${date}"
+          "-X main.nixpkgs=${nixpkgs.rev}"
         ];
       });
 
@@ -68,8 +68,7 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          # Linked without the commit and its date, which would rebuild it on every commit. Its stamp,
-          # which `koryph enter` compares with .koryph/VERSION, is the version and the source hash.
+          # Linked without the commit and its date, which would rebuild it on every commit.
           dev = koryph pkgs [ ];
         in
         {

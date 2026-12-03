@@ -12,8 +12,7 @@ import (
 	"strings"
 )
 
-// Assets and Stamp are set by main: the embedded files and "<version> <source>" of the binary,
-// source being the hash of the source it was built from, embedded files included.
+// Assets and Stamp are set by main: the embedded files, and the version and a piece of the filtered source's store-path hash.
 var Assets fs.FS
 var Stamp string
 
