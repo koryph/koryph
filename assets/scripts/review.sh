@@ -2,12 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 # SPDX-License-Identifier: Apache-2.0
 #
-# The review card of a plan branch and the views of its change. See docs/user/review.md.
-#
-#   review.sh card SLUG [term|worktree] [TIP MAIN]   print the card, then open a view (make review);
-#                                         make merge passes the commits it pinned as TIP and MAIN
-#   review.sh note SLUG FILE              attach FILE as the note on the branch tip (make review-note)
-#   review.sh done SLUG                   remove the review worktree (make review-done)
+# The review card of a plan branch and the views of its change (docs/user/review.md).
 #
 # The card reads only, and every number on it comes from git; the note is shown as a claim.
 set -euo pipefail

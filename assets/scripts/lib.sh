@@ -85,7 +85,6 @@ CONFIG_KEYS=(
   workflow.direct_on_main
   commit.types commit.scopes commit.subject_max
   format.glob format.check format.write
-  lint.max_file_lines lint.max_file_lines_exclude
   harness.waive.harness harness.waive.rule harness.waive.reason
   doctor.skip.check doctor.skip.reason
 )

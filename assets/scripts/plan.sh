@@ -2,16 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 # SPDX-License-Identifier: Apache-2.0
 #
-# Plan workflow: scope guard, approval, merge and push. See docs/dev/workflow.md.
-#
-#   plan.sh check            staged files must fit the branch's approved plan (pre-commit)
-#   plan.sh trailers FILE    add Plan:/Issue: trailers to a commit message (commit-msg)
-#   plan.sh status           list plans and their status on main
-#   plan.sh approve SLUG     owner: mark plans/SLUG.md approved in an SSH-signed commit
-#   plan.sh merge SLUG       owner: fast-forward main to plan/SLUG (a rebased, verified copy if behind)
-#   plan.sh push             owner: push main to origin as a fast-forward
-#   plan.sh check-author     the commit author must be in trust/approvers or trust/authors (pre-commit)
-#   plan.sh check-range FROM TO   TO may replace FROM on main (pre-push; FROM empty if new)
+# Plan workflow: scope guard, approval, merge and push (commands: make help).
 #
 # Plans and trust lists are always read from main, never from the working
 # branch, so a branch cannot widen its own scope or trust a new key.
@@ -69,14 +60,13 @@ matches() {
 
 # require_clean_main WHAT: the owner's commands run on a clean main.
 require_clean_main() {
-  local b changed
+  local b changed lines
   b=$(branch)
   [[ $b == main ]] || refuse "$1" "the checkout is on '$b', not main" "git switch main" owner
-  # The index and the working tree each: a staged edit the working tree undoes is a change too.
-  local unstaged staged
-  unstaged=$(git diff --name-only) || die "cannot list unstaged changes"
-  staged=$(git diff --cached --name-only) || die "cannot list staged changes"
-  changed=$(printf '%s\n%s\n' "$unstaged" "$staged" | sed '/^$/d' | sort -u)
+  # Both status columns count: a staged edit the working tree undoes is a change too.
+  changed=$(git status --porcelain=v1 --untracked-files=no --no-renames) || die "cannot read the working tree's status"
+  mapfile -t lines <<<"$changed"
+  changed=$(printf '%s\n' "${lines[@]#???}") # drop the two status columns and the space
   [[ -z $changed ]] || refuse "$1" "the working tree has changes in ${changed//$'\n'/, }" "commit or stash them" owner
   # A stopped git am stays on main with a clean tree; a stopped rebase leaves main above.
   [[ ! -e $(git rev-parse --git-path rebase-apply/applying) ]] ||
@@ -418,7 +408,6 @@ cmd_merge() {
     tip=$REBASED
   fi
   "$(dirname "${BASH_SOURCE[0]}")/review.sh" card "$slug" "" "$tip" "$base"
-  git --no-pager diff --stat "$base...$tip"
   confirmed "the merge" "$tip" "Fast-forward main to plan/$slug?"
   [[ $(git rev-parse --verify "$MAIN^{commit}") == "$base" ]] ||
     refuse "the merge" "main moved after the card was printed, so nothing was done" "make merge P=$slug again" owner

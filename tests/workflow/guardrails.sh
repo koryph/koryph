@@ -318,6 +318,14 @@ echo "x" >plans/aXmd
 git add plans/aXmd
 expect_fail "make approve refuses when anything else is staged" "changes in plans/aXmd" make -s approve P=a
 git reset -q --hard
+echo "x" >>plans/a.md
+expect_fail "make approve refuses a working-tree-only change" "changes in plans/a.md" make -s approve P=a
+git reset -q --hard
+echo "x" >>plans/a.md
+git add plans/a.md
+git checkout -q -- plans/a.md
+expect_fail "make approve refuses a staged edit the working tree undoes" "changes in plans/a.md" make -s approve P=a
+git reset -q --hard
 echo "patched" >docs/user/a.md
 git add docs/user/a.md
 git commit -q -m "docs(user): patch a"

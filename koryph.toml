@@ -1,15 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 # SPDX-License-Identifier: Apache-2.0
 #
-# koryph's own settings: the defaults, written out. Reference: docs/user/config.md
-
-[workflow]
-direct_on_main = ["specs/*", "plans/*", "docs/*"]
-
-[commit]
-types = ["feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert"]
-scopes = []
-subject_max = 72
+# koryph's own settings; the rest are the defaults. Reference: docs/user/config.md
 
 # gofmt -l exits 0 when it lists files, so the check also fails on a listing.
 [[format]]

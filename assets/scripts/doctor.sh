@@ -6,7 +6,6 @@
 # blocked agent can tell a refusal (policy) from breakage. It only reads: no fixes, fetches,
 # git config changes, key contents, lint or tests. Checks reuse the guards' own functions, so
 # doctor cannot disagree with them. Check names are what [[doctor.skip]] entries refer to.
-#   doctor.sh   (make doctor)
 set -euo pipefail
 here=$(CDPATH='' cd -- "$(dirname "$0")" && pwd)
 # shellcheck source=assets/scripts/plan.sh

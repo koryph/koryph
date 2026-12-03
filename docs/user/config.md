@@ -6,24 +6,22 @@
 
 A project changes workflow behaviour only here, never by editing installed files. The guards
 read the file as committed on `main`: an uncommitted edit or one on a plan branch changes
-nothing, and changing a setting takes an approved plan, whatever `workflow.direct_on_main`
-says. A missing file or key means the default; a missing `main` branch or a value of the wrong
-type stops the guard. `.koryph/scripts/config-check.sh` lists every unknown key on `main` and fails when
-there is one; an unparseable file stops every guard that reads it.
+nothing, and changing a setting takes an approved plan. A missing file or key means the default;
+a missing `main` branch, an unparseable file or a value of the wrong type stops the guard.
+`.koryph/scripts/config-check.sh` fails on any unknown key on `main`.
 
 ## Keys
 
-| Key                                                  | Default                                                        | Effect                                                                                                             |
-| ---------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `workflow.direct_on_main`                            | `["specs/*", "plans/*", "docs/*"]`                             | Globs that may be committed directly on `main`; `*` matches across directories                                     |
-| `commit.types`                                       | `feat fix docs style refactor perf test build ci chore revert` | Allowed Conventional Commits types (lowercase words)                                                               |
-| `commit.scopes`                                      | `[]`                                                           | Allowed scopes; empty allows any. A scope stays optional                                                           |
-| `commit.subject_max`                                 | `72`                                                           | Longest subject, in characters                                                                                     |
-| `[[format]]` `glob`, `check`, `write`                | none                                                           | A formatter for the project's own files; see below                                                                 |
-| `koryph.groups`, `koryph.harnesses`, `koryph.pin`    | (CLI)                                                          | Installed groups, enabled harnesses, version pin; read by the `koryph` CLI ([spec](../../specs/project-assets.md)) |
-| `lint.max_file_lines`, `lint.max_file_lines_exclude` | (planned)                                                      | Reserved for the file-size check                                                                                   |
-| `[[harness.waive]]` `harness`, `rule`, `reason`      | (planned)                                                      | Reserved: a baseline permission rule the project does not apply                                                    |
-| `[[doctor.skip]]` `check`, `reason`                  | none                                                           | A doctor check the project skips                                                                                   |
+| Key                                               | Default                                                        | Effect                                                                                                             |
+| ------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `workflow.direct_on_main`                         | `["specs/*", "plans/*", "docs/*"]`                             | Globs that may be committed directly on `main`; `*` matches across directories                                     |
+| `commit.types`                                    | `feat fix docs style refactor perf test build ci chore revert` | Allowed Conventional Commits types (lowercase words)                                                               |
+| `commit.scopes`                                   | `[]`                                                           | Allowed scopes; empty allows any. A scope stays optional                                                           |
+| `commit.subject_max`                              | `72`                                                           | Longest subject, in characters                                                                                     |
+| `[[format]]` `glob`, `check`, `write`             | none                                                           | A formatter for the project's own files; see below                                                                 |
+| `koryph.groups`, `koryph.harnesses`, `koryph.pin` | (CLI)                                                          | Installed groups, enabled harnesses, version pin; read by the `koryph` CLI ([spec](../../specs/project-assets.md)) |
+| `[[harness.waive]]` `harness`, `rule`, `reason`   | (planned)                                                      | Reserved: a baseline permission rule the project does not apply                                                    |
+| `[[doctor.skip]]` `check`, `reason`               | none                                                           | A doctor check the project skips                                                                                   |
 
 Tables that repeat use TOML arrays of tables (`[[format]]`); the pinned `yq` reads them.
 
@@ -56,8 +54,7 @@ write = ["rustfmt", "--edition", "2021"]
 
 - A list item that is only a NUL byte reads as empty, so `commit.scopes = ["\u0000"]` acts like
   no scope restriction.
-- The guards trust their own process environment: a local user who exports the loader's cache
-  variables can supply other settings. Settings in `koryph.toml` on `main` are what a plan
-  reviews; the environment is the user's own.
-- A formatter's `check` list may start with a shell builtin such as `exec`, which can end the
-  lint run early. Name a program, as in the example above.
+- The guards trust their process environment: a local user who exports the loader's cache
+  variables can supply other settings.
+- A `check` list may start with a shell builtin such as `exec`, which can end the lint run
+  early. Name a program.
