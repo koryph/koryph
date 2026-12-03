@@ -1,8 +1,8 @@
 ---
 issue: none
 spec: none
-status: approved
-size: 2
+status: draft
+size: 3
 files:
   - .claude/settings.json
 verify:
@@ -17,19 +17,22 @@ verify:
 # 0038: Creating a worktree needs no prompt here
 
 Every plan starts with `git worktree add` and ends with `git worktree remove`, and koryph's
-harness settings make the owner confirm each one. The owner asked for the prompts to stop. A
-worktree changes no branch that reaches `main`: commits in it are still guarded by the hooks,
-and merging stays the owner's.
+harness settings make the owner confirm each one. The owner asked for the prompts to stop. Creating
+or removing a worktree without force moves no branch: commits in it are still guarded by the
+hooks, and merging stays the owner's.
 
 ## Steps
 
-1. In `.claude/settings.json`, `Bash(git worktree)` and `Bash(git worktree *)` move from `ask`
-   to `allow`. Nothing else changes, and the baseline in `assets/harness/` keeps the two rules
-   for other projects: the engine replaces them with its own command for starting a plan.
+1. In `.claude/settings.json` the two `ask` rules for `git worktree` are replaced by three that
+   keep the prompt for the forms that can lose work or move a branch:
+   `Bash(git worktree * --force*)`, `Bash(git worktree * -f*)` and `Bash(git worktree * -B *)`.
+   Nothing is added to `allow`: for every other `git worktree` command the harness's permission
+   mode decides. The baseline in `assets/harness/` keeps its two rules for other projects: the
+   engine replaces them with its own command for starting a plan.
 
 ## Expected size
 
-Two lines added, two removed.
+Three lines added, two removed.
 
 ## Risks
 
