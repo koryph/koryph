@@ -8,38 +8,30 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
-	"slices"
 	"strings"
 )
 
 // Command runs koryph command name and returns its exit status, or false when there is no such command.
 func Command(name string, args []string) (int, bool) {
-	commands := map[string]func(){
+	switch name {
+	case "approve":
 		// Joined, a missing or extra argument is refused as a plan name.
-		"approve": func() { approve(strings.Join(args, " ")) },
-		"status":  status,
+		return run(name, func() { approve(strings.Join(args, " ")) }), true
+	case "status":
+		return run(name, status), true
 	}
-	body, ok := commands[name]
-	if !ok {
-		return 0, false
-	}
-	return run(name, body), true
+	return 0, false
 }
 
-// requireCleanMain: the owner's commands run on main with no change to a tracked file.
 func requireCleanMain(what string) {
 	if b := branch(); b != "main" {
 		refuse(what, "the checkout is on '"+b+"', not main", "git switch main", "owner")
 	}
 	// Both status columns count: a staged edit the working tree undoes is a change too.
-	var changed []string
-	for _, e := range strings.Split(must("status", "--porcelain=v1", "-z", "--untracked-files=no", "--no-renames"), "\x00") {
-		if e != "" {
-			changed = append(changed, e[3:])
-		}
-	}
-	if len(changed) > 0 {
-		refuse(what, "the working tree has changes in "+strings.Join(changed, ", "), "commit or stash them", "owner")
+	changed := strings.TrimRight(must("status", "--porcelain=v1", "--untracked-files=no", "--no-renames"), "\n")
+	if changed != "" {
+		changed = strings.ReplaceAll(regexp.MustCompile(`(?m)^.. `).ReplaceAllString(changed, ""), "\n", ", ")
+		refuse(what, "the working tree has changes in "+changed, "commit or stash them", "owner")
 	}
 	// A stopped git am stays on main with a clean tree.
 	if _, err := os.Stat(strings.TrimSpace(must("rev-parse", "--git-path", "rebase-apply/applying"))); err == nil {
@@ -47,20 +39,18 @@ func requireCleanMain(what string) {
 	}
 }
 
-// approve sets the plan's status to approved in a commit signed by the owner's or a delegate's key.
 func approve(slug string) {
 	c := loadConfig()
-	requireSlug("the approval", slug)
-	key := os.Getenv("PLAN_SIGNING_KEY")
-	if key == "" {
-		out, _ := git("config", "--get", "user.signingkey")
-		key = strings.TrimSpace(out)
+	if !slugPattern.MatchString(slug) || strings.Contains(slug, "..") {
+		refuse("the approval", "'"+slug+"' is not a plan name",
+			"name a plan by its slug (lowercase letters, digits, dots, dashes, underscores)", "you")
 	}
-	if rest, ok := strings.CutPrefix(key, "~"); ok {
-		key = os.Getenv("HOME") + rest
+	key, _ := git("config", "--get", "user.signingkey")
+	if k := os.Getenv("PLAN_SIGNING_KEY"); k != "" {
+		key = k
 	}
+	key = regexp.MustCompile(`^~`).ReplaceAllLiteralString(strings.TrimSpace(key), os.Getenv("HOME"))
 	file := "plans/" + slug + ".md"
-	// A clean tree, so the signed commit approves nothing but the plan.
 	requireCleanMain("the approval")
 	// On main, not only on disk: the reset below would delete an untracked draft.
 	text, ok := onMain(file)
@@ -70,10 +60,8 @@ func approve(slug string) {
 	if readPlan(slug).Size <= 0 {
 		refuse("the approval", file+" states no size: a positive number of added lines", "add size: to its front matter", "owner")
 	}
-	if f, err := os.Open(key); err != nil {
+	if _, err := os.ReadFile(key); err != nil {
 		refuse("the approval", "there is no readable signing key", "set user.signingkey in this repository (or PLAN_SIGNING_KEY)", "owner")
-	} else {
-		f.Close()
 	}
 	// Only the status line changes: a YAML round trip would reorder or reflow the plan.
 	front, _, _ := strings.Cut(text, "\n---\n")
@@ -91,9 +79,7 @@ func approve(slug string) {
 	}
 	approvers, _ := onMain("trust/approvers")
 	args := []string{"-c", "gpg.format=ssh", "-c", "user.signingkey=" + key, "commit", "-S", "-q", "-m", "docs(plans): approve " + slug}
-	if !slices.ContainsFunc(strings.Split(approvers, "\n"), func(l string) bool {
-		return !strings.HasPrefix(l, "#") && slices.Contains(strings.Fields(l), strings.Fields(string(pub))[1])
-	}) {
+	if !regexp.MustCompile(`(?m)^[^#].*\s` + regexp.QuoteMeta(strings.Fields(string(pub))[1]) + `(\s|$)`).MatchString(approvers) {
 		args = append(args, "--trailer", "Delegated: approve")
 	}
 	commit := exec.Command("git", append(args, "--", file)...)
@@ -105,20 +91,18 @@ func approve(slug string) {
 	defer func() {
 		if r := recover(); r != nil {
 			must("reset", "-q", "--hard", "HEAD~")
-			s, isStop := r.(stop)
-			if !isStop || s.status != refused {
-				panic(r)
+			if s, isStop := r.(stop); isStop && s.status == refused {
+				fmt.Fprintln(os.Stderr, "koryph approve: "+s.msg)
+				refuse("the approval", "the signature does not verify against trust/approvers on main, so main is unchanged",
+					"sign with a key listed there", "owner")
 			}
-			fmt.Fprintln(os.Stderr, "koryph approve: "+s.msg)
-			refuse("the approval", "the signature does not verify against trust/approvers on main, so main is unchanged",
-				"sign with a key listed there", "owner")
+			panic(r)
 		}
 	}()
 	approvedPlan(slug, c)
 	fmt.Println("approved: " + file + " (signed)")
 }
 
-// status prints each plan's status and path as committed on main.
 func status() {
 	loadConfig()
 	for _, f := range strings.Split(must("ls-tree", "-z", "--name-only", mainID, "plans/"), "\x00") {

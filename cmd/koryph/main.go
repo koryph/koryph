@@ -20,7 +20,7 @@ import (
 // Set at build time from VERSION, ORCA_MIN and git.
 var version, orcaMin, commit string
 
-const usage = "usage: koryph version | init [DIR] [--dry-run] | update [DIR] [--dry-run] | check [DIR] | approve SLUG | status"
+const usage = "usage: koryph version | init [DIR] [--dry-run] | update [DIR] [--dry-run] | check [DIR]"
 
 func main() {
 	if len(os.Args) > 2 && os.Args[1] == "hook" {
