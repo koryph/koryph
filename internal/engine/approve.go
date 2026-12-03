@@ -26,6 +26,13 @@ func Command(name string, args []string) (int, bool) {
 		}
 		step := map[string]func(slug, note string){"review": review, "merge": merge}[name]
 		return run(name, func() { step(args[0], args[1]) }), true
+	case "fmt":
+		for i := range args {
+			args[i], _ = filepath.Abs(args[i])
+		}
+		return run(name, func() { fmtFiles(args) }), true
+	case "lint":
+		return run(name, lint), true
 	case "status":
 		return run(name, status), true
 	case "push":

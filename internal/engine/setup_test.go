@@ -77,7 +77,7 @@ func TestSetup(t *testing.T) {
 		if all, _ := os.ReadDir(filepath.Join(c.dir, ".git/hooks")); len(all) != len(samples)+5 {
 			t.Errorf("%d files in .git/hooks, %d of them samples", len(all), len(samples))
 		}
-		c.stage("docs/user/a.md", "a")
+		c.stage("docs/user/a.md", "a\n")
 		c.fails(t, "Conventional Commits", refusal, "commit", "-q", "-m", "added a file")
 		c.ok(t, "commit", "-q", "-m", "docs(user): add a")
 	})
@@ -115,7 +115,7 @@ func TestSetup(t *testing.T) {
 	c.plan("w", "approved", true)
 	c.git("worktree", "add", "-q", "-b", "plan/w", filepath.Join(c.dir, "../w"))
 	w := &repo{t, filepath.Join(c.dir, "../w")}
-	w.stage("docs/user/w.md", "w")
+	w.stage("docs/user/w.md", "w\n")
 	t.Run("also from a second worktree that was never entered", func(t *testing.T) {
 		w.fails(t, "Conventional Commits", refusal, "commit", "-q", "-m", "added w")
 		w.ok(t, "commit", "-q", "-m", "docs(user): add w")

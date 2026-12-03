@@ -11,7 +11,7 @@ import (
 )
 
 // preCommit is the pre-commit hook: the staged paths must be in scope for the branch, the
-// author in main's trust lists, and the index free of secrets.
+// author in main's trust lists, and the index free of secrets and formatted.
 func preCommit(author func() string) func() {
 	return func() {
 		c := loadConfig()
@@ -40,6 +40,19 @@ func preCommit(author func() string) func() {
 		}
 		requireAuthor(author())
 		secretScan("--staged")
+		// The check reads what is committed, not the working tree: the staged content, exported with its paths.
+		if staged := must("diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=ACMRT"); staged != "" {
+			paths := strings.Split(strings.TrimSuffix(staged, "\x00"), "\x00")
+			index, err := os.MkdirTemp("", "koryph-index")
+			if err != nil {
+				fail("cannot make a temporary directory: %v", err)
+			}
+			defer os.RemoveAll(index)
+			must(append([]string{"checkout-index", "--prefix=" + index + "/", "--"}, paths...)...)
+			if !format(index, paths, false, c.Format) {
+				refuse("the commit", "staged files are not formatted (shown above)", "run koryph fmt and stage the result", "you")
+			}
+		}
 	}
 }
 

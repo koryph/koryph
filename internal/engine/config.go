@@ -61,6 +61,7 @@ type config struct {
 		FixFloor   int     `toml:"fix_floor"`
 		AuditShare float64 `toml:"audit_share"`
 	}
+	Format []formatter
 }
 
 type skip struct{ Check, Reason string }
@@ -131,6 +132,11 @@ func loadConfig() config {
 	for _, step := range []string{"approve", "merge", "push"} {
 		if c.Autonomy[step] != "owner" && c.Autonomy[step] != "delegate" {
 			configRefuse("autonomy." + step + " on main must be owner or delegate")
+		}
+	}
+	for _, f := range c.Format {
+		if f.Glob == "" || len(f.Check) == 0 || len(f.Write) == 0 {
+			configRefuse("every [[format]] entry in koryph.toml on main needs glob, check and write")
 		}
 	}
 	// The float ranges are negated so NaN, which TOML allows, is refused too.

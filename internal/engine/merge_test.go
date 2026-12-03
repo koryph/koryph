@@ -81,7 +81,7 @@ func TestMerge(t *testing.T) {
 	})
 
 	r.approved(t, "u", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - test -f docs/user/u.md\n"+
-		"  - grep -q more docs/user/a.md\n  - 'test -z \"${CONFIRM+x}${OVERSIZE+x}\"'\n  - touch \"$MARK/verified\"\n"+
+		"  - grep -q more docs/user/a.md\n  - test -z \"${CONFIRM+x}${OVERSIZE+x}\"\n  - touch \"$MARK/verified\"\n"+
 		"  - \"git commit -q --allow-empty --no-verify -m 'chore: by verify'\"\n")
 	r.behind(t, "u")
 	want, mark := r.rebased(t, "u"), t.TempDir()

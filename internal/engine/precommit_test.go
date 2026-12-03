@@ -157,7 +157,7 @@ func (r *repo) plan(slug, status string, signed bool, files ...string) {
 // startBranch switches to plan/slug with docs/user/slug.md staged.
 func (r *repo) startBranch(slug string) {
 	r.git("switch", "-q", "-c", "plan/"+slug)
-	r.stage("docs/user/"+slug+".md", slug)
+	r.stage("docs/user/"+slug+".md", slug+"\n")
 }
 
 func (r *repo) stage(path, content string) {
@@ -228,7 +228,7 @@ func TestScopeGuard(t *testing.T) {
 
 	r = newRepo(t)
 	r.git("switch", "-q", "-c", "feature/x")
-	r.stage("docs/user/s.md", "s")
+	r.stage("docs/user/s.md", "s\n")
 	t.Run("a commit on a branch that is neither main nor plan/<slug> is refused", func(t *testing.T) {
 		r.refused(t, "not on 'feature/x'", refusal)
 	})
@@ -271,7 +271,7 @@ func TestConfig(t *testing.T) {
 	r = newRepo(t)
 	r.stage("koryph.toml", "[workflow]\ndirect_on_main = []\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
-	r.stage("docs/user/e.md", "e")
+	r.stage("docs/user/e.md", "e\n")
 	t.Run("an empty direct_on_main on main lets nothing change directly", func(t *testing.T) {
 		r.refused(t, "on main only nothing change directly", refusal)
 	})
@@ -284,13 +284,13 @@ func TestConfig(t *testing.T) {
 	r = newRepo(t)
 	r.git("switch", "-q", "-c", "plan/nomain")
 	r.git("update-ref", "-d", "refs/heads/main")
-	r.stage("docs/user/v.md", "v")
+	r.stage("docs/user/v.md", "v\n")
 	t.Run("without main, config is not taken as the defaults", func(t *testing.T) { r.refused(t, "no main branch", refusal) })
 
 	r = newRepo(t)
 	r.stage("koryph.toml", "[commit\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
-	r.stage("docs/user/p.md", "p")
+	r.stage("docs/user/p.md", "p\n")
 	t.Run("an unparseable koryph.toml on main fails closed", func(t *testing.T) {
 		r.refused(t, "does not parse.*Next: koryph doctor", nil)
 	})
@@ -298,7 +298,7 @@ func TestConfig(t *testing.T) {
 
 func TestAuthors(t *testing.T) {
 	r := newRepo(t)
-	r.stage("docs/user/o.md", "o")
+	r.stage("docs/user/o.md", "o\n")
 	t.Run("an author in neither list cannot commit", func(t *testing.T) {
 		r.refused(t, "nobody@example.com is not in trust/approvers or trust/authors", refusal, "GIT_AUTHOR_EMAIL=nobody@example.com")
 	})
@@ -308,7 +308,7 @@ func TestAuthors(t *testing.T) {
 	r.git("switch", "-q", "-c", "plan/j")
 	r.stage("trust/authors", "# authors\n"+signer(t, "dev@example.com", "author")+signer(t, "new@example.com", "stranger"))
 	r.git("commit", "-q", "-m", "chore(trust): add a contributor")
-	r.stage("docs/user/j.md", "j")
+	r.stage("docs/user/j.md", "j\n")
 	t.Run("a contributor a plan adds cannot commit before it merges", func(t *testing.T) {
 		r.refused(t, "new@example.com is not in", refusal, "GIT_AUTHOR_EMAIL=new@example.com")
 	})

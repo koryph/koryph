@@ -24,7 +24,7 @@ func message(t *testing.T, text string) string {
 
 func TestCommitMsg(t *testing.T) {
 	r := newRepo(t)
-	r.stage("docs/user/a.md", "x")
+	r.stage("docs/user/a.md", "x\n")
 	t.Run("commit-msg refuses a non-conventional subject", func(t *testing.T) {
 		r.fails(t, "Conventional Commits", refusal, "commit", "-q", "-m", "added a file")
 	})
@@ -96,7 +96,7 @@ func TestPrePush(t *testing.T) {
 	r.git("switch", "-q", "main")
 	r.git("branch", "-q", "-D", "leak")
 	r.git("switch", "-q", "-c", "side")
-	r.stage("docs/user/s.md", "s")
+	r.stage("docs/user/s.md", "s\n")
 	r.git("commit", "-q", "--no-verify", "-m", "docs(user): s")
 	r.git("switch", "-q", "main")
 	r.git("merge", "-q", "--no-ff", "--no-verify", "-m", "chore: merge side", "side")
@@ -118,7 +118,7 @@ func TestPrePush(t *testing.T) {
 
 func TestCommitConfig(t *testing.T) {
 	r := newRepo(t)
-	r.stage("docs/user/d.md", "d")
+	r.stage("docs/user/d.md", "d\n")
 	long := "docs(user): " + strings.Repeat("x", 60)
 	t.Run("without koryph.toml, a subject over 72 characters is refused", func(t *testing.T) {
 		r.fails(t, "keep it to 72", refusal, "commit", "-q", "-m", long+"x")
@@ -127,7 +127,7 @@ func TestCommitConfig(t *testing.T) {
 
 	r.stage("koryph.toml", "[commit]\ntypes = [\"docs\", \"build\"]\nscopes = [\"user\"]\nsubject_max = 40\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
-	r.stage("docs/user/e.md", "e")
+	r.stage("docs/user/e.md", "e\n")
 	t.Run("commit.types on main is enforced", func(t *testing.T) {
 		r.fails(t, "types: docs, build", refusal, "commit", "-q", "-m", "feat(user): add e")
 	})
@@ -140,13 +140,13 @@ func TestCommitConfig(t *testing.T) {
 
 	r.stage("koryph.toml", "[commit]\ntypes = [\"feat|fix\"]\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
-	r.stage("docs/user/v.md", "v")
+	r.stage("docs/user/v.md", "v\n")
 	t.Run("a commit.types item that is not one word is refused", func(t *testing.T) {
 		r.fails(t, "lowercase words", refusal, "commit", "-q", "-m", "fix: add v")
 	})
 	r.stage("koryph.toml", "[commit]\nsubject_max = -1\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
-	r.stage("docs/user/n.md", "n")
+	r.stage("docs/user/n.md", "n\n")
 	t.Run("a negative commit.subject_max is refused, naming the key", func(t *testing.T) {
 		r.fails(t, "commit.subject_max on main must be a number", refusal, "commit", "-q", "-m", "fix: add v")
 	})
@@ -165,7 +165,7 @@ func TestApplyPatch(t *testing.T) {
 		r.fails(t, "nobody@example.com is not in", refusal, append([]string{"am", "-q"}, patch...)...)
 	})
 	r.git("am", "--abort")
-	r.stage("docs/user/a.md", "b")
+	r.stage("docs/user/a.md", "b\n")
 	r.git("commit", "-q", "--no-verify", "--author=x <o'x@example.com>", "-m", "docs(user): add a")
 	r.git("format-patch", "-q", "-1", "-o", patches)
 	r.git("reset", "-q", "--hard", "HEAD~")

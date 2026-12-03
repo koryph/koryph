@@ -110,7 +110,7 @@ func TestDelegate(t *testing.T) {
 	r.stage("koryph.toml", "[autonomy]\napprove = \"owner\"\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: owner approvals")
 	r.git("switch", "-q", "plan/d")
-	r.stage("docs/user/d2.md", "d2")
+	r.stage("docs/user/d2.md", "d2\n")
 	t.Run("work under a delegated approval is refused once the setting on main is owner again", func(t *testing.T) {
 		r.refused(t, "not signed by a key in trust/approvers", refusal)
 	})
