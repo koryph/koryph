@@ -1,0 +1,55 @@
+---
+issue: none
+spec: specs/engine.md
+status: draft
+size: 40
+files:
+  - .koryph/*
+  - flake.nix
+  - docs/dev/architecture.md
+verify:
+  - make lint
+  - make test
+  - make remote T=test PLATFORM=x86_64-linux
+---
+
+<!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
+
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# 0054: koryph runs on its own engine
+
+Follows [0053](0053-engine-docs.md): the tracked copy of v0.3.0 under `.koryph/` is deleted
+and the dev shell enters through `koryph enter`, as in any project
+([spec](../specs/engine.md), AC8, AC10).
+
+## Before approval
+
+The owner has run, in this clone, `git config --unset core.hooksPath` and `koryph setup`;
+`koryph doctor` shows `ok    hooks`. The supervisor checks that line before the merge:
+without it the clone would commit unguarded once `.koryph/hooks` is gone.
+
+## Steps
+
+```mermaid
+flowchart LR
+  S[nix develop] --> E[koryph enter<br/>from the shell hook]
+  E --> G[.koryph/ generated, untracked:<br/>AGENTS.md, roles, docs, harness, VERSION]
+  H[hooks in the git directory] -->|koryph hook name| K[koryph on PATH,<br/>built from this tree]
+```
+
+1. **Delete every tracked file under `.koryph/`.**
+2. **`flake.nix`**: the dev shell no longer imports `.koryph/nix/` or sources its shell hook;
+   its shell hook runs `koryph enter`. It lists Go, make and the tracker beside the package.
+3. **`docs/dev/architecture.md`**: "The shared workflow" says koryph guards its commits with
+   the engine built from its own tree until a release exists to pin.
+
+## Expected size
+
+About 40 lines added; about 3,000 removed.
+
+## Risks
+
+- **The engine guards itself with the code under change.** A broken hook in the tree would
+  stop every commit; the owner recovers by building the last good commit. The plan after the
+  first release pins the flake input to that tag instead.
