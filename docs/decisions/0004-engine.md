@@ -62,7 +62,9 @@ direction below.
 
 ## Revisit when
 
-- The first ported guard shows the size target cannot hold: stop and bring the measurement to
-  the owner before porting more.
+- A plan's Go lines pass 1.25 per shell line they replace. That is a warning, not a stop: the
+  reviewer is asked to show what could be shorter, the owner is told, and the port continues
+  when the length is what the behaviour needs. The size target and the review budget stay the
+  limits on growth.
 - A harness cannot read rules from a generated directory.
 - koryph becomes public: add package-manager builds.
