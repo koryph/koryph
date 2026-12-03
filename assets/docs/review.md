@@ -13,14 +13,13 @@ An agent on a different harness from the author reviews every change, then the o
 - Ask for the failing run of each acceptance criterion's test ([testing](testing.md)); a result
   that depends on timing, the host or a retry is a defect, not a pass.
 
-## Runaway checks (why: [decision 0001](../decisions/0001-reboot.md))
+## Runaway checks
 
 Answer each for every change; any "yes" needs a reason in the plan or the change goes back.
 
-1. **Does Orca, a harness or git already do this?** koryph adds only what is missing
-   ([architecture](architecture.md)).
+1. **Does Orca, a harness or git already do this?** Add only what is missing.
 2. **Does it add machinery** (a daemon, a protocol, a scheduler, a cache, a new check, a
-   generator)? Then it needs its own decision record ([decision 0001](../decisions/0001-reboot.md)).
+   generator)? Then it needs its own decision record.
 3. **Is there a second copy** of logic, configuration or prose that already exists elsewhere?
    Remove the cause instead of adding a check that they agree.
 

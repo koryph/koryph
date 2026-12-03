@@ -21,11 +21,4 @@ before its fix exists. It runs with `PATH` reduced to the dev shell's own entrie
 Every koryph plan's `verify:` runs its tests on the owner's Mac (`make test`) and on a Linux host
 (`make remote T=test PLATFORM=x86_64-linux`, see [compute hosts](../../assets/docs/compute.md)).
 
-## Rules
-
-- **Each acceptance criterion has a test** that fails without the change.
-- **A test passes or fails the same way on every host**; a flaky test is fixed before anything
-  else is merged; reruns, retries and longer timeouts are not fixes ([AGENTS.md](../../AGENTS.md)).
-- **Performance is not correctness.** Assertions about timing or capacity never block a merge.
-- **Small, focused suites.** Test a component through its contract in isolation; no giant
-  end-to-end tests to prove the platform.
+The rules every project follows: [testing rules](../../assets/docs/testing.md).

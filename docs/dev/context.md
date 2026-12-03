@@ -36,5 +36,5 @@ hand-kept index. A nested `AGENTS.md` per component (Codex and Grok read it by d
 ## Keeping it small
 
 - Index lines say when to read a page, not what it says.
-- Reviewers apply the Markdown check in [review.md](review.md).
+- Reviewers apply the Markdown check in [review.md](../../assets/docs/review.md).
 - Split a page when part of it is only needed for some tasks, and index the parts.
