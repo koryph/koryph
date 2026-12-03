@@ -20,14 +20,13 @@ func release(v string) {
 	requireCleanMain("the release")
 	if remote, code := git("ls-remote", "origin", mainRef); code != 0 {
 		refuse("the release", "origin cannot be reached", "check the network and origin's URL, then koryph release "+v+" again", "owner")
-	} else if remote != mainID+"\t"+mainRef+"\n" {
+	} else if !strings.Contains("\n"+remote, "\n"+mainID+"\t"+mainRef+"\n") {
 		refuse("the release", "main is not equal to origin/main", "koryph push first, or fetch what origin has", "owner")
 	}
 	if file, ok := onMain("VERSION"); ok && strings.TrimRight(file, "\n") != v {
 		refuse("the release", "'"+v+"' is not VERSION ("+strings.TrimRight(file, "\n")+")",
 			"set VERSION in a plan, merge and push it, then koryph release $(cat VERSION)", "owner")
 	}
-	// With the checks above, an unchanged VERSION names a release that already exists.
 	if must("tag", "--list", tag) != "" || must("ls-remote", "--tags", "origin", "refs/tags/"+tag) != "" {
 		refuse("the release", "the tag "+tag+" already exists", "bump VERSION in a plan; a released tag is never moved", "owner")
 	}
@@ -36,7 +35,7 @@ func release(v string) {
 	if err := cmd.Run(); err != nil {
 		fail("the signed tag %s failed (%v)", tag, err)
 	}
-	// From here every way out but a pushed tag deletes the tag this run made; refusals unwind by panic too.
+	// From here every way out but a pushed tag runs git tag -d on the tag this run made; refusals unwind by panic too.
 	pushed := false
 	defer func() {
 		if !pushed {
