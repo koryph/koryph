@@ -4,6 +4,8 @@
 package engine
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -41,7 +43,7 @@ func TestReview(t *testing.T) {
 			t.Fatal(err)
 		}
 		return r.ok(t, "rev-parse", "HEAD") + r.ok(t, "for-each-ref") + r.ok(t, "status", "--porcelain") +
-			r.ok(t, "worktree", "list") + string(index)
+			r.ok(t, "worktree", "list") + fmt.Sprintf("%x", sha256.Sum256(index))
 	}
 	before := state()
 	card := r.ok(t, "koryph", "review", "k")
