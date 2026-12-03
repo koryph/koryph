@@ -60,8 +60,8 @@ flowchart TD
 7. **Tests**: one harness, `claude` or `codex` alike, with a model of its own for the reviewer
    gives `model`, and the reviewer's sub-agent file and command carry that model; the same
    model, or no model named for the implementer, gives `session`; a misspelt tier in a
-   harness's table is refused; the reviewer in another harness gives `harness`; with the floor at
-   `harness` and one harness the merge is refused and doctor fails, naming another harness;
+   harness's table is refused; the reviewer in another harness gives `harness`; with the
+   floor at `harness` and one harness the merge is refused and doctor fails, naming another harness;
    the card and the done commit state the level; a bad `review.independence` is refused.
 8. **Measurement.** The record gives the product lines added and the running total.
 

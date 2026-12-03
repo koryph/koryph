@@ -167,8 +167,8 @@ flowchart LR
   `main` and nothing else; on `main` it is refused, naming the argument.
 
 - [ ] AC17: a user with one harness who names different models there for the reviewer and
-  the implementer reaches `model`, with the same model or one unnamed `session`, and with the reviewer in another harness
-  `harness`; the card and the done commit state it; a project whose `review.independence` is
+  the implementer reaches `model`, with the same model or one unnamed `session`, and with
+  the reviewer in another harness `harness`; the card and the done commit state it; a project whose `review.independence` is
   above the user's level refuses the merge and `koryph doctor` fails, naming what is missing.
 
 - [ ] AC18: `koryph version` of the released package prints the version, commit, commit date,
