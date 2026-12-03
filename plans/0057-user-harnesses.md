@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 140
 files:
   - internal/engine/*
@@ -47,15 +47,18 @@ flowchart LR
    `read-only` sandbox when the role may not write and `workspace-write` when it may, and the
    instruction to read and follow the role's page. An unknown role is a refusal listing the
    roles.
-5. **Doctor** checks `roles:<harness>` and `harness:claude` for the user's harnesses, and says
-   `skip` with the reason when the user has none.
+5. **Doctor** has a `harnesses` check that names the user's harnesses, fails on a key of the
+   settings file koryph does not read or a `[roles]` key that is no role (`koryph role`
+   refuses the same file), and says `skip` with the reason when the user has none. It checks
+   `roles:claude` and `harness:claude` when the user lists `claude`.
 6. **Tests**: with only `claude`, entering writes the sub-agent files and nothing outside
    the clone; with only `codex`, every role's command is a `codex exec` line and no file is
    written; with both and `reviewer = "codex"`, `koryph role reviewer`
    prints a `codex exec` line with the read-only sandbox and its tier's model, and
    `koryph role implementer` without an entry is refused naming `roles.implementer`; a
-   `koryph.toml` with `koryph.harnesses` is refused as an unknown key; no test reads the real
-   home.
+   `koryph.toml` with `koryph.harnesses` is refused as an unknown key; a misspelt table or
+   role key in the user's file fails doctor and `koryph role`; no test reads the user's real
+   settings.
 7. **Measurement.** The record gives the product lines added and removed and the running total.
 
 ## Expected size
