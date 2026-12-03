@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/project-assets.md
-status: draft
+status: approved
 size: 400
 files:
   - cmd/*
