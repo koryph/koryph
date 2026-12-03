@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"io/fs"
 	"os"
@@ -24,7 +25,7 @@ func clone(t *testing.T) *repo {
 	return r
 }
 
-// state is every file under the clone's paths with its mode, modification time and content.
+// state is every file under the clone's paths with its mode, modification time and content's hash.
 func (r *repo) state(paths ...string) string {
 	var b strings.Builder
 	for _, p := range paths {
@@ -32,7 +33,7 @@ func (r *repo) state(paths ...string) string {
 			if err == nil {
 				info, _ := d.Info()
 				content, _ := os.ReadFile(path)
-				fmt.Fprintf(&b, "%s %v %v %q\n", path, info.Mode(), info.ModTime(), content)
+				fmt.Fprintf(&b, "%s %v %v %x\n", path, info.Mode(), info.ModTime(), sha256.Sum256(content))
 			}
 			return err
 		})
