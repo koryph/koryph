@@ -137,3 +137,21 @@ config() {
     *) config_refuse "$key on main must be a $type" ;;
   esac
 }
+
+# release_notice: one line when the saved answer of koryph's daily lookup (the CLI writes it;
+# this never uses the network) is newer than the installed version, or says the pin holds the
+# project back. Silent otherwise.
+release_notice() {
+  local cache=${XDG_CACHE_HOME:-$HOME/.cache}/koryph/latest have latest pin
+  cd "$(git rev-parse --show-toplevel)" || return 0
+  [[ -r $cache && -r .koryph/lock.toml ]] || return 0
+  read -r _ latest <"$cache" || true
+  have=$(sed -n 's/^version = "\(.*\)"$/\1/p' .koryph/lock.toml)
+  [[ -n $latest && $latest != "$have" && $(printf '%s\n%s\n' "$have" "$latest" | sort -V | tail -n 1) == "$latest" ]] || return 0
+  pin=$(config koryph.pin str)
+  if [[ -n $pin && $latest != "$pin" && $latest != "$pin".* ]]; then
+    echo "koryph $latest is available, but this project is pinned to $pin"
+  else
+    echo "koryph $latest is available (installed $have). Next: koryph update"
+  fi
+}

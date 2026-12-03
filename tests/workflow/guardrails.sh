@@ -825,6 +825,35 @@ expect_fail "make merge refuses a drifted installed file, naming it" "docs/compu
   make -s merge P=drift CONFIRM="$(short plan/drift)"
 expect_ok "and nothing moved" bash -c '[[ $(git for-each-ref) == "$0" ]]' "$refs"
 
+# --- 33. make repair, and the release notice from the saved answer ---------------------------
+fresh
+echo "#" >>.koryph/workflow.mk
+rm .koryph/hooks/pre-push
+echo stray >.koryph/stray
+echo edited >>docs/README.md
+untouched=$(git status --porcelain docs/README.md)
+expect_fail "make repair without a terminal or CONFIRM asks for the token" "no terminal to confirm on.*CONFIRM=" make -s repair
+expect_ok "and changed nothing" bash -c '[[ -e .koryph/stray && ! -e .koryph/hooks/pre-push ]] && tail -n1 .koryph/workflow.mk | grep -qx "#"'
+expect_fail "a wrong CONFIRM changes nothing" "does not match" make -s repair CONFIRM=0123456789abcdef
+token=$(sed -n 's/.*re-run with CONFIRM=\([0-9a-f]*\).*/\1/p' "$work/out")
+expect_ok "make repair with its token restores and removes" make -s repair CONFIRM="$token"
+expect_ok "an edited file is restored, a deleted one too, a stray removed" \
+  bash -c '[[ ! -e .koryph/stray && -x .koryph/hooks/pre-push ]] && git diff --quiet HEAD -- .koryph && "$0" check .' "$work/koryph"
+expect_ok "every other file is untouched" bash -c '[[ $(git status --porcelain) == "$0" ]]' "$untouched"
+expect_ok "a second repair has nothing to do" bash -c 'make -s repair | grep -qx "nothing to repair"'
+echo "#" >>.koryph/workflow.mk
+git commit -q --no-verify -am "test: commit an installed-file edit" # setup only
+expect_fail "a file whose committed copy is wrong is referred to koryph update" "workflow.mk: HEAD.s copy does not match.*Next: koryph update" make -s repair
+git reset -q --hard "$base"
+cache=$work/cache/koryph
+mkdir -p "$cache"
+echo "0 99.0.0" >"$cache/latest"
+expect_ok "make doctor shows the saved newer release" bash -c 'XDG_CACHE_HOME="$0" make -s doctor | grep -qx "info  release: koryph 99.0.0 is available (installed [0-9.]*). Next: koryph update"' "$work/cache"
+expect_ok "the dev-shell notice shows it too" bash -c '[[ $(XDG_CACHE_HOME="$0" bash -c ". .koryph/nix/shell-hook.sh" 2>&1 | grep -c "99.0.0 is available") == 1 ]]' "$work/cache"
+on_main "[koryph]" 'pin = "0.1"'
+expect_ok "a pinned project is told it is pinned" bash -c 'XDG_CACHE_HOME="$0" make -s doctor | grep -q "info  release: koryph 99.0.0 is available, but this project is pinned to 0.1"' "$work/cache"
+expect_ok "without a saved answer both stay silent" bash -c 'XDG_CACHE_HOME=/nonexistent make -s doctor | grep -vq "info  release"'
+
 echo
 echo "$pass passed, $fail failed"
 exit $((fail > 0))

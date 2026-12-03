@@ -173,6 +173,9 @@ run plan check_plan
 run primary check_primary
 run signing-key check_signing_key
 
+notice=$(release_notice 2>/dev/null) || notice=""
+[[ -z $notice ]] || echo "info  release: $notice"
+
 if ((findings)); then
   echo "installation BROKEN: $findings findings"
   exit 1

@@ -381,7 +381,7 @@ check_installed() {
   done
   ((${#bad[@]} == 0)) ||
     refuse "the merge" "plan/$slug's installed files differ from .koryph/SHA256SUMS: ${bad[*]}" \
-      "have plan/$slug restore them from main" owner
+      "have plan/$slug restore them with make repair" owner
 }
 
 cmd_merge() {

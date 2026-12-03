@@ -9,7 +9,7 @@
 KORYPH_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
 SHELL := bash
 
-.PHONY: help setup doctor fmt lint lint-format lint-docs plan-check plan-status approve merge push review review-note review-done
+.PHONY: help setup doctor repair fmt lint lint-format lint-docs plan-check plan-status approve merge push review review-note review-done
 
 help: ## List targets by group
 	@$(KORYPH_DIR)scripts/help.sh $(MAKEFILE_LIST)
@@ -22,6 +22,9 @@ setup: ## Enable the hooks and direnv; show signatures checked against trust/app
 
 doctor: ## Check the installation, so a refusal reads as policy, not breakage; changes nothing
 	$(KORYPH_DIR)scripts/doctor.sh
+
+repair: ## Restore edited or missing installed files from HEAD, remove strays ([CONFIRM=<token>])
+	CONFIRM=$(CONFIRM) $(KORYPH_DIR)scripts/repair.sh
 
 # --- quality ---------------------------------------------------------------
 fmt:: ## Format tracked and new files (installed files under .koryph/ excepted)
