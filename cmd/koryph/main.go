@@ -5,8 +5,12 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"time"
 
 	"github.com/koryph/koryph/assets"
 	"github.com/koryph/koryph/internal/koryph"
@@ -15,7 +19,7 @@ import (
 // Set at build time from VERSION, ORCA_MIN and git.
 var version, orcaMin, commit string
 
-const usage = "usage: koryph version | init [DIR] [--dry-run] | check [DIR]"
+const usage = "usage: koryph version | init [DIR] [--dry-run] | update [DIR] [--dry-run] | check [DIR]"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -30,21 +34,44 @@ func run(args []string) error {
 	}
 	dir, dryRun := ".", false
 	for _, a := range args[1:] {
-		if a == "--dry-run" && args[0] == "init" {
+		if a == "--dry-run" && (args[0] == "init" || args[0] == "update") {
 			dryRun = true
 		} else {
 			dir = a
 		}
 	}
 	r := koryph.Release{Version: version, Commit: commit, OrcaMin: orcaMin, Assets: assets.FS}
+	var err error
 	switch args[0] {
 	case "version":
 		fmt.Printf("koryph %s\ncommit %s\nminimum Orca %s\n", version, commit, orcaMin)
-		return nil
 	case "init":
-		return koryph.Init(r, dir, dryRun, os.Stdout)
+		err = koryph.Init(r, dir, dryRun, os.Stdout)
+	case "update":
+		err = koryph.Update(r, dir, dryRun, os.Stdout)
 	case "check":
-		return koryph.Check(r, dir, os.Stdout)
+		err = koryph.Check(r, dir, os.Stdout)
+	default:
+		return fmt.Errorf(usage)
 	}
-	return fmt.Errorf(usage)
+	if os.Getenv("KORYPH_NO_UPDATE_CHECK") != "1" {
+		notice(dir, os.Stdout)
+	}
+	return err
+}
+
+// notice prints the new-release line from the daily cache. It stays silent on any failure.
+func notice(dir string, out *os.File) {
+	home := os.Getenv("XDG_CACHE_HOME")
+	if home == "" {
+		home = filepath.Join(os.Getenv("HOME"), ".cache")
+	}
+	c := koryph.Cache{File: filepath.Join(home, "koryph", "latest"), Now: time.Now, Tags: func() ([]byte, error) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "git", "ls-remote", "--tags", koryph.Source)
+		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+		return cmd.Output()
+	}}
+	koryph.Notice(out, version, koryph.ReadPin(dir), c.Latest())
 }

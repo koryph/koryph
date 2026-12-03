@@ -84,6 +84,20 @@ func readLock(dir string) (lock, error) {
 	return l, err
 }
 
+// bookkeeping is the lock and the checksums that describe an installation of files.
+func (r Release) bookkeeping(files []file) []file {
+	lockData := fmt.Sprintf("version = %q\ncommit = %q\norca_min = %q\n", r.Version, r.Commit, r.OrcaMin)
+	return []file{{lockFile, []byte(lockData), 0o644}, {sumsFile, sumsOf(files), 0o644}}
+}
+
+func writeFile(dir string, f file) error {
+	target := filepath.Join(dir, installDir, filepath.FromSlash(f.path))
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(target, f.data, f.mode)
+}
+
 // Init installs the release into dir/.koryph and creates nothing else. A project that already
 // has .koryph/ is left as it is.
 func Init(r Release, dir string, dryRun bool, out io.Writer) error {
@@ -92,28 +106,24 @@ func Init(r Release, dir string, dryRun bool, out io.Writer) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "already installed at version %s; nothing written. Next: koryph check\n", l.Version)
+		next := "koryph check"
+		if semver(l.Version).less(semver(r.Version)) {
+			next = "koryph update"
+		}
+		fmt.Fprintf(out, "already installed at version %s; nothing written. Next: %s\n", l.Version, next)
 		return nil
 	}
 	files, err := r.files()
 	if err != nil {
 		return err
 	}
-	lockData := fmt.Sprintf("version = %q\ncommit = %q\norca_min = %q\n", r.Version, r.Commit, r.OrcaMin)
-	all := append(files,
-		file{lockFile, []byte(lockData), 0o644},
-		file{sumsFile, sumsOf(files), 0o644})
 	verb := "wrote"
 	if dryRun {
 		verb = "would write"
 	}
-	for _, f := range all {
-		target := filepath.Join(dir, installDir, filepath.FromSlash(f.path))
+	for _, f := range append(files, r.bookkeeping(files)...) {
 		if !dryRun {
-			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-				return err
-			}
-			if err := os.WriteFile(target, f.data, f.mode); err != nil {
+			if err := writeFile(dir, f); err != nil {
 				return err
 			}
 		}
@@ -141,32 +151,7 @@ func Check(r Release, dir string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	var found []string
-	for p, want := range sums {
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p)))
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			found = append(found, p+": missing")
-		case err != nil:
-			return err
-		case sum(data) != want:
-			found = append(found, p+": modified")
-		}
-	}
-	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		rel, err := filepath.Rel(root, p)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
-		if _, listed := sums[rel]; !listed && rel != lockFile && rel != sumsFile {
-			found = append(found, rel+": extra")
-		}
-		return nil
-	})
+	found, err := drift(root, sums)
 	if err != nil {
 		return err
 	}
@@ -205,4 +190,35 @@ func readSums(root string) (map[string]string, error) {
 		sums[p] = hash
 	}
 	return sums, nil
+}
+
+// drift lists the installed files that are missing, modified or extra against sums.
+func drift(root string, sums map[string]string) ([]string, error) {
+	var found []string
+	for p, want := range sums {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p)))
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			found = append(found, p+": missing")
+		case err != nil:
+			return nil, err
+		case sum(data) != want:
+			found = append(found, p+": modified")
+		}
+	}
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if _, listed := sums[rel]; !listed && rel != lockFile && rel != sumsFile {
+			found = append(found, rel+": extra")
+		}
+		return nil
+	})
+	return found, err
 }
