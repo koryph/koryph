@@ -13,8 +13,8 @@
 | `make test-workflow` | the shared workflow's guard rails, end to end in a throwaway repository |
 
 `make test-workflow` runs every hook and the workflow `make` targets (approve, merge, push,
-lint-docs) in a throwaway clone with a throwaway SSH key and a local fake origin, against this
-working tree's `assets/` installed in the clone's `.koryph/` as in a project, so a test can fail
+lint-docs) in a throwaway `git init` repository with a throwaway SSH key and a local fake origin, against this
+working tree's `assets/` installed in its `.koryph/` as in a project, so a test can fail
 before its fix exists. It runs with `PATH` reduced to the dev shell's own entries (under
 `/nix/store`), so a script that reaches for a host tool fails on every host.
 

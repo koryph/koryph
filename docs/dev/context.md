@@ -19,7 +19,7 @@ hand-kept index. A nested `AGENTS.md` per component (Codex and Grok read it by d
   harness's memory.
 - **Claude memory** (`~/.claude/projects/<project>/memory/`) is read by Claude only and not
   reviewed: the owner's personal preferences and pointers, kept small, old material archived.
-  Codex and Grok memory holds nothing project-specific.
+  Codex and Grok memory, each read by that harness only, holds nothing project-specific.
 - **Tracker memories (`bd remember`) are not used**: any harness running `bd prime` loads them
   all, and the tracker holds coordination only.
 

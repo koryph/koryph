@@ -12,7 +12,7 @@ is written which files change and how the result is proven.
 2. **Plan.** The same session writes `plans/<slug>.md`: the files that may change, the order of
    work and the `verify:` commands ([format](../../plans/README.md)), normally inside one
    component; a change that crosses components becomes a contract plan plus one plan per
-   component ([architecture](architecture.md)). It commits each on `main` as `draft`. The owner runs `make approve P=<slug>`, which
+   component ([architecture](architecture.md)). It commits each on `main` as `draft`. The owner reads it and runs `make approve P=<slug>`, which
    commits `status: approved` signed with the owner's key; the scope guard accepts no other
    approval. When the project has a tracker, an issue points at the plan.
 3. **Implement.** The supervisor claims the issue and assigns an implementer in a fresh
