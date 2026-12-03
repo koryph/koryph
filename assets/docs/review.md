@@ -5,8 +5,8 @@
 # Review
 
 An agent as [independent](#independence) of the author as the project requires reviews every
-change, then the owner at `make merge` and at each push ([workflow](workflow.md)). This page is
-what both check.
+change, then the owner at the merge, the push or the release, as
+[autonomy](workflow.md#autonomy) leaves them. This page is what both check.
 
 ## Evidence, not claims
 
@@ -21,8 +21,7 @@ three levels, strongest first: `harness` (the reviewer runs in another harness t
 implementer), `model` (the same harness, with a model named for both roles and the two
 different) and `session` (anything less). koryph derives the level from the user's settings in
 `~/.config/koryph/tiers.toml` (`$XDG_CONFIG_HOME/koryph/` when that is set): the harness each
-role runs in, and each role's model there. A model named under the role's own key in the
-harness's table wins over its tier's; a key with an empty value names none.
+role runs in, and each role's model there.
 
 ```mermaid
 flowchart LR
@@ -74,7 +73,7 @@ Only three kinds are gating and send work back:
 
 Mark each gating finding with its kind. Every other finding is recorded and queued for at most
 one trim plan per release. Each finding gives its fix's added lines and what could be deleted
-instead. Formatting is `make fmt`'s job. One full review per plan; after a fix cycle, review
+instead. Formatting is `koryph fmt`'s job. One full review per plan; after a fix cycle, review
 only the fix and re-check each finding still open, which stays in the count.
 
 ## Refinement

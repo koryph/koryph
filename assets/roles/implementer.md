@@ -15,7 +15,7 @@ worktree you were given.
 
 1. Read the plan and its spec. Read other files only when the plan's steps need them.
 2. Write the failing test first where the plan gives acceptance criteria.
-3. Run `make fmt`, then the plan's `verify:` commands. Fix failures; never weaken a test.
+3. Run `koryph fmt`, then the plan's `verify:` commands. Fix failures; never weaken a test.
 4. Commit after each step that passes local checks. These commits are the checkpoints the owner
    can rewind to. If a hook refuses a commit, fix the cause.
 5. Before reporting, re-read your diff and delete anything no step or the spec names. Report

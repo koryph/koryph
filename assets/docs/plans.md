@@ -13,8 +13,8 @@ File: `plans/<slug>.md`, branch `plan/<slug>`.
 ---
 issue: none               # tracker id, used for coordination only
 spec: specs/<slug>.md
-status: draft             # draft -> approved (make approve, signed) -> done (make merge)
-size: 300                 # required: lines added in all files but plans and .koryph/; merge refuses over 2x
+status: draft             # draft -> approved (koryph approve, signed) -> done (koryph merge)
+size: 300                 # required: lines added in all files but plans/; merge refuses over size_cap times it
 files:                    # globs; * matches across directories
   - plugin/src/*
   - docs/dev/session.md
@@ -38,8 +38,8 @@ Where the lines are added and removed.
 - ...
 ```
 
-`make plan-status` lists every plan on `main` and its status. To change scope, the owner edits
-the plan on `main` and approves it again with `make approve`; the branch picks it up at its next
+`koryph status` lists every plan on `main` and its status. To change scope, the owner edits
+the plan on `main` and approves it again with `koryph approve`; the branch picks it up at its next
 commit.
 
 ## Sizing plans for parallel work

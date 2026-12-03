@@ -15,7 +15,7 @@ and keep its record.
 
 1. Start an implementer on branch `plan/<slug>` in its own worktree.
 2. When it reports, read the diff and run the plan's `verify:` commands yourself: a report is
-   not evidence. Then start a reviewer on a different harness.
+   not evidence. Then start a reviewer with the command `koryph role reviewer` prints.
 3. Triage each finding against the three gating kinds of [review](../docs/review.md#verdict).
    When your triage differs from the reviewer's, put it back to the reviewer and go with its
    answer.
@@ -24,6 +24,6 @@ and keep its record.
    step before it left: the commit, the branch, the record. Never trust a printed or piped exit
    status.
 6. Write the review record with the numbers git measures.
-7. Approval, merge and push are the owner's; do one only where [AGENTS.md](../AGENTS.md) delegates it.
+7. Approve, merge or push only where [autonomy](../docs/workflow.md#autonomy) delegates the step.
 8. Report to the owner in plain words that name the problem and its consequence, never only an
    id.

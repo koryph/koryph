@@ -13,20 +13,22 @@ Every change follows one loop, described in [docs/workflow.md](docs/workflow.md)
 
 1. **Spec** (`specs/<slug>.md`): what and why, with acceptance criteria.
 2. **Plan** (`plans/<slug>.md`): the exact `files:` that may change and the `verify:` commands
-   that prove it. The owner approves it with a signed commit on `main`.
+   that prove it. `koryph approve` approves it with a signed commit on `main`.
 3. **Implement** on branch `plan/<slug>` in its own worktree. Touch only the plan's files; if the
    task needs another, stop and say so, never work around it.
 4. **Verify** by running every `verify:` command. Report the real output.
-5. **Review** by a different harness. The owner merges (fast-forward only) and approves the
-   push; an agent may prepare it with `make push`.
+5. **Review** by a reviewer as [independent](docs/review.md#independence) as the project
+   requires. `koryph merge` fast-forwards `main` and `koryph push` pushes it; who runs each:
+   [autonomy](docs/workflow.md#autonomy).
 
 Every session has one role and follows its page in [roles/](roles/); every review applies
 [docs/review.md](docs/review.md).
 
 ## Hard rules
 
-- Never approve plans, merge, rebase `main`, push other than through `make push`, or change
-  git config. The owner does those.
+- Approve, merge or push only with `koryph approve`, `koryph merge` and `koryph push`, and
+  only where `[autonomy]` in `koryph.toml` on `main` delegates that step. Never release,
+  rebase `main` or change git config. The owner does those.
 - Never bypass hooks (`--no-verify`, `core.hooksPath` changes, `-c` overrides).
 - Stay inside the plan's component. Reach other components only through their contracts,
   never their internals or their data.
@@ -47,7 +49,7 @@ Every session has one role and follows its page in [roles/](roles/); every revie
 - Never run `pass-cli`, read `~/.ssh`, or create `.env` files. Secrets reach a process only
   through an owner-run `pass-cli run` with a `pass://` reference the owner gives.
 - Never run harnesses or model calls on remote hosts. Remote hosts are compute only.
-- Format only with `make fmt`. Never format by hand and never `npx <tool>`.
+- Format only with `koryph fmt`. Never format by hand and never `npx <tool>`.
 - Tests are deterministic: inject clocks, never sleep on real time, no host-dependent
   outcomes. A flaky test is a bug to fix, never a rerun.
 - Name capability tiers (planning, standard, fast), never vendor model names, in repo files.
@@ -62,4 +64,5 @@ Every session has one role and follows its page in [roles/](roles/); every revie
 
 ## Commands
 
-Commands assume the pinned toolchain (direnv, else `nix develop`). `make help` lists targets.
+Commands assume the project's dev shell, which puts `koryph` on `PATH`. `koryph` alone lists its
+commands.
