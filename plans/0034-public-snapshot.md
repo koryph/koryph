@@ -19,7 +19,7 @@ verify:
 
 koryph goes public ([decision 0004](../docs/decisions/0004-engine.md)), and neither its tree nor
 its history may name a project that consumes it. Two decision records and nine plans do, and so
-does the history, which also holds tracker ids and another project's files. Covers AC13 of the
+does the history. Covers AC13 of the
 [spec](../specs/engine.md). Runs before the engine work, so that work lands in public history
 with its review records.
 
