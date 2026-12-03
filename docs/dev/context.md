@@ -17,14 +17,15 @@ hand-kept index. A nested `AGENTS.md` per component (Codex and Grok read it by d
 - **This repository** is read by every harness and reviewed in diffs: rules and decisions every
   agent must follow. A rule that matters to more than one harness goes here, never only in a
   harness's memory.
-- **Harness memory** (Claude's `~/.claude/projects/<project>/memory/`, Codex, Grok) is read by
-  that harness only and not reviewed: the owner's personal preferences and pointers, kept small,
-  nothing project-specific.
-- **Tracker memories (`bd remember`) are not used**: `bd prime` loads them all into every
-  session, and the tracker holds coordination only.
+- **Claude memory** (`~/.claude/projects/<project>/memory/`) is read by Claude only and not
+  reviewed: the owner's personal preferences and pointers, kept small, old material archived.
+  Codex and Grok memory holds nothing project-specific.
+- **Tracker memories (`bd remember`) are not used**: any harness running `bd prime` loads them
+  all, and the tracker holds coordination only.
 
 ## Keeping it small
 
 - Index lines say when to read a page, not what it says.
 - Reviewers apply the Markdown check in [review.md](review.md).
+- A Mermaid diagram beats a paragraph for flows, states and dependencies.
 - Split a page when part of it is only needed for some tasks, and index the parts.
