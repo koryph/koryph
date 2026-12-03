@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/project-assets.md
-status: approved
+status: done
 size: 40
 files:
   - .koryph/*
