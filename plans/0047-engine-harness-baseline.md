@@ -27,7 +27,7 @@ and `koryph push` follow `[autonomy]` ([spec](../specs/engine.md), Autonomy). AC
 ```mermaid
 flowchart TD
   B[baseline: assets/harness/claude/settings.json<br/>ask and deny rules] --> R[required rules]
-  A["[autonomy] on main: a step set to owner<br/>adds the deny rule for its koryph command"] --> R
+  A["[autonomy] on main: a step set to delegate<br/>drops the deny rules for its koryph command"] --> R
   R --> C{each rule in the project's<br/>.claude/settings.json?<br/>an ask rule may also be in deny}
   C -- yes --> O[ok    harness:claude]
   C -- no, waived with a reason --> S[skip  harness:claude: rule: reason]
@@ -38,11 +38,10 @@ flowchart TD
    and loses the rules for targets that no longer exist. Its `ask` list keeps only edits to the
    harness's own settings and the shared pointer, and network fetches; switching branches and
    adding worktrees are no longer asked about, because a supervisor does both for every plan.
-   The rules for `koryph approve`, `koryph merge` and `koryph push` leave the file: a step set
-   to `owner` requires its deny rule, a step set to `delegate` does not.
+   It denies `koryph approve`, `koryph merge` and `koryph push`, the default of `[autonomy]`;
+   doctor does not require a step's rules when that step is set to `delegate`.
 2. **`koryph enter`** also writes the baseline under `.koryph/harness/`, where a project
-   copies it from. The Codex profiles in `assets/harness/codex/` are deleted: 0046 generates
-   them.
+   copies it from.
 3. **`koryph doctor`** gains `harness:claude` when `koryph.harnesses` lists `claude`: every
    required rule is in the project's `.claude/settings.json`, an `ask` rule in `ask` or
    `deny`, a `deny` rule in `deny`. `[[harness.waive]]` on `main` (`harness`, `rule`,
@@ -57,7 +56,8 @@ flowchart TD
 
 ## Expected size
 
-About 220 lines added: the baseline about 60, product code about 60, tests about 100.
+About 220 lines added: the baseline about 60, product code about 60, tests about 100. The
+old baseline's 100 lines are removed.
 
 ## Risks
 
