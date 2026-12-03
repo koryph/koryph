@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: none
-status: approved
+status: done
 size: 20
 files:
   - assets/hooks/commit-msg
