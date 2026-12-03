@@ -11,7 +11,7 @@ repository, so tests run on every supported platform.
 
 ```mermaid
 flowchart LR
-  M[make remote<br/>T, HOST, PLATFORM] --> S[pick one enabled host<br/>wait for a free slot]
+  M[make remote<br/>T, HOST, PLATFORM] --> S[free slot on a matching host<br/>wait only if all are busy]
   S -->|git bundle over ssh stdin| J[job script on host]
   S -->|local: bundle piped in| J
   J --> C[clone into ~/koryph-jobs<br/>nix develop --command make T]

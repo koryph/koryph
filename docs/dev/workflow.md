@@ -9,7 +9,7 @@ is written which files change and how the result is proven.
 
 ```mermaid
 flowchart LR
-  P[planning session<br/>writes spec, then plan] -->|make approve, signed| A[owner approves]
+  P[owner and planning session<br/>write spec, then plan] -->|make approve, signed| A[owner approves]
   A --> W[supervisor assigns worktree<br/>plan/slug]
   W --> I[implementer<br/>hooks guard commits, local verify]
   I --> V[supervisor runs verify]
