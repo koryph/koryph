@@ -47,7 +47,8 @@ flowchart LR
 ```
 
 1. **The package** loses `ORCA_MIN` and the minimum-Orca line of `koryph version`: nothing
-   reads them.
+   reads them. The comment on the dev shell's build says what `koryph enter` compares: the
+   version and the hash of the build's source.
 2. **The dev shell** no longer imports `assets/nix/`. It still sources v0.3.0's shell hook:
    `koryph enter` would rewrite the tracked `.koryph/`.
 3. **The Makefile** no longer includes `.koryph/workflow.mk`. The same targets call the
