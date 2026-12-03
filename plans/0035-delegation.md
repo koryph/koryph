@@ -20,14 +20,14 @@ verify:
 The owner has delegated the engine work ([decision 0004](../docs/decisions/0004-engine.md)) to
 a coordinating session, so that plans need no owner step. The engine will make that a project
 setting (AC14 of the [spec](../specs/engine.md)); until it exists, the harness permissions and
-koryph's own rules hold the delegation. This is the last plan the owner approves and merges by
-hand.
+koryph's own rules hold the delegation. The coordinating session approves and merges this plan too, on the owner's
+instruction of 2026-12-03.
 
 ## Steps
 
 ```mermaid
 flowchart LR
-  O[owner approves and merges<br/>this plan] --> C[coordinator, planning tier:<br/>drafts, approves, merges, pushes]
+  O[owner's instruction<br/>of 2026-12-03] --> C[coordinator, planning tier:<br/>drafts, approves, merges, pushes]
   C --> I[implementer, standard tier]
   I --> R[reviewer on a different harness]
   R --> C
