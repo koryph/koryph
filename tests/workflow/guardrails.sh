@@ -879,6 +879,36 @@ on_main "[koryph]" 'pin = "0.1"'
 expect_ok "a pinned project is told it is pinned" bash -c 'XDG_CACHE_HOME="$0" make -s doctor | grep -q "info  release: koryph 99.0.0 is available, but this project is pinned to 0.1"' "$work/cache"
 expect_ok "without a saved answer both stay silent" bash -c 'out=$(XDG_CACHE_HOME=/nonexistent make -s doctor 2>&1); [[ $out == *"installation "* && $out != *"info  release"* ]]'
 
+# --- 34. make release: every check refuses, a confirmed run pushes a signed tag --------------
+fresh
+git init -q --bare "$work/release-origin.git"
+git remote add origin "$work/release-origin.git"
+echo 1.2.3 >VERSION
+git add VERSION
+git commit -q --no-verify -m "test: version" # setup only
+git push -q --no-verify origin main          # setup only
+rel=$src/scripts/release.sh
+git switch -q -c side
+expect_fail "release refuses off main" "'side', not main" "$rel" 1.2.3
+git switch -q main
+echo x >>docs/README.md
+expect_fail "release refuses a change in the working tree" "working tree has changes" "$rel" 1.2.3
+git checkout -q -- docs/README.md
+git commit -q --no-verify --allow-empty -m "chore: ahead" # setup only
+expect_fail "release refuses main ahead of origin/main" "main is not equal to origin/main" "$rel" 1.2.3
+git reset -q --hard origin/main
+expect_fail "release refuses a V that is not VERSION" "V='1.2.4' is not VERSION" "$rel" 1.2.4
+expect_fail "a wrong CONFIRM is refused" "does not match" env CONFIRM=0000000 "$rel" 1.2.3
+token=$(sed -n 's/.*re-run with CONFIRM=\([0-9a-f]*\).*/\1/p' "$work/out")
+expect_ok "and leaves no tag" bash -c '[[ -z $(git tag) && -z $(git ls-remote --tags origin) ]]'
+expect_ok "release with its token pushes the tag" env CONFIRM="$token" "$rel" 1.2.3
+git show main:trust/approvers >"$work/signers"
+expect_ok "the tag on origin verifies against trust/approvers" bash -c \
+  'git ls-remote --tags origin | grep -q refs/tags/v1.2.3 && git -c gpg.ssh.allowedSignersFile="$0" tag -v v1.2.3' "$work/signers"
+expect_fail "release refuses an existing tag" "tag v1.2.3 already exists" "$rel" 1.2.3
+git tag -d v1.2.3 >/dev/null
+expect_fail "and one that only origin has" "tag v1.2.3 already exists" "$rel" 1.2.3
+
 echo
 echo "$pass passed, $fail failed"
 exit $((fail > 0))

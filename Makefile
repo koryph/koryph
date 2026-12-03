@@ -5,7 +5,7 @@
 
 include assets/workflow.mk
 
-.PHONY: lint-shell lint-go package test test-unit test-workflow
+.PHONY: lint-shell lint-go package release test test-unit test-workflow
 
 lint:: lint-shell lint-go
 
@@ -15,8 +15,11 @@ lint-go: ## go vet
 package: ## Build the koryph binary (nix build .#koryph)
 	nix build .#koryph
 
+release: ## Owner tags and pushes a signed release: V=x.y.z ([CONFIRM=<commit>])
+	CONFIRM=$(CONFIRM) scripts/release.sh $(V)
+
 lint-shell: ## shellcheck the scripts and hooks
-	shellcheck -x assets/scripts/*.sh assets/hooks/* tests/workflow/*.sh
+	shellcheck -x scripts/*.sh assets/scripts/*.sh assets/hooks/* tests/workflow/*.sh
 
 # --- tests -----------------------------------------------------------------
 test: test-unit test-workflow ## Run all local tests
