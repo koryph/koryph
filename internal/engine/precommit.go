@@ -22,7 +22,8 @@ func PreCommit() int {
 				"name a plan by its slug (lowercase letters, digits, dots, dashes, underscores)", "you")
 		}
 		// --no-renames: a rename must show its source too, or moving a protected file looks like an add.
-		if staged := must("diff", "--cached", "--name-only", "-z", "--no-renames"); staged != "" {
+		// A submodule's ignore setting must not hide a staged gitlink.
+		if staged := must("diff", "--cached", "--name-only", "-z", "--no-renames", "--ignore-submodules=none"); staged != "" {
 			paths := strings.Split(strings.TrimSuffix(staged, "\x00"), "\x00")
 			switch {
 			case b == "main":

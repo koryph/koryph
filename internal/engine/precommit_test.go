@@ -39,7 +39,8 @@ func setup(tmp string) error {
 	keys, hooks = filepath.Join(tmp, "keys"), filepath.Join(tmp, "hooks")
 	bin := filepath.Join(tmp, "bin")
 	for _, v := range []string{"GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
-		"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"} {
+		"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_CONFIG", "GIT_TEMPLATE_DIR",
+		"GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"} {
 		os.Unsetenv(v)
 	}
 	os.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(tmp, "gitconfig"))
@@ -211,6 +212,17 @@ func TestScopeGuard(t *testing.T) {
 	t.Run("a commit on a branch that is neither main nor plan/<slug> is refused", func(t *testing.T) {
 		r.refused(t, "not on 'feature/x'", refusal)
 	})
+	r.git("switch", "-q", "--detach")
+	t.Run("a commit on a detached HEAD is refused", func(t *testing.T) { r.refused(t, `not on '\(detached\)'`, refusal) })
+
+	r = newRepo(t)
+	r.stage(".gitmodules", "[submodule \"lib\"]\n\tpath = trust/lib\n\turl = ./lib\n\tignore = all\n")
+	r.plan("g", "approved", true)
+	r.git("switch", "-q", "-c", "plan/g")
+	r.git("update-index", "--add", "--cacheinfo", "160000,"+strings.Repeat("1", 40)+",trust/lib")
+	t.Run("a staged submodule update is not hidden by its ignore setting", func(t *testing.T) {
+		r.refused(t, "trust/lib is outside", refusal)
+	})
 }
 
 func TestConfig(t *testing.T) {
@@ -235,6 +247,19 @@ func TestConfig(t *testing.T) {
 	r.git("checkout", "-q", "HEAD", "koryph.toml")
 	r.git("rm", "-q", "koryph.toml")
 	t.Run("so does deleting it", func(t *testing.T) { r.refused(t, "koryph.toml cannot be committed directly", refusal) })
+
+	r = newRepo(t)
+	r.stage("koryph.toml", "[workflow]\ndirect_on_main = []\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
+	r.stage("docs/user/e.md", "e")
+	t.Run("an empty direct_on_main on main lets nothing change directly", func(t *testing.T) {
+		r.refused(t, "on main only nothing change directly", refusal)
+	})
+	r.stage("koryph.toml", "[workflow]\ndirect_on_main = \"docs/*\"\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
+	t.Run("a direct_on_main that is not a list is refused, naming the key", func(t *testing.T) {
+		r.refused(t, "direct_on_main", refusal)
+	})
 
 	r = newRepo(t)
 	r.git("switch", "-q", "-c", "plan/nomain")

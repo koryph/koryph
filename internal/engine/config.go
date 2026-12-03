@@ -13,10 +13,13 @@ import (
 // Policy is read from the main branch by its full name: a tag called main must not stand in.
 const mainRef = "refs/heads/main"
 
-// onMain returns path as committed on main, and whether it is there.
+// onMain returns path as committed on main, and whether it is there. Without main it is absent;
+// once the tree lists it, a failed read stops the command instead of reading as absent.
 func onMain(path string) (string, bool) {
-	out, code := git("show", mainRef+":"+path)
-	return out, code == 0
+	if entry, _ := git("ls-tree", mainRef, "--", path); entry == "" {
+		return "", false
+	}
+	return must("show", mainRef+":"+path), true
 }
 
 // config is koryph.toml as committed on main, so a branch or an uncommitted edit cannot change
