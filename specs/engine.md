@@ -31,7 +31,8 @@ flowchart LR
 - **Consumed, never changed.** A project tracks only what it owns: `koryph.toml`, `trust/`, its
   plans and specs, its `AGENTS.md` (which points at the shared rules) and its harness settings.
   Nothing of koryph's is committed in a project.
-- **Distribution.** A project's flake takes koryph at a release tag and puts the package in its
+- **Distribution.** koryph is public. A project's flake takes it at a release tag
+  (`github:koryph/koryph/<tag>`) and puts the package in its
   dev shell; `flake.lock` pins it. Updating koryph is updating that input, through a plan like
   any other change. Homebrew, apt and other package managers: **Status:** planned, for
   bootstrapping a project that has no flake yet.
@@ -47,6 +48,15 @@ flowchart LR
   baseline rules, and its verdict and exit status agree.
 - **Network.** The binary holds no network client. Only `koryph push` and `koryph remote` run
   `git` or `ssh` against another machine.
+- **Agents.** Each SDLC role is defined once in koryph: designer, planner, implementer,
+  reviewer, auditor and supervisor, with more added by plan. A definition gives the role's
+  purpose, capability tier, permissions, inputs, steps and output format, and links only to the
+  shared rules and docs. For each harness in `koryph.harnesses`, the dev-shell entry writes the
+  role in the form that harness loads, with the tier resolved to a model by the user's
+  `~/.config/koryph/`. Generated paths are ignored through the clone's `.git/info/exclude`, so
+  the project's own files do not change.
+- **No rule in memory.** A session is started with a role and a plan and needs nothing else:
+  no rule or constraint of the workflow lives in a harness's memory or in a hand-written brief.
 - **Self-hosting.** koryph's own repository takes its last release as a flake input, so a
   change to the engine guards nothing until it is released.
 
@@ -78,6 +88,13 @@ flowchart LR
 - [ ] AC9: at the cutover no shell script, hook script or make include ships, and the product
   code is within the size constraint.
 - [ ] AC10: koryph's repository runs on its own last release through its flake input.
+- [ ] AC11: for each role and each harness in `koryph.harnesses`, the dev-shell entry writes a
+  definition that the harness loads; the reviewer's and auditor's definitions cannot write, by
+  that harness's own permission mechanism; `koryph doctor` fails when one is missing.
+- [ ] AC12: every link in a role definition resolves inside `.koryph/`, and no role or shared
+  rule tells an agent to use its memory for a rule.
+- [ ] AC13: neither the tree nor any commit reachable from the public `main` names a consuming
+  project.
 
 ## Out of scope
 

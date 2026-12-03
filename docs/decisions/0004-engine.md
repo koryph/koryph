@@ -18,14 +18,17 @@ direction below.
 
 ## Decided by the owner
 
-| Choice                                                                                                              | Instead of                                       | Why                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| koryph is a tool projects consume. Only this repository changes it; a project asks for a change in koryph's tracker | files copied into each project and committed     | One source of every guard. A project cannot weaken or fork what governs it.            |
-| All logic is Go                                                                                                     | a Go CLI beside shell hooks and scripts          | One language, one test framework, no second copy of logic, no GNU and BSD differences. |
-| A project takes koryph as a Nix flake input, and updates it by updating that input                                  | `koryph init` and `koryph update` writing copies | The flake lock already pins a version by hash.                                         |
-| OS package managers (Homebrew, apt and others) come later, for bootstrapping a project that has no flake yet        | Nix only                                         | A new project needs the tool before it has a dev shell.                                |
-| koryph governs its own development with its own release once the engine is complete enough                          | self-hosting before the engine is right          | The engine must be right first.                                                        |
-| No other project adopts koryph until it meets its quality target, and the loop that gets it there converges         | adopting, then fixing                            | A loop with no fixed target and no stop rule iterates without arriving.                |
+| Choice                                                                                                                                                          | Instead of                                             | Why                                                                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| koryph is a tool projects consume. Only this repository changes it; a project asks for a change in koryph's tracker                                             | files copied into each project and committed           | One source of every guard. A project cannot weaken or fork what governs it.                                                     |
+| All logic is Go                                                                                                                                                 | a Go CLI beside shell hooks and scripts                | One language, one test framework, no second copy of logic, no GNU and BSD differences.                                          |
+| A project takes koryph as a Nix flake input, and updates it by updating that input                                                                              | `koryph init` and `koryph update` writing copies       | The flake lock already pins a version by hash.                                                                                  |
+| OS package managers (Homebrew, apt and others) come later, for bootstrapping a project that has no flake yet                                                    | Nix only                                               | A new project needs the tool before it has a dev shell.                                                                         |
+| koryph governs its own development with its own release once the engine is complete enough                                                                      | self-hosting before the engine is right                | The engine must be right first.                                                                                                 |
+| No other project adopts koryph until it meets its quality target, and the loop that gets it there converges                                                     | adopting, then fixing                                  | A loop with no fixed target and no stop rule iterates without arriving.                                                         |
+| koryph is public. Its tree and its history name no project that consumes it, so the public repository starts from one clean commit                              | a private repository carrying its full history         | Nothing in it is secret, and a public flake input needs no credentials on any contributor's machine, CI runner or compute host. |
+| Every rule and constraint an agent needs is in koryph's rules and roles; none lives in a harness's memory                                                       | rules one session remembers and writes into its briefs | Another session, harness or person must be able to run the same process from the repository alone.                              |
+| koryph installs an agent definition for every SDLC role: design, planning, implementation, review, audit and supervision, with more added as projects need them | role pages that a session briefs agents from by hand   | The constraints of a role are applied by the harness's own mechanism, the same way in every project.                            |
 
 ## How it is carried out
 
@@ -49,8 +52,8 @@ direction below.
   the compute runner as an installed script is superseded.
 - A commit needs the `koryph` binary, which comes with the project's dev shell. v0.3.x hooks
   already need that shell's tools.
-- While this repository is private, every contributor, CI runner and compute host of a
-  consuming project needs read access to it to build the flake input.
+- The history before the public commit, its tags and its completed plans stay in a private
+  archive. No release before the first public one can be installed.
 - The interface is the command names, their exit statuses, the `koryph.toml` keys and the
   doctor check names.
 - [0001](0001-reboot.md) still bounds the scope: koryph defines roles, gates and records;
