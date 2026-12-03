@@ -4,15 +4,14 @@
 
 # Review
 
-Every change is reviewed twice before it reaches `main`: by an agent on a different harness from
-the one that wrote it, then by the owner at `make merge`. The owner also reviews every push
-(`make push` lists the commits). This page is what both reviews check.
+An agent on a different harness from the author reviews every change, then the owner at
+`make merge` and at each push ([workflow](workflow.md)). This page is what both check.
 
 ## Evidence, not claims
 
 - Read the verify output itself. "Tests pass" from the implementer is not evidence.
-- Each acceptance criterion has a test that fails without the change; ask for that failure.
-- A result that depends on timing, the host or a retry is a defect, not a pass.
+- Ask for the failing run of each acceptance criterion's test ([testing](testing.md)); a result
+  that depends on timing, the host or a retry is a defect, not a pass.
 
 ## Runaway checks (why: [decision 0001](../decisions/0001-reboot.md))
 

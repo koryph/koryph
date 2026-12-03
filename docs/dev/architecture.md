@@ -4,19 +4,8 @@
 
 # Architecture principles
 
-**Status:** the shared workflow and the compute runner are implemented; the plugin and the CLI
-are planned. These principles govern every plan.
-
-```mermaid
-flowchart LR
-  U[Owner or contributor] --> O[Orca<br/>runs the harnesses]
-  O --- P[koryph plugin<br/>guards, pinning, panels]
-  U --> C[koryph CLI and skills<br/>configure projects]
-  C --> O
-  P --> R[koryph compute runner]
-  R -->|SSH, git bundles| H[Compute hosts<br/>no agents, no keys]
-  C -.config outside repos.-> K[(~/.config/koryph)]
-```
+What koryph is and its status: [README](../../README.md); why it is a thin layer:
+[decision 0001](../decisions/0001-reboot.md). These principles govern every plan.
 
 1. **A thin layer over Orca.** Use what Orca and the harnesses already do; add only what is
    missing. A feature Orca gains later is dropped from koryph.

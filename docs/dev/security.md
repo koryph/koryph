@@ -24,24 +24,16 @@ TOKEN=pass://<vault>/<item>/<field> pass-cli run -- <command>
 
 ## Hosts
 
-Compute hosts hold no keys and no credentials, and run no agents; they receive code only as
-git bundles over SSH. The laptop's SSH keys stay on the laptop; agent tools are denied reading `~/.ssh`.
+Compute hosts hold no keys or credentials, run no agents, and receive code only as git bundles over
+SSH ([compute hosts](../../assets/docs/compute.md)). Agent tools are denied reading `~/.ssh`.
 
 ## Agent permissions
 
 Each harness is restricted in its own configuration (`.claude/settings.json`, which Claude and
-Grok both read, and the Codex profiles). The git hooks are
-the backstop that applies to every harness and every person:
-
-| Action                                                       | Who may                                         |
-| ------------------------------------------------------------ | ----------------------------------------------- |
-| Commit on `plan/<slug>` within the plan's files              | implementers, owner                             |
-| Commit `specs/`, `plans/`, `docs/` on `main`                 | owner (and planning sessions the owner runs)    |
-| Approve a plan (`make approve`, signed)                      | owner only                                      |
-| Merge, change git config, enable hooks, change the host pool | owner only                                      |
-| Push (`make push`)                                           | agents may start it; the owner approves it      |
-| Edit `AGENTS.md`, hooks, harness settings                    | through an approved plan; agents must ask first |
-| Run `pass-cli`                                               | owner only                                      |
+Grok both read, and the Codex profiles); the git hooks are the backstop for every harness and
+person. Approving a plan, merging, changing git config, enabling hooks, changing the host pool and
+running `pass-cli` are owner only; agents may start `make push`, and ask first before editing
+`AGENTS.md`, hooks or harness settings ([workflow](workflow.md)).
 
 ## Trust lists
 
@@ -81,31 +73,18 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
 
 ## Known limits
 
-- **Hooks run from the worktree they check.** git loads `assets/hooks/` and the
-  `assets/scripts/` they call from the working tree, so an edit to any of
-  them, staged or not, takes effect at the next hook run. With `git am` the patch is applied
-  before its hooks run, so a patch that changes the checks is checked by its own version. `make merge` re-checks every commit's files against the plan on `main`, from `main`'s
-  scripts.
+The owner's review of each merge and push is the backstop for all of these.
 
+- **Hooks run from the worktree they check.** An edit to `assets/hooks/` or `assets/scripts/`
+  takes effect at the next hook run, and `git am` applies a patch before its hooks run;
+  `make merge` re-checks every commit against the plan from `main`'s scripts.
 - **gitleaks does not scan merge commits' diffs.** `main` has none, and `make merge` refuses a
   branch that contains one.
-
-- **Harness deny rules match command text.** They cannot list every spelling of skipping hooks
-  (for example `-n` grouped with other short options). A commit made that way is still checked
-  at `make merge` (every commit's files against the plan) and at push (secrets). Claude Code
-  checks each part of a pipeline separately, so `curl … | sh` is stopped by denying the bare
-  shell, and no rule covers the same program run another way (`/usr/bin/curl`,
-  `sh -c "curl …"`). The rules guide agents; they are not a boundary.
-
-- **The trailer hook rewrites messages with `git interpret-trailers`.** Adding a trailer to a
-  `git commit -F` message may drop a `#` line that sits between existing trailers. A clone's own
-  `trailer.*` settings or comment character apply, and may keep a disagreeing `Plan:` as text or
-  suppress an added trailer. The trailers label commits; no guard depends on them.
-
-- **The format check assumes ordinary paths.** `fmt.sh` skips installed files by their path
-  relative to the repository root. A symbolic link into or out of `.koryph/`, a checkout
-  reached through a symlinked directory, or a relative `TMPDIR` may put a file on the wrong
-  side of that rule. The result is a file formatted or checked when it should not be, never a
-  guard skipped.
-
-The owner's review of each merge and push is the backstop for all of these.
+- **Harness deny rules match command text.** They cannot list every spelling of a hook bypass or
+  a piped shell; a bypassed commit is still checked at `make merge` and push. The rules guide
+  agents; they are not a boundary.
+- **The trailer hook rewrites messages with `git interpret-trailers`.** A `git commit -F`
+  message may lose a `#` line between trailers, and a clone's `trailer.*` settings may change
+  them. No guard depends on trailers.
+- **The format check assumes ordinary paths.** Symlinks into or out of `.koryph/` or a relative
+  `TMPDIR` can format or check a file that should not be, never skip a guard.

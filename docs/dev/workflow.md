@@ -4,49 +4,32 @@
 
 # Development workflow
 
-Every change, by a person or an agent, goes through the same loop. It exists so that the owner
-knows, before any code is written, exactly which files will change and how the result is
-proven.
-
-```mermaid
-flowchart LR
-  S[Spec<br/>specs/slug.md] --> P[Plan<br/>plans/slug.md<br/>files + verify]
-  P -->|owner signs<br/>make approve| I[Tracker issue<br/>becomes ready]
-  I -->|supervisor claims,<br/>assigns worktree| W[Implementer<br/>branch plan/slug]
-  W -->|hooks: scope, secrets,<br/>format, message; under 2 s| W
-  W --> V[Supervisor runs<br/>verify commands]
-  V --> R[Reviewer on a<br/>different harness]
-  R --> H[Owner reviews diff,<br/>make merge: fast-forward]
-  H -->|make push,<br/>owner approves| M[origin/main]
-```
-
-## Steps
+Every change, by a person or an agent, goes through this loop, so the owner knows before any code
+is written which files change and how the result is proven.
 
 1. **Spec.** The owner and a planning session write `specs/<slug>.md`: the behaviour and its
    acceptance criteria ([format](../../specs/README.md)).
 2. **Plan.** The same session writes `plans/<slug>.md`: the files that may change, the order of
    work and the `verify:` commands ([format](../../plans/README.md)), normally inside one
    component; a change that crosses components becomes a contract plan plus one plan per
-   component ([architecture](architecture.md)). It commits each on `main`
-   as `draft`. The owner reads it and runs `make approve P=<slug>`, which commits
-   `status: approved` signed with the owner's key; the scope guard accepts no other approval.
-   When the project has a tracker, an issue points at the plan.
+   component ([architecture](architecture.md)). It commits each on `main` as `draft`. The owner runs `make approve P=<slug>`, which
+   commits `status: approved` signed with the owner's key; the scope guard accepts no other
+   approval. When the project has a tracker, an issue points at the plan.
 3. **Implement.** The supervisor claims the issue and assigns an implementer in a fresh
    worktree on branch `plan/<slug>`, started from `main`; no stacking. The implementer changes only the
    plan's files and runs the local verify commands.
 4. **Verify.** The supervisor runs every `verify:` command, locally or on a compute host
    (`make remote`).
 5. **Review.** A reviewer on a different harness applies [review.md](review.md).
-6. **Merge.** The owner reviews the change with `make review P=<slug>` ([review](../user/review.md))
-   and runs `make merge P=<slug>`. It checks the scope, the signed approval and the author of
-   every commit on the branch, not only the net diff. If `main` has moved, it rebases a detached
-   copy of the tip in a temporary worktree, runs the plan's `verify:` commands there without the
-   merge's make variables, and checks the rewritten commits again; a failing command or a rebase
-   conflict stops it with `main` unchanged. It then prints the review card, asks for
-   confirmation, fast-forwards `main` to exactly the confirmed commit, marks the plan `done` and
-   deletes `plan/<slug>` unless a worktree has it checked out. The branch is never moved. `main`
-   never gets merge commits. It refuses a branch that adds more than twice the plan's `size:`
-   unless the owner passes `OVERSIZE=<reason>`, which goes into the done commit.
+6. **Merge.** The owner reviews with `make review P=<slug>` ([review](../user/review.md)) and runs
+   `make merge P=<slug>`. It checks the scope, the signed approval and the author of every
+   commit, not only the net diff. If `main` has moved, it rebases a detached copy in a temporary
+   worktree, re-runs `verify:` there without the merge's make variables and checks the rewritten
+   commits again; a failing command or conflict stops it with `main` unchanged. It prints the
+   review card, asks for confirmation, fast-forwards `main` to exactly the confirmed commit (never
+   a merge commit), marks the plan `done` and deletes `plan/<slug>` unless a worktree has it
+   checked out; the branch is never moved. It refuses a branch that adds more than twice the
+   plan's `size:` unless the owner passes `OVERSIZE=<reason>`, which goes into the done commit.
 7. **Push.** `make push` (an agent may start it; Claude asks the owner first) shows the
    commits that would reach `origin/main` and pushes only a fast-forward with no merge
    commits. A diverged `origin/main` stops for the owner.
