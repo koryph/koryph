@@ -166,8 +166,8 @@ flowchart LR
 - [ ] AC16: on `plan/<slug>`, `koryph diff` with no argument shows that plan's change against
   `main` and nothing else; on `main` it is refused, naming the argument.
 
-- [ ] AC17: a user with one harness who gives the reviewer a model of its own there reaches
-  `model`, with the same model `session`, and with the reviewer in another harness
+- [ ] AC17: a user with one harness who names different models there for the reviewer and
+  the implementer reaches `model`, with the same model or one unnamed `session`, and with the reviewer in another harness
   `harness`; the card and the done commit state it; a project whose `review.independence` is
   above the user's level refuses the merge and `koryph doctor` fails, naming what is missing.
 
