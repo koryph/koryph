@@ -18,8 +18,8 @@ import (
 
 var roles = []string{"auditor", "designer", "implementer", "planner", "reviewer", "supervisor"}
 
-// roled is a doctored clone whose koryph.toml on main lists harnesses, and the environment that
-// puts the user's home, configuration and Codex home in directories beside the clone.
+// roled is a doctored clone whose koryph.toml on main lists the given harnesses, if any, with the baseline
+// as its Claude settings then; and the environment that puts the user's home, configuration and Codex home beside it.
 func roled(t *testing.T, harnesses string) (*repo, []string) {
 	c := doctored(t)
 	if harnesses != "" {
