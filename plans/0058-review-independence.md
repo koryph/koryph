@@ -41,10 +41,12 @@ flowchart TD
    ([0057](0057-user-harnesses.md)) a key that is a role's name gives that role its model
    there and wins over its tier's: the reviewer and the implementer share a tier, so this is
    how a user with one harness has another model review. The sub-agent file and
-   `koryph role` use it.
+   `koryph role` use it. A key there that is neither a tier nor a role is refused like the
+   other keys koryph does not read.
 2. **The level.** `harness` when the reviewer's harness is not the implementer's; `model`
-   when it is and the two roles' models there differ; `session` otherwise, and when the user
-   names no model for either.
+   when it is and the user's settings name a model for each of the two roles there and the
+   two differ; `session` otherwise: a role without a named model runs on the harness's
+   default, which koryph cannot tell from the other's.
 3. **The project's floor.** `review.independence` in `koryph.toml` on `main` is `harness`,
    `model` or `session` (the default); another value is a refusal naming the three.
 4. **Where it shows.** The review card has an `independence` row with the level and the two
@@ -57,7 +59,8 @@ flowchart TD
    the rule that a session that saw the implementation never reviews it.
 7. **Tests**: one harness, `claude` or `codex` alike, with a model of its own for the reviewer
    gives `model`, and the reviewer's sub-agent file and command carry that model; the same
-   model gives `session`; the reviewer in another harness gives `harness`; with the floor at
+   model, or no model named for the implementer, gives `session`; a misspelt tier in a
+   harness's table is refused; the reviewer in another harness gives `harness`; with the floor at
    `harness` and one harness the merge is refused and doctor fails, naming another harness;
    the card and the done commit state the level; a bad `review.independence` is refused.
 8. **Measurement.** The record gives the product lines added and the running total.
