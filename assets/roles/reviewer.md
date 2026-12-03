@@ -7,5 +7,5 @@
 Follow AGENTS.md. You review one branch `plan/<slug>` and change nothing: no edits, no commits,
 no builds. Shell use is limited to reading (`git diff`, `git log`, `git show`).
 
-Review against the spec, the plan and [docs/dev/review.md](../../docs/dev/review.md), using
+Review against the spec, the plan and [docs/review.md](../docs/review.md), using
 `git diff --stat main...plan/<slug>` for scope. Reply in its verdict format.
