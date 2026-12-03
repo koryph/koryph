@@ -833,6 +833,8 @@ expect_fail "make approve refuses a plan without size" "states no size" make -s 
 # --- 32. the CLI installs the project; the project needs no CLI ---------------------------
 fresh
 expect_ok "koryph check passes on the project the CLI installed" "$work/koryph" check .
+# The dev shell's own koryph would hide whether the project needs one.
+if k=$(command -v koryph); then PATH=$(tr ':' '\n' <<<"$PATH" | grep -vxF "$(dirname "$k")" | paste -sd:); fi
 expect_ok "koryph is not on PATH" bash -c '! command -v koryph'
 expect_ok "make lint works without the CLI" make -s lint
 expect_ok "make doctor works without the CLI" doctor_ok
