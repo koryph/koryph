@@ -27,7 +27,7 @@ verify:
 
 # 0052: Cut over to the engine
 
-Follows [0051](0051-engine-release.md): koryph's own commands become the engine's, and the
+Follows [0055](0055-engine-diff-view.md): koryph's own commands become the engine's, and the
 shell, the hook scripts, the make includes, the shell suite and the old installer are deleted
 ([spec](../specs/engine.md), AC1, AC3, AC7, AC8, AC9). The tracked `.koryph/` stays until
 [the next step](#what-follows): the shell in it is what merges this plan.
@@ -47,14 +47,14 @@ flowchart LR
 ```
 
 1. **The package.** `nix build .#koryph` wraps the binary so `git`, `gitleaks`, `ssh-keygen`,
-   `shfmt`, `nixfmt` and `mdformat` (with the two plugins v0.3.0 used) come first on its
+   `delta`, `shfmt`, `nixfmt` and `mdformat` (with the two plugins v0.3.0 used) come first on its
    `PATH`; a project needs nothing else from koryph in its dev shell. `ORCA_MIN` and the
    minimum-Orca line of `koryph version` go: nothing reads them.
 2. **The dev shell** puts this tree's package on `PATH` beside Go. It still sources v0.3.0's
    shell hook: `koryph enter` would rewrite the tracked `.koryph/`.
 3. **The Makefile** no longer includes `.koryph/workflow.mk`. The same targets call the
    engine: `approve` (`P`), `merge` (`P`, `FILE` the review note), `push`, `review` (`P`,
-   `FILE`), `plan-status`, `doctor`, `setup`, `fmt`, `lint` (the engine's lint, then
+   `FILE`), `diff` (`P`), `plan-status`, `doctor`, `setup`, `fmt`, `lint` (the engine's lint, then
    `go vet`), `test` (`go test ./...`), `remote` (`T`, `HOST`, `PLATFORM`), `hosts`, `host`,
    `package`, `release` (`V`), and `help`, which lists them. `CONFIRM` and `OVERSIZE` reach
    the engine through the environment as now.
@@ -74,8 +74,8 @@ flowchart LR
      says the done step failed"); unknown keys ("an unknown key in koryph.toml on main");
      seeds ("doctor fails when AGENTS.md no longer pulls in the installed files").
    - **Dropped**, with the reason: the review note as a git note and its following a rebase
-     (the note is the done commit's body); the review worktree, `review-done` and the
-     side-by-side view (git and the card show the change); `make setup` pointing
+     (the note is the done commit's body); the review worktree and `review-done`
+     (`koryph diff` and the card show the change); `make setup` pointing
      `core.hooksPath` (the hooks live in the git directory); `read_paths` (a shell helper);
      merge refusing outside the dev shell (no tool with a platform-specific option is left);
      everything about the CLI beside the installed scripts, `koryph check`, a drifted
