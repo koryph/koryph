@@ -9,6 +9,14 @@ repository, so tests run on every supported platform.
 
 ## Targets
 
+```mermaid
+flowchart LR
+  W[workstation<br/>make remote] -->|git bundle over ssh stdin| H1[build1<br/>x86_64-linux]
+  W -->|git bundle over ssh stdin| H2[other host<br/>per platform]
+  W -->|same job script, when enabled| L[local]
+  H1 --> J[fresh clone in ~/koryph-jobs<br/>nix develop --command make target]
+```
+
 ```sh
 make remote T=test PLATFORM=x86_64-linux   # any enabled host of that platform
 make remote T=lint HOST=build1             # one named host

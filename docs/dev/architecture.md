@@ -7,6 +7,15 @@
 What koryph is and its status: [README](../../README.md); why it is a thin layer:
 [decision 0001](../decisions/0001-reboot.md). These principles govern every plan.
 
+```mermaid
+flowchart LR
+  C[koryph CLI<br/>cmd/koryph, internal/koryph] -->|installs| K[project .koryph/<br/>hooks, scripts, workflow.mk,<br/>nix tools, docs]
+  K --> R[compute runner<br/>scripts/remote.sh, make remote]
+  R -->|SSH, git bundles| H[hosts<br/>no agents, no keys]
+  R -.-> P[(~/.config/koryph/hosts)]
+  O[Orca plugin] -.->|planned| C
+```
+
 1. **A thin layer over Orca.** Use what Orca and the harnesses already do; add only what is
    missing. A feature Orca gains later is dropped from koryph.
 2. **Deterministic code, judgment by the coordinating agent.** koryph counts, checks, places

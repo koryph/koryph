@@ -7,6 +7,17 @@
 Every change, by a person or an agent, goes through this loop, so the owner knows before any code
 is written which files change and how the result is proven.
 
+```mermaid
+flowchart LR
+  S[spec and plan<br/>owner and planner] -->|make approve| M[approved on main]
+  M --> I[implementer on plan/slug<br/>hooks guard commits]
+  I --> V[supervisor runs verify]
+  V --> R[reviewer on another harness]
+  R --> G[owner: make merge]
+  G --> P[make push]
+  P --> O[origin/main]
+```
+
 1. **Spec.** The owner and a planning session write `specs/<slug>.md`: the behaviour and its
    acceptance criteria ([format](../../specs/README.md)).
 2. **Plan.** The same session writes `plans/<slug>.md`: the files that may change, the order of

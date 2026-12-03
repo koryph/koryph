@@ -4,6 +4,16 @@
 
 # How agents find context
 
+```mermaid
+flowchart LR
+  A[AGENTS.md] --> R[docs/README.md]
+  R --> I[docs/*/README.md]
+  I --> P[one page or decision]
+  A --> L[plan]
+  L --> S[spec]
+  A -.-> N[nested AGENTS.md<br/>planned]
+```
+
 Load only what the task needs, by following indexes from `AGENTS.md`, never by reading
 directories: [docs/README.md](../README.md) (index of indexes), then one directory index
 (`docs/*/README.md`, a "read when" line per page), then one page or decision record. The plan
@@ -27,5 +37,4 @@ hand-kept index. A nested `AGENTS.md` per component (Codex and Grok read it by d
 
 - Index lines say when to read a page, not what it says.
 - Reviewers apply the Markdown check in [review.md](review.md).
-- A Mermaid diagram beats a paragraph for flows, states and dependencies.
 - Split a page when part of it is only needed for some tasks, and index the parts.
