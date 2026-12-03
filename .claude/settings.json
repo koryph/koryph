@@ -82,6 +82,8 @@
       "Bash(zsh -eu)",
       "Bash(sudo *)",
       "Read(~/.ssh/**)",
+      "Edit(/.koryph/**)",
+      "Write(/.koryph/**)",
       "Read(~/.config/koryph/**)",
       "Read(**/.env*)",
       "Bash(make approve)",

@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 # SPDX-License-Identifier: Apache-2.0
 #
-# The workflow targets come from assets/workflow.mk; this file holds koryph's own.
+# The workflow targets come from the installed .koryph/workflow.mk; this file holds koryph's own.
 
-include assets/workflow.mk
+include .koryph/workflow.mk
 
 .PHONY: lint-shell lint-go package release test test-unit test-workflow
 
