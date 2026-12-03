@@ -5,7 +5,9 @@ package engine
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"regexp"
@@ -19,6 +21,9 @@ import (
 func finding(why, next, who string) {
 	panic(stop{why + ". Next: " + next + " (" + who + ")", failed})
 }
+
+// skipped ends a check as skip with its text, which is not a finding.
+type skipped string
 
 type check struct {
 	name string
@@ -151,6 +156,47 @@ func doctor() int {
 			return ""
 		}})
 	}
+	if slices.Contains(c.Koryph.Harnesses, "claude") {
+		checks = append(checks, check{"harness:claude", func() string {
+			var base, have struct{ Permissions struct{ Ask, Deny []string } }
+			b, _ := fs.ReadFile(Assets, "harness/claude/settings.json")
+			_ = json.Unmarshal(b, &base)
+			if b, err := os.ReadFile(".claude/settings.json"); err == nil && json.Unmarshal(b, &have) != nil {
+				finding(".claude/settings.json is not JSON", "correct .claude/settings.json", "you")
+			}
+			var unwaived, waived []string
+			for _, w := range c.Harness.Waive {
+				if w.Harness == "claude" && w.Reason == "" {
+					unwaived = append(unwaived, "waiver of "+w.Rule+" has no reason")
+				}
+			}
+			for _, kind := range []string{"ask", "deny"} {
+				rules, present := base.Permissions.Deny, have.Permissions.Deny
+				if kind == "ask" {
+					rules, present = base.Permissions.Ask, slices.Concat(have.Permissions.Ask, present)
+				}
+				for _, rule := range rules {
+					// A step delegated in [autonomy] may run its koryph command, so its rules are not required.
+					step, mine := strings.CutPrefix(rule, "Bash(koryph ")
+					if slices.Contains(present, rule) || mine && c.Autonomy[strings.TrimSuffix(strings.TrimSuffix(step, ")"), " *")] == "delegate" {
+						continue
+					}
+					if i := slices.IndexFunc(c.Harness.Waive, func(w waiver) bool { return w.Harness == "claude" && w.Rule == rule && w.Reason != "" }); i >= 0 {
+						waived = append(waived, rule+": "+c.Harness.Waive[i].Reason)
+					} else {
+						unwaived = append(unwaived, "missing from "+kind+" in .claude/settings.json: "+rule)
+					}
+				}
+			}
+			if unwaived != nil {
+				finding(strings.Join(unwaived, ";"), "add the rules to .claude/settings.json, or ask the owner to waive them in koryph.toml with a reason", "you")
+			}
+			if waived != nil {
+				panic(skipped(strings.Join(waived, ";")))
+			}
+			return ""
+		}})
+	}
 	checks = append(checks, check{"signing-key", func() string { signingKey("to sign"); return "" }})
 	findings := 0
 	for _, ch := range checks {
@@ -179,8 +225,12 @@ func runCheck(ch check) (passed bool) {
 		r := recover()
 		s, isStop := r.(stop)
 		why := strings.TrimSuffix(s.msg, ". Next: koryph doctor")
+		skip, isSkip := r.(skipped)
 		switch {
 		case r == nil:
+		case isSkip:
+			say("skip  ", ch.name, string(skip))
+			passed = true
 		case s.status == refused && ch.name == "signing-key":
 			say("owner ", ch.name, why+"; only the owner needs it, to approve and merge")
 			passed = true

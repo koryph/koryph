@@ -91,8 +91,8 @@ func enter() {
 	dir := filepath.Join(strings.TrimSpace(top), ".koryph")
 	if b, err := os.ReadFile(filepath.Join(dir, "VERSION")); err != nil || string(b) != Stamp+"\n" {
 		wrote(dir, os.RemoveAll(dir))
-		// Until the cutover deletes the rest of assets/, only roles, docs and the shared rules are written.
-		for _, root := range []string{"roles", "docs"} {
+		// Until the cutover deletes the rest of assets/, only roles, docs, Claude's baseline and the shared rules are written.
+		for _, root := range []string{"roles", "docs", "harness/claude"} {
 			sub, _ := fs.Sub(Assets, root)
 			wrote(dir, os.CopyFS(filepath.Join(dir, root), sub))
 		}

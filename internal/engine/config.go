@@ -47,9 +47,14 @@ type config struct {
 	Doctor   struct {
 		Skip []skip
 	}
+	Harness struct {
+		Waive []waiver
+	}
 }
 
 type skip struct{ Check, Reason string }
+
+type waiver struct{ Harness, Rule, Reason string }
 
 func configRefuse(why string) {
 	refuse("to use koryph.toml", why, "ask the owner to correct koryph.toml on main", "owner")

@@ -18,12 +18,14 @@ import (
 
 var roles = []string{"auditor", "designer", "implementer", "planner", "reviewer", "supervisor"}
 
-// roled is a doctored clone whose koryph.toml on main lists harnesses, and the environment that
-// puts the user's home, configuration and Codex home in directories beside the clone.
+// roled is a doctored clone whose koryph.toml on main lists harnesses, with the baseline as its
+// Claude settings, and the environment that puts the user's home, configuration and Codex home in
+// directories beside the clone.
 func roled(t *testing.T, harnesses string) (*repo, []string) {
 	c := doctored(t)
 	if harnesses != "" {
 		c.onMain("koryph.toml", "[koryph]\nharnesses = ["+harnesses+"]\n")
+		c.onMain(".claude/settings.json", c.read(".koryph/harness/claude/settings.json"))
 	}
 	return c, []string{"HOME=" + filepath.Join(c.dir, "../home"), "XDG_CONFIG_HOME=" + filepath.Join(c.dir, "../config"),
 		"CODEX_HOME=" + filepath.Join(c.dir, "../codex")}
