@@ -122,7 +122,8 @@ var (
 	link     = regexp.MustCompile(`\]\(([^)]*)\)`)
 )
 
-// docsIndex lists the pages under docs/ and the directories' README.md that no index links.
+// docsIndex lists each page under docs/ that the README.md beside it does not link, and each
+// directory's README.md that its parent's does not; docs/README.md needs no link.
 func docsIndex() (gaps []string) {
 	err := filepath.WalkDir("docs", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || path.Ext(p) != ".md" || p == "docs/README.md" {
