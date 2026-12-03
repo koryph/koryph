@@ -19,8 +19,11 @@
         "go\\.(mod|sum)"
         "(cmd|internal|assets)(/.*)?"
       ];
+      source = builtins.substring 11 12 "${src}";
+      d = self.lastModifiedDate;
+      date = "${builtins.substring 0 4 d}-${builtins.substring 4 2 d}-${builtins.substring 6 2 d}T${builtins.substring 8 2 d}:${builtins.substring 10 2 d}:${builtins.substring 12 2 d}Z";
       koryph =
-        pkgs: commit:
+        pkgs: flags:
         pkgs.buildGoModule {
           pname = "koryph";
           version = nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION);
@@ -31,8 +34,10 @@
           ldflags = [
             "-X main.version=${nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION)}"
             "-X main.orcaMin=${nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./ORCA_MIN)}"
-            "-X main.commit=${commit}"
-          ];
+            "-X main.source=${source}"
+            "-X main.nixpkgs=${nixpkgs.rev}"
+          ]
+          ++ flags;
           nativeBuildInputs = [ pkgs.makeWrapper ];
           postFixup = "wrapProgram $out/bin/koryph --prefix PATH : ${
             nixpkgs.lib.makeBinPath [
@@ -53,16 +58,19 @@
     in
     {
       packages = perSystem (system: {
-        koryph = koryph nixpkgs.legacyPackages.${system} (self.rev or self.dirtyRev or "unknown");
+        koryph = koryph nixpkgs.legacyPackages.${system} [
+          "-X main.commit=${self.rev or self.dirtyRev or "unknown"}"
+          "-X main.date=${date}"
+        ];
       });
 
       devShells = perSystem (
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          # Stamped with the filtered source's hash, not the commit: `koryph enter` sees a new build
-          # exactly when the embedded files or the code change.
-          dev = koryph pkgs (builtins.substring 11 12 "${src}");
+          # Linked without the commit and its date, which would rebuild it on every commit. Its stamp,
+          # which `koryph enter` compares with .koryph/VERSION, is the version and the source hash.
+          dev = koryph pkgs [ ];
         in
         {
           # Node and TypeScript are added by the plan that

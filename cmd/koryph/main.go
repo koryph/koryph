@@ -5,11 +5,13 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/koryph/koryph/assets"
@@ -17,13 +19,14 @@ import (
 	"github.com/koryph/koryph/internal/koryph"
 )
 
-// Set at build time from VERSION, ORCA_MIN and git.
-var version, orcaMin, commit string
+// Set by the flake's linker flags; date is the commit's, in UTC, and source a piece of the
+// filtered source's store-path hash.
+var version, orcaMin, commit, date, source, nixpkgs string
 
 const usage = "usage: koryph version | init [DIR] [--dry-run] | update [DIR] [--dry-run] | check [DIR]"
 
 func main() {
-	engine.Assets, engine.Stamp = assets.FS, version+" "+commit
+	engine.Assets, engine.Stamp = assets.FS, version+" "+source
 	if len(os.Args) > 2 && os.Args[1] == "hook" {
 		os.Exit(engine.Hook(os.Args[2], os.Args[3:]))
 	}
@@ -54,7 +57,14 @@ func run(args []string) error {
 	var err error
 	switch args[0] {
 	case "version":
-		fmt.Printf("koryph %s\ncommit %s\nminimum Orca %s\n", version, commit, orcaMin)
+		fmt.Printf("koryph %s\n", version)
+		for _, l := range [][2]string{{"commit", cmp.Or(commit, "development build")}, {"date", date}, {"source", source},
+			{"go", runtime.Version() + " " + runtime.GOOS + "/" + runtime.GOARCH}, {"nixpkgs", nixpkgs}} {
+			if l[1] != "" {
+				fmt.Printf("%-8s %s\n", l[0], l[1])
+			}
+		}
+		fmt.Printf("minimum Orca %s\n", orcaMin)
 	case "init":
 		err = koryph.Init(r, dir, dryRun, os.Stdout)
 	case "update":
