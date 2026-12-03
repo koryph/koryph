@@ -13,11 +13,8 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// mainName and mainFrom are the main branch's name and its source, set once by mainBranch.
 var mainName, mainFrom string
 
-// mainBranch names the main branch from this clone alone: its koryph.main, else the branch
-// origin/HEAD names, else main.
 func mainBranch() string {
 	if mainName == "" {
 		mainName, mainFrom = "main", "the default"

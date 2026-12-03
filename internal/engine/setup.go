@@ -50,9 +50,7 @@ func hooksInstalled(dir string) bool {
 	return true
 }
 
-// setupClone records the main branch's name in the clone's git config when the owner gives one, then
-// installs the hooks.
-func setupClone(args []string) {
+func installHooks(args []string) {
 	if len(args) > 1 {
 		refuse("the setup", "it takes at most one argument, the main branch's name", "koryph setup [<branch>]", "owner")
 	}
@@ -62,10 +60,6 @@ func setupClone(args []string) {
 		}
 		must("config", "--local", "koryph.main", args[0])
 	}
-	installHooks()
-}
-
-func installHooks() {
 	dir := commonDir("hooks")
 	if hooksInstalled(dir) {
 		fmt.Println("hooks already installed: " + dir)

@@ -206,7 +206,7 @@ func TestMainBranch(t *testing.T) {
 		}
 	}
 	t.Run("doctor shows the name origin/HEAD gives", func(t *testing.T) { doctorSays(t, c, "trunk (origin/HEAD)") })
-	t.Run("a clone with neither setting nor origin/HEAD uses main, as every newRepo test does", func(t *testing.T) {
+	t.Run("a clone with neither setting nor origin/HEAD uses main", func(t *testing.T) {
 		doctorSays(t, newRepo(t), "main (the default)")
 	})
 	c.write("note.md", "fine\n")
@@ -230,13 +230,13 @@ func TestMainBranch(t *testing.T) {
 			t.Errorf("a branch main exists:\n%s", refs)
 		}
 	})
-	// A stale main whose settings would let anything be committed directly.
+	c.onMain("koryph.toml", "[workflow]\ndirect_on_main = [\"docs/*\"]\n")
 	c.git("switch", "-q", "-c", "main")
 	c.onMain("koryph.toml", "[workflow]\ndirect_on_main = [\"*\"]\n")
 	c.git("switch", "-q", "trunk")
 	c.stage("Makefile", "all:\n# direct\n")
 	t.Run("a direct commit of code on trunk is refused, naming trunk, by trunk's settings", func(t *testing.T) {
-		c.refused(t, `Makefile cannot be committed directly on trunk\n.*refused the commit: on trunk only specs/\* plans/\* docs/\*`, refusal)
+		c.refused(t, `Makefile cannot be committed directly on trunk\n.*refused the commit: on trunk only docs/\* change directly`, refusal)
 	})
 	c.git("reset", "-q", "--hard")
 	c.git("branch", "other")

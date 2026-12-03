@@ -47,7 +47,7 @@ func Command(name string, args []string) (int, bool) {
 	case "doctor":
 		return doctor(), true
 	case "setup":
-		return run(name, func() { setupClone(args) }), true
+		return run(name, func() { installHooks(args) }), true
 	case "enter":
 		run(name, enter)
 		return 0, true
