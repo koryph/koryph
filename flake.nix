@@ -34,7 +34,6 @@
             "-X main.commit=${commit}"
           ];
           nativeBuildInputs = [ pkgs.makeWrapper ];
-          # The binary runs these tools, so they come first on its PATH; the caller's PATH follows.
           postFixup = "wrapProgram $out/bin/koryph --prefix PATH : ${
             nixpkgs.lib.makeBinPath [
               pkgs.git
@@ -53,7 +52,6 @@
         };
     in
     {
-      # Static on Linux; on macOS Go links only the system library. The assets are embedded, so it needs nothing from the host.
       packages = perSystem (system: {
         koryph = koryph nixpkgs.legacyPackages.${system} (self.rev or self.dirtyRev or "unknown");
       });
@@ -62,8 +60,8 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          # Stamped with the source's hash, not the commit, so a commit that leaves the source
-          # alone rebuilds nothing while `koryph enter` still sees a new build.
+          # Stamped with the filtered source's hash, not the commit: `koryph enter` sees a new build
+          # exactly when the embedded files or the code change.
           dev = koryph pkgs (builtins.substring 11 12 "${src}");
         in
         {
