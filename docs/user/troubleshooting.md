@@ -40,7 +40,7 @@ Any other stop ends with `Next: koryph doctor` (exit status 4).
 | `plan`            | On `plan/<slug>`: the plan is on `main`, approved, and its approval is signed by a key that counts                                                        |
 | `primary`         | The primary checkout is on `main` and has no uncommitted or untracked changes                                                                             |
 | `pointer`         | `AGENTS.md` points at `.koryph/AGENTS.md`                                                                                                                 |
-| `harnesses`       | Always; shows your settings' harnesses and warnings, or `skip` when you list none                                                                         |
+| `harnesses`       | Your settings file reads; shows its harnesses and warnings, or `skip` when you list none                                                                  |
 | `roles:claude`    | With `claude` listed: every `.claude/agents/koryph-<role>.md` is as `koryph enter` writes it                                                              |
 | `harness:claude`  | With `claude` listed: `.claude/settings.json` holds every baseline rule not waived, or lifted by `[autonomy]`; `skip` lists the waived ones               |
 | `review`          | Your settings reach `review.independence`; shows the level                                                                                                |
