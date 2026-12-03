@@ -35,22 +35,23 @@ echo "remote: make $target at $(git rev-parse --short HEAD)" >&2
 nix develop --command make -- "$target"
 `
 
-// places is the pool file in the user's configuration and the slot locks' directory in the user's cache.
 func places() (pool, slots string) {
 	home := os.Getenv("HOME")
 	slots = filepath.Join(cmp.Or(os.Getenv("XDG_CACHE_HOME"), filepath.Join(home, ".cache")), "koryph", "slots")
-	_ = os.MkdirAll(slots, 0o755) // a failure shows as the lock file's
 	return filepath.Join(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(home, ".config")), "koryph", "hosts"), slots
 }
 
-// pool is the pool file's lines without comments and blank lines.
-func pool(file string) []string {
+func readPool(file string) []byte {
 	text, err := os.ReadFile(file)
 	if err != nil {
 		refuse("the job", "there is no host pool at "+file, "create it as .koryph/docs/compute.md shows", "owner")
 	}
+	return text
+}
+
+func pool(file string) []string {
 	var lines []string
-	for _, line := range strings.Split(string(text), "\n") {
+	for _, line := range strings.Split(string(readPool(file)), "\n") {
 		if line, _, _ = strings.Cut(line, "#"); strings.TrimSpace(line) != "" {
 			lines = append(lines, line)
 		}
@@ -58,20 +59,26 @@ func pool(file string) []string {
 	return lines
 }
 
-// lock flocks file with how and keeps it open; nil when a non-blocking lock is held elsewhere.
+// flock is a variable so that a test can see the order of lock attempts.
+var flock = syscall.Flock
+
+// lock flocks file with how and keeps it open; nil only when a non-blocking lock is held elsewhere.
 func lock(file string, how int) *os.File {
+	_ = os.MkdirAll(filepath.Dir(file), 0o755)
 	f, err := os.OpenFile(file, os.O_CREATE|os.O_WRONLY, 0o644)
-	if err != nil {
-		fail("cannot open %s: %v", file, err)
+	if err == nil {
+		err = flock(int(f.Fd()), how)
 	}
-	if syscall.Flock(int(f.Fd()), how) != nil {
+	if err == syscall.EWOULDBLOCK && how&syscall.LOCK_NB != 0 {
 		f.Close()
 		return nil
+	}
+	if err != nil {
+		fail("cannot lock %s: %v", file, err)
 	}
 	return f
 }
 
-// remote runs make target on the committed HEAD on a free slot of an enabled host matching want and platform.
 func remote(target, want, platform string) int {
 	if !regexp.MustCompile(`^[A-Za-z0-9_.-]+$`).MatchString(target) {
 		refuse("the job", "bad target name '"+target+"'", "name a make target (letters, digits, _ . -)", "you")
@@ -93,8 +100,7 @@ func remote(target, want, platform string) int {
 			n, _ := strconv.Atoi(cmp.Or(f[3], "1"))
 			for i := 1; i <= n; i++ {
 				if l := lock(filepath.Join(slots, f[0]+"."+strconv.Itoa(i)+".lock"), syscall.LOCK_EX|syscall.LOCK_NB); l != nil {
-					defer l.Close()
-					return job(f[0], target)
+					return job(f[0], target, l)
 				}
 			}
 			first = cmp.Or(first, f[0])
@@ -108,8 +114,7 @@ func remote(target, want, platform string) int {
 		// The owner may have disabled the host meanwhile; then choose again.
 		for _, line := range pool(file) {
 			if f := append(strings.Fields(line), "", ""); f[0] == first && f[2] == "on" && (platform == "any" || f[1] == platform) {
-				defer l.Close()
-				return job(first, target)
+				return job(first, target, l)
 			}
 		}
 		l.Close()
@@ -117,7 +122,8 @@ func remote(target, want, platform string) int {
 }
 
 // job pipes a bundle of HEAD and main into the job script on host and returns its exit status.
-func job(host, target string) int {
+// The job's process inherits the slot lock, so a job left running keeps its slot.
+func job(host, target string, slot *os.File) int {
 	fmt.Fprintln(os.Stderr, "remote: job on "+host)
 	cmd := exec.Command("sh", "-c", jobScript, "job", target)
 	if host != "local" {
@@ -125,17 +131,24 @@ func job(host, target string) int {
 		cmd = exec.Command("ssh", host, `sh -c "$(echo `+base64.StdEncoding.EncodeToString([]byte(jobScript))+` | base64 -d)" job `+target)
 	}
 	bundle := exec.Command("git", "bundle", "create", "-", "HEAD", "refs/heads/main")
-	cmd.Stdin, _ = bundle.StdoutPipe()
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	_ = bundle.Start()
-	if err := cmd.Run(); cmd.ProcessState == nil {
-		fail("cannot run %s: %v", cmd.Path, err)
+	in, out, err := os.Pipe()
+	if bundle.Stdout = out; err == nil {
+		err = bundle.Start()
 	}
-	_ = bundle.Wait()
+	if err != nil {
+		fail("cannot start git bundle: %v", err)
+	}
+	out.Close()
+	cmd.Stdin, cmd.Stdout, cmd.Stderr, cmd.ExtraFiles = in, os.Stdout, os.Stderr, []*os.File{slot}
+	err = cmd.Run()
+	// Closing our read end lets git end when the job stopped reading early.
+	in.Close()
+	if failed := bundle.Wait(); cmd.ProcessState == nil || failed != nil && err == nil {
+		fail("the job on %s failed: %v", host, cmp.Or(err, failed))
+	}
 	return cmd.ProcessState.ExitCode()
 }
 
-// setHost sets the state of host name in the pool, changing nothing else in the file.
 func setHost(name, state string) {
 	if state != "on" && state != "off" {
 		refuse("the pool change", "the state must be on or off, not '"+state+"'", "use koryph host NAME on or koryph host NAME off", "you")
@@ -143,8 +156,7 @@ func setHost(name, state string) {
 	file, slots := places()
 	// Concurrent edits each read the pool only after the previous one renamed its copy in.
 	defer lock(filepath.Join(slots, "pool.lock"), syscall.LOCK_EX).Close()
-	pool(file)
-	text, _ := os.ReadFile(file)
+	text := readPool(file)
 	line := regexp.MustCompile(`(?m)^([ \t]*` + regexp.QuoteMeta(name) + `[ \t]+[^\s#]+[ \t]+)[^\s#]+`)
 	if !line.Match(text) {
 		refuse("the pool change", "there is no host '"+name+"' in "+file, "name a host that koryph hosts lists", "you")

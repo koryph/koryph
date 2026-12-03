@@ -4,11 +4,12 @@
 package engine
 
 import (
-	"bufio"
+	"math/rand/v2"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -25,9 +26,10 @@ func TestRemote(t *testing.T) {
 		_ = os.MkdirAll(d, 0o755)
 	}
 	_ = os.WriteFile(filepath.Join(stub, "nix"), []byte("#!/bin/sh\n[ \"$1 $2\" = 'develop --command' ] || exit 64\nshift 2\nexec \"$@\"\n"), 0o755)
-	_ = os.WriteFile(filepath.Join(stub, "ssh"), []byte("#!/bin/sh\necho \"$1\" >\"$PROBE/ssh-host\"\ncat >/dev/null\n"), 0o755)
+	_ = os.WriteFile(filepath.Join(stub, "ssh"), []byte("#!/bin/sh\necho \"$1\" >\"$PROBE/ssh-host\"\n[ -z \"$SSH_FAIL\" ] || exit 1\ncat >/dev/null\n"), 0o755)
 	pool := filepath.Join(home, ".config/koryph/hosts")
 	_ = os.WriteFile(pool, []byte(hostsPool), 0o600)
+	_ = os.Chmod(pool, 0o640)
 	r.stage("Makefile", "probe:\n\tgit rev-parse HEAD >$$PROBE/head; git status --porcelain >$$PROBE/status; pwd >$$PROBE/dir\n"+
 		"broken:\n\tpwd >$$PROBE/dir; exit 3\n")
 	r.git("commit", "-q", "--no-verify", "-m", "test: probe targets") // setup only
@@ -54,7 +56,7 @@ func TestRemote(t *testing.T) {
 		if b, _ := os.ReadFile(pool); string(b) != hostsPool {
 			t.Errorf("the pool is now:\n%s", b)
 		}
-		if info, _ := os.Stat(pool); info.Mode().Perm() != 0o600 {
+		if info, _ := os.Stat(pool); info.Mode().Perm() != 0o640 {
 			t.Errorf("the pool's mode is %v", info.Mode())
 		}
 	})
@@ -78,28 +80,30 @@ func TestRemote(t *testing.T) {
 	})
 
 	_ = os.Remove(filepath.Join(probe, "head"))
-	slot, _ := os.Create(filepath.Join(home, ".cache/koryph/slots/local.1.lock"))
-	_ = syscall.Flock(int(slot.Fd()), syscall.LOCK_EX)
-	cmd := exec.Command("koryph", "remote", "probe", "local")
-	cmd.Dir, cmd.Env = r.dir, append(os.Environ(), env...)
-	stderr, _ := cmd.StderrPipe()
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
+	t.Chdir(r.dir)
+	for _, e := range env {
+		k, v, _ := strings.Cut(e, "=")
+		t.Setenv(k, v)
 	}
-	lines := bufio.NewScanner(stderr)
-	for lines.Scan() && lines.Text() != "remote: every slot is busy; waiting for local" {
+	var locks []string
+	flock = func(fd, how int) error {
+		if how&syscall.LOCK_NB != 0 {
+			locks = append(locks, "try")
+			return syscall.EWOULDBLOCK
+		}
+		locks = append(locks, "wait with head "+strconv.Quote(read("head")))
+		return nil
 	}
+	status := remote("probe", "local", "any")
+	flock = syscall.Flock
 	t.Run("with every slot held, the job blocks on the slot lock without running", func(t *testing.T) {
-		if lines.Text() != "remote: every slot is busy; waiting for local" || read("head") != "" {
-			t.Errorf("last line %q, head %q", lines.Text(), read("head"))
+		if !slices.Equal(locks, []string{"try", `wait with head ""`}) {
+			t.Errorf("locks: %q", locks)
 		}
 	})
-	slot.Close()
-	for lines.Scan() {
-	}
 	t.Run("it runs once the slot is released", func(t *testing.T) {
-		if err := cmd.Wait(); err != nil || read("head") != r.id(t, "HEAD") {
-			t.Errorf("%v, head %q", err, read("head"))
+		if status != 0 || read("head") != r.id(t, "HEAD") {
+			t.Errorf("status %d, head %q", status, read("head"))
 		}
 	})
 
@@ -114,5 +118,13 @@ func TestRemote(t *testing.T) {
 	})
 	t.Run("a platform with no enabled host is refused", func(t *testing.T) {
 		r.fails(t, "no enabled host", refusal, append(env, "koryph", "remote", "probe", "auto", "aarch64-linux")...)
+	})
+	big := make([]byte, 1<<20)
+	_, _ = rand.NewChaCha8([32]byte{}).Read(big)
+	r.write("big", string(big))
+	r.git("add", "big")
+	r.git("commit", "-q", "--no-verify", "-m", "test: a bundle larger than a pipe") // setup only
+	t.Run("a host that stops before reading the bundle fails the job instead of hanging", func(t *testing.T) {
+		r.fails(t, "remote: job on box-x", nil, append(env, "SSH_FAIL=1", "koryph", "remote", "probe", "box-x")...)
 	})
 }
