@@ -28,13 +28,13 @@ func merge(slug, note string) {
 	orig, base := strings.TrimSpace(out), mainID
 	out, code = git("merge-base", base, orig)
 	if code != 0 {
-		refuse("the merge", "plan/"+slug+" shares no history with main", "branch it from main", "owner")
+		refuse("the merge", "plan/"+slug+" shares no history with "+mainBranch(), "branch it from "+mainBranch(), "owner")
 	}
 	fork := strings.TrimSpace(out)
 	p := approvedPlan(slug, c)
 	oversize := strings.TrimSpace(printable(os.Getenv("OVERSIZE"), ""))
 	if p.size() == 0 {
-		refuse("the merge", "plans/"+slug+".md states no size", "have the owner amend the plan on main", "owner")
+		refuse("the merge", "plans/"+slug+".md states no size", "have the owner amend the plan on "+mainBranch(), "owner")
 	}
 	if added, _ := lines(fork, orig); float64(added) > c.Refinement.SizeCap*float64(p.size())+eps && oversize == "" {
 		refuse("the merge", fmt.Sprintf("plan/%s adds %d lines, over %g times its size: %d", slug, added, c.Refinement.SizeCap, p.size()),
@@ -56,10 +56,10 @@ func merge(slug, note string) {
 		refuse("the note", "'"+note+"' holds a scissors line, which would hide the done commit's trailers", "remove that line from the note", "you")
 	}
 	if c.Autonomy["merge"] == "owner" {
-		confirm("the merge", tip, "Fast-forward main to plan/"+slug+"?")
+		confirm("the merge", tip, "Fast-forward "+mainBranch()+" to plan/"+slug+"?")
 	}
-	if strings.TrimSpace(must("rev-parse", "--verify", mainRef+"^{commit}")) != base {
-		refuse("the merge", "main moved after the card was printed, so nothing was done", "koryph merge "+slug+" <NOTE> again", "owner")
+	if strings.TrimSpace(must("rev-parse", "--verify", mainRef()+"^{commit}")) != base {
+		refuse("the merge", mainBranch()+" moved after the card was printed, so nothing was done", "koryph merge "+slug+" <NOTE> again", "owner")
 	}
 	// The confirmed commit, not whatever the branch points at by now.
 	must("merge", "--quiet", "--ff-only", tip)
@@ -89,7 +89,7 @@ func checkCommits(slug string, p plan, rng string) {
 		requireAuthor(email)
 	}
 	if must("rev-list", "--merges", rng) != "" {
-		refuse("the merge", "plan/"+slug+" contains merge commits", "rebase it onto main", "owner")
+		refuse("the merge", "plan/"+slug+" contains merge commits", "rebase it onto "+mainBranch(), "owner")
 	}
 	if m := doneRecord.FindStringSubmatch(must("log", "--abbrev=12", "--format=%h %s", rng)); m != nil {
 		refuse("the merge", "commit "+m[1]+" has the subject of a done record, which only koryph merge writes", "reword it on the branch", "you")
@@ -105,7 +105,7 @@ func checkCommits(slug string, p plan, rng string) {
 func rebaseAndVerify(slug string, p plan, base, tip string) string {
 	commands, isList := p.Verify.([]any)
 	if !isList || slices.ContainsFunc(commands, func(c any) bool { _, isString := c.(string); return !isString }) {
-		refuse("the merge", "verify: in plans/"+slug+".md on main is not a list of commands", "list each command as one string", "owner")
+		refuse("the merge", "verify: in plans/"+slug+".md on "+mainBranch()+" is not a list of commands", "list each command as one string", "owner")
 	}
 	wt, err := os.MkdirTemp("", "koryph-merge")
 	if err != nil {
@@ -116,7 +116,7 @@ func rebaseAndVerify(slug string, p plan, base, tip string) string {
 	defer must("worktree", "remove", "--force", wt)
 	// Author dates make the rebased ids reproducible.
 	if _, code := git("-C", wt, "rebase", "--quiet", "--committer-date-is-author-date", base); code != 0 {
-		refuse("the merge", "plan/"+slug+" conflicts with main", "resolve it on the branch, then koryph merge "+slug+" <NOTE> again", "owner")
+		refuse("the merge", "plan/"+slug+" conflicts with "+mainBranch(), "resolve it on the branch, then koryph merge "+slug+" <NOTE> again", "owner")
 	}
 	// Read before any command runs: a commit a verify command makes is not what was verified.
 	rebased := strings.TrimSpace(must("-C", wt, "rev-parse", "HEAD"))
@@ -130,7 +130,7 @@ func rebaseAndVerify(slug string, p plan, base, tip string) string {
 		})
 		var exit *exec.ExitError
 		if err := cmd.Run(); errors.As(err, &exit) {
-			refuse("the merge", fmt.Sprintf("verify command '%s' failed with exit status %d (output above), so main is unchanged", command, exit.ExitCode()),
+			refuse("the merge", fmt.Sprintf("verify command '%s' failed with exit status %d (output above), so %s is unchanged", command, exit.ExitCode(), mainBranch()),
 				"have plan/"+slug+" fixed, then koryph merge "+slug+" <NOTE> again", "owner")
 		} else if err != nil {
 			fail("cannot run verify command '%s': %v", command, err)

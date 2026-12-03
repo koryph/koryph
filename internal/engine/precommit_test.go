@@ -287,7 +287,7 @@ func TestConfig(t *testing.T) {
 	r.git("switch", "-q", "-c", "plan/nomain")
 	r.git("update-ref", "-d", "refs/heads/main")
 	r.stage("docs/user/v.md", "v\n")
-	t.Run("without main, config is not taken as the defaults", func(t *testing.T) { r.refused(t, "no main branch", refusal) })
+	t.Run("without main, config is not taken as the defaults", func(t *testing.T) { r.refused(t, "no branch main to read", refusal) })
 
 	r = newRepo(t)
 	r.stage("koryph.toml", "[commit\n")

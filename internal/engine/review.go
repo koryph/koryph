@@ -65,7 +65,7 @@ func card(c config, slug, tip, main, note, level string) (int, string) {
 	p := readPlan(slug)
 	out, code := git("merge-base", main, tip)
 	if code != 0 {
-		fail("plan/%s shares no history with main", slug)
+		fail("plan/%s shares no history with %s", slug, mainBranch())
 	}
 	base := strings.TrimSpace(out)
 	added, removed := lines(base, tip)
@@ -73,12 +73,12 @@ func card(c config, slug, tip, main, note, level string) (int, string) {
 	if size := p.size(); size > 0 {
 		ratio = fmt.Sprintf("%.2fx of the expected %d", float64(added)/float64(size), size)
 	}
-	fmt.Printf("plan/%s against main\n", slug)
+	fmt.Printf("plan/%s against %s\n", slug, mainBranch())
 	fmt.Printf("size     %d lines (+%d -%d), %s\n", added+removed, added, removed, ratio)
 	if size := p.size(); size > 0 {
 		fmt.Printf("budget   fix cycles of at most %s lines\n", strings.Trim(strings.ReplaceAll(fmt.Sprint(budgets(c, size)), " ", ", "), "[]"))
 	}
-	fmt.Printf("files    in: inside the files: of plans/%s.md on main; OUT: outside\n", slug)
+	fmt.Printf("files    in: inside the files: of plans/%s.md on %s; OUT: outside\n", slug, mainBranch())
 	for _, path := range strings.FieldsFunc(must("diff", "--name-only", "-z", "--no-renames", base, tip), func(r rune) bool { return r == 0 }) {
 		mark := "OUT"
 		if matches(path, p.Files) {
@@ -88,9 +88,9 @@ func card(c config, slug, tip, main, note, level string) (int, string) {
 	}
 	fmt.Print("commits\n" + printable(must("log", "--abbrev=12", "--format=  %h %s", base+".."+tip), "\n"))
 	if base == main {
-		fmt.Printf("rebase   none needed: plan/%s is on top of main\n", slug)
+		fmt.Printf("rebase   none needed: plan/%s is on top of %s\n", slug, mainBranch())
 	} else {
-		fmt.Printf("rebase   main has moved: koryph merge rebases plan/%s and runs the plan's verify commands first\n", slug)
+		fmt.Printf("rebase   %s has moved: koryph merge rebases plan/%s and runs the plan's verify commands first\n", mainBranch(), slug)
 	}
 	fmt.Println("independence " + level)
 	text := strings.TrimRight(printable(string(claims), "\t\n"), "\n")

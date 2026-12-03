@@ -18,10 +18,10 @@ func release(v string) {
 	}
 	tag := "v" + v
 	requireCleanMain("the release")
-	if remote, code := git("ls-remote", "origin", mainRef); code != 0 {
+	if remote, code := git("ls-remote", "origin", mainRef()); code != 0 {
 		refuse("the release", "origin cannot be reached", "check the network and origin's URL, then koryph release "+v+" again", "owner")
-	} else if !strings.Contains("\n"+remote, "\n"+mainID+"\t"+mainRef+"\n") {
-		refuse("the release", "main is not equal to origin/main", "koryph push first, or fetch what origin has", "owner")
+	} else if !strings.Contains("\n"+remote, "\n"+mainID+"\t"+mainRef()+"\n") {
+		refuse("the release", mainBranch()+" is not equal to origin/"+mainBranch(), "koryph push first, or fetch what origin has", "owner")
 	}
 	if file, ok := onMain("VERSION"); ok && strings.TrimRight(file, "\n") != v {
 		refuse("the release", "'"+v+"' is not VERSION ("+strings.TrimRight(file, "\n")+")",
@@ -45,7 +45,7 @@ func release(v string) {
 	// The approvers alone: no [autonomy] setting lets a delegate's key count.
 	approvers, _ := onMain("trust/approvers")
 	if _, code := withSigners(approvers, "tag", "-v", tag); code != 0 {
-		refuse("the release", "the tag's signature does not verify against trust/approvers on main", "sign with a key listed there", "owner")
+		refuse("the release", "the tag's signature does not verify against trust/approvers on "+mainBranch(), "sign with a key listed there", "owner")
 	}
 	fmt.Print(must("--no-pager", "show", "--no-patch", tag))
 	confirm("the release", mainID, "Push tag "+tag+"?")

@@ -29,12 +29,12 @@ func preCommit(author func() string) func() {
 		if staged := must("diff", "--cached", "--name-only", "-z", "--no-renames", "--ignore-submodules=none"); staged != "" {
 			paths := strings.Split(strings.TrimSuffix(staged, "\x00"), "\x00")
 			switch {
-			case b == "main":
+			case b == mainBranch():
 				checkMain(paths, c.Workflow.DirectOnMain)
 			case onPlan:
 				checkPlan(slug, approvedPlan(slug, c), paths)
 			default:
-				refuse("the commit", "commits go only on main or on plan/<slug> branches, not on '"+b+"'",
+				refuse("the commit", "commits go only on "+mainBranch()+" or on plan/<slug> branches, not on '"+b+"'",
 					"commit on plan/<slug>, where <slug> names the approved plan", "you")
 			}
 		}
@@ -96,7 +96,7 @@ func checkMain(paths, direct []string) {
 	bad := false
 	for _, p := range paths {
 		if !directOnMain(p, direct) {
-			fmt.Fprintf(os.Stderr, "%s cannot be committed directly on main\n", p)
+			fmt.Fprintf(os.Stderr, "%s cannot be committed directly on %s\n", p, mainBranch())
 			bad = true
 		}
 	}
@@ -105,7 +105,7 @@ func checkMain(paths, direct []string) {
 		if allowed == "" {
 			allowed = "nothing"
 		}
-		refuse("the commit", "on main only "+allowed+" change directly (workflow.direct_on_main)",
+		refuse("the commit", "on "+mainBranch()+" only "+allowed+" change directly (workflow.direct_on_main)",
 			"commit the other files on the plan/<slug> branch of an approved plan", "you")
 	}
 }
@@ -124,6 +124,6 @@ func checkPlan(slug string, p plan, paths []string) {
 	}
 	if bad {
 		refuse("the change", "files outside plans/"+slug+".md are listed above",
-			"leave them out, or ask the owner to amend the plan on main", "owner")
+			"leave them out, or ask the owner to amend the plan on "+mainBranch(), "owner")
 	}
 }

@@ -13,8 +13,25 @@ import (
 	"github.com/BurntSushi/toml"
 )
 
-// Policy is read from the main branch by its full name: a tag called main must not stand in.
-const mainRef = "refs/heads/main"
+// mainName and mainFrom are the main branch's name and its source, set once by mainBranch.
+var mainName, mainFrom string
+
+// mainBranch names the main branch from this clone alone: its koryph.main, else the branch
+// origin/HEAD names, else main.
+func mainBranch() string {
+	if mainName == "" {
+		mainName, mainFrom = "main", "the default"
+		if out, code := git("config", "--local", "--get", "koryph.main"); code == 0 {
+			mainName, mainFrom = strings.TrimSpace(out), "koryph.main in the clone's git config"
+		} else if out, code := git("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"); code == 0 {
+			mainName, mainFrom = strings.TrimPrefix(strings.TrimSpace(out), "origin/"), "origin/HEAD"
+		}
+	}
+	return mainName
+}
+
+// Policy is read from the main branch by its full name: a tag of that name must not stand in.
+func mainRef() string { return "refs/heads/" + mainBranch() }
 
 // mainID is main's commit, set once by loadConfig so a run reads one revision; empty without main.
 var mainID string
@@ -70,7 +87,7 @@ type skip struct{ Check, Reason string }
 type waiver struct{ Harness, Rule, Reason string }
 
 func configRefuse(why string) {
-	refuse("to use koryph.toml", why, "ask the owner to correct koryph.toml on main", "owner")
+	refuse("to use koryph.toml", why, "ask the owner to correct koryph.toml on "+mainBranch(), "owner")
 }
 
 // loadConfig reads koryph.toml from main. No file is the defaults; no main is the defaults only
@@ -90,11 +107,11 @@ func loadConfig() config {
 			fail("cannot change to the repository's top: %v", err)
 		}
 	}
-	id, code := git("rev-parse", "-q", "--verify", mainRef+"^{commit}")
+	id, code := git("rev-parse", "-q", "--verify", mainRef()+"^{commit}")
 	if mainID = strings.TrimSpace(id); code != 0 {
 		if _, code := git("rev-parse", "-q", "--verify", "HEAD"); code == 0 {
-			refuse("to read koryph.toml", "there is no main branch to read it from",
-				"create main from the project's main branch (git branch main origin/main)", "you")
+			refuse("to read koryph.toml", "there is no branch "+mainBranch()+" to read it from",
+				"create it from origin's (git branch "+mainBranch()+" origin/"+mainBranch()+")", "you")
 		}
 		return c
 	}
@@ -105,41 +122,41 @@ func loadConfig() config {
 	// Decoding replaces the defaults only when the key is set; an empty list is a value.
 	_, err := toml.Decode(text, &c)
 	if errors.As(err, new(toml.ParseError)) {
-		fail("koryph.toml on main does not parse")
+		fail("koryph.toml on %s does not parse", mainBranch())
 	} else if err != nil {
 		// A value of the wrong type; the message names the key.
 		configRefuse(strings.TrimPrefix(err.Error(), "toml: "))
 	}
 	for _, g := range c.Workflow.DirectOnMain {
 		if g == "" || strings.Contains(g, "\n") {
-			configRefuse("every item of workflow.direct_on_main on main must be a non-empty one-line string")
+			configRefuse("every item of workflow.direct_on_main on " + mainBranch() + " must be a non-empty one-line string")
 		}
 	}
 	// Types and scopes are spliced into a regex or matched whole, so each must be a plain word.
 	word := regexp.MustCompile(`^[a-z0-9-]+$`)
 	if len(c.Commit.Types) == 0 || slices.ContainsFunc(c.Commit.Types, func(t string) bool { return !word.MatchString(t) }) {
-		configRefuse("commit.types on main must be lowercase words")
+		configRefuse("commit.types on " + mainBranch() + " must be lowercase words")
 	}
 	if slices.ContainsFunc(c.Commit.Scopes, func(s string) bool { return !regexp.MustCompile(`^` + scope + `$`).MatchString(s) }) {
-		configRefuse("commit.scopes on main must be scope names")
+		configRefuse("commit.scopes on " + mainBranch() + " must be scope names")
 	}
 	if c.Commit.SubjectMax < 0 {
-		configRefuse("commit.subject_max on main must be a number")
+		configRefuse("commit.subject_max on " + mainBranch() + " must be a number")
 	}
 	for _, step := range []string{"approve", "merge", "push"} {
 		if c.Autonomy[step] != "owner" && c.Autonomy[step] != "delegate" {
-			configRefuse("autonomy." + step + " on main must be owner or delegate")
+			configRefuse("autonomy." + step + " on " + mainBranch() + " must be owner or delegate")
 		}
 	}
 	if !slices.Contains(levels, c.Review.Independence) {
-		configRefuse("review.independence on main must be harness, model or session")
+		configRefuse("review.independence on " + mainBranch() + " must be harness, model or session")
 	}
 	for _, f := range c.Format {
 		if f.Glob == "" || len(f.Check) == 0 || len(f.Write) == 0 {
-			configRefuse("every [[format]] entry in koryph.toml on main needs glob, check and write")
+			configRefuse("every [[format]] entry in koryph.toml on " + mainBranch() + " needs glob, check and write")
 		}
 		if strings.ContainsAny(f.Glob, "[]") {
-			configRefuse("a [[format]] glob in koryph.toml on main takes only * and ?, not brackets")
+			configRefuse("a [[format]] glob in koryph.toml on " + mainBranch() + " takes only * and ?, not brackets")
 		}
 	}
 	// The float ranges are negated so NaN, which TOML allows, is refused too.
@@ -154,7 +171,7 @@ func loadConfig() config {
 		{"audit_share", "above 0 and at most 1", !(r.AuditShare > 0 && r.AuditShare <= 1)},
 	} {
 		if bad.out {
-			configRefuse("refinement." + bad.key + " on main must be " + bad.rng)
+			configRefuse("refinement." + bad.key + " on " + mainBranch() + " must be " + bad.rng)
 		}
 	}
 	return c

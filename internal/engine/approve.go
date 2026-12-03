@@ -47,7 +47,7 @@ func Command(name string, args []string) (int, bool) {
 	case "doctor":
 		return doctor(), true
 	case "setup":
-		return run(name, installHooks), true
+		return run(name, func() { setupClone(args) }), true
 	case "enter":
 		run(name, enter)
 		return 0, true
@@ -72,8 +72,8 @@ func Command(name string, args []string) (int, bool) {
 }
 
 func requireCleanMain(what string) {
-	if b := branch(); b != "main" {
-		refuse(what, "the checkout is on '"+b+"', not main", "git switch main", "owner")
+	if b := branch(); b != mainBranch() {
+		refuse(what, "the checkout is on '"+b+"', not "+mainBranch(), "git switch "+mainBranch(), "owner")
 	}
 	// Both status columns count: a staged edit the working tree undoes is a change too.
 	if changed := strings.TrimRight(must("status", "--porcelain=v1", "--untracked-files=no", "--no-renames"), "\n"); changed != "" {
@@ -93,7 +93,7 @@ func approve(slug string) {
 	// On main, not only on disk: the reset below would delete an untracked draft.
 	text, ok := onMain(file)
 	if !ok {
-		refuse("the approval", "there is no "+file+" on main", "commit the plan on main first", "owner")
+		refuse("the approval", "there is no "+file+" on "+mainBranch(), "commit the plan on "+mainBranch()+" first", "owner")
 	}
 	p := readPlan(slug)
 	if p.size() == 0 {
@@ -102,7 +102,7 @@ func approve(slug string) {
 	key := signingKey("the approval")
 	front, _, _ := strings.Cut(text, "\n---\n")
 	if len(statusLine.FindAllString(front, -1)) != 1 {
-		refuse("the approval", file+" has no single status: line in its front matter", "correct the plan on main", "owner")
+		refuse("the approval", file+" has no single status: line in its front matter", "correct the plan on "+mainBranch(), "owner")
 	}
 	commitStatus("approve", slug, "approved", "docs(plans): approve "+slug, key, mainID, p.Files, c, false)
 	fmt.Println("approved: " + file + " (signed)")
@@ -130,7 +130,7 @@ func commitStatus(step, slug, status, message, key, reset string, files []string
 			must("reset", "-q", "--hard", reset)
 			if s, isStop := r.(stop); isStop && s.status == refused {
 				fmt.Fprintln(os.Stderr, "koryph "+step+": "+s.msg)
-				refuse(file, "the signature does not verify against trust/approvers on main, so main is unchanged",
+				refuse(file, "the signature does not verify against trust/approvers on "+mainBranch()+", so "+mainBranch()+" is unchanged",
 					"sign with a key listed there", "owner")
 			}
 			panic(r)
@@ -145,7 +145,7 @@ func commitStatus(step, slug, status, message, key, reset string, files []string
 		cmd := exec.Command("git", append([]string{"-c", "gpg.format=ssh", "-c", "user.signingkey=" + key, "commit", "-S", "-q"}, args...)...)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		if err := cmd.Run(); err != nil {
-			fail("the signed commit setting %s to %s failed (%v), so main is unchanged", file, status, err)
+			fail("the signed commit setting %s to %s failed (%v), so %s is unchanged", file, status, err, mainBranch())
 		}
 	}
 	signed("-m", message, "--", file)

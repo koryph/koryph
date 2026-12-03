@@ -18,7 +18,7 @@ import (
 
 // doctored is a clone set up and entered, whose AGENTS.md points at the installed rules.
 func doctored(t *testing.T) *repo {
-	c := clone(t)
+	c := clone(t, "main")
 	c.git("koryph", "setup")
 	c.git("koryph", "enter")
 	c.onMain("AGENTS.md", "Read .koryph/AGENTS.md first.\n")
@@ -62,7 +62,7 @@ func TestDoctor(t *testing.T) {
 	before := snapshot()
 	var out string
 	t.Run("a healthy clone gives the OK verdict and exit 0", func(t *testing.T) {
-		if out = c.healthy(t); !strings.HasPrefix(out, "ok    version: 1.2.3 abc1234\n") {
+		if out = c.healthy(t); !strings.HasPrefix(out, "ok    version: 1.2.3 abc1234\n") || !strings.Contains(out, "\nok    main: main (origin/HEAD)\n") {
 			t.Errorf("doctor:\n%s", out)
 		}
 	})

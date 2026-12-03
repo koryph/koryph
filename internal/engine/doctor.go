@@ -70,10 +70,14 @@ func doctor() int {
 			}
 			return ""
 		}},
+		{"main", func() string {
+			name := mainBranch()
+			return name + " (" + mainFrom + ")"
+		}},
 		tool("git"), tool("gitleaks"), tool("ssh-keygen"),
 		{"config", func() string {
 			if s, ok := loadErr.(stop); ok && s.status == failed {
-				finding(strings.TrimSuffix(s.msg, ". Next: koryph doctor"), "ask the owner to correct koryph.toml on main", "owner")
+				finding(strings.TrimSuffix(s.msg, ". Next: koryph doctor"), "ask the owner to correct koryph.toml on "+mainBranch(), "owner")
 			} else if loadErr != nil {
 				panic(loadErr)
 			}
@@ -99,7 +103,7 @@ func doctor() int {
 			for _, f := range []string{"trust/approvers", "trust/authors", "trust/delegates"} {
 				text, ok := onMain(f)
 				if !ok && f != "trust/delegates" {
-					finding("there is no "+f+" on main, so no approval or author can be verified", "the owner commits "+f+" on main", "owner")
+					finding("there is no "+f+" on "+mainBranch()+", so no approval or author can be verified", "the owner commits "+f+" on "+mainBranch(), "owner")
 				}
 				for n, line := range strings.Split(text, "\n") {
 					fields := strings.Fields(line)
@@ -115,7 +119,7 @@ func doctor() int {
 				}
 			}
 			if bad != nil {
-				finding("unreadable entries on main: "+strings.Join(bad, ", "), "ask the owner to correct them", "owner")
+				finding("unreadable entries on "+mainBranch()+": "+strings.Join(bad, ", "), "ask the owner to correct them", "owner")
 			}
 			requireAuthor(identAuthor())
 			return ""
@@ -135,8 +139,8 @@ func doctor() int {
 			if m := regexp.MustCompile(`(?m)^branch refs/heads/(.*)$`).FindStringSubmatch(first); m != nil {
 				b = m[1]
 			}
-			if b != "main" {
-				finding("the primary checkout "+path+" is on '"+b+"', not main", "switch it back (git -C "+path+" switch main)", "you")
+			if b != mainBranch() {
+				finding("the primary checkout "+path+" is on '"+b+"', not "+mainBranch(), "switch it back (git -C "+path+" switch "+mainBranch()+")", "you")
 			}
 			// --no-optional-locks: status must not refresh the index, since doctor only reads.
 			if changed := strings.TrimRight(must("-C", path, "--no-optional-locks", "status", "--porcelain"), "\n"); changed != "" {

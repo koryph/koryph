@@ -21,7 +21,7 @@ func push() {
 	}
 	// All of main before the first push.
 	rng := mainID
-	if remote, code := git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/main"); code == 0 {
+	if remote, code := git("rev-parse", "--verify", "--quiet", "refs/remotes/origin/"+mainBranch()); code == 0 {
 		rng = strings.TrimSpace(remote) + ".." + mainID
 	}
 	if must("rev-list", rng) == "" {
@@ -36,10 +36,10 @@ func push() {
 	}
 	fmt.Print("Commits to push (signature: G good, N none):\n" + listing)
 	if c.Autonomy["push"] == "owner" {
-		confirm("the push", mainID, "Push these to origin/main?")
+		confirm("the push", mainID, "Push these to origin/"+mainBranch()+"?")
 	}
 	// The confirmed commit, not whatever main points at by now.
-	cmd := exec.Command("git", "push", "origin", mainID+":"+mainRef)
+	cmd := exec.Command("git", "push", "origin", mainID+":"+mainRef())
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		refuse("the push", "git push did not succeed (output above)", "fix what it reports, then koryph push again", "owner")
@@ -96,12 +96,12 @@ walk:
 			// Base: is where the plan's commits begin; with none, where the done commit does.
 			if base := strings.TrimSpace(must("rev-parse", cmp.Or(first, id)+"^")); trailer("Base") != base {
 				refuse("the push", fmt.Sprintf("done commit %.12s of plans/%s.md does not record Base: %s, where its commits begin", id, done, base),
-					"drop the plan's commits from main and merge the plan with koryph merge", "owner")
+					"drop the plan's commits from "+mainBranch()+" and merge the plan with koryph merge", "owner")
 			}
 			requireSigned("merge", done, id, readPlan(done).Files, c, trailer("Oversize") != "")
 			open, first = "", ""
 		case done != "":
-			refuse("the push", fmt.Sprintf("commit %.12s has the subject of a done record but is not the done commit of plans/%s.md here", id, done), "drop it from main", "owner")
+			refuse("the push", fmt.Sprintf("commit %.12s has the subject of a done record but is not the done commit of plans/%s.md here", id, done), "drop it from "+mainBranch(), "owner")
 		case slug != "" && (open == "" || slug == open):
 			open, first = slug, cmp.Or(first, id)
 		case open != "":
@@ -109,13 +109,13 @@ walk:
 		default:
 			if slices.ContainsFunc(paths, func(p string) bool { return !directOnMain(p, c.Workflow.DirectOnMain) }) {
 				refuse("the push", fmt.Sprintf("commit %.12s changes files outside workflow.direct_on_main without a Plan trailer, "+
-					"and a change to those files reaches main only through a merged plan", id),
-					"drop it from main and bring the change through a plan", "owner")
+					"and a change to those files reaches %s only through a merged plan", id, mainBranch()),
+					"drop it from "+mainBranch()+" and bring the change through a plan", "owner")
 			}
 		}
 	}
 	if open != "" {
 		refuse("the push", fmt.Sprintf("the commits of plans/%s.md are not followed by its signed done commit (at %.12s)", open, id),
-			"drop them from main and merge the plan with koryph merge", "owner")
+			"drop them from "+mainBranch()+" and merge the plan with koryph merge", "owner")
 	}
 }

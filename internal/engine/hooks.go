@@ -117,8 +117,8 @@ func prePush() {
 		}
 		local, remoteRef, remote := f[1], f[2], f[3]
 		if strings.Trim(local, "0") == "" {
-			if remoteRef == mainRef {
-				refuse("the push", "deleting main on the remote is not allowed", "push to another branch", "you")
+			if remoteRef == mainRef() {
+				refuse("the push", "deleting "+mainBranch()+" on the remote is not allowed", "push to another branch", "you")
 			}
 			continue
 		}
@@ -133,16 +133,16 @@ func prePush() {
 			}
 		}
 		// On main the old tip is in this clone once it is an ancestor, so the scanned range is the pushed one.
-		if remoteRef == mainRef && remote != "" {
+		if remoteRef == mainRef() && remote != "" {
 			if _, code := git("merge-base", "--is-ancestor", remote, local); code != 0 {
-				refuse("the push", "it is not a fast-forward of origin/main", "the owner decides how to reconcile the two", "owner")
+				refuse("the push", "it is not a fast-forward of origin/"+mainBranch(), "the owner decides how to reconcile the two", "owner")
 			}
 		}
-		if remoteRef == mainRef && must("rev-list", "--merges", scan) != "" {
-			refuse("the push", "the range contains merge commits, and main stays linear", "rebase onto main (make merge does)", "you")
+		if remoteRef == mainRef() && must("rev-list", "--merges", scan) != "" {
+			refuse("the push", "the range contains merge commits, and "+mainBranch()+" stays linear", "rebase onto "+mainBranch()+" (make merge does)", "you")
 		}
 		// A first push of main is not walked: history from before koryph has no record.
-		if remoteRef == mainRef && remote != "" {
+		if remoteRef == mainRef() && remote != "" {
 			requireRecord(remote, local)
 		}
 		// gitleaks exits 0 on a range git cannot walk, so check the range first.

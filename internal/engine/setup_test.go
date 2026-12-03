@@ -17,9 +17,12 @@ import (
 
 const notEnabled = "koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)\n"
 
-// clone is a fresh clone of a test project: no hooks enabled, never entered.
-func clone(t *testing.T) *repo {
+// clone is a fresh clone of a test project whose origin's default branch is branch: no hooks
+// enabled, never entered. A push may update the branch origin has checked out.
+func clone(t *testing.T, branch string) *repo {
 	src := newRepo(t)
+	src.git("branch", "-M", branch)
+	src.git("config", "receive.denyCurrentBranch", "updateInstead")
 	r := &repo{t, filepath.Join(t.TempDir(), "clone")}
 	src.git("clone", "-q", src.dir, r.dir)
 	r.git("config", "user.name", "test")
@@ -49,7 +52,7 @@ func (r *repo) read(path string) string {
 }
 
 func TestSetup(t *testing.T) {
-	c := clone(t)
+	c := clone(t, "main")
 	t.Run("the first entry writes .koryph/ with the shared rules, a role and a doc", func(t *testing.T) {
 		if out := c.ok(t, "koryph", "enter"); out != notEnabled {
 			t.Errorf("enter:\n%s", out)
@@ -144,7 +147,7 @@ func TestSetup(t *testing.T) {
 	c.git("rm", "-q", "--cached", ".koryph/AGENTS.md")
 	t.Run("and a committed one can be deleted", func(t *testing.T) { c.commit(t) })
 
-	c = clone(t)
+	c = clone(t, "main")
 	c.write(".git/hooks/pre-push", "#!/bin/sh\n")
 	t.Run("setup refuses over a foreign hook, changing nothing", func(t *testing.T) {
 		before := c.state(".git/hooks")
@@ -153,7 +156,7 @@ func TestSetup(t *testing.T) {
 			t.Errorf("before:\n%s\nafter:\n%s", before, after)
 		}
 	})
-	c = clone(t)
+	c = clone(t, "main")
 	c.git("config", "core.hooksPath", ".koryph/hooks")
 	t.Run("setup refuses while core.hooksPath points elsewhere", func(t *testing.T) {
 		before := c.state(".git/hooks")
@@ -192,4 +195,59 @@ func TestVersion(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMainBranch(t *testing.T) {
+	c := clone(t, "trunk")
+	c.git("koryph", "setup")
+	doctorSays := func(t *testing.T, r *repo, line string) {
+		if out, _ := r.try("koryph", "doctor"); !strings.Contains(out, "\nok    main: "+line+"\n") {
+			t.Errorf("doctor:\n%s", out)
+		}
+	}
+	t.Run("doctor shows the name origin/HEAD gives", func(t *testing.T) { doctorSays(t, c, "trunk (origin/HEAD)") })
+	t.Run("a clone with neither setting nor origin/HEAD uses main, as every newRepo test does", func(t *testing.T) {
+		doctorSays(t, newRepo(t), "main (the default)")
+	})
+	c.write("note.md", "fine\n")
+	t.Run("in a project whose origin's default branch is trunk, approve, a guarded commit, merge and push work on trunk", func(t *testing.T) {
+		c.approved(t, "p", plain)
+		c.startBranch("p")
+		c.commit(t)
+		t.Run("a refusal names trunk, not main", func(t *testing.T) {
+			out, err := c.try(approveAs("key", "q")...)
+			if err == nil || !strings.Contains(out, "not trunk. Next: git switch trunk (owner)") || strings.Contains(out, "main") {
+				t.Errorf("approve: %v\n%s", err, out)
+			}
+		})
+		c.git("switch", "-q", "trunk")
+		c.ok(t, merging("p", "CONFIRM="+c.id(t, "plan/p")[:12])...)
+		c.ok(t, "CONFIRM="+c.id(t, "trunk")[:12], "koryph", "push")
+		if c.ok(t, "log", "-1", "--format=%s", "origin/trunk") != "docs(plans): mark p done\n" || c.id(t, "origin/trunk") != c.id(t, "trunk") {
+			t.Errorf("origin/trunk is not the done commit:\n%s", c.ok(t, "log", "--oneline", "-3", "trunk", "origin/trunk"))
+		}
+		if refs := c.ok(t, "for-each-ref") + c.ok(t, "ls-remote", "origin"); strings.Contains(refs, "/main\n") {
+			t.Errorf("a branch main exists:\n%s", refs)
+		}
+	})
+	// A stale main whose settings would let anything be committed directly.
+	c.git("switch", "-q", "-c", "main")
+	c.onMain("koryph.toml", "[workflow]\ndirect_on_main = [\"*\"]\n")
+	c.git("switch", "-q", "trunk")
+	c.stage("Makefile", "all:\n# direct\n")
+	t.Run("a direct commit of code on trunk is refused, naming trunk, by trunk's settings", func(t *testing.T) {
+		c.refused(t, `Makefile cannot be committed directly on trunk\n.*refused the commit: on trunk only specs/\* plans/\* docs/\*`, refusal)
+	})
+	c.git("reset", "-q", "--hard")
+	c.git("branch", "other")
+	t.Run("koryph setup other makes other the main branch over origin/HEAD", func(t *testing.T) {
+		c.ok(t, "koryph", "setup", "other")
+		c.ok(t, "koryph", "setup")
+		doctorSays(t, c, "other (koryph.main in the clone's git config)")
+	})
+	t.Run("koryph setup with a name that is no branch here is refused", func(t *testing.T) {
+		c.fails(t, "there is no branch 'nosuch' here", refusal, "koryph", "setup", "nosuch")
+		c.fails(t, "at most one argument", refusal, "koryph", "setup", "other", "trunk")
+		doctorSays(t, c, "other (koryph.main in the clone's git config)")
+	})
 }

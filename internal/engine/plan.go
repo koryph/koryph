@@ -46,13 +46,13 @@ func (p plan) size() int {
 func readPlan(slug string) plan {
 	text, ok := onMain("plans/" + slug + ".md")
 	if !ok {
-		refuse("work on plan/"+slug, "there is no plans/"+slug+".md on main",
-			"the owner commits the plan on main and runs koryph approve "+slug, "owner")
+		refuse("work on plan/"+slug, "there is no plans/"+slug+".md on "+mainBranch(),
+			"the owner commits the plan on "+mainBranch()+" and runs koryph approve "+slug, "owner")
 	}
 	var p plan
 	front, _, found := strings.Cut(strings.TrimPrefix(text, "---\n"), "\n---\n")
 	if found && strings.HasPrefix(text, "---\n") && yaml.Unmarshal([]byte(front), &p) != nil {
-		fail("plans/%s.md on main does not parse", slug)
+		fail("plans/%s.md on %s does not parse", slug, mainBranch())
 	}
 	return p
 }
@@ -61,7 +61,7 @@ func readPlan(slug string) plan {
 func approvedPlan(slug string, c config) plan {
 	p := readPlan(slug)
 	if p.Status != "approved" {
-		refuse("work on plan/"+slug, fmt.Sprintf("plans/%s.md on main has status '%s', not 'approved'", slug, p.Status),
+		refuse("work on plan/"+slug, fmt.Sprintf("plans/%s.md on %s has status '%s', not 'approved'", slug, mainBranch(), p.Status),
 			"koryph approve "+slug, "owner")
 	}
 	// The approval is the plan's last change on main, so an unsigned edit after it fails too.
@@ -77,8 +77,8 @@ func requireSigned(step, slug, commit string, files []string, c config, oversize
 	// Without a trust list nothing can be verified, so nothing is approved.
 	approvers, ok := onMain("trust/approvers")
 	if !ok {
-		refuse(file, "there is no trust/approvers on main, so no approval can be verified",
-			"the owner commits trust/approvers on main", "owner")
+		refuse(file, "there is no trust/approvers on "+mainBranch()+", so no approval can be verified",
+			"the owner commits trust/approvers on "+mainBranch(), "owner")
 	}
 	if delegates, ok := onMain("trust/delegates"); ok && c.Autonomy[step] == "delegate" && !oversize &&
 		!matches("koryph.toml", files) && !slices.ContainsFunc(files, reachesTrust) {
@@ -111,7 +111,7 @@ func withSigners(allowed string, args ...string) (string, int) {
 		err = errors.Join(err, signers.Close())
 	}
 	if err != nil {
-		fail("cannot write main's approvers to a temporary file: %v", err)
+		fail("cannot write %s's approvers to a temporary file: %v", mainBranch(), err)
 	}
 	return git(append([]string{"-c", "gpg.ssh.allowedSignersFile=" + signers.Name()}, args...)...)
 }
@@ -135,8 +135,8 @@ func requireAuthor(email string) {
 		}
 	}
 	if !found {
-		refuse("the commit", "there is no trust/approvers or trust/authors on main, so no author can be checked",
-			"the owner commits the trust lists on main", "owner")
+		refuse("the commit", "there is no trust/approvers or trust/authors on "+mainBranch()+", so no author can be checked",
+			"the owner commits the trust lists on "+mainBranch(), "owner")
 	}
 	for _, line := range strings.Split(lists, "\n") {
 		fields := strings.Fields(line)

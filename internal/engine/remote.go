@@ -21,6 +21,7 @@ import (
 const jobScript = `set -eu
 command -v nix >/dev/null || PATH=/nix/var/nix/profiles/default/bin:$HOME/.nix-profile/bin:$PATH
 target=$1
+main=$2
 jobs="$HOME/koryph-jobs"
 mkdir -p "$jobs"
 dir=$(mktemp -d "$jobs/job.XXXXXX")
@@ -29,8 +30,9 @@ trap 'exit 143' TERM INT HUP
 cat >"$dir/head.bundle"
 git -c advice.detachedHead=false clone --quiet "$dir/head.bundle" "$dir/src"
 cd "$dir/src"
-# The guards read policy such as koryph.toml from main.
-git update-ref refs/heads/main refs/remotes/origin/main
+# The guards read policy such as koryph.toml from the main branch, named as in the sending clone.
+git update-ref "refs/heads/$main" "refs/remotes/origin/$main"
+git config koryph.main "$main"
 echo "remote: make $target at $(git rev-parse --short HEAD)" >&2
 nix develop --command make -- "$target"
 `
@@ -83,8 +85,8 @@ func remote(target, want, platform string) int {
 	if !regexp.MustCompile(`^[A-Za-z0-9_.-]+$`).MatchString(target) {
 		refuse("the job", "bad target name '"+target+"'", "name a make target (letters, digits, _ . -)", "you")
 	}
-	if _, code := git("rev-parse", "-q", "--verify", "refs/heads/main"); code != 0 {
-		refuse("the job", "there is no main branch to send with it", "create main from the project's main branch (git branch main origin/main)", "you")
+	if _, code := git("rev-parse", "-q", "--verify", mainRef()); code != 0 {
+		refuse("the job", "there is no branch "+mainBranch()+" to send with it", "create it from origin's (git branch "+mainBranch()+" origin/"+mainBranch()+")", "you")
 	}
 	file, slots := places()
 	for {
@@ -125,12 +127,12 @@ func remote(target, want, platform string) int {
 // The job's process inherits the slot lock, so a job left running keeps its slot.
 func job(host, target string, slot *os.File) int {
 	fmt.Fprintln(os.Stderr, "remote: job on "+host)
-	cmd := exec.Command("sh", "-c", jobScript, "job", target)
+	cmd := exec.Command("sh", "-c", jobScript, "job", target, mainBranch())
 	if host != "local" {
 		// base64 keeps the script intact whatever the remote login shell is; the target is validated.
-		cmd = exec.Command("ssh", host, `sh -c "$(echo `+base64.StdEncoding.EncodeToString([]byte(jobScript))+` | base64 -d)" job `+target)
+		cmd = exec.Command("ssh", host, `sh -c "$(echo `+base64.StdEncoding.EncodeToString([]byte(jobScript))+` | base64 -d)" job `+target+` "$(echo `+base64.StdEncoding.EncodeToString([]byte(mainBranch()))+` | base64 -d)"`)
 	}
-	bundle := exec.Command("git", "bundle", "create", "-", "HEAD", "refs/heads/main")
+	bundle := exec.Command("git", "bundle", "create", "-", "HEAD", mainRef())
 	in, out, err := os.Pipe()
 	if bundle.Stdout = out; err == nil {
 		err = bundle.Start()

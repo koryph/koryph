@@ -122,7 +122,7 @@ func requireIndependence(what string, c config, s settings) string {
 	level, line, next := s.independence()
 	if floor := c.Review.Independence; level < slices.Index(levels, floor) {
 		lack := map[string]string{"harness": "another harness for the reviewer", "model": "a model of its own for the reviewer beside a named one for the implementer"}[floor]
-		refuse(what, "the settings reach "+line+", below review.independence "+floor+" on main", cmp.Or(next, "set "+lack+" in "+s.file), "you")
+		refuse(what, "the settings reach "+line+", below review.independence "+floor+" on "+mainBranch(), cmp.Or(next, "set "+lack+" in "+s.file), "you")
 	}
 	return line
 }
