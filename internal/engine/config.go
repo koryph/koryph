@@ -54,7 +54,7 @@ func loadConfig() config {
 	c.Workflow.DirectOnMain = []string{"specs/*", "plans/*", "docs/*"}
 	c.Commit.Types = strings.Fields("feat fix docs style refactor perf test build ci chore revert")
 	c.Commit.SubjectMax = 72
-	c.Autonomy = map[string]string{"approve": "owner", "merge": "owner"}
+	c.Autonomy = map[string]string{"approve": "owner", "merge": "owner", "push": "owner"}
 	// git reads paths from where it runs, so every command runs from the top (a NOTE is made absolute first).
 	if top, code := git("rev-parse", "--show-toplevel"); code == 0 {
 		if err := os.Chdir(strings.TrimSpace(top)); err != nil {
@@ -97,7 +97,7 @@ func loadConfig() config {
 	if c.Commit.SubjectMax < 0 {
 		configRefuse("commit.subject_max on main must be a number")
 	}
-	for _, step := range []string{"approve", "merge"} {
+	for _, step := range []string{"approve", "merge", "push"} {
 		if c.Autonomy[step] != "owner" && c.Autonomy[step] != "delegate" {
 			configRefuse("autonomy." + step + " on main must be owner or delegate")
 		}

@@ -106,7 +106,8 @@ func commitMsg(file string) {
 	}
 }
 
-// prePush keeps main a linear fast-forward that is never deleted, and scans every pushed range.
+// prePush keeps main a linear fast-forward that is never deleted and holds only recorded changes,
+// and scans every pushed range.
 func prePush() {
 	lines := bufio.NewScanner(os.Stdin)
 	for lines.Scan() {
@@ -139,6 +140,10 @@ func prePush() {
 		}
 		if remoteRef == mainRef && must("rev-list", "--merges", scan) != "" {
 			refuse("the push", "the range contains merge commits, and main stays linear", "rebase onto main (make merge does)", "you")
+		}
+		// A first push of main is not walked: history from before koryph has no record.
+		if remoteRef == mainRef && remote != "" {
+			requireRecord(remote, local)
 		}
 		// gitleaks exits 0 on a range git cannot walk, so check the range first.
 		must("rev-list", "--quiet", scan)

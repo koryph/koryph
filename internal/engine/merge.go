@@ -4,7 +4,6 @@
 package engine
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"os"
@@ -55,22 +54,8 @@ func merge(slug, note string) {
 	} else if scissors.MatchString(body) {
 		refuse("the note", "'"+note+"' holds a scissors line, which would hide the done commit's trailers", "remove that line from the note", "you")
 	}
-	if token := tip[:12]; c.Autonomy["merge"] == "owner" {
-		if confirm := os.Getenv("CONFIRM"); confirm != "" {
-			if len(confirm) < 12 || !strings.HasPrefix(tip, confirm) {
-				refuse("the merge", "CONFIRM='"+confirm+"' does not match "+token+", so nothing was done",
-					"check the listing above, then re-run with CONFIRM="+token, "owner")
-			}
-		} else if tty, err := os.Open("/dev/tty"); err == nil {
-			fmt.Fprintf(os.Stderr, "Fast-forward main to plan/%s? [y/N] ", slug)
-			answer, _ := bufio.NewReader(tty).ReadString('\n')
-			tty.Close()
-			if strings.TrimSpace(answer) != "y" {
-				refuse("the merge", "it was not confirmed, so nothing was done", "run it again and answer y", "owner")
-			}
-		} else {
-			refuse("the merge", "there is no terminal to confirm on", "re-run with CONFIRM="+token, "owner")
-		}
+	if c.Autonomy["merge"] == "owner" {
+		confirm("the merge", tip, "Fast-forward main to plan/"+slug+"?")
 	}
 	if strings.TrimSpace(must("rev-parse", "--verify", mainRef+"^{commit}")) != base {
 		refuse("the merge", "main moved after the card was printed, so nothing was done", "koryph merge "+slug+" <NOTE> again", "owner")
@@ -81,7 +66,7 @@ func merge(slug, note string) {
 	if oversize != "" {
 		message += "Oversize: " + oversize + "\n"
 	}
-	commitStatus("merge", slug, "done", message, key, base, p.Files, c)
+	commitStatus("merge", slug, "done", message, key, base, p.Files, c, oversize != "")
 	// main holds rebased copies, so git calls the branch unmerged. A branch checked out, or moved
 	// since it was read (commits nobody confirmed), stays.
 	ref := "refs/heads/plan/" + slug

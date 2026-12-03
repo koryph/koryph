@@ -28,6 +28,8 @@ func Command(name string, args []string) (int, bool) {
 		return run(name, func() { step(args[0], args[1]) }), true
 	case "status":
 		return run(name, status), true
+	case "push":
+		return run(name, push), true
 	}
 	return 0, false
 }
@@ -65,7 +67,7 @@ func approve(slug string) {
 	if len(statusLine.FindAllString(front, -1)) != 1 {
 		refuse("the approval", file+" has no single status: line in its front matter", "correct the plan on main", "owner")
 	}
-	commitStatus("approve", slug, "approved", "docs(plans): approve "+slug, key, mainID, p.Files, c)
+	commitStatus("approve", slug, "approved", "docs(plans): approve "+slug, key, mainID, p.Files, c, false)
 	fmt.Println("approved: " + file + " (signed)")
 }
 
@@ -83,7 +85,7 @@ var statusLine = regexp.MustCompile(`(?m)^status:.*$`)
 
 // commitStatus sets the status: line of plans/<slug>.md to status in a commit on main signed with
 // key, and refuses unless the signature counts for step. Whatever stops it resets main to reset.
-func commitStatus(step, slug, status, message, key, reset string, files []string, c config) {
+func commitStatus(step, slug, status, message, key, reset string, files []string, c config, oversize bool) {
 	file := "plans/" + slug + ".md"
 	defer func() {
 		if r := recover(); r != nil {
@@ -114,7 +116,7 @@ func commitStatus(step, slug, status, message, key, reset string, files []string
 		signed("--amend", "--no-edit", "--trailer", "Delegated: "+step)
 	}
 	// Against the trust lists main had before: a merged plan must not vouch for its own done commit.
-	requireSigned(step, slug, strings.TrimSpace(must("rev-parse", "HEAD")), files, c)
+	requireSigned(step, slug, strings.TrimSpace(must("rev-parse", "HEAD")), files, c, oversize)
 }
 
 func status() {

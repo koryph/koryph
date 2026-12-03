@@ -65,14 +65,14 @@ func approvedPlan(slug string, c config) plan {
 			"koryph approve "+slug, "owner")
 	}
 	// The approval is the plan's last change on main, so an unsigned edit after it fails too.
-	requireSigned("approve", slug, strings.TrimSpace(must("log", "-1", "--format=%H", mainID, "--", "plans/"+slug+".md")), p.Files, c)
+	requireSigned("approve", slug, strings.TrimSpace(must("log", "-1", "--format=%H", mainID, "--", "plans/"+slug+".md")), p.Files, c, false)
 	return p
 }
 
 // requireSigned refuses unless commit, plan slug's last change, is signed by a key that counts for
 // step: main's approvers always; main's delegates only when autonomy.<step> on main is delegate,
-// the plan's files leave koryph.toml and trust/ alone, and no OVERSIZE was given to a merge.
-func requireSigned(step, slug, commit string, files []string, c config) {
+// the plan's files leave koryph.toml and trust/ alone, and the step is not an oversize merge.
+func requireSigned(step, slug, commit string, files []string, c config, oversize bool) {
 	file := "plans/" + slug + ".md"
 	// Without a trust list nothing can be verified, so nothing is approved.
 	approvers, ok := onMain("trust/approvers")
@@ -80,7 +80,7 @@ func requireSigned(step, slug, commit string, files []string, c config) {
 		refuse(file, "there is no trust/approvers on main, so no approval can be verified",
 			"the owner commits trust/approvers on main", "owner")
 	}
-	if delegates, ok := onMain("trust/delegates"); ok && c.Autonomy[step] == "delegate" && (step != "merge" || os.Getenv("OVERSIZE") == "") &&
+	if delegates, ok := onMain("trust/delegates"); ok && c.Autonomy[step] == "delegate" && !oversize &&
 		!matches("koryph.toml", files) && !slices.ContainsFunc(files, reachesTrust) {
 		approvers += "\n" + delegates
 	}
@@ -92,6 +92,14 @@ func requireSigned(step, slug, commit string, files []string, c config) {
 
 // signedBy reports whether commit carries an SSH signature by a key in allowed, an allowed-signers text.
 func signedBy(commit, allowed string) bool {
+	// G alone would also accept an OpenPGP signature the local keyring trusts; the verified key's
+	// fingerprint shows the kind (SSH: SHA256:..., OpenPGP: a hex key id).
+	status, key, _ := strings.Cut(strings.TrimSpace(withSigners(allowed, "log", "-1", "--format=%G? %GK", commit)), " ")
+	return status == "G" && strings.HasPrefix(key, "SHA256:")
+}
+
+// withSigners runs git, which must succeed, verifying SSH signatures against allowed.
+func withSigners(allowed string, args ...string) string {
 	signers, err := os.CreateTemp("", "koryph-signers")
 	if err == nil {
 		defer os.Remove(signers.Name())
@@ -101,11 +109,7 @@ func signedBy(commit, allowed string) bool {
 	if err != nil {
 		fail("cannot write main's approvers to a temporary file: %v", err)
 	}
-	// G alone would also accept an OpenPGP signature the local keyring trusts; the verified key's
-	// fingerprint shows the kind (SSH: SHA256:..., OpenPGP: a hex key id).
-	status, key, _ := strings.Cut(strings.TrimSpace(must("-c", "gpg.ssh.allowedSignersFile="+signers.Name(),
-		"log", "-1", "--format=%G? %GK", commit)), " ")
-	return status == "G" && strings.HasPrefix(key, "SHA256:")
+	return must(append([]string{"-c", "gpg.ssh.allowedSignersFile=" + signers.Name()}, args...)...)
 }
 
 // reachesTrust reports whether glob can match a path under trust/.

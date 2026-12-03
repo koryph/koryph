@@ -70,11 +70,15 @@ func matches(path string, globs []string) bool {
 	return false
 }
 
+// directOnMain reports whether path may change on main without a plan; the policy itself never may.
+func directOnMain(path string, direct []string) bool {
+	return path != "koryph.toml" && matches(path, direct)
+}
+
 func checkMain(paths, direct []string) {
 	bad := false
 	for _, p := range paths {
-		// The policy itself always takes a plan, whatever direct_on_main says.
-		if p == "koryph.toml" || !matches(p, direct) {
+		if !directOnMain(p, direct) {
 			fmt.Fprintf(os.Stderr, "%s cannot be committed directly on main\n", p)
 			bad = true
 		}
