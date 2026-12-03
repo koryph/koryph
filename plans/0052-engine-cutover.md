@@ -27,7 +27,7 @@ verify:
 
 # 0052: Cut over to the engine
 
-Follows [0060](0060-main-branch-name.md): koryph's own commands become the engine's, and the
+Follows [0061](0061-grok-harness.md): koryph's own commands become the engine's, and the
 shell, the hook scripts, the make includes, the shell suite and the old installer are deleted
 ([spec](../specs/engine.md), AC1, AC3, AC7, AC8, AC9). The tracked `.koryph/` stays until
 [the next step](#what-follows): the shell in it is what merges this plan.

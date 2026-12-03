@@ -76,14 +76,14 @@ flowchart LR
   reviewer, auditor and supervisor, with more added by plan. A definition gives the role's
   purpose, capability tier, permissions, inputs, steps and output format, and links only to the
   shared rules and docs.
-- **Harnesses are the user's.** Which harnesses a user has (`claude`, `codex`), the model each
+- **Harnesses are the user's.** Which harnesses a user has (`claude`, `codex`, `grok`), the model each
   tier means in each, and which harness runs each role are that user's settings in
   `~/.config/koryph/`; a project lists none, so two contributors with different harnesses work
   on the same project. `koryph role <role>` prints the command that starts the role in the
   harness the user's settings give it, with the model and that harness's own permission
   mechanism. What a harness must load from a file is written at dev-shell entry inside the
   clone and ignored through its `.git/info/exclude`: a sub-agent file for Claude Code. koryph
-  writes nothing in a harness's home. **Status:** planned for Grok Build.
+  writes nothing in a harness's home.
 - **Review independence.** A review has one of three levels, strongest first: `harness` (the
   reviewer runs in another harness than the implementer), `model` (the same harness, another
   model) and `session` (the same model, in a session that did not see the implementation).
