@@ -320,16 +320,12 @@ func TestMergeIndependence(t *testing.T) {
 			t.Errorf("main moved:\n%s", r.ok(t, "log", "--format=%h %s", "main"))
 		}
 	})
-	settings("harnesses = [\"claude\", \"codex\"]\n[codex]\nreviewer = \"big\"\n[roles]\nreviewer = \"codex\"\n")
-	t.Run("a role with no harness keeps the other's in the line and is the next step", func(t *testing.T) {
-		shows(t, r.ok(t, env, "koryph", "review", "h"), `^independence session \(reviewer codex big\)$`)
-		r.broken(t, `review: refused the review: the settings reach session \(reviewer codex big\), below review\.independence harness on main\. Next: set roles\.implementer in `+regexp.QuoteMeta(file)+` \(you\)$`, env)
-	})
-	settings("harnesses = [\"claude\", \"codex\"]\n[codex]\nreviewer = \"big\"\n[roles]\nimplementer = \"claude\"\nreviewer = \"codex\"\n")
-	t.Run("the card and the done commit state the level", func(t *testing.T) {
-		shows(t, r.ok(t, env, "koryph", "review", "h"), `^independence harness \(implementer claude, reviewer codex big\)$`)
+	// gork is left out, so codex is the first harness listed, and the implementer's entry names one not listed.
+	settings("harnesses = [\"gork\", \"codex\", \"claude\"]\n[roles]\nimplementer = \"grok\"\nreviewer = \"claude\"\n")
+	t.Run("the card and the done commit state the level the fallback gives", func(t *testing.T) {
+		shows(t, r.ok(t, env, "koryph", "review", "h"), `^independence harness \(implementer codex, reviewer claude\)$`)
 		r.ok(t, merging("h", env, "CONFIRM="+r.id(t, "plan/h"))...)
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Independence)", "main"); out != "Independence: harness (implementer claude, reviewer codex big)\n\n" {
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Independence)", "main"); out != "Independence: harness (implementer codex, reviewer claude)\n\n" || r.id(t, "main") == main {
 			t.Errorf("trailer:\n%q", out)
 		}
 	})

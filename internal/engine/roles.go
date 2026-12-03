@@ -19,12 +19,14 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// settings is the user's tiers.toml: the harnesses they have, the model each tier means in each, and the harness that runs a role.
+// settings is the user's tiers.toml: the harnesses they have, the model each tier means in each, the harness that runs
+// each role once a missing one falls back to the first listed, and the warnings for those fallbacks.
 type settings struct {
-	Harnesses     []string
-	Claude, Codex map[string]string
-	Roles         map[string]string
-	file          string
+	Harnesses           []string
+	Claude, Codex, Grok map[string]string
+	Roles               map[string]string
+	file                string
+	warnings            []string
 }
 
 func userSettings() settings {
@@ -33,12 +35,16 @@ func userSettings() settings {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		fail("%s does not parse", s.file)
 	}
+	known, listed := []string{"claude", "codex", "grok"}, s.Harnesses
 	var unread []string
 	for _, k := range meta.Undecoded() {
-		unread = append(unread, k.String())
+		// A table named after a listed harness koryph does not know belongs to that harness, which is left out.
+		if !slices.Contains(listed, k[0]) {
+			unread = append(unread, k.String())
+		}
 	}
 	pages := rolePages()
-	for table, keys := range map[string]map[string]string{"roles": s.Roles, "claude": s.Claude, "codex": s.Codex} {
+	for table, keys := range map[string]map[string]string{"roles": s.Roles, "claude": s.Claude, "codex": s.Codex, "grok": s.Grok} {
 		for k := range keys {
 			if _, role := pages[k]; !role && (table == "roles" || !slices.Contains(tiers, k)) {
 				unread = append(unread, table+"."+k)
@@ -48,31 +54,38 @@ func userSettings() settings {
 	if slices.Sort(unread); unread != nil {
 		refuse("to use "+s.file, "it has keys koryph does not read: "+strings.Join(unread, ", "), "correct them in "+s.file, "you")
 	}
-	for _, h := range s.Harnesses {
-		if h != "claude" && h != "codex" {
-			refuse("to use "+s.file, "harnesses names '"+h+"'; koryph knows claude and codex", "correct harnesses in "+s.file, "you")
+	s.Harnesses = slices.DeleteFunc(slices.Clone(listed), func(h string) bool { return !slices.Contains(known, h) })
+	for _, h := range listed {
+		if !slices.Contains(known, h) {
+			s.warnings = append(s.warnings, "harnesses in "+s.file+" names '"+h+"', which koryph does not know (claude, codex, grok); it uses "+cmp.Or(strings.Join(s.Harnesses, ", "), "none"))
 		}
 	}
-	for _, r := range slices.Sorted(maps.Keys(s.Roles)) {
-		if !slices.Contains(s.Harnesses, s.Roles[r]) {
-			refuse("to use "+s.file, "roles."+r+" names '"+s.Roles[r]+"', which harnesses there does not list", "correct roles."+r+" in "+s.file, "you")
+	resolved, unset := map[string]string{}, []string{}
+	for _, r := range slices.Sorted(maps.Keys(pages)) {
+		h, set := s.Roles[r]
+		if len(s.Harnesses) > 0 && !slices.Contains(s.Harnesses, h) {
+			if set {
+				s.warnings = append(s.warnings, "roles."+r+" in "+s.file+" names '"+h+"', which harnesses there does not list; "+r+" runs in "+s.Harnesses[0])
+			} else if len(s.Harnesses) > 1 {
+				unset = append(unset, "roles."+r)
+			}
+			h = s.Harnesses[0]
 		}
+		resolved[r] = h
 	}
+	if len(unset) > 0 {
+		s.warnings = append(s.warnings, s.file+" lists several harnesses and sets no "+strings.Join(unset, ", ")+"; those roles run in "+s.Harnesses[0])
+	}
+	s.Roles = resolved
 	return s
 }
 
 // find is the harness that runs role, or why the user's settings name none and what to set.
 func (s settings) find(role string) (h, why, next string) {
-	h, set := s.Roles[role]
-	switch {
-	case set:
-		return h, "", ""
-	case len(s.Harnesses) == 1:
-		return s.Harnesses[0], "", ""
-	case len(s.Harnesses) == 0:
-		return "", "the user lists no harness", "set harnesses in " + s.file
+	if len(s.Harnesses) == 0 {
+		return "", "the user lists no known harness", "set harnesses in " + s.file
 	}
-	return "", "the user lists several harnesses and no roles." + role, "set roles." + role + " in " + s.file
+	return s.Roles[role], "", ""
 }
 
 func (s settings) harness(role string) string {
@@ -85,7 +98,7 @@ func (s settings) harness(role string) string {
 
 // model is role's model in harness h: its own, else its tier's.
 func (s settings) model(h, role string) string {
-	m := map[string]map[string]string{"claude": s.Claude, "codex": s.Codex}[h]
+	m := map[string]map[string]string{"claude": s.Claude, "codex": s.Codex, "grok": s.Grok}[h]
 	return cmp.Or(m[role], m[rolePages()[role].Tier])
 }
 
@@ -93,10 +106,10 @@ func (s settings) model(h, role string) string {
 var levels = []string{"session", "model", "harness"}
 
 // independence is the level the user's settings give a review, the line that states it, and the
-// next step for a role they give no harness.
+// next step when they give no harness.
 func (s settings) independence() (level int, line, next string) {
-	hi, _, nextI := s.find("implementer")
-	hr, _, nextR := s.find("reviewer")
+	hi, _, next := s.find("implementer")
+	hr, _, _ := s.find("reviewer")
 	mi, mr := s.model(hi, "implementer"), s.model(hr, "reviewer")
 	switch {
 	case hi == "" || hr == "":
@@ -114,7 +127,7 @@ func (s settings) independence() (level int, line, next string) {
 	if line = levels[level]; known != nil {
 		line += " (" + strings.Join(known, ", ") + ")"
 	}
-	return level, printable(line, ""), cmp.Or(nextI, nextR)
+	return level, printable(line, ""), next
 }
 
 // requireIndependence refuses what below the project's floor and returns the line.
@@ -179,17 +192,23 @@ func role(args []string) {
 		refuse("to start a role", "there is no role '"+name+"'; the roles are "+strings.Join(slices.Sorted(maps.Keys(roles)), ", "), "koryph role ROLE", "you")
 	}
 	s := userSettings()
-	if s.harness(name) == "claude" {
+	for _, w := range s.warnings {
+		fmt.Fprintln(os.Stderr, "koryph role: warning: "+w)
+	}
+	h := s.harness(name)
+	if h == "claude" {
 		fmt.Println("claude --agent koryph-" + name)
 		return
 	}
 	// Single quotes keep the line one shell word per argument when pasted.
 	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-	line := "codex exec --sandbox " + map[bool]string{false: "read-only", true: "workspace-write"}[r.Write]
-	if m := s.model("codex", name); m != "" {
+	// Each harness's command, its writing sandbox and what precedes the prompt.
+	cmd := map[string][3]string{"codex": {"codex exec", "workspace-write", ""}, "grok": {"grok", "workspace", " --single"}}[h]
+	line := cmd[0] + " --sandbox " + map[bool]string{false: "read-only", true: cmd[1]}[r.Write]
+	if m := s.model(h, name); m != "" {
 		line += " --model " + quote(m)
 	}
-	fmt.Println(line + " " + quote("Read and follow .koryph/roles/"+name+".md."))
+	fmt.Println(line + cmd[2] + " " + quote("Read and follow .koryph/roles/"+name+".md."))
 }
 
 func outdated(defs map[string]string) []string {

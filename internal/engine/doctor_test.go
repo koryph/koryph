@@ -101,7 +101,7 @@ func TestDoctor(t *testing.T) {
 		out = c.broken(t, "primary: git worktree failed with exit status 139$", "PATH="+crash+string(os.PathListSeparator)+os.Getenv("PATH"))
 	})
 	t.Run("and the checks after it still run", func(t *testing.T) {
-		if !strings.Contains(out, "\nok    pointer\nskip  harnesses: the user lists none in ") {
+		if !strings.Contains(out, "\nok    pointer\nskip  harnesses: the user lists no known harness in ") {
 			t.Errorf("doctor:\n%s", out)
 		}
 	})

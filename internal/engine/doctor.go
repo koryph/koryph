@@ -160,10 +160,11 @@ func doctor() int {
 			if userErr != nil {
 				panic(userErr)
 			}
+			line := strings.Join(append([]string{strings.Join(u.Harnesses, ", ")}, u.warnings...), "\n")
 			if len(u.Harnesses) == 0 {
-				panic(skipped("the user lists none in " + u.file + ", so no role or harness check runs"))
+				panic(skipped("the user lists no known harness in " + u.file + ", so no role or harness check runs" + line))
 			}
-			return strings.Join(u.Harnesses, ", ")
+			return line
 		}},
 	}
 	if slices.Contains(u.Harnesses, "claude") {
