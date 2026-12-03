@@ -18,9 +18,7 @@
       "Bash(git log*)",
       "Bash(git show*)",
       "Bash(git add *)",
-      "Bash(git commit *)",
-      "Bash(git worktree)",
-      "Bash(git worktree *)"
+      "Bash(git commit *)"
     ],
     "ask": [
       "Edit(/assets/hooks/**)",
@@ -33,6 +31,9 @@
       "Bash(git checkout *)",
       "Bash(git switch)",
       "Bash(git switch *)",
+      "Bash(git worktree * --force*)",
+      "Bash(git worktree * -f*)",
+      "Bash(git worktree * -B *)",
       "Bash(make push)",
       "Bash(make push *)",
       "Bash(*plan.sh push*)",
