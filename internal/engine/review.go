@@ -20,9 +20,9 @@ func review(slug, note string) {
 	card(c, slug, strings.TrimSpace(tip), mainID, note)
 }
 
-// card prints what merging tip into main brings for plan slug; every line but the claims comes
-// from git. note is the path of the reviewer's note, or empty. It returns the added lines and the
-// claims as printed.
+// card prints what merging tip into main brings for plan slug; every line but the claims and the
+// budget's settings comes from git. note is the path of the reviewer's note, or empty. It returns
+// the added lines and the claims as printed.
 func card(c config, slug, tip, main, note string) (int, string) {
 	var claims []byte
 	if note != "" {
@@ -42,7 +42,7 @@ func card(c config, slug, tip, main, note string) (int, string) {
 	if size := p.size(); size > 0 {
 		ratio = fmt.Sprintf("%.2fx of the expected %d", float64(added)/float64(size), size)
 	}
-	fmt.Printf("plan/%s against main; every line but the claims comes from git\n", slug)
+	fmt.Printf("plan/%s against main; every line but the claims and the budget's settings comes from git\n", slug)
 	fmt.Printf("size     %d lines (+%d -%d), %s\n", added+removed, added, removed, ratio)
 	if size := p.size(); size > 0 {
 		fmt.Printf("budget   fix cycles of at most %s lines\n", strings.Trim(strings.ReplaceAll(fmt.Sprint(budgets(c, size)), " ", ", "), "[]"))
@@ -81,13 +81,13 @@ func card(c config, slug, tip, main, note string) (int, string) {
 func budgets(c config, size int) []int {
 	r := c.Refinement
 	first := r.FixShare * float64(size)
-	if first < float64(r.FixFloor) {
+	if first+eps < float64(r.FixFloor) {
 		return []int{r.FixFloor}
 	}
 	var b []int
 	// Ends: a fix_decay below 1 shrinks each budget toward 0, so below a fix_floor above 0.
-	for x := first; x >= float64(r.FixFloor); x *= r.FixDecay {
-		b = append(b, int(x))
+	for x := first; x+eps >= float64(r.FixFloor); x *= r.FixDecay {
+		b = append(b, int(x+eps))
 	}
 	return b
 }

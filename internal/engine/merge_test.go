@@ -235,14 +235,15 @@ func TestMerge(t *testing.T) {
 		}
 	})
 
-	r.stage("koryph.toml", "[refinement]\nsize_cap = 3\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: cap at three times")
-	r.approved(t, "y", "size: 2\nfiles:\n  - docs/user/*\nverify: []\n")
+	// 2.28 x 25 is 56.99999999999999 in floats.
+	r.stage("koryph.toml", "[refinement]\nsize_cap = 2.28\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: cap at 2.28 times")
+	r.approved(t, "y", "size: 25\nfiles:\n  - docs/user/*\nverify: []\n")
 	r.git("switch", "-q", "-c", "plan/y")
-	r.stage("docs/user/y.md", "1\n2\n3\n4\n5\n")
+	r.stage("docs/user/y.md", strings.Repeat("line\n", 57))
 	r.commit(t)
 	r.git("switch", "-q", "main")
-	t.Run("with size_cap 3 a branch between two and three times its size merges", func(t *testing.T) {
+	t.Run("with size_cap 2.28 a branch over twice its size and at exactly 2.28 times it merges", func(t *testing.T) {
 		r.ok(t, merging("y", "CONFIRM="+r.id(t, "plan/y")[:12])...)
 	})
 

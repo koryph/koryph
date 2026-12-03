@@ -35,7 +35,7 @@ func merge(slug, note string) {
 	if p.size() == 0 {
 		refuse("the merge", "plans/"+slug+".md states no size", "have the owner amend the plan on main", "owner")
 	}
-	if added, _ := lines(fork, orig); float64(added) > c.Refinement.SizeCap*float64(p.size()) && oversize == "" {
+	if added, _ := lines(fork, orig); float64(added) > c.Refinement.SizeCap*float64(p.size())+eps && oversize == "" {
 		refuse("the merge", fmt.Sprintf("plan/%s adds %d lines, over %g times its size: %d", slug, added, c.Refinement.SizeCap, p.size()),
 			"split the plan, or merge anyway with OVERSIZE=<reason>", "owner")
 	}

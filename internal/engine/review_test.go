@@ -110,9 +110,11 @@ func TestReview(t *testing.T) {
 	t.Run("the card shows each fix cycle's budget", func(t *testing.T) {
 		shows(t, r.ok(t, "koryph", "review", "k"), `^budget +fix cycles of at most 70, 35, 17 lines$`)
 	})
-	r.stage("koryph.toml", "[refinement]\nfix_share = 0.5\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: double the fix share") // setup only
+	r.stage("plans/k.md", strings.Replace(plan, "size: 10", "size: 100", 1))
+	r.stage("koryph.toml", "[refinement]\nfix_share = 0.58\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: raise the fix share") // setup only
+	// 0.58 x 100 is 57.99999999999999 in floats.
 	t.Run("a changed fix_share changes the budgets", func(t *testing.T) {
-		shows(t, r.ok(t, "koryph", "review", "k"), `^budget +fix cycles of at most 140, 70, 35, 17 lines$`)
+		shows(t, r.ok(t, "koryph", "review", "k"), `^budget +fix cycles of at most 58, 29, 14 lines$`)
 	})
 }

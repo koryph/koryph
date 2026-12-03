@@ -28,6 +28,10 @@ func onMain(path string) (string, bool) {
 	return must("show", mainID+":"+path), true
 }
 
+// eps absorbs float error: a decimal setting times a whole size can land just under the whole
+// number it means.
+const eps = 1e-9
+
 // config is koryph.toml as committed on main, so a branch or an uncommitted edit cannot change
 // a setting.
 type config struct {
