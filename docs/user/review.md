@@ -11,8 +11,8 @@ merge. Editor bindings are planned.
 
 `make review P=<slug>` prints one card for `plan/<slug>` against `main`. It changes nothing.
 
-The card labels its lines: `size` (added and removed lines against the plan's `size:`, installed
-`.koryph/` files left out), `files` (each `in` or `OUT` of the plan's `files:`), `commits`,
+The card labels its lines: `size` (added and removed lines; added lines against the plan's `size:`;
+installed `.koryph/` files left out), `files` (each `in` or `OUT` of the plan's `files:`), `commits`,
 `limits` (lines added under a `Known limits` heading; limits written elsewhere are not seen),
 `rebase`, `claims` and `approve` (the tip's short id and the merge command). Every line except
 `claims`, the implementer's unchecked note, comes from git.
@@ -41,7 +41,8 @@ make review-note P=<slug> FILE=<path>
 ```
 
 A new note replaces the old one. Notes live under `refs/notes/koryph` in the local clone;
-`make push` never pushes them. `make merge`'s rebase copies each note to the rebased commit.
+`make push` never pushes them. `make merge`'s rebase copies each note to the rebased commit; a
+commit added later has none until a new note is attached.
 
 ## Merging
 
