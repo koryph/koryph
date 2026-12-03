@@ -39,7 +39,6 @@
       "Bash(pass-cli)",
       "Bash(pass-cli *)",
       "Bash(npx *)",
-      "Bash(sudo *)",
       "Bash(sh)",
       "Bash(bash)",
       "Bash(zsh)",
@@ -55,8 +54,10 @@
       "Bash(sh -eu)",
       "Bash(bash -eu)",
       "Bash(zsh -eu)",
+      "Bash(sudo *)",
       "Read(~/.ssh/**)",
       "Read(~/.config/koryph/**)",
+      "Bash(*.config/koryph/*)",
       "Read(**/.env*)",
       "Edit(/.koryph/**)"
     ]
