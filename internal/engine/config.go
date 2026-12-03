@@ -38,6 +38,9 @@ type config struct {
 		Scopes     []string
 		SubjectMax int `toml:"subject_max"`
 	}
+	Autonomy struct {
+		Approve string
+	}
 }
 
 func configRefuse(why string) {
@@ -51,6 +54,7 @@ func loadConfig() config {
 	c.Workflow.DirectOnMain = []string{"specs/*", "plans/*", "docs/*"}
 	c.Commit.Types = strings.Fields("feat fix docs style refactor perf test build ci chore revert")
 	c.Commit.SubjectMax = 72
+	c.Autonomy.Approve = "owner"
 	id, code := git("rev-parse", "-q", "--verify", mainRef+"^{commit}")
 	if mainID = strings.TrimSpace(id); code != 0 {
 		if _, code := git("rev-parse", "-q", "--verify", "HEAD"); code == 0 {
@@ -86,6 +90,9 @@ func loadConfig() config {
 	}
 	if c.Commit.SubjectMax < 0 {
 		configRefuse("commit.subject_max on main must be a number")
+	}
+	if c.Autonomy.Approve != "owner" && c.Autonomy.Approve != "delegate" {
+		configRefuse("autonomy.approve on main must be owner or delegate")
 	}
 	return c
 }

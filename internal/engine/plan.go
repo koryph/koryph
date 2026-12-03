@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -15,6 +16,13 @@ import (
 
 // A slug becomes a ref and a path, so it may not climb out of either.
 var slugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+
+func requireSlug(what, slug string) {
+	if !slugPattern.MatchString(slug) || strings.Contains(slug, "..") {
+		refuse(what, "'"+slug+"' is not a plan name",
+			"name a plan by its slug (lowercase letters, digits, dots, dashes, underscores)", "you")
+	}
+}
 
 // plan is a plan's front matter as committed on main.
 type plan struct {
@@ -39,7 +47,7 @@ func readPlan(slug string) plan {
 }
 
 // approvedPlan returns the plan for slug when it is approved and the approval is signed.
-func approvedPlan(slug string) plan {
+func approvedPlan(slug string, c config) plan {
 	p := readPlan(slug)
 	if p.Status != "approved" {
 		refuse("work on plan/"+slug, fmt.Sprintf("plans/%s.md on main has status '%s', not 'approved'", slug, p.Status),
@@ -51,6 +59,12 @@ func approvedPlan(slug string) plan {
 	if !ok {
 		refuse(file, "there is no trust/approvers on main, so no approval can be verified",
 			"the owner commits trust/approvers on main", "owner")
+	}
+	// A delegate's key counts only when main allows it and the plan leaves the policy alone.
+	if delegates, ok := onMain("trust/delegates"); ok && c.Autonomy.Approve == "delegate" &&
+		!slices.ContainsFunc([]string{"koryph.toml", "trust/approvers", "trust/authors", "trust/delegates"},
+			func(f string) bool { return matches(f, p.Files) }) {
+		approvers += "\n" + delegates
 	}
 	// The approval is the plan's last change on main, so an unsigned edit after it fails too.
 	commit := strings.TrimSpace(must("log", "-1", "--format=%H", mainID, "--", file))

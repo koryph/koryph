@@ -20,11 +20,16 @@ import (
 // Set at build time from VERSION, ORCA_MIN and git.
 var version, orcaMin, commit string
 
-const usage = "usage: koryph version | init [DIR] [--dry-run] | update [DIR] [--dry-run] | check [DIR]"
+const usage = "usage: koryph version | init [DIR] [--dry-run] | update [DIR] [--dry-run] | check [DIR] | approve SLUG | status"
 
 func main() {
 	if len(os.Args) > 2 && os.Args[1] == "hook" {
 		os.Exit(engine.Hook(os.Args[2], os.Args[3:]))
+	}
+	if len(os.Args) > 1 {
+		if status, ok := engine.Command(os.Args[1], os.Args[2:]); ok {
+			os.Exit(status)
+		}
 	}
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "koryph:", err)

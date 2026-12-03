@@ -17,9 +17,8 @@ func preCommit(author func() string) func() {
 		c := loadConfig()
 		b := branch()
 		slug, onPlan := strings.CutPrefix(b, "plan/")
-		if onPlan && (!slugPattern.MatchString(slug) || strings.Contains(slug, "..")) {
-			refuse("the commit", "'"+slug+"' is not a plan name",
-				"name a plan by its slug (lowercase letters, digits, dots, dashes, underscores)", "you")
+		if onPlan {
+			requireSlug("the commit", slug)
 		}
 		// --no-renames: a rename must show its source too, or moving a protected file looks like an add.
 		// A submodule's ignore setting must not hide a staged gitlink.
@@ -29,7 +28,7 @@ func preCommit(author func() string) func() {
 			case b == "main":
 				checkMain(paths, c.Workflow.DirectOnMain)
 			case onPlan:
-				checkPlan(slug, paths)
+				checkPlan(slug, paths, c)
 			default:
 				refuse("the commit", "commits go only on main or on plan/<slug> branches, not on '"+b+"'",
 					"commit on plan/<slug>, where <slug> names the approved plan", "you")
@@ -90,8 +89,8 @@ func checkMain(paths, direct []string) {
 	}
 }
 
-func checkPlan(slug string, paths []string) {
-	p := approvedPlan(slug)
+func checkPlan(slug string, paths []string, c config) {
+	p := approvedPlan(slug, c)
 	if len(p.Files) == 0 {
 		refuse("work on plan/"+slug, "plans/"+slug+".md lists no files", "ask the owner to list the plan's files", "owner")
 	}

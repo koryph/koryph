@@ -62,7 +62,7 @@ func setup(tmp string) error {
 	if out, err := exec.Command("go", "build", "-o", filepath.Join(bin, "koryph"), "../../cmd/koryph").CombinedOutput(); err != nil {
 		return fmt.Errorf("%v: %s", err, out)
 	}
-	for _, k := range []string{"key", "other1", "other2", "stranger", "author"} {
+	for _, k := range []string{"key", "other1", "other2", "stranger", "author", "delegate"} {
 		if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", k, "-f", filepath.Join(keys, k)).CombinedOutput(); err != nil {
 			return fmt.Errorf("%v: %s", err, out)
 		}
@@ -113,17 +113,18 @@ func (r *repo) write(path, content string) {
 	}
 }
 
-// try runs git; leading KEY=value arguments are added to its environment.
+// try runs git, or koryph when that is the first argument; leading KEY=value arguments are added
+// to its environment.
 func (r *repo) try(args ...string) (string, error) {
-	cmd := exec.Command("git")
-	cmd.Dir, cmd.Env = r.dir, os.Environ()
-	for _, a := range args {
-		if strings.Contains(a, "=") && len(cmd.Args) == 1 {
-			cmd.Env = append(cmd.Env, a)
-		} else {
-			cmd.Args = append(cmd.Args, a)
-		}
+	env := os.Environ()
+	for ; strings.Contains(args[0], "="); args = args[1:] {
+		env = append(env, args[0])
 	}
+	if args[0] != "koryph" {
+		args = append([]string{"git"}, args...)
+	}
+	cmd := exec.Command(args[0], args[1:]...)
+	cmd.Dir, cmd.Env = r.dir, env
 	out, err := cmd.CombinedOutput()
 	return string(out), err
 }

@@ -1,0 +1,124 @@
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+package engine
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// approveAs is the arguments that run koryph approve slug, signing with throwaway key.
+func approveAs(key, slug string) []string {
+	return []string{"PLAN_SIGNING_KEY=" + filepath.Join(keys, key), "koryph", "approve", slug}
+}
+
+func TestApprove(t *testing.T) {
+	r := newRepo(t)
+	r.plan("t", "draft", false)
+	t.Run("make approve signs the approval", func(t *testing.T) { r.ok(t, approveAs("key", "t")...) })
+	t.Run("approval commit verifies as G", func(t *testing.T) {
+		if out := r.ok(t, "-c", "gpg.ssh.allowedSignersFile=trust/approvers", "log", "-1", "--format=%G?"); out != "G\n" {
+			t.Errorf("signature status: %s", out)
+		}
+	})
+	t.Run("only the status line changes, and an approver's approval is not marked delegated", func(t *testing.T) {
+		draft := strings.Replace(r.ok(t, "show", "HEAD~:plans/t.md"), "status: draft", "status: approved", 1)
+		if out := r.ok(t, "show", "HEAD:plans/t.md"); out != draft {
+			t.Errorf("plan:\n%s", out)
+		}
+		if out := r.ok(t, "log", "-1", "--format=%B"); out != "docs(plans): approve t\n\n" {
+			t.Errorf("message:\n%s", out)
+		}
+	})
+
+	r = newRepo(t)
+	r.plan("k", "draft", false)
+	draft := r.ok(t, "rev-parse", "HEAD")
+	t.Run("approval signed by an unlisted SSH key is refused", func(t *testing.T) {
+		r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("stranger", "k")...)
+	})
+	t.Run("approval signed by a key only in trust/authors is refused", func(t *testing.T) {
+		r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("author", "k")...)
+	})
+	t.Run("a refused approval leaves main, the index and the plan unchanged", func(t *testing.T) {
+		r.ok(t, "diff", "--quiet", "HEAD")
+		if head, out := r.ok(t, "rev-parse", "HEAD"), r.ok(t, "koryph", "status"); head != draft || out != "draft      plans/k.md\n" {
+			t.Errorf("HEAD %s (was %s), status:\n%s", head, draft, out)
+		}
+	})
+
+	r.stage("plans/kXmd", "x")
+	t.Run("make approve refuses when anything else is staged", func(t *testing.T) {
+		r.fails(t, "changes in plans/kXmd", refusal, approveAs("key", "k")...)
+	})
+	r.git("reset", "-q", "--hard")
+	r.write("plans/k.md", "x")
+	t.Run("make approve refuses a working-tree-only change", func(t *testing.T) {
+		r.fails(t, "changes in plans/k.md", refusal, approveAs("key", "k")...)
+	})
+	r.git("reset", "-q", "--hard")
+	text := r.ok(t, "show", "HEAD:plans/k.md")
+	r.stage("plans/k.md", "x")
+	r.write("plans/k.md", text)
+	t.Run("make approve refuses a staged edit the working tree undoes", func(t *testing.T) {
+		r.fails(t, "changes in plans/k.md", refusal, approveAs("key", "k")...)
+	})
+	r.git("reset", "-q", "--hard")
+
+	r.stage("plans/nosize.md", "---\nstatus: draft\nfiles:\n  - docs/user/*\n---\n")
+	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add nosize")
+	t.Run("make approve refuses a plan without size", func(t *testing.T) {
+		r.fails(t, "states no size", refusal, approveAs("key", "nosize")...)
+	})
+}
+
+func TestDelegate(t *testing.T) {
+	r := newRepo(t)
+	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
+	r.stage("koryph.toml", "[autonomy]\napprove = \"delegate\"\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: delegate approvals")
+	r.plan("d", "draft", false)
+	r.plan("p", "draft", false, "docs/user/*", "trust/*")
+	r.plan("q", "draft", false, "koryph.*")
+	t.Run("a delegate's key approves when autonomy.approve on main is delegate", func(t *testing.T) {
+		r.ok(t, approveAs("delegate", "d")...)
+	})
+	t.Run("and the approval commit carries the Delegated trailer", func(t *testing.T) {
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)"); out != "Delegated: approve\n\n" {
+			t.Errorf("trailers:\n%s", out)
+		}
+	})
+	t.Run("a delegate cannot approve a plan that changes koryph.toml or trust/", func(t *testing.T) {
+		r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", "p")...)
+		r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", "q")...)
+	})
+
+	r.startBranch("d")
+	t.Run("work under a delegated approval is accepted while the setting on main is delegate", func(t *testing.T) { r.commit(t) })
+	r.git("switch", "-q", "main")
+	r.stage("koryph.toml", "[autonomy]\napprove = \"owner\"\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: owner approvals")
+	r.git("switch", "-q", "plan/d")
+	r.stage("docs/user/d2.md", "d2")
+	t.Run("work under a delegated approval is refused once the setting on main is owner again", func(t *testing.T) {
+		r.refused(t, "not signed by a key in trust/approvers", refusal)
+	})
+	r.write("koryph.toml", "[autonomy]\napprove = \"delegate\"\n")
+	t.Run("an autonomy setting in the working tree changes nothing", func(t *testing.T) {
+		r.refused(t, "not signed by a key in trust/approvers", refusal)
+	})
+	r.git("reset", "-q", "--hard")
+	r.git("switch", "-q", "main")
+	r.plan("e", "draft", false)
+	t.Run("the same key is refused while the setting is owner", func(t *testing.T) {
+		r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", "e")...)
+	})
+
+	r.stage("koryph.toml", "[autonomy]\napprove = \"anyone\"\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: bad setting")
+	t.Run("an autonomy.approve other than owner or delegate is refused, naming the key", func(t *testing.T) {
+		r.fails(t, "autonomy.approve on main must be owner or delegate", refusal, approveAs("key", "e")...)
+	})
+}
