@@ -35,6 +35,10 @@ The owner has also added the deny rules of `assets/harness/claude/settings.json`
 repository's `.claude/settings.json` (agents never edit harness settings). The supervisor
 compares the two files before the merge.
 
+The owner's settings file lists the harnesses they have and gives the reviewer another
+harness than the implementer: `koryph doctor` shows `ok    review: harness`. Without it
+step 4 would refuse every merge here, this plan's among them.
+
 ## Steps
 
 ```mermaid
