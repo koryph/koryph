@@ -19,6 +19,7 @@ func merge(slug, note string) {
 	if note == "" {
 		refuse("the merge", "no note was given", "koryph merge "+slug+" <NOTE>, NOTE being the reviewer's note", "you")
 	}
+	level := requireIndependence("the merge", c, userSettings())
 	key := signingKey("the merge")
 	out, code := git("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
 	if code != 0 {
@@ -48,7 +49,7 @@ func merge(slug, note string) {
 		tip = rebaseAndVerify(slug, p, base, orig)
 		checkCommits(slug, p, base+".."+tip)
 	}
-	added, body := card(c, slug, tip, base, note)
+	added, body := card(c, slug, tip, base, note, level)
 	if strings.TrimSpace(body) == "" {
 		refuse("the note", "'"+note+"' is empty", "pass the reviewer's note as a Markdown file", "you")
 	} else if scissors.MatchString(body) {
@@ -62,7 +63,7 @@ func merge(slug, note string) {
 	}
 	// The confirmed commit, not whatever the branch points at by now.
 	must("merge", "--quiet", "--ff-only", tip)
-	message := fmt.Sprintf("docs(plans): mark %s done\n\n%s\n\nAdded: %d\nSize: %d\nBase: %s\n", slug, body, added, p.size(), base)
+	message := fmt.Sprintf("docs(plans): mark %s done\n\n%s\n\nAdded: %d\nSize: %d\nBase: %s\nIndependence: %s\n", slug, body, added, p.size(), base, level)
 	if oversize != "" {
 		message += "Oversize: " + oversize + "\n"
 	}

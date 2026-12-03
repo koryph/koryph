@@ -70,8 +70,9 @@ func TestMerge(t *testing.T) {
 	t.Run("make merge fast-forwards (CONFIRM may be longer than 12)", func(t *testing.T) {
 		r.ok(t, merging("c", "CONFIRM="+r.id(t, "plan/c")[:16])...)
 	})
-	t.Run("the done commit's body is the note and its trailers the measured numbers", func(t *testing.T) {
-		want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\n\nAdded: 2\nSize: 1000\nBase: " + r.id(t, "main~3") + "\n\n"
+	// No test writes the settings TestMain points at, so this user has no settings file.
+	t.Run("the done commit's body is the note and its trailers the measured numbers; a user with no settings file merges at the default floor and the record says session", func(t *testing.T) {
+		want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\n\nAdded: 2\nSize: 1000\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%B", "main"); out != want {
 			t.Errorf("message:\n%q", out)
 		}
@@ -230,7 +231,7 @@ func TestMerge(t *testing.T) {
 		r.ok(t, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE=one file of data")...)
 	})
 	t.Run("the reason is in the done commit", func(t *testing.T) {
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != "Added: 5\nSize: 2\nBase: "+r.id(t, "main~2")+"\nOversize: one file of data\n\n" {
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != "Added: 5\nSize: 2\nBase: "+r.id(t, "main~2")+"\nIndependence: session\nOversize: one file of data\n\n" {
 			t.Errorf("trailers:\n%s", out)
 		}
 	})
@@ -278,7 +279,7 @@ func TestMergeDelegate(t *testing.T) {
 		r.ok(t, merging("d", delegate)...)
 	})
 	t.Run("and the done commit carries the Delegated trailer", func(t *testing.T) {
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != "Added: 1\nSize: 1000\nBase: "+r.id(t, "main~2")+"\nDelegated: merge\n\n" {
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != "Added: 1\nSize: 1000\nBase: "+r.id(t, "main~2")+"\nIndependence: session\nDelegated: merge\n\n" {
 			t.Errorf("trailers:\n%s", out)
 		}
 	})
@@ -296,5 +297,40 @@ func TestMergeDelegate(t *testing.T) {
 	r.git("commit", "-q", "--no-verify", "-m", "chore: owner merges")
 	t.Run("the same key is refused with main unchanged while the setting is owner", func(t *testing.T) {
 		refused(t, "o", "CONFIRM="+r.rebased(t, "o")[:12])
+	})
+}
+
+func TestMergeIndependence(t *testing.T) {
+	r := newRepo(t)
+	r.write("note.md", "fine\n")
+	file := filepath.Join(r.dir, "../config/koryph/tiers.toml")
+	env := "XDG_CONFIG_HOME=" + filepath.Join(r.dir, "../config")
+	settings := func(text string) { r.write("../config/koryph/tiers.toml", text) }
+	settings("harnesses = [\"claude\"]\n")
+	r.onMain("koryph.toml", "[review]\nindependence = \"harness\"\n")
+	r.approved(t, "h", plain)
+	r.startBranch("h")
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	main := r.id(t, "main")
+	t.Run("with the floor at harness and one harness the merge is refused and doctor fails, naming another harness", func(t *testing.T) {
+		next := `, below review\.independence harness on main\. Next: set another harness for the reviewer in ` + regexp.QuoteMeta(file) + ` \(you\)$`
+		r.fails(t, `(?m)^koryph merge: refused the merge: the settings reach session \(implementer claude, reviewer claude\)`+next, refusal, merging("h", env, "CONFIRM="+r.id(t, "plan/h"))...)
+		r.broken(t, `review: refused the review: the settings reach session \(implementer claude, reviewer claude\)`+next, env)
+		if r.id(t, "main") != main || strings.Contains(r.ok(t, "log", "--format=%s", "main"), "mark h done") {
+			t.Errorf("main moved:\n%s", r.ok(t, "log", "--format=%h %s", "main"))
+		}
+	})
+	settings("harnesses = [\"claude\", \"codex\"]\n[codex]\nreviewer = \"big\"\n[roles]\nimplementer = \"claude\"\nreviewer = \"codex\"\n")
+	t.Run("the card and the done commit state the level", func(t *testing.T) {
+		shows(t, r.ok(t, env, "koryph", "review", "h"), `^independence harness \(implementer claude, reviewer codex big\)$`)
+		r.ok(t, merging("h", env, "CONFIRM="+r.id(t, "plan/h"))...)
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Independence)", "main"); out != "Independence: harness (implementer claude, reviewer codex big)\n\n" {
+			t.Errorf("trailer:\n%q", out)
+		}
+	})
+	r.onMain("koryph.toml", "[review]\nindependence = \"strong\"\n")
+	t.Run("a bad review.independence is refused naming the three", func(t *testing.T) {
+		r.fails(t, `refused to use koryph\.toml: review\.independence on main must be harness, model or session\.`, refusal, "koryph", "review", "h")
 	})
 }

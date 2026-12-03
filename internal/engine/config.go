@@ -51,6 +51,10 @@ type config struct {
 	Harness struct {
 		Waive []waiver
 	}
+	// The least independence a review must reach: one of levels.
+	Review struct {
+		Independence string
+	}
 	Refinement struct {
 		SizeCap    float64 `toml:"size_cap"`
 		FixShare   float64 `toml:"fix_share"`
@@ -77,6 +81,7 @@ func loadConfig() config {
 	c.Commit.Types = strings.Fields("feat fix docs style refactor perf test build ci chore revert")
 	c.Commit.SubjectMax = 72
 	c.Autonomy = map[string]string{"approve": "owner", "merge": "owner", "push": "owner"}
+	c.Review.Independence = "session"
 	r := &c.Refinement
 	r.SizeCap, r.FixShare, r.FixDecay, r.FixFloor, r.AuditShare = 2, 0.25, 0.5, 10, 0.10
 	// git reads paths from where it runs, so every command runs from the top (a NOTE is made absolute first).
@@ -125,6 +130,9 @@ func loadConfig() config {
 		if c.Autonomy[step] != "owner" && c.Autonomy[step] != "delegate" {
 			configRefuse("autonomy." + step + " on main must be owner or delegate")
 		}
+	}
+	if !slices.Contains(levels, c.Review.Independence) {
+		configRefuse("review.independence on main must be harness, model or session")
 	}
 	for _, f := range c.Format {
 		if f.Glob == "" || len(f.Check) == 0 || len(f.Write) == 0 {

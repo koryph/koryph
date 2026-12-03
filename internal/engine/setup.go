@@ -107,7 +107,7 @@ func enter() {
 	defs := map[string]string{}
 	if s := userSettings(); slices.Contains(s.Harnesses, "claude") {
 		exclude("/.claude/agents/koryph-*.md")
-		defs = definitions(s.Claude)
+		defs = definitions(s)
 	}
 	for _, p := range outdated(defs) {
 		wrote(p, os.MkdirAll(filepath.Dir(p), 0o755))

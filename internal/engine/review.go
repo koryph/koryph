@@ -13,7 +13,8 @@ import (
 
 func review(slug, note string) {
 	c := loadConfig()
-	card(c, slug, planTip("the review", slug), mainID, note)
+	_, level := userSettings().independence()
+	card(c, slug, planTip("the review", slug), mainID, note, level)
 }
 
 func planTip(what, slug string) string {
@@ -52,9 +53,9 @@ func diff(slug string) int {
 }
 
 // card prints what merging tip into main brings for plan slug; every line but the claims and the
-// budget's settings comes from git. note is the path of the reviewer's note, or empty. It returns
-// the added lines and the claims as printed.
-func card(c config, slug, tip, main, note string) (int, string) {
+// budget's settings comes from git. note is the path of the reviewer's note, or empty; level states
+// the review's independence. It returns the added lines and the claims as printed.
+func card(c config, slug, tip, main, note, level string) (int, string) {
 	var claims []byte
 	if note != "" {
 		var err error
@@ -92,6 +93,7 @@ func card(c config, slug, tip, main, note string) (int, string) {
 	} else {
 		fmt.Printf("rebase   main has moved: koryph merge rebases plan/%s and runs the plan's verify commands first\n", slug)
 	}
+	fmt.Println("independence " + level)
 	text := strings.TrimRight(printable(string(claims), "\t\n"), "\n")
 	if note == "" {
 		fmt.Println("claims   none: no note was given")

@@ -37,9 +37,13 @@ func userSettings() settings {
 	for _, k := range meta.Undecoded() {
 		unread = append(unread, k.String())
 	}
-	for r := range s.Roles {
-		if _, ok := rolePages()[r]; !ok {
-			unread = append(unread, "roles."+r)
+	pages := rolePages()
+	// A harness's table names tiers and roles; [roles] names only roles.
+	for table, keys := range map[string]map[string]string{"roles": s.Roles, "claude": s.Claude, "codex": s.Codex} {
+		for k := range keys {
+			if _, role := pages[k]; !role && (table == "roles" || !slices.Contains(tiers, k)) {
+				unread = append(unread, table+"."+k)
+			}
 		}
 	}
 	if slices.Sort(unread); unread != nil {
@@ -53,21 +57,69 @@ func userSettings() settings {
 	return s
 }
 
-func (s settings) harness(role string) string {
+// find is the harness that runs role, or why the user's settings name none and what to set.
+func (s settings) find(role string) (h, why, next string) {
 	h, set := s.Roles[role]
 	switch {
 	case set && !slices.Contains(s.Harnesses, h):
-		refuse("to start "+role, "roles."+role+" in "+s.file+" names '"+h+"', which harnesses there does not list", "correct roles."+role+" in "+s.file, "you")
+		return "", "roles." + role + " in " + s.file + " names '" + h + "', which harnesses there does not list", "correct roles." + role + " in " + s.file
 	case set:
-		return h
+		return h, "", ""
 	case len(s.Harnesses) == 1:
-		return s.Harnesses[0]
+		return s.Harnesses[0], "", ""
 	case len(s.Harnesses) == 0:
-		refuse("to start "+role, "the user lists no harness", "set harnesses in "+s.file, "you")
+		return "", "the user lists no harness", "set harnesses in " + s.file
 	}
-	refuse("to start "+role, "the user lists several harnesses and no roles."+role, "set roles."+role+" in "+s.file, "you")
-	return ""
+	return "", "the user lists several harnesses and no roles." + role, "set roles." + role + " in " + s.file
 }
+
+func (s settings) harness(role string) string {
+	h, why, next := s.find(role)
+	if why != "" {
+		refuse("to start "+role, why, next, "you")
+	}
+	return h
+}
+
+// model is the model role runs on in harness h: its own, else its tier's; empty is the harness's default.
+func (s settings) model(h, role string) string {
+	m := map[string]map[string]string{"claude": s.Claude, "codex": s.Codex}[h]
+	return cmp.Or(m[role], m[rolePages()[role].Tier])
+}
+
+// levels are a review's independence, weakest first.
+var levels = []string{"session", "model", "harness"}
+
+// independence is the level the user's settings give a review and the line that states it: the
+// level, then each role's harness and model where known. Settings that name no harness give session.
+func (s settings) independence() (int, string) {
+	hi, _, _ := s.find("implementer")
+	hr, _, _ := s.find("reviewer")
+	if hi == "" || hr == "" {
+		return 0, levels[0]
+	}
+	mi, mr := s.model(hi, "implementer"), s.model(hr, "reviewer")
+	level := 0
+	if hi != hr {
+		level = 2
+	} else if mi != "" && mr != "" && mi != mr {
+		level = 1
+	}
+	return level, printable(fmt.Sprintf("%s (implementer %s, reviewer %s)", levels[level], strings.TrimSpace(hi+" "+mi), strings.TrimSpace(hr+" "+mr)), "")
+}
+
+// requireIndependence refuses what when the review's level is below the project's floor, naming
+// what the user lacks; it returns the line that states the level.
+func requireIndependence(what string, c config, s settings) string {
+	level, line := s.independence()
+	if floor := c.Review.Independence; level < slices.Index(levels, floor) {
+		lack := map[string]string{"harness": "another harness for the reviewer", "model": "a model of its own for the reviewer beside a named one for the implementer"}[floor]
+		refuse(what, "the settings reach "+line+", below review.independence "+floor+" on main", "set "+lack+" in "+s.file, "you")
+	}
+	return line
+}
+
+var tiers = []string{"planning", "standard", "fast"}
 
 type rolePage struct {
 	Description, Tier string
@@ -81,7 +133,7 @@ func rolePages() map[string]rolePage {
 		text, _ := fs.ReadFile(Assets, page)
 		var r rolePage
 		front, _, _ := strings.Cut(strings.TrimPrefix(string(text), "---\n"), "\n---\n")
-		if yaml.Unmarshal([]byte(front), &r) != nil || r.Description == "" || !slices.Contains([]string{"planning", "standard", "fast"}, r.Tier) {
+		if yaml.Unmarshal([]byte(front), &r) != nil || r.Description == "" || !slices.Contains(tiers, r.Tier) {
 			fail("%s has no description or no tier planning, standard or fast in its front matter", page)
 		}
 		roles[strings.TrimSuffix(path.Base(page), ".md")] = r
@@ -90,7 +142,7 @@ func rolePages() map[string]rolePage {
 }
 
 // definitions maps each file a harness of the user's loads for a role, relative to the top, to its content: Claude's sub-agents.
-func definitions(tiers map[string]string) map[string]string {
+func definitions(s settings) map[string]string {
 	defs := map[string]string{}
 	for role, r := range rolePages() {
 		a := struct {
@@ -100,7 +152,7 @@ func definitions(tiers map[string]string) map[string]string {
 			Tools       string `yaml:"tools,omitempty"`
 			Disallowed  string `yaml:"disallowedTools,omitempty"`
 			Mode        string `yaml:"permissionMode,omitempty"`
-		}{Name: "koryph-" + role, Description: r.Description, Model: tiers[r.Tier]}
+		}{Name: "koryph-" + role, Description: r.Description, Model: s.model("claude", role)}
 		if !r.Write {
 			a.Tools, a.Disallowed, a.Mode = "Read, Grep, Glob, Bash", "Edit, Write, NotebookEdit", "dontAsk"
 		}
@@ -126,7 +178,7 @@ func role(args []string) {
 	// Single quotes keep the line one shell word per argument when pasted.
 	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 	line := "codex exec --sandbox " + map[bool]string{false: "read-only", true: "workspace-write"}[r.Write]
-	if m := s.Codex[r.Tier]; m != "" {
+	if m := s.model("codex", name); m != "" {
 		line += " --model " + quote(m)
 	}
 	fmt.Println(line + " " + quote("Read and follow .koryph/roles/"+name+".md."))

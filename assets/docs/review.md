@@ -4,14 +4,37 @@
 
 # Review
 
-An agent on a different harness from the author reviews every change, then the owner at
-`make merge` and at each push ([workflow](workflow.md)). This page is what both check.
+An agent as [independent](#independence) of the author as the project requires reviews every
+change, then the owner at `make merge` and at each push ([workflow](workflow.md)). This page is
+what both check.
 
 ## Evidence, not claims
 
 - Read the verify output itself. "Tests pass" from the implementer is not evidence.
 - Ask for the failing run of each acceptance criterion's test ([testing](testing.md)); a result
   that depends on timing, the host or a retry is a defect, not a pass.
+
+## Independence
+
+A session that saw the implementation never reviews it. Beyond that, a review reaches one of
+three levels, strongest first: `harness` (the reviewer runs in another harness than the
+implementer), `model` (the same harness, another model) and `session` (anything less).
+koryph derives the level from the user's settings in `~/.config/koryph/tiers.toml`: the harness
+each role runs in, and each role's model there, which is its own when the harness's table has
+a key named after the role, else its tier's. `model` needs a model named for both roles.
+
+```mermaid
+flowchart LR
+  S[user's settings] --> Q{another harness?}
+  Q -- yes --> H[harness]
+  Q -- no --> M{both models named<br/>and different?}
+  M -- yes --> O[model]
+  M -- no --> N[session]
+```
+
+`review.independence` in `koryph.toml` on `main` is the least a project accepts (default
+`session`). The review card, `koryph doctor` and the done commit's `Independence:` trailer state
+the level; `koryph merge` refuses one below it.
 
 ## Runaway checks
 
