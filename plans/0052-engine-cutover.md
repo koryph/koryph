@@ -86,7 +86,10 @@ flowchart LR
 
 ## What follows
 
-The owner then unsets `core.hooksPath` and runs `koryph setup`; the next plan, merged by the
+The owner then unsets `core.hooksPath`, runs `koryph setup`, and adds the baseline's deny rules
+for the `koryph` commands and the user's koryph configuration to this repository's
+`.claude/settings.json` (until then `koryph doctor` fails `harness:claude` here; agents never
+edit harness settings); the next plan, merged by the
 engine, deletes the tracked `.koryph/` and enters through `koryph enter`. The docs that still
 describe shell scripts are rewritten by their own plan between the two.
 
