@@ -49,6 +49,8 @@ func secretScan(args ...string) {
 	}
 }
 
+var scissors = regexp.MustCompile(`(?m)^# -+ >8 -+$`)
+
 // commitMsg checks the subject and adds the trailers the branch's plan decides.
 func commitMsg(file string) {
 	text, err := os.ReadFile(file)
@@ -57,7 +59,7 @@ func commitMsg(file string) {
 	}
 	// The first non-comment line above the `git commit -v` cut line: the diff below it is not part
 	// of the message, so none of its lines may stand in for a missing subject.
-	above := regexp.MustCompile(`(?m)^# -+ >8 -+$`).Split(string(text), 2)[0]
+	above := scissors.Split(string(text), 2)[0]
 	subject := regexp.MustCompile(`(?m)^([^#\n].*)?$`).FindString(above)
 	c := loadConfig()
 	m := regexp.MustCompile(`^(` + strings.Join(c.Commit.Types, "|") + `)(\((` + scope + `)\))?!?: [^ ]`).FindStringSubmatch(subject)

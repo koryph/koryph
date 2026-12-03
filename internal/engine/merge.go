@@ -9,13 +9,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 )
 
-// merge fast-forwards main to plan/<slug>, rebased and verified when main has moved, and ends
-// with the signed commit that marks the plan done with note as its body.
 func merge(slug, note string) {
 	c := loadConfig()
 	requireSlug("the merge", slug)
@@ -35,7 +32,7 @@ func merge(slug, note string) {
 	}
 	fork := strings.TrimSpace(out)
 	p := approvedPlan(slug, c)
-	oversize := printable(os.Getenv("OVERSIZE"), "")
+	oversize := strings.TrimSpace(printable(os.Getenv("OVERSIZE"), ""))
 	if p.size() == 0 {
 		refuse("the merge", "plans/"+slug+".md states no size", "have the owner amend the plan on main", "owner")
 	}
@@ -55,6 +52,8 @@ func merge(slug, note string) {
 	added, body := card(slug, tip, base, note)
 	if strings.TrimSpace(body) == "" {
 		refuse("the note", "'"+note+"' is empty", "pass the reviewer's note as a Markdown file", "you")
+	} else if scissors.MatchString(body) {
+		refuse("the note", "'"+note+"' holds a scissors line, which would hide the done commit's trailers", "remove that line from the note", "you")
 	}
 	if token := tip[:12]; c.Autonomy["merge"] == "owner" {
 		if confirm := os.Getenv("CONFIRM"); confirm != "" {
@@ -96,11 +95,11 @@ func merge(slug, note string) {
 	fmt.Println("merged. Push when ready: koryph push")
 }
 
-// checkCommits checks every commit of rng, not only the net diff: each one's files against the
-// plan's files:, each author against main's trust lists (git am runs no pre-commit), and no merges.
+// Every commit lands on main, not only the net diff; git am runs no pre-commit, so authors too.
 func checkCommits(slug string, p plan, rng string) {
 	checkPlan(slug, p, strings.FieldsFunc(must("log", "--format=", "--name-only", "-z", "--no-renames", rng), func(r rune) bool { return r == 0 }))
-	for _, email := range strings.FieldsFunc(must("log", "--format=%ae", rng), func(r rune) bool { return r == '\n' }) {
+	emails := strings.Split(must("log", "--format=%ae", rng), "\n")
+	for _, email := range emails[:len(emails)-1] { // an empty address is a record too
 		requireAuthor(email)
 	}
 	if must("rev-list", "--merges", rng) != "" {
@@ -108,27 +107,24 @@ func checkCommits(slug string, p plan, rng string) {
 	}
 }
 
-// rebaseAndVerify rebases a detached copy of tip onto base in a temporary worktree, which it
-// always removes, runs the plan's verify: commands there in order, stopping at the first
-// failure, and returns the rebased tip.
 func rebaseAndVerify(slug string, p plan, base, tip string) string {
 	commands, isList := p.Verify.([]any)
 	if !isList || slices.ContainsFunc(commands, func(c any) bool { _, isString := c.(string); return !isString }) {
 		refuse("the merge", "verify: in plans/"+slug+".md on main is not a list of commands", "list each command as one string", "owner")
 	}
-	tmp, err := os.MkdirTemp("", "koryph-merge")
+	wt, err := os.MkdirTemp("", "koryph-merge")
 	if err != nil {
 		fail("cannot make a temporary directory: %v", err)
 	}
-	defer os.RemoveAll(tmp)
-	wt := filepath.Join(tmp, "wt")
+	defer os.RemoveAll(wt)
 	must("worktree", "add", "--quiet", "--detach", wt, tip)
 	defer must("worktree", "remove", "--force", wt)
 	// Author dates make the rebased ids reproducible.
 	if _, code := git("-C", wt, "rebase", "--quiet", "--committer-date-is-author-date", base); code != 0 {
-		git("-C", wt, "rebase", "--abort")
 		refuse("the merge", "plan/"+slug+" conflicts with main", "resolve it on the branch, then koryph merge "+slug+" <NOTE> again", "owner")
 	}
+	// Read before any command runs: a commit a verify command makes is not what was verified.
+	rebased := strings.TrimSpace(must("-C", wt, "rev-parse", "HEAD"))
 	for _, command := range commands {
 		fmt.Println("verify: " + command.(string))
 		cmd := exec.Command("sh", "-c", command.(string))
@@ -145,5 +141,5 @@ func rebaseAndVerify(slug string, p plan, base, tip string) string {
 			fail("cannot run verify command '%s': %v", command, err)
 		}
 	}
-	return strings.TrimSpace(must("-C", wt, "rev-parse", "HEAD"))
+	return rebased
 }

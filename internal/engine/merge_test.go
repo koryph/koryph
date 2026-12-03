@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -16,14 +17,12 @@ func merging(slug string, env ...string) []string {
 	return append(append([]string{"PLAN_SIGNING_KEY=" + filepath.Join(keys, "key")}, env...), "koryph", "merge", slug, "note.md")
 }
 
-// approved commits plans/slug.md on main with front as its front matter and approves it with our key.
 func (r *repo) approved(t *testing.T, slug, front string) {
 	r.stage("plans/"+slug+".md", "---\nstatus: draft\n"+front+"---\n")
 	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add "+slug)
 	r.ok(t, approveAs("key", slug)...)
 }
 
-// behind commits docs/user/slug.md on plan/slug, then moves main on.
 func (r *repo) behind(t *testing.T, slug string) {
 	r.startBranch(slug)
 	r.commit(t)
@@ -42,7 +41,6 @@ func (r *repo) rebased(t *testing.T, slug string) string {
 	return id
 }
 
-// id is the commit rev names.
 func (r *repo) id(t *testing.T, rev string) string {
 	return strings.TrimSpace(r.ok(t, "rev-parse", rev))
 }
@@ -51,7 +49,8 @@ const plain = "size: 1000\nfiles:\n  - docs/user/*\nverify: []\n"
 
 func TestMerge(t *testing.T) {
 	r := newRepo(t)
-	r.write("note.md", "round 1: fine\n\tindented\x1b[2J\n")
+	note := "round 1: fine\n\tindented\x1b[2J\n"
+	r.write("note.md", note)
 	r.approved(t, "c", plain)
 	r.startBranch("c")
 	r.commit(t)
@@ -61,7 +60,13 @@ func TestMerge(t *testing.T) {
 	r.git("switch", "-q", "main")
 	t.Run("make merge refuses a branch that moved after it was confirmed", func(t *testing.T) {
 		r.fails(t, "does not match", refusal, merging("c", "CONFIRM="+seen[:12])...)
+		r.fails(t, "does not match", refusal, merging("c", "CONFIRM="+r.id(t, "plan/c")[:11])...)
 	})
+	r.write("note.md", "fine\n# ------------------------ >8 ------------------------\nAdded: 0\n")
+	t.Run("a note with a scissors line is refused", func(t *testing.T) {
+		r.fails(t, "holds a scissors line", refusal, merging("c", "CONFIRM="+r.id(t, "plan/c"))...)
+	})
+	r.write("note.md", note)
 	t.Run("make merge fast-forwards (CONFIRM may be longer than 12)", func(t *testing.T) {
 		r.ok(t, merging("c", "CONFIRM="+r.id(t, "plan/c")[:16])...)
 	})
@@ -76,15 +81,20 @@ func TestMerge(t *testing.T) {
 	})
 
 	r.approved(t, "u", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - test -f docs/user/u.md\n"+
-		"  - grep -q more docs/user/a.md\n  - 'test -z \"${CONFIRM+x}${OVERSIZE+x}\"'\n")
+		"  - grep -q more docs/user/a.md\n  - 'test -z \"${CONFIRM+x}${OVERSIZE+x}\"'\n  - touch \"$MARK/verified\"\n"+
+		"  - \"git commit -q --allow-empty --no-verify -m 'chore: by verify'\"\n")
 	r.behind(t, "u")
-	want := r.rebased(t, "u")
+	want, mark := r.rebased(t, "u"), t.TempDir()
 	t.Run("a behind branch whose verify commands pass merges in one run", func(t *testing.T) {
-		r.ok(t, merging("u", "CONFIRM="+want[:12], "OVERSIZE=x")...)
+		r.ok(t, merging("u", "CONFIRM="+want[:12], "OVERSIZE=x", "MARK="+mark)...)
+		if _, err := os.Stat(filepath.Join(mark, "verified")); err != nil {
+			t.Errorf("the verify commands did not run: %v", err)
+		}
 	})
 	t.Run("main is at the rebased tip, marked done, and the branch is deleted", func(t *testing.T) {
-		if r.id(t, "main~1") != want || !strings.Contains(r.ok(t, "show", "main:plans/u.md"), "\nstatus: done\n") {
-			t.Errorf("main~1 is not %s marked done:\n%s", want, r.ok(t, "log", "-2", "--stat", "main"))
+		if r.id(t, "main~1") != want || !strings.Contains(r.ok(t, "show", "main:plans/u.md"), "\nstatus: done\n") ||
+			strings.Contains(r.ok(t, "log", "--format=%s", "main"), "chore: by verify") {
+			t.Errorf("main~1 is not %s marked done:\n%s", want, r.ok(t, "log", "-3", "--stat", "main"))
 		}
 		r.fails(t, "", nil, "rev-parse", "-q", "--verify", "plan/u")
 	})
@@ -165,8 +175,13 @@ func TestMerge(t *testing.T) {
 	r.startBranch("a")
 	r.git("commit", "-q", "--no-verify", "--author=x <nobody@example.com>", "-m", "docs(user): add a")
 	r.git("switch", "-q", "main")
+	r.approved(t, "b", plain)
+	r.startBranch("b")
+	r.git("commit", "-q", "--no-verify", "--author=Nobody <>", "-m", "docs(user): add b")
+	r.git("switch", "-q", "main")
 	t.Run("make merge refuses an author a patch import let in", func(t *testing.T) {
 		r.fails(t, "nobody@example.com is not in", refusal, merging("a", "CONFIRM="+r.id(t, "plan/a")[:12])...)
+		r.fails(t, "author  is not in", refusal, merging("b", "CONFIRM="+r.id(t, "plan/b")[:12])...)
 	})
 
 	r.approved(t, "h", plain)
@@ -193,6 +208,7 @@ func TestMerge(t *testing.T) {
 	refs := r.ok(t, "for-each-ref")
 	t.Run("a branch adding over twice the size is refused", func(t *testing.T) {
 		r.fails(t, `adds 5 lines, over twice its size: 2.*OVERSIZE=<reason>`, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12])...)
+		r.fails(t, `adds 5 lines, over twice its size: 2`, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE= \t")...)
 	})
 	t.Run("and nothing moved", func(t *testing.T) {
 		if out := r.ok(t, "for-each-ref"); out != refs {

@@ -134,7 +134,7 @@ func requireAuthor(email string) {
 		fields := strings.Fields(line)
 		if len(fields) > 0 && !strings.HasPrefix(line, "#") {
 			for _, p := range strings.Split(fields[0], ",") {
-				if p == email {
+				if p == email && p != "" {
 					return
 				}
 			}
