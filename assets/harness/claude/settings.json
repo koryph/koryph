@@ -36,6 +36,8 @@
       "Bash(koryph merge *)",
       "Bash(koryph push)",
       "Bash(koryph push *)",
+      "Bash(koryph release)",
+      "Bash(koryph release *)",
       "Bash(pass-cli)",
       "Bash(pass-cli *)",
       "Bash(npx *)",

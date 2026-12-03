@@ -37,6 +37,9 @@ func Command(name string, args []string) (int, bool) {
 		return run(name, status), true
 	case "push":
 		return run(name, push), true
+	case "release":
+		// Joined, a missing or extra argument is refused as a version.
+		return run(name, func() { release(strings.Join(args, " ")) }), true
 	case "doctor":
 		return doctor(), true
 	case "setup":

@@ -177,8 +177,10 @@ func doctor() int {
 				}
 				for _, rule := range rules {
 					// A step delegated in [autonomy] may run its koryph command, so its rules are not required.
+					// Only the known steps: an unknown key such as autonomy.release lifts nothing.
 					step, mine := strings.CutPrefix(rule, "Bash(koryph ")
-					if slices.Contains(present, rule) || mine && c.Autonomy[strings.TrimSuffix(strings.TrimSuffix(step, ")"), " *")] == "delegate" {
+					step = strings.TrimSuffix(strings.TrimSuffix(step, ")"), " *")
+					if slices.Contains(present, rule) || mine && slices.Contains([]string{"approve", "merge", "push"}, step) && c.Autonomy[step] == "delegate" {
 						continue
 					}
 					if i := slices.IndexFunc(c.Harness.Waive, func(w waiver) bool { return w.Harness == "claude" && w.Rule == rule && w.Reason != "" }); i >= 0 {

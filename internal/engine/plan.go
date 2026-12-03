@@ -94,12 +94,13 @@ func requireSigned(step, slug, commit string, files []string, c config, oversize
 func signedBy(commit, allowed string) bool {
 	// G alone would also accept an OpenPGP signature the local keyring trusts; the verified key's
 	// fingerprint shows the kind (SSH: SHA256:..., OpenPGP: a hex key id).
-	status, key, _ := strings.Cut(strings.TrimSpace(withSigners(allowed, "log", "-1", "--format=%G? %GK", commit)), " ")
+	out, _ := withSigners(allowed, "log", "-1", "--format=%G? %GK", commit)
+	status, key, _ := strings.Cut(strings.TrimSpace(out), " ")
 	return status == "G" && strings.HasPrefix(key, "SHA256:")
 }
 
-// withSigners runs git, which must succeed, verifying SSH signatures against allowed.
-func withSigners(allowed string, args ...string) string {
+// withSigners runs git verifying SSH signatures against allowed, and returns its output and exit status.
+func withSigners(allowed string, args ...string) (string, int) {
 	signers, err := os.CreateTemp("", "koryph-signers")
 	if err == nil {
 		defer os.Remove(signers.Name())
@@ -109,7 +110,7 @@ func withSigners(allowed string, args ...string) string {
 	if err != nil {
 		fail("cannot write main's approvers to a temporary file: %v", err)
 	}
-	return must(append([]string{"-c", "gpg.ssh.allowedSignersFile=" + signers.Name()}, args...)...)
+	return git(append([]string{"-c", "gpg.ssh.allowedSignersFile=" + signers.Name()}, args...)...)
 }
 
 // reachesTrust reports whether glob can match a path under trust/.

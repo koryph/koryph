@@ -188,4 +188,12 @@ func TestHarness(t *testing.T) {
 			t.Errorf("doctor:\n%s", out)
 		}
 	})
+	c.onMain("koryph.toml", toml+"[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\npush = \"delegate\"\nrelease = \"delegate\"\n")
+	settings(base.Permissions.Ask, without(base.Permissions.Deny, "Bash(koryph release)", "Bash(koryph release *)"))
+	t.Run("doctor fails a project whose settings lack the release deny rules even with every step delegated", func(t *testing.T) {
+		out := c.broken(t, `harness:claude: missing from deny in \.claude/settings\.json: Bash\(koryph release\);missing from deny in \.claude/settings\.json: Bash\(koryph release \*\)\. Next`, env...)
+		if !strings.Contains(out, "unknown key autonomy.release") {
+			t.Errorf("doctor:\n%s", out)
+		}
+	})
 }

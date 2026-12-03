@@ -30,8 +30,9 @@ func push() {
 	}
 	approvers, _ := onMain("trust/approvers")
 	delegates, _ := onMain("trust/delegates")
-	fmt.Print("Commits to push (signature: G good, N none):\n" +
-		withSigners(approvers+"\n"+delegates, "log", "--abbrev=12", "--format=  %h %G? %s", rng))
+	// rng was walked above, so the listing cannot fail.
+	listing, _ := withSigners(approvers+"\n"+delegates, "log", "--abbrev=12", "--format=  %h %G? %s", rng)
+	fmt.Print("Commits to push (signature: G good, N none):\n" + listing)
 	if c.Autonomy["push"] == "owner" {
 		confirm("the push", mainID, "Push these to origin/main?")
 	}
