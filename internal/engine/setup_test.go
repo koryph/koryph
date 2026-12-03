@@ -178,19 +178,17 @@ func TestVersion(t *testing.T) {
 	goLine := "go       " + runtime.Version() + "\nsystem   " + runtime.GOOS + "/" + runtime.GOARCH + "\n"
 	for _, c := range []struct{ name, flags, want string }{
 		{"a build with every flag names each fact",
-			"-X main.version=1.2.3 -X main.orcaMin=none -X main.commit=c0ffee -X main.date=2026-12-03T17:50:50Z -X main.source=abc1234 -X main.nixpkgs=e713fda",
-			"koryph 1.2.3\ncommit   c0ffee\ndate     2026-12-03T17:50:50Z\nsource   abc1234\n" + goLine + "nixpkgs  e713fda\nminimum Orca none\n"},
+			"-X main.version=1.2.3 -X main.commit=c0ffee -X main.date=2026-12-03T17:50:50Z -X main.source=abc1234 -X main.nixpkgs=e713fda",
+			"koryph 1.2.3\ncommit   c0ffee\ndate     2026-12-03T17:50:50Z\nsource   abc1234\n" + goLine + "nixpkgs  e713fda\n"},
 		{"a build without a commit says it is a development build", "-X main.version=1.2.3 -X main.source=abc1234",
-			"koryph 1.2.3\ncommit   development build\nsource   abc1234\n" + goLine + "minimum Orca \n"},
+			"koryph 1.2.3\ncommit   development build\nsource   abc1234\n" + goLine},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			bin := filepath.Join(t.TempDir(), "koryph")
 			if out, err := exec.Command("go", "build", "-ldflags", c.flags, "-o", bin, "../../cmd/koryph").CombinedOutput(); err != nil {
 				t.Fatalf("%v: %s", err, out)
 			}
-			cmd := exec.Command(bin, "version")
-			cmd.Env = append(os.Environ(), "KORYPH_NO_UPDATE_CHECK=1")
-			if out, err := cmd.CombinedOutput(); err != nil || string(out) != c.want {
+			if out, err := exec.Command(bin, "version").CombinedOutput(); err != nil || string(out) != c.want {
 				t.Errorf("version: %v\n%s", err, out)
 			}
 		})

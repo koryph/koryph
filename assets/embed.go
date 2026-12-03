@@ -6,7 +6,5 @@ package assets
 
 import "embed"
 
-// FS holds the whole directory, dot files included.
-//
-//go:embed all:*
+//go:embed AGENTS.md docs harness roles
 var FS embed.FS

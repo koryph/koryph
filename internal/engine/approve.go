@@ -10,11 +10,19 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 )
 
+// Usage is every engine command with its arguments, one per line; Command runs only the commands it lists.
+var Usage = []string{"approve PLAN", "review PLAN [NOTE]", "merge PLAN NOTE", "diff [PLAN]", "status", "push", "fmt [FILE...]",
+	"lint", "doctor", "setup [BRANCH]", "enter", "role ROLE", "remote TARGET [HOST] [PLATFORM]", "hosts", "host NAME on|off", "release VERSION"}
+
 // Command runs koryph command name and returns its exit status, or false when there is no such command.
 func Command(name string, args []string) (int, bool) {
+	if !slices.ContainsFunc(Usage, func(line string) bool { return strings.Fields(line)[0] == name }) {
+		return 0, false
+	}
 	switch name {
 	case "approve":
 		// Joined, a missing or extra argument is refused as a plan name.

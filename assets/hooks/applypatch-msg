@@ -1,6 +1,0 @@
-#!/usr/bin/env bash
-# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
-# SPDX-License-Identifier: Apache-2.0
-#
-# git am skips commit-msg, so run its checks (subject rules, trailers) on the patch's message.
-exec "$(dirname "$0")/commit-msg" "$@"

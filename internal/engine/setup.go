@@ -100,13 +100,7 @@ func enter() {
 	dir := filepath.Join(strings.TrimSpace(top), ".koryph")
 	if b, err := os.ReadFile(filepath.Join(dir, "VERSION")); err != nil || string(b) != Stamp+"\n" {
 		wrote(dir, os.RemoveAll(dir))
-		// Until the cutover deletes the rest of assets/, only roles, docs, Claude's baseline and the shared rules are written.
-		for _, root := range []string{"roles", "docs", "harness/claude"} {
-			sub, _ := fs.Sub(Assets, root)
-			wrote(dir, os.CopyFS(filepath.Join(dir, root), sub))
-		}
-		rules, _ := fs.ReadFile(Assets, "AGENTS.md")
-		wrote(dir, os.WriteFile(filepath.Join(dir, "AGENTS.md"), rules, 0o644))
+		wrote(dir, os.CopyFS(dir, Assets))
 		// VERSION last: a write cut short is redone at the next entry.
 		wrote(dir, os.WriteFile(filepath.Join(dir, "VERSION"), []byte(Stamp+"\n"), 0o644))
 	}

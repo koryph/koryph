@@ -1,7 +1,0 @@
-# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
-# SPDX-License-Identifier: Apache-2.0
-#
-# Codex profile for an orchestrated reviewer: read-only, non-interactive.
-sandbox_mode = "read-only"
-approval_policy = "never"
-model_reasoning_effort = "medium"
