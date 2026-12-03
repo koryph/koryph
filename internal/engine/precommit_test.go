@@ -62,7 +62,7 @@ func setup(tmp string) error {
 			return err
 		}
 	}
-	if out, err := exec.Command("go", "build", "-o", filepath.Join(bin, "koryph"), "../../cmd/koryph").CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", "build", "-ldflags", "-X main.version=1.2.3 -X main.commit=abc1234", "-o", filepath.Join(bin, "koryph"), "../../cmd/koryph").CombinedOutput(); err != nil {
 		return fmt.Errorf("%v: %s", err, out)
 	}
 	for _, k := range []string{"key", "other1", "other2", "stranger", "author", "delegate"} {

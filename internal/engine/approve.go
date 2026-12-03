@@ -30,6 +30,8 @@ func Command(name string, args []string) (int, bool) {
 		return run(name, status), true
 	case "push":
 		return run(name, push), true
+	case "doctor":
+		return doctor(), true
 	case "setup":
 		return run(name, installHooks), true
 	case "enter":

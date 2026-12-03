@@ -41,7 +41,13 @@ type config struct {
 	}
 	// Each step's setting: owner, or delegate to let a key in trust/delegates sign it.
 	Autonomy map[string]string
+	// Checks koryph doctor reports as skipped, each for a reason.
+	Doctor struct {
+		Skip []skip
+	}
 }
+
+type skip struct{ Check, Reason string }
 
 func configRefuse(why string) {
 	refuse("to use koryph.toml", why, "ask the owner to correct koryph.toml on main", "owner")

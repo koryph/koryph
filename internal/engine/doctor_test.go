@@ -1,0 +1,136 @@
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+package engine
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// doctored is a clone set up and entered, whose AGENTS.md points at the installed rules.
+func doctored(t *testing.T) *repo {
+	c := clone(t)
+	c.git("koryph", "setup")
+	c.git("koryph", "enter")
+	c.onMain("AGENTS.md", "Read .koryph/AGENTS.md first.\n")
+	return c
+}
+
+// onMain commits path with content on main, past the guards: test setup only.
+func (r *repo) onMain(path, content string) {
+	r.stage(path, content)
+	r.git("commit", "-q", "--no-verify", "-m", "test: "+path)
+}
+
+// healthy runs koryph doctor, which must give the OK verdict and exit 0, and returns its output.
+func (r *repo) healthy(t *testing.T, env ...string) string {
+	out := r.ok(t, append(env, "koryph", "doctor")...)
+	if !strings.HasSuffix(out, "\ninstallation OK: a refusal is policy, not breakage\n") {
+		t.Errorf("doctor:\n%s", out)
+	}
+	return out
+}
+
+// broken runs koryph doctor, which must print a FAIL line matching line, then the BROKEN verdict, and exit 1.
+func (r *repo) broken(t *testing.T, line string, env ...string) string {
+	out, err := r.try(append(env, "koryph", "doctor")...)
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 1 || !regexp.MustCompile(`(?m)^FAIL  `+line).MatchString(out) ||
+		!regexp.MustCompile(`\ninstallation BROKEN: [0-9]+ findings\n$`).MatchString(out) {
+		t.Errorf("doctor (%v), not /FAIL  %s/ and BROKEN:\n%s", err, line, out)
+	}
+	return out
+}
+
+func TestDoctor(t *testing.T) {
+	c := doctored(t)
+	snapshot := func() string {
+		return c.state(".git/config", ".git/index", ".git/hooks", ".koryph") +
+			c.ok(t, "--no-optional-locks", "status", "--porcelain") + c.ok(t, "for-each-ref")
+	}
+	before := snapshot()
+	var out string
+	t.Run("a healthy clone gives the OK verdict and exit 0", func(t *testing.T) {
+		if out = c.healthy(t); !strings.HasPrefix(out, "ok    version: 1.2.3 abc1234\n") {
+			t.Errorf("doctor:\n%s", out)
+		}
+	})
+	t.Run("a missing signing key is the owner's line, not a failure", func(t *testing.T) {
+		if !strings.Contains(out, "\nowner signing-key: refused to sign: there is no readable signing key") {
+			t.Errorf("doctor:\n%s", out)
+		}
+	})
+	t.Run("doctor changed no file, index, ref or git config", func(t *testing.T) {
+		if after := snapshot(); after != before {
+			t.Errorf("before:\n%s\nafter:\n%s", before, after)
+		}
+	})
+	hook := filepath.Join(c.dir, ".git/hooks/pre-push")
+	_ = os.Chmod(hook, 0o644)
+	t.Run("a hook that is not executable", func(t *testing.T) { c.broken(t, "hooks: the hooks are not enabled in this clone") })
+	_ = os.Chmod(hook, 0o755)
+	bin := t.TempDir()
+	for _, p := range []string{"git", "ssh-keygen"} {
+		target, _ := exec.LookPath(p)
+		_ = os.Symlink(target, filepath.Join(bin, p))
+	}
+	t.Run("a tool missing from PATH", func(t *testing.T) { c.broken(t, "tool:gitleaks: gitleaks is not on PATH", "PATH="+bin) })
+	c.write("Makefile", "all:\n#\n")
+	t.Run("uncommitted changes in the primary checkout", func(t *testing.T) {
+		c.broken(t, "primary: the primary checkout .* has uncommitted changes in Makefile")
+	})
+	c.git("checkout", "-q", "Makefile")
+	t.Run("an author in neither trust list", func(t *testing.T) {
+		c.broken(t, "trust: refused the commit: author nobody@example.com is not in", "GIT_AUTHOR_EMAIL=nobody@example.com")
+	})
+	crash := t.TempDir()
+	git, _ := exec.LookPath("git")
+	_ = os.WriteFile(filepath.Join(crash, "git"), []byte("#!/bin/sh\ncase \" $* \" in *\" worktree \"*) exit 139;; esac\nexec "+git+" \"$@\"\n"), 0o755)
+	t.Run("a check that crashes is a FAIL", func(t *testing.T) {
+		out = c.broken(t, "primary: git worktree failed with exit status 139$", "PATH="+crash+string(os.PathListSeparator)+os.Getenv("PATH"))
+	})
+	t.Run("and the checks after it still run", func(t *testing.T) {
+		if !strings.Contains(out, "\nok    pointer\nowner signing-key: ") {
+			t.Errorf("doctor:\n%s", out)
+		}
+	})
+	c.write(".koryph/VERSION", "0.3.0 0123abc\n")
+	t.Run("a .koryph/ another version wrote fails the version check", func(t *testing.T) {
+		c.broken(t, `version: \.koryph/ was written by 0\.3\.0 0123abc, not by this koryph \(1\.2\.3 abc1234\)\. Next: enter the dev shell \(koryph enter\) \(you\)$`)
+	})
+
+	c = doctored(t)
+	c.onMain("koryph.toml", "[commit]\ntypo = 1\n[autonomy]\nrebase = \"owner\"\n")
+	t.Run("an unknown key in koryph.toml on main", func(t *testing.T) {
+		c.broken(t, `config: refused to use koryph\.toml: unknown key autonomy\.rebase, unknown key commit\.typo\. Next: ask the owner`)
+	})
+	c.onMain("koryph.toml", "[[doctor.skip]]\ncheck = \"tool:gitleaks\"\nreason = \"no scans here\"\n[[doctor.skip]]\ncheck = \"pointer\"\n")
+	t.Run("a skip with a reason turns the check into skip", func(t *testing.T) {
+		if out := c.healthy(t, "PATH="+bin); !strings.Contains(out, "\nskip  tool:gitleaks: no scans here\n") || !strings.Contains(out, "\nok    pointer\n") {
+			t.Errorf("doctor:\n%s", out)
+		}
+	})
+	c.onMain("AGENTS.md", "")
+	t.Run("doctor fails when AGENTS.md no longer pulls in the installed files", func(t *testing.T) {
+		c.broken(t, `pointer: AGENTS\.md does not point at \.koryph/AGENTS\.md\. Next: add the pointer line \(you\)$`)
+	})
+	c.onMain("trust/authors", c.read("trust/authors")+"not a key\n")
+	t.Run("an unreadable trust list on main", func(t *testing.T) {
+		c.broken(t, `trust: unreadable entries on main: trust/authors line 3\. Next: ask the owner to correct them \(owner\)$`)
+	})
+	c.plan("q", "draft", false)
+	c.git("switch", "-q", "-c", "plan/q")
+	t.Run("a plan that is not approved", func(t *testing.T) {
+		c.broken(t, `plan: refused work on plan/q: plans/q\.md on main has status 'draft', not 'approved'\. Next: koryph approve q \(owner\)$`)
+	})
+	t.Run("outside a repository the checks fail rather than crash", func(t *testing.T) {
+		out := &repo{t, t.TempDir()}
+		out.broken(t, "hooks: ", "GIT_CEILING_DIRECTORIES="+filepath.Dir(out.dir))
+	})
+}

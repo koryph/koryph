@@ -1,0 +1,184 @@
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+package engine
+
+import (
+	"cmp"
+	"fmt"
+	"os"
+	"os/exec"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/BurntSushi/toml"
+)
+
+// finding stops one of doctor's own checks: why, then what to do next and who does it.
+func finding(why, next, who string) {
+	panic(stop{why + ". Next: " + next + " (" + who + ")", failed})
+}
+
+// check is one of doctor's checks: it returns its detail, or stops.
+type check struct {
+	name string
+	run  func() string
+}
+
+func tool(name string) check {
+	return check{"tool:" + name, func() string {
+		if _, err := exec.LookPath(name); err != nil {
+			finding(name+" is not on PATH", "enter the dev shell", "you")
+		}
+		return ""
+	}}
+}
+
+// doctor prints one line per check of the installation, then the verdict, and returns the exit status.
+func doctor() int {
+	// Loaded before the checks so [[doctor.skip]] covers each; when koryph.toml does not load, that
+	// is the config check's finding and the zero config stands in: nothing skipped, no step delegated.
+	var c config
+	var loadErr any
+	func() {
+		defer func() { loadErr = recover() }()
+		c = loadConfig()
+	}()
+	checks := []check{
+		{"version", func() string {
+			b, _ := os.ReadFile(".koryph/VERSION")
+			if string(b) != Stamp+"\n" {
+				finding(fmt.Sprintf(".koryph/ was written by %s, not by this koryph (%s)", cmp.Or(strings.TrimSpace(string(b)), "nothing"), Stamp),
+					"enter the dev shell (koryph enter)", "you")
+			}
+			return Stamp
+		}},
+		{"hooks", func() string {
+			if !hooksInstalled(commonDir("hooks")) {
+				finding("the hooks are not enabled in this clone", "koryph setup", "owner")
+			}
+			return ""
+		}},
+		tool("git"), tool("gitleaks"), tool("ssh-keygen"),
+		{"config", func() string {
+			if loadErr != nil {
+				panic(loadErr)
+			}
+			text, _ := onMain("koryph.toml")
+			meta, _ := toml.Decode(text, &config{})
+			var unknown []string
+			for _, k := range meta.Undecoded() {
+				unknown = append(unknown, "unknown key "+k.String())
+			}
+			// A map takes any key, so the decoder cannot tell an unknown step from a known one.
+			for step := range c.Autonomy {
+				if !slices.Contains([]string{"approve", "merge", "push"}, step) {
+					unknown = append(unknown, "unknown key autonomy."+step)
+				}
+			}
+			if slices.Sort(unknown); unknown != nil {
+				configRefuse(strings.Join(unknown, ", "))
+			}
+			return fmt.Sprintf("autonomy approve=%s merge=%s push=%s", c.Autonomy["approve"], c.Autonomy["merge"], c.Autonomy["push"])
+		}},
+		{"trust", func() string {
+			var bad []string
+			for _, f := range []string{"trust/approvers", "trust/authors", "trust/delegates"} {
+				text, ok := onMain(f)
+				if !ok && f != "trust/delegates" {
+					finding("there is no "+f+" on main, so no approval or author can be verified", "the owner commits "+f+" on main", "owner")
+				}
+				for n, line := range strings.Split(text, "\n") {
+					fields := strings.Fields(line)
+					if len(fields) == 0 || strings.HasPrefix(fields[0], "#") {
+						continue
+					}
+					// ssh-keygen reads only the entries naming the principal it is asked about, so each line is asked about its own.
+					principal, _, _ := strings.Cut(fields[0], ",")
+					cmd := exec.Command("ssh-keygen", "-Y", "match-principals", "-I", principal, "-f", "/dev/stdin")
+					if cmd.Stdin = strings.NewReader(line + "\n"); cmd.Run() != nil {
+						bad = append(bad, fmt.Sprintf("%s line %d", f, n+1))
+					}
+				}
+			}
+			if bad != nil {
+				finding("unreadable entries on main: "+strings.Join(bad, ", "), "ask the owner to correct them", "owner")
+			}
+			requireAuthor(identAuthor())
+			return ""
+		}},
+		{"plan", func() string {
+			slug, ok := strings.CutPrefix(branch(), "plan/")
+			if !ok {
+				return "not on a plan/<slug> branch"
+			}
+			approvedPlan(slug, c)
+			return ""
+		}},
+		{"primary", func() string {
+			first, _, _ := strings.Cut(must("worktree", "list", "--porcelain"), "\n\n")
+			path, _, _ := strings.Cut(strings.TrimPrefix(first, "worktree "), "\n")
+			b := "(detached)"
+			if m := regexp.MustCompile(`(?m)^branch refs/heads/(.*)$`).FindStringSubmatch(first); m != nil {
+				b = m[1]
+			}
+			if b != "main" {
+				finding("the primary checkout "+path+" is on '"+b+"', not main", "switch it back (git -C "+path+" switch main)", "you")
+			}
+			// --no-optional-locks: status must not refresh the index, since doctor only reads.
+			if changed := strings.TrimRight(must("-C", path, "--no-optional-locks", "status", "--porcelain"), "\n"); changed != "" {
+				finding("the primary checkout "+path+" has uncommitted changes in "+
+					strings.ReplaceAll(regexp.MustCompile(`(?m)^.. `).ReplaceAllString(changed, ""), "\n", ", "),
+					"commit, stash or remove them there", "you")
+			}
+			return ""
+		}},
+		{"pointer", func() string {
+			if b, _ := os.ReadFile("AGENTS.md"); !strings.Contains(string(b), ".koryph/AGENTS.md") {
+				finding("AGENTS.md does not point at .koryph/AGENTS.md", "add the pointer line", "you")
+			}
+			return ""
+		}},
+		{"signing-key", func() string { signingKey("to sign"); return "" }},
+	}
+	findings := 0
+	for _, ch := range checks {
+		if i := slices.IndexFunc(c.Doctor.Skip, func(s skip) bool { return s.Check == ch.name && s.Reason != "" }); i >= 0 {
+			fmt.Printf("skip  %s: %s\n", ch.name, c.Doctor.Skip[i].Reason)
+		} else if !runCheck(ch) {
+			findings++
+		}
+	}
+	if findings > 0 {
+		fmt.Printf("installation BROKEN: %d findings\n", findings)
+		return 1
+	}
+	fmt.Println("installation OK: a refusal is policy, not breakage")
+	return 0
+}
+
+// runCheck prints ch's line and reports whether it passed; a missing signing key is the owner's line, not a failure.
+func runCheck(ch check) (passed bool) {
+	defer func() {
+		r := recover()
+		s, isStop := r.(stop)
+		why := strings.TrimSuffix(s.msg, ". Next: koryph doctor")
+		switch {
+		case r == nil:
+		case isStop && ch.name == "signing-key":
+			fmt.Printf("owner %s: %s; only the owner needs it, to approve and merge\n", ch.name, why)
+			passed = true
+		case isStop:
+			fmt.Printf("FAIL  %s: %s\n", ch.name, why)
+		default:
+			fmt.Printf("FAIL  %s: stopped unexpectedly (%v)\n", ch.name, r)
+		}
+	}()
+	if detail := ch.run(); detail != "" {
+		fmt.Printf("ok    %s: %s\n", ch.name, detail)
+	} else {
+		fmt.Printf("ok    %s\n", ch.name)
+	}
+	return true
+}
