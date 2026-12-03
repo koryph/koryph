@@ -12,11 +12,9 @@ import (
 	"strings"
 )
 
-// Set by main before dispatch: the embedded files and "<version> <commit>" of the binary.
-var (
-	Assets fs.FS
-	Stamp  string
-)
+// Assets and Stamp are set by main: the embedded files and "<version> <commit>" of the binary.
+var Assets fs.FS
+var Stamp string
 
 var hookNames = []string{"pre-commit", "commit-msg", "pre-push", "pre-applypatch", "applypatch-msg"}
 
@@ -27,20 +25,25 @@ func commonDir(path string) string {
 	return filepath.Join(strings.TrimSpace(must("rev-parse", "--path-format=absolute", "--git-common-dir")), path)
 }
 
-// hooksPath is core.hooksPath and where it is set, both empty when it is unset.
 func hooksPath() (value, origin string) {
 	out, _ := git("config", "--show-origin", "--get", "core.hooksPath")
 	origin, value, _ = strings.Cut(strings.TrimSpace(out), "\t")
 	return value, origin
 }
 
-// hooksInstalled reports whether every hook in dir calls koryph and git runs the hooks in dir.
+// readHook says whether hook name exists in dir, holds koryph's call, and may be run: git skips a hook without its execute bit.
+func readHook(dir, name string) (exists, ours, runs bool) {
+	info, err := os.Stat(filepath.Join(dir, name))
+	b, _ := os.ReadFile(filepath.Join(dir, name))
+	return err == nil, string(b) == hookCall(name), err == nil && info.Mode()&0o100 != 0
+}
+
 func hooksInstalled(dir string) bool {
 	if p, _ := hooksPath(); p != "" && p != dir {
 		return false
 	}
 	for _, h := range hookNames {
-		if b, _ := os.ReadFile(filepath.Join(dir, h)); string(b) != hookCall(h) {
+		if _, ours, runs := readHook(dir, h); !ours || !runs {
 			return false
 		}
 	}
@@ -57,38 +60,30 @@ func installHooks() {
 		refuse("the setup", "core.hooksPath is set to "+p+" ("+origin+"), so git would not run the hooks in "+dir,
 			"git config --unset core.hooksPath", "owner")
 	}
-	var missing []string
 	for _, h := range hookNames {
-		if b, err := os.ReadFile(filepath.Join(dir, h)); err != nil {
-			missing = append(missing, h)
-		} else if string(b) != hookCall(h) {
+		if exists, ours, _ := readHook(dir, h); exists && !ours {
 			refuse("the setup", filepath.Join(dir, h)+" exists and is not koryph's", "remove or move it", "owner")
 		}
 	}
 	wrote(dir, os.MkdirAll(dir, 0o755))
-	for _, h := range missing {
-		wrote(dir, os.WriteFile(filepath.Join(dir, h), []byte(hookCall(h)), 0o755))
+	for _, h := range hookNames {
+		if exists, _, runs := readHook(dir, h); !exists {
+			wrote(dir, os.WriteFile(filepath.Join(dir, h), []byte(hookCall(h)), 0o755))
+		} else if !runs {
+			wrote(dir, os.Chmod(filepath.Join(dir, h), 0o755))
+		}
 	}
 	fmt.Println("hooks installed: " + dir)
 }
 
-// wrote fails unless err, from a write under path, is nil.
 func wrote(path string, err error) {
 	if err != nil {
 		fail("cannot write %s: %v", path, err)
 	}
 }
 
-// enter is what a dev shell runs on entry. It never fails the shell: whatever stops it is one line.
+// enter is what a dev shell runs on entry; Command ignores its status so the shell never fails.
 func enter() {
-	defer func() {
-		if r := recover(); r != nil {
-			if s, ok := r.(stop); ok {
-				r = s.msg
-			}
-			fmt.Fprintf(os.Stderr, "koryph: %v\n", r)
-		}
-	}()
 	top, code := git("rev-parse", "--show-toplevel")
 	if code != 0 {
 		return

@@ -33,7 +33,7 @@ func Command(name string, args []string) (int, bool) {
 	case "setup":
 		return run(name, installHooks), true
 	case "enter":
-		enter()
+		run(name, enter)
 		return 0, true
 	}
 	return 0, false

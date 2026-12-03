@@ -63,9 +63,19 @@ func TestSetup(t *testing.T) {
 			t.Errorf("git status:\n%s", out)
 		}
 	})
+	samples, _ := os.ReadDir(filepath.Join(c.dir, ".git/hooks"))
 	t.Run("setup installs the hooks and a commit then meets the guards", func(t *testing.T) {
 		if out := c.ok(t, "koryph", "setup"); !strings.HasPrefix(out, "hooks installed: ") {
 			t.Errorf("setup:\n%s", out)
+		}
+		for _, h := range strings.Fields("pre-commit commit-msg pre-push pre-applypatch applypatch-msg") {
+			info, err := os.Stat(filepath.Join(c.dir, ".git/hooks", h))
+			if err != nil || info.Mode()&0o100 == 0 || c.read(".git/hooks/"+h) != "#!/bin/sh\nexec koryph hook "+h+" \"$@\"\n" {
+				t.Errorf("%s is not an executable hook call", h)
+			}
+		}
+		if all, _ := os.ReadDir(filepath.Join(c.dir, ".git/hooks")); len(all) != len(samples)+5 {
+			t.Errorf("%d files in .git/hooks, %d of them samples", len(all), len(samples))
 		}
 		c.stage("docs/user/a.md", "a")
 		c.fails(t, "Conventional Commits", refusal, "commit", "-q", "-m", "added a file")
@@ -91,6 +101,15 @@ func TestSetup(t *testing.T) {
 		c.ok(t, "koryph", "enter")
 		if after := c.state(".koryph", ".git/hooks", ".git/info", ".git/config"); after != before {
 			t.Errorf("before:\n%s\nafter:\n%s", before, after)
+		}
+	})
+	t.Run("a hook that is not executable is not installed", func(t *testing.T) {
+		_ = os.Chmod(filepath.Join(c.dir, ".git/hooks/pre-push"), 0o644)
+		if out := c.ok(t, "koryph", "enter"); out != notEnabled {
+			t.Errorf("enter:\n%s", out)
+		}
+		if out := c.ok(t, "koryph", "setup") + c.ok(t, "koryph", "enter"); !strings.HasPrefix(out, "hooks installed: ") || strings.Count(out, "\n") != 1 {
+			t.Errorf("setup, then enter:\n%s", out)
 		}
 	})
 	c.plan("w", "approved", true)
