@@ -21,7 +21,7 @@ verify:
 
 # 0053: Docs for the engine
 
-Follows [0052](0052-engine-cutover.md): every page describes the engine as it is on `main`
+Follows [0062](0062-make-include.md): every page describes the engine as it is on `main`
 after the cutover, and nothing describes the shell, the installer or the make includes
 ([spec](../specs/engine.md)). A false statement is a gating finding, so the reviewer checks
 each changed sentence against the code.
@@ -62,7 +62,9 @@ flowchart LR
    project's dev shell; `koryph enter` from the shell hook and what it generates, untracked;
    `koryph setup` once per clone; a new version is a changed flake input, merged through a
    plan; `koryph release <version>` and protecting `main` and `v*` tags on the platform.
-   `init`, `check`, `update`, the pin, the release notice and `repair` go. `koryph version`
+   `init`, `check`, `update`, the pin, the release notice and `repair` go. The optional
+   make include: the one `include` line, its targets and variables, and extending `fmt` and
+   `lint`. `koryph version`
    is shown as the engine prints it, for a release and for a development build.
 4. **`docs/user/config.md`**: the table lists exactly the keys the engine decodes, among them
    `[autonomy]`, `[refinement]`, `review.independence` and `[[harness.waive]]`; the user's

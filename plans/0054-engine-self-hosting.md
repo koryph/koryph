@@ -51,8 +51,11 @@ flowchart LR
 1. **Delete every tracked file under `.koryph/`.**
 2. **`flake.nix`**: the dev shell no longer imports `.koryph/nix/` or sources its shell hook;
    its shell hook runs `koryph enter`. It lists Go, make and the tracker beside the package.
-3. **The Makefile's `push`** calls `koryph push`: the engine merged every commit since the
-   cutover's was pushed, so each carries its record.
+3. **The Makefile** keeps only what the engine does not provide (`test`, `package`, and
+   `go vet` as its own `lint::` step) and includes the generated `.koryph/koryph.mk`
+   ([0062](0062-make-include.md)) for every engine action. `push` is the engine's from
+   then on: it merged every commit since the cutover's was pushed, so each carries its
+   record.
 4. **`koryph.toml`** sets `review.independence = "harness"`: koryph's own changes are
    reviewed in another harness than the one that wrote them.
 5. **`docs/dev/architecture.md`**: "The shared workflow" says koryph guards its commits with

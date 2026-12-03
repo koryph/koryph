@@ -28,6 +28,10 @@ flowchart LR
 
 - **One binary.** Every guard, check and workflow step is a `koryph` command written in Go. Git
   hooks are one-line calls to `koryph hook <name>`. No shell or make logic ships.
+- **Make include.** A project that uses make may include the generated `.koryph/koryph.mk`
+  in its own `Makefile`: one target per engine action, each a one-line call to `koryph`, so
+  its SDLC actions sit beside its build targets. It is optional and holds no build target
+  of any project.
 - **Consumed, never changed.** A project tracks only what it owns: `koryph.toml`, `trust/`, its
   plans and specs, its `AGENTS.md` (which points at the shared rules) and its harness settings.
   Nothing of koryph's is committed in a project.
@@ -102,7 +106,8 @@ flowchart LR
 - **No rule in memory.** A session is started with a role and a plan and needs nothing else:
   no rule or constraint of the workflow lives in a harness's memory or in a hand-written brief.
 - **Self-hosting.** koryph's own repository takes its last release as a flake input, so a
-  change to the engine guards nothing until it is released.
+  change to the engine guards nothing until it is released. Its own `Makefile` has only the
+  build targets the engine does not provide, beside the make include.
 
 ### Constraints
 
@@ -139,8 +144,9 @@ flowchart LR
 - [ ] AC8: the tests need no terminal, no network and no host configuration, and every clock
   they read is injected.
 
-- [ ] AC9: at the cutover no shell script, hook script or make include ships, and the product
-  code is within the size constraint.
+- [ ] AC9: at the cutover no shell script or hook script ships, the only make file shipped is
+  the optional include of one-line `koryph` calls, and the product code is within the size
+  constraint.
 
 - [ ] AC10: koryph's repository runs on its own last release through its flake input.
 
@@ -181,6 +187,10 @@ flowchart LR
 - [ ] AC19: in a clone whose `origin/HEAD` names `trunk`, every command guards `trunk` and
   reads its settings there; a name given to `koryph setup` wins; with neither, `main` is used;
   `koryph doctor` shows the name and where it came from.
+
+- [ ] AC20: a project whose `Makefile` includes `.koryph/koryph.mk` runs each engine action
+  as a make target and extends `fmt` and `lint` with its own steps; a project that does not
+  include it has none of the targets and every `koryph` command still works.
 
 ## Out of scope
 
