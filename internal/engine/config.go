@@ -138,6 +138,9 @@ func loadConfig() config {
 		if f.Glob == "" || len(f.Check) == 0 || len(f.Write) == 0 {
 			configRefuse("every [[format]] entry in koryph.toml on main needs glob, check and write")
 		}
+		if strings.ContainsAny(f.Glob, "[]") {
+			configRefuse("a [[format]] glob in koryph.toml on main takes only * and ?, not brackets")
+		}
 	}
 	// The float ranges are negated so NaN, which TOML allows, is refused too.
 	for _, bad := range []struct {

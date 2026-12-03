@@ -21,8 +21,7 @@ type formatter struct {
 	Check, Write []string
 }
 
-// kinds are matched before the project's [[format]] entries; the first also takes an
-// extensionless file with a shell shebang, as hooks are.
+// kinds come before the [[format]] entries; the first also takes an extensionless shell script.
 var kinds = []formatter{
 	{"*.sh", []string{"shfmt", "-i", "2", "-ci", "-d"}, []string{"shfmt", "-i", "2", "-ci", "-w"}},
 	{"*.nix", []string{"nixfmt", "--check"}, []string{"nixfmt"}},
@@ -81,12 +80,10 @@ func format(dir string, rel []string, write bool, entries []formatter) bool {
 	return formatted
 }
 
-// projectFiles are the tracked and new files that git does not ignore.
 func projectFiles() []string {
 	return strings.Split(strings.TrimSuffix(must("ls-files", "-z", "--cached", "--others", "--exclude-standard"), "\x00"), "\x00")
 }
 
-// fmtFiles formats the files at the absolute paths args, or every project file without them.
 func fmtFiles(args []string) {
 	c := loadConfig()
 	var files []string
@@ -105,12 +102,11 @@ func fmtFiles(args []string) {
 	format(".", files, true, c.Format)
 }
 
-// lint checks the project's files and that every page under docs/ is linked from an index.
 func lint() {
 	c := loadConfig()
 	var why, next []string
 	if !format(".", projectFiles(), false, c.Format) {
-		why, next = append(why, "files are not formatted (shown above)"), append(next, "run koryph fmt")
+		why, next = append(why, "files are not formatted"), append(next, "run koryph fmt")
 	}
 	if gaps := docsIndex(); gaps != nil {
 		why, next = append(why, gaps...), append(next, "add the links")
@@ -126,9 +122,7 @@ var (
 	link     = regexp.MustCompile(`\]\(([^)]*)\)`)
 )
 
-// docsIndex lists each page under docs/ that the README.md beside it does not link, and each
-// directory's README.md that its parent's does not; the root index needs no link. Agents load
-// indexes, not directories, so an unlisted page is invisible to them.
+// docsIndex lists the pages under docs/ and the directories' README.md that no index links.
 func docsIndex() (gaps []string) {
 	err := filepath.WalkDir("docs", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || path.Ext(p) != ".md" || p == "docs/README.md" {

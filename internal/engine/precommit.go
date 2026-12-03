@@ -50,7 +50,7 @@ func preCommit(author func() string) func() {
 			defer os.RemoveAll(index)
 			must(append([]string{"checkout-index", "--prefix=" + index + "/", "--"}, paths...)...)
 			if !format(index, paths, false, c.Format) {
-				refuse("the commit", "staged files are not formatted (shown above)", "run koryph fmt and stage the result", "you")
+				refuse("the commit", "staged files are not formatted", "run koryph fmt and stage the result", "you")
 			}
 		}
 	}
