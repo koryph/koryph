@@ -18,10 +18,11 @@ what both check.
 
 A session that saw the implementation never reviews it. Beyond that, a review reaches one of
 three levels, strongest first: `harness` (the reviewer runs in another harness than the
-implementer), `model` (the same harness, another model) and `session` (anything less).
-koryph derives the level from the user's settings in `~/.config/koryph/tiers.toml`: the harness
-each role runs in, and each role's model there, which is its own when the harness's table has
-a key named after the role, else its tier's. `model` needs a model named for both roles.
+implementer), `model` (the same harness, with a model named for both roles and the two
+different) and `session` (anything less). koryph derives the level from the user's settings in
+`~/.config/koryph/tiers.toml` (`$XDG_CONFIG_HOME/koryph/` when that is set): the harness each
+role runs in, and each role's model there. A model named under the role's own key in the
+harness's table wins over its tier's; a key with an empty value names none.
 
 ```mermaid
 flowchart LR

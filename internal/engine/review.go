@@ -13,7 +13,7 @@ import (
 
 func review(slug, note string) {
 	c := loadConfig()
-	_, level := userSettings().independence()
+	_, level, _ := userSettings().independence()
 	card(c, slug, planTip("the review", slug), mainID, note, level)
 }
 
@@ -52,9 +52,8 @@ func diff(slug string) int {
 	return view.ProcessState.ExitCode()
 }
 
-// card prints what merging tip into main brings for plan slug; every line but the claims and the
-// budget's settings comes from git. note is the path of the reviewer's note, or empty; level states
-// the review's independence. It returns the added lines and the claims as printed.
+// card prints what merging tip into main brings for plan slug. note is the path of the reviewer's
+// note, or empty; level states the review's independence. It returns the added lines and the claims as printed.
 func card(c config, slug, tip, main, note, level string) (int, string) {
 	var claims []byte
 	if note != "" {
@@ -74,7 +73,7 @@ func card(c config, slug, tip, main, note, level string) (int, string) {
 	if size := p.size(); size > 0 {
 		ratio = fmt.Sprintf("%.2fx of the expected %d", float64(added)/float64(size), size)
 	}
-	fmt.Printf("plan/%s against main; every line but the claims and the budget's settings comes from git\n", slug)
+	fmt.Printf("plan/%s against main\n", slug)
 	fmt.Printf("size     %d lines (+%d -%d), %s\n", added+removed, added, removed, ratio)
 	if size := p.size(); size > 0 {
 		fmt.Printf("budget   fix cycles of at most %s lines\n", strings.Trim(strings.ReplaceAll(fmt.Sprint(budgets(c, size)), " ", ", "), "[]"))

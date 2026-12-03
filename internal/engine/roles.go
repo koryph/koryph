@@ -38,7 +38,6 @@ func userSettings() settings {
 		unread = append(unread, k.String())
 	}
 	pages := rolePages()
-	// A harness's table names tiers and roles; [roles] names only roles.
 	for table, keys := range map[string]map[string]string{"roles": s.Roles, "claude": s.Claude, "codex": s.Codex} {
 		for k := range keys {
 			if _, role := pages[k]; !role && (table == "roles" || !slices.Contains(tiers, k)) {
@@ -54,6 +53,11 @@ func userSettings() settings {
 			refuse("to use "+s.file, "harnesses names '"+h+"'; koryph knows claude and codex", "correct harnesses in "+s.file, "you")
 		}
 	}
+	for _, r := range slices.Sorted(maps.Keys(s.Roles)) {
+		if !slices.Contains(s.Harnesses, s.Roles[r]) {
+			refuse("to use "+s.file, "roles."+r+" names '"+s.Roles[r]+"', which harnesses there does not list", "correct roles."+r+" in "+s.file, "you")
+		}
+	}
 	return s
 }
 
@@ -61,8 +65,6 @@ func userSettings() settings {
 func (s settings) find(role string) (h, why, next string) {
 	h, set := s.Roles[role]
 	switch {
-	case set && !slices.Contains(s.Harnesses, h):
-		return "", "roles." + role + " in " + s.file + " names '" + h + "', which harnesses there does not list", "correct roles." + role + " in " + s.file
 	case set:
 		return h, "", ""
 	case len(s.Harnesses) == 1:
@@ -81,7 +83,7 @@ func (s settings) harness(role string) string {
 	return h
 }
 
-// model is the model role runs on in harness h: its own, else its tier's; empty is the harness's default.
+// model is role's model in harness h: its own, else its tier's.
 func (s settings) model(h, role string) string {
 	m := map[string]map[string]string{"claude": s.Claude, "codex": s.Codex}[h]
 	return cmp.Or(m[role], m[rolePages()[role].Tier])
@@ -90,31 +92,37 @@ func (s settings) model(h, role string) string {
 // levels are a review's independence, weakest first.
 var levels = []string{"session", "model", "harness"}
 
-// independence is the level the user's settings give a review and the line that states it: the
-// level, then each role's harness and model where known. Settings that name no harness give session.
-func (s settings) independence() (int, string) {
-	hi, _, _ := s.find("implementer")
-	hr, _, _ := s.find("reviewer")
-	if hi == "" || hr == "" {
-		return 0, levels[0]
-	}
+// independence is the level the user's settings give a review, the line that states it, and the
+// next step for a role they give no harness.
+func (s settings) independence() (level int, line, next string) {
+	hi, _, nextI := s.find("implementer")
+	hr, _, nextR := s.find("reviewer")
 	mi, mr := s.model(hi, "implementer"), s.model(hr, "reviewer")
-	level := 0
-	if hi != hr {
+	switch {
+	case hi == "" || hr == "":
+	case hi != hr:
 		level = 2
-	} else if mi != "" && mr != "" && mi != mr {
+	case mi != "" && mr != "" && mi != mr:
 		level = 1
 	}
-	return level, printable(fmt.Sprintf("%s (implementer %s, reviewer %s)", levels[level], strings.TrimSpace(hi+" "+mi), strings.TrimSpace(hr+" "+mr)), "")
+	var known []string
+	for _, r := range [][2]string{{"implementer", hi + " " + mi}, {"reviewer", hr + " " + mr}} {
+		if d := strings.TrimSpace(r[1]); d != "" {
+			known = append(known, r[0]+" "+d)
+		}
+	}
+	if line = levels[level]; known != nil {
+		line += " (" + strings.Join(known, ", ") + ")"
+	}
+	return level, printable(line, ""), cmp.Or(nextI, nextR)
 }
 
-// requireIndependence refuses what when the review's level is below the project's floor, naming
-// what the user lacks; it returns the line that states the level.
+// requireIndependence refuses what below the project's floor and returns the line.
 func requireIndependence(what string, c config, s settings) string {
-	level, line := s.independence()
+	level, line, next := s.independence()
 	if floor := c.Review.Independence; level < slices.Index(levels, floor) {
 		lack := map[string]string{"harness": "another harness for the reviewer", "model": "a model of its own for the reviewer beside a named one for the implementer"}[floor]
-		refuse(what, "the settings reach "+line+", below review.independence "+floor+" on main", "set "+lack+" in "+s.file, "you")
+		refuse(what, "the settings reach "+line+", below review.independence "+floor+" on main", cmp.Or(next, "set "+lack+" in "+s.file), "you")
 	}
 	return line
 }

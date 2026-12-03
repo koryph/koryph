@@ -70,7 +70,6 @@ func TestMerge(t *testing.T) {
 	t.Run("make merge fast-forwards (CONFIRM may be longer than 12)", func(t *testing.T) {
 		r.ok(t, merging("c", "CONFIRM="+r.id(t, "plan/c")[:16])...)
 	})
-	// No test writes the settings TestMain points at, so this user has no settings file.
 	t.Run("the done commit's body is the note and its trailers the measured numbers; a user with no settings file merges at the default floor and the record says session", func(t *testing.T) {
 		want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\n\nAdded: 2\nSize: 1000\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%B", "main"); out != want {
@@ -317,9 +316,14 @@ func TestMergeIndependence(t *testing.T) {
 		next := `, below review\.independence harness on main\. Next: set another harness for the reviewer in ` + regexp.QuoteMeta(file) + ` \(you\)$`
 		r.fails(t, `(?m)^koryph merge: refused the merge: the settings reach session \(implementer claude, reviewer claude\)`+next, refusal, merging("h", env, "CONFIRM="+r.id(t, "plan/h"))...)
 		r.broken(t, `review: refused the review: the settings reach session \(implementer claude, reviewer claude\)`+next, env)
-		if r.id(t, "main") != main || strings.Contains(r.ok(t, "log", "--format=%s", "main"), "mark h done") {
+		if r.id(t, "main") != main {
 			t.Errorf("main moved:\n%s", r.ok(t, "log", "--format=%h %s", "main"))
 		}
+	})
+	settings("harnesses = [\"claude\", \"codex\"]\n[codex]\nreviewer = \"big\"\n[roles]\nreviewer = \"codex\"\n")
+	t.Run("a role with no harness keeps the other's in the line and is the next step", func(t *testing.T) {
+		shows(t, r.ok(t, env, "koryph", "review", "h"), `^independence session \(reviewer codex big\)$`)
+		r.broken(t, `review: refused the review: the settings reach session \(reviewer codex big\), below review\.independence harness on main\. Next: set roles\.implementer in `+regexp.QuoteMeta(file)+` \(you\)$`, env)
 	})
 	settings("harnesses = [\"claude\", \"codex\"]\n[codex]\nreviewer = \"big\"\n[roles]\nimplementer = \"claude\"\nreviewer = \"codex\"\n")
 	t.Run("the card and the done commit state the level", func(t *testing.T) {

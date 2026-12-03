@@ -104,8 +104,9 @@ func TestRoles(t *testing.T) {
 	})
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\"]\n[roles]\nreviewer = \"codex\"\n")
 	t.Run("a role entry naming a harness the user does not list is refused", func(t *testing.T) {
-		refused(t, "koryph role: refused to start reviewer: roles.reviewer in "+file+" names 'codex', which harnesses there does not list. "+
+		refused(t, "koryph role: refused to use "+file+": roles.reviewer names 'codex', which harnesses there does not list. "+
 			"Next: correct roles.reviewer in "+file+" (you)\n", "role", "reviewer")
+		c.broken(t, `harnesses: refused to use .*: roles\.reviewer names 'codex', which harnesses there does not list\.`, env...)
 	})
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"codex\"]\n[codex]\nstandard = \"o'big\"\n[roles]\nreviewer = \"codex\"\n")
 	t.Run("with both and reviewer on codex, koryph role reviewer prints a read-only codex line with its tier's model", func(t *testing.T) {
@@ -127,7 +128,6 @@ func TestRoles(t *testing.T) {
 		refused(t, "koryph role: refused to use "+file+": harnesses names 'grok'; koryph knows claude and codex. Next: correct harnesses in "+file+" (you)\n", "role", "planner")
 		c.broken(t, `harnesses: refused to use .*: harnesses names 'grok'; koryph knows claude and codex\.`, env...)
 	})
-	// level checks doctor's review line, whatever the other checks say.
 	level := func(t *testing.T, want string) {
 		if out, _ := c.try(append(env, "koryph", "doctor")...); !strings.Contains(out, "\n"+want+"\n") {
 			t.Errorf("doctor, not %q:\n%s", want, out)
