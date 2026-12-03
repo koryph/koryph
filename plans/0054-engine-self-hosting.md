@@ -7,6 +7,7 @@ files:
   - .koryph/*
   - flake.nix
   - Makefile
+  - koryph.toml
   - docs/dev/architecture.md
 verify:
   - make lint
@@ -30,6 +31,11 @@ The owner has run, in this clone, `git config --unset core.hooksPath` and `koryp
 `koryph doctor` shows `ok    hooks`. The supervisor checks that line before the merge:
 without it the clone would commit unguarded once `.koryph/hooks` is gone.
 
+The owner has also added the deny rules of `assets/harness/claude/settings.json` to this
+repository's `.claude/settings.json` (agents never edit harness settings). The supervisor
+compares the two files before the merge: `koryph doctor` checks them only once step 4 is on
+`main`.
+
 ## Steps
 
 ```mermaid
@@ -44,7 +50,9 @@ flowchart LR
    its shell hook runs `koryph enter`. It lists Go, make and the tracker beside the package.
 3. **The Makefile's `push`** calls `koryph push`: the engine merged every commit since the
    cutover's was pushed, so each carries its record.
-4. **`docs/dev/architecture.md`**: "The shared workflow" says koryph guards its commits with
+4. **`koryph.toml`** lists `harnesses = ["claude", "codex"]`, so the dev-shell entry writes
+   koryph's own role definitions and `koryph doctor` checks them and the Claude baseline.
+5. **`docs/dev/architecture.md`**: "The shared workflow" says koryph guards its commits with
    the engine built from its own tree until a release exists to pin.
 
 ## Expected size
