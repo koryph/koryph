@@ -6,18 +6,53 @@ package engine
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"unicode"
 )
 
 func review(slug, note string) {
 	c := loadConfig()
-	requireSlug("the review", slug)
+	card(c, slug, planTip("the review", slug), mainID, note)
+}
+
+// planTip is the commit of plan/<slug>; what is refused unless that branch exists.
+func planTip(what, slug string) string {
+	requireSlug(what, slug)
 	tip, code := git("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
 	if code != 0 {
-		refuse("the review", "there is no branch plan/"+slug, "name an existing plan branch", "you")
+		refuse(what, "there is no branch plan/"+slug, "name an existing plan branch", "you")
 	}
-	card(c, slug, strings.TrimSpace(tip), mainID, note)
+	return strings.TrimSpace(tip)
+}
+
+// diff shows plan/<slug>, or the plan checked out, against main in delta and returns its status.
+func diff(slug string) int {
+	view := exec.Command("delta", "--side-by-side")
+	if view.Err != nil {
+		refuse("the diff", "delta is not on PATH", "enter the dev shell", "you")
+	}
+	loadConfig()
+	if slug == "" {
+		b := branch()
+		if slug = strings.TrimPrefix(b, "plan/"); slug == b {
+			refuse("the diff", "the checkout is on '"+b+"', not a plan branch", "name the plan: koryph diff <slug>", "you")
+		}
+	}
+	d := exec.Command("git", "--no-pager", "diff", "--no-color", "--no-ext-diff", mainID+"..."+planTip("the diff", slug))
+	pipe, _ := d.StdoutPipe()
+	view.Stdin, view.Stdout, view.Stderr, d.Stderr = pipe, os.Stdout, os.Stderr, os.Stderr
+	if err := d.Start(); err != nil {
+		fail("cannot start git diff: %v", err)
+	}
+	err := view.Run()
+	// Closing our read end lets git end when delta stopped reading early, as a quit pager does.
+	pipe.Close()
+	_ = d.Wait()
+	if view.ProcessState == nil {
+		fail("cannot run delta: %v", err)
+	}
+	return view.ProcessState.ExitCode()
 }
 
 // card prints what merging tip into main brings for plan slug; every line but the claims and the
