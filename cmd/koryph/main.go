@@ -23,6 +23,7 @@ var version, orcaMin, commit string
 const usage = "usage: koryph version | init [DIR] [--dry-run] | update [DIR] [--dry-run] | check [DIR]"
 
 func main() {
+	engine.Assets, engine.Stamp = assets.FS, version+" "+commit
 	if len(os.Args) > 2 && os.Args[1] == "hook" {
 		os.Exit(engine.Hook(os.Args[2], os.Args[3:]))
 	}
