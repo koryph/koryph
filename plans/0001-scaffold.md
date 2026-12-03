@@ -26,7 +26,7 @@ goes through signed plans enforced by the hooks it installs. Approved by the own
 
 ## The shared workflow (koryph's copy, the reference projects adopt)
 
-Copied from the pilot project at `850820b`, relicensed Apache-2.0, and made generic:
+Copied from the pilot project, relicensed Apache-2.0, and made generic:
 
 | Path                                                     | Change from the pilot project                                                                                                     |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
