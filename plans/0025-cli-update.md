@@ -79,4 +79,4 @@ About 400 added lines: Go about 180, Go tests about 150, shell about 50, docs ab
 ## Risks
 
 - **No real upgrade until 0.2.0 exists.** Tests install an older embedded tree into a temporary
-  project; the first real upgrade is the first project's move to 0.2.0.
+  project; the first real upgrade is the pilot project's move to 0.2.0.

@@ -16,7 +16,7 @@ verify:
 
 # 0001: Repository scaffold
 
-koryph starts from an empty repository with the development workflow the first project uses, so it can be
+koryph starts from an empty repository with the development workflow a pilot project uses, so it can be
 developed on its own and projects can adopt it later. No product code: no Orca plugin (waits for
 spike 0000) and no compute runner (plan 0002).
 
@@ -26,18 +26,18 @@ goes through signed plans enforced by the hooks it installs. Approved by the own
 
 ## The shared workflow (koryph's copy, the reference projects adopt)
 
-Copied from the first project at `850820b`, relicensed Apache-2.0, and made generic:
+Copied from the pilot project at `850820b`, relicensed Apache-2.0, and made generic:
 
-| Path                                                     | Change from the first project                                                                                                         |
-| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `.githooks/*`, `scripts/fmt.sh`, `scripts/docs-index.sh` | license line                                                                                                                 |
-| `scripts/plan.sh`                                        | `approve` signs with git's `user.signingkey` (or `PLAN_SIGNING_KEY` for one run) instead of a the first project variable and key path |
-| `scripts/lib.sh`                                         | default message prefix `script`                                                                                              |
-| `allowed_signers`                                        | none (the owner's key); approvers and authors split later                                                                    |
-| `Makefile`                                               | without the compute targets                                                                                                  |
-| `flake.nix`, `flake.lock`, `.envrc`                      | without Beads, Dolt, tmux and the `BEADS_DIR` hook                                                                           |
-| `.claude/settings.json`                                  | without compute and tracker rules; protects `~/.config/koryph/`                                                              |
-| `.editorconfig`, `.gitignore`                            | SPDX header added                                                                                                            |
+| Path                                                     | Change from the pilot project                                                                                                     |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `.githooks/*`, `scripts/fmt.sh`, `scripts/docs-index.sh` | license line                                                                                                                      |
+| `scripts/plan.sh`                                        | `approve` signs with git's `user.signingkey` (or `PLAN_SIGNING_KEY` for one run) instead of a pilot project variable and key path |
+| `scripts/lib.sh`                                         | default message prefix `script`                                                                                                   |
+| `allowed_signers`                                        | none (the owner's key); approvers and authors split later                                                                         |
+| `Makefile`                                               | without the compute targets                                                                                                       |
+| `flake.nix`, `flake.lock`, `.envrc`                      | without Beads, Dolt, tmux and the `BEADS_DIR` hook                                                                                |
+| `.claude/settings.json`                                  | without compute and tracker rules; protects `~/.config/koryph/`                                                                   |
+| `.editorconfig`, `.gitignore`                            | SPDX header added                                                                                                                 |
 
 ## koryph's own files
 
@@ -46,7 +46,7 @@ Copied from the first project at `850820b`, relicensed Apache-2.0, and made gene
 (review criteria with the runaway checks); `agents/roles/implementer.md` and `reviewer.md`;
 `docs/decisions/0001-reboot.md`; `plans/README.md`, `specs/README.md`.
 
-Not copied: the first project's product docs, compute runner and docs, orchestrator profiles, tracker
+Not copied: the pilot project's product docs, compute runner and docs, orchestrator profiles, tracker
 files.
 
 ## Expected size

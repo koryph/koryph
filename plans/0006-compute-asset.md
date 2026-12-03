@@ -26,7 +26,7 @@ verify:
 # 0006: The compute runner as an asset
 
 koryph must work on Linux and macOS, so every plan from here on runs its tests on both. The
-tool for that already exists: the first project's compute runner, 113 generic lines that run a `make`
+tool for that already exists: a pilot project's compute runner, 113 generic lines that run a `make`
 target on an SSH host from a pool kept outside the repository. This plan brings it into koryph
 as the optional `compute` group. Follows [0005](0005-asset-layout.md); covers AC18 of the
 [spec](../specs/project-assets.md) together with the `verify:` lines of the later plans.
@@ -38,9 +38,9 @@ no keys and never run a harness.
 
 ## Steps
 
-1. **Lift** all of the first project's `scripts/remote.sh` into `assets/scripts/remote.sh`, changing
+1. **Lift** all of the pilot project's `scripts/remote.sh` into `assets/scripts/remote.sh`, changing
    only:
-   - `FIRST_PROJECT_HOSTS` → `KORYPH_HOSTS`, default `~/.config/koryph/hosts`;
+   - the pilot's hosts variable → `KORYPH_HOSTS`, default `~/.config/koryph/hosts`;
    - the job directory → `~/koryph-jobs`, the lock directory → `~/.cache/koryph/slots`;
    - when every slot is busy it waits on a lock instead of sleeping and retrying.
 2. **Choose by platform.** `make remote T=<target> PLATFORM=<platform>` runs on any enabled
@@ -51,7 +51,7 @@ no keys and never run a harness.
 4. **Tools and permissions.** `tools.nix` adds `flock`. koryph's `.claude/settings.json` asks
    before `make remote` and denies `make host` and reading the host pool.
 5. **Tests** (no network, no real host).
-   - `make host` turns a host off and on and refuses an unknown one (lifted from the first project's
+   - `make host` turns a host off and on and refuses an unknown one (lifted from the pilot project's
      suite).
    - A job on `local` with a stubbed `nix` receives exactly the committed `HEAD`, runs the
      target, and removes its job directory on success and on failure.

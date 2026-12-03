@@ -63,7 +63,7 @@ These are koryph's own working rules, later installed into projects by plan 0012
      a finding with a reason is normal.
    - `agents/roles/reviewer.md` points at `docs/dev/review.md` instead of repeating it.
 4. **`docs/dev/workflow.md`:** step 3 says a plan starts from `main`, with no stacking.
-5. **Decision 0001:** add the row the first project's decision already has: no compatibility or parity
+5. **Decision 0001:** add the row a pilot project's decision already has: no compatibility or parity
    layers before the first release.
 
 ## Expected size

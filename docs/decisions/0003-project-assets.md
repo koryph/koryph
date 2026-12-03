@@ -9,7 +9,7 @@ to 0016); superseded in part by [0004](0004-engine.md), which lists what stays. 
 
 ## Context
 
-The shared workflow was copied between koryph and the first project by hand (about 930 lines), and each
+The shared workflow was copied between koryph and a pilot project by hand (about 930 lines), and each
 project ran its 21-second test suite on every change. An independent review of the first CLI
 plan found about twice the machinery its goals needed. The goals: simplify project setup and
 maintenance; give agents basic troubleshooting; extend Orca without reinventing it; capture the

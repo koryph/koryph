@@ -17,7 +17,7 @@ verify:
 # 0024: koryph's own tracker
 
 koryph issues now live in their own Beads tracker, the `koryph/koryph-beads` repository (prefix
-`kp`), set up on 2026-12-02 the same way as the first project's. Nothing in koryph points at it yet.
+`kp`), set up on 2026-12-02 the same way as the pilot's tracker. Nothing in koryph points at it yet.
 
 ## Why koryph, not Orca
 
@@ -27,7 +27,7 @@ It is koryph's own development setup.
 
 1. **`flake.nix`:** the dev shell sets `BEADS_DIR` to the `koryph-beads` checkout beside the
    primary checkout, resolved through git's common directory so every worktree gets the same
-   answer; a `BEADS_DIR` already set wins. Same lines as the first project's `flake.nix`.
+   answer; a `BEADS_DIR` already set wins. Same lines as the pilot project's `flake.nix`.
 2. **`AGENTS.md`:** the commands table gains `bd ready` / `bd show <id>`, with the tracker
    holding coordination only (no ids in docs or code, as already ruled).
 

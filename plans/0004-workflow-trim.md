@@ -18,7 +18,7 @@ verify:
 
 # 0004: Trim the shared workflow
 
-An audit of the first project's copy (2026-12-01) found parts of the workflow that cost more than they
+An audit of a pilot project's copy (2026-12-01) found parts of the workflow that cost more than they
 protect. This plan trims them before the files become installable assets
 ([decision 0003](../docs/decisions/0003-project-assets.md)). First of the sequence 0004 to 0016.
 

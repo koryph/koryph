@@ -63,5 +63,5 @@ About 300 lines changed in the scripts and 250 added in `tests/workflow/`.
 
 ## Risks
 
-the first project keeps the unfixed copy until its adoption plan; the risk is low while only the owner
+The pilot project keeps the unfixed copy until its adoption plan; the risk is low while only the owner
 and the owner's agents commit there.

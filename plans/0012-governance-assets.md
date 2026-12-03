@@ -31,7 +31,7 @@ verify:
 # 0012: Shared rules, roles, docs and harness permissions as assets
 
 The agent rules, roles, workflow docs and permission baselines are hand-copied between koryph and
-the first project. This plan makes them installed assets with one source, so a project replaces its
+a pilot project. This plan makes them installed assets with one source, so a project replaces its
 copies with pointers. Covers AC12 of the [spec](../specs/project-assets.md). Follows
 [0025](0025-cli-update.md); after it, a project adopts koryph from one `koryph init`.
 
@@ -66,7 +66,7 @@ flowchart LR
      from koryph's `.claude/settings.json`, plus deny edits under `.koryph/` and ask before
      `make repair`. Grok reads the same file.
    - `assets/harness/codex/`: implementer and reviewer profiles with generic names, from
-     the first project's `agents/codex/*.config.toml`.
+     the pilot project's `agents/codex/*.config.toml`.
 5. **Doctor.**
    - Each harness listed in `koryph.harnesses` has every baseline ask and deny rule in the
      project's own settings, unless a `[[harness.waive]]` entry with a reason covers it.
