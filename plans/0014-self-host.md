@@ -2,19 +2,15 @@
 issue: none
 spec: specs/project-assets.md
 status: draft
+size: 40
 files:
   - .koryph/*
-  - .githooks/*
   - Makefile
   - flake.nix
-  - VERSION
   - .claude/settings.json
-  - tests/workflow/*
-  - docs/dev/workflow.md
-  - docs/dev/testing.md
+  - docs/dev/*
 verify:
-  - koryph check
-  - make doctor
+  - nix run git+ssh://git@github.com/koryph/koryph?ref=refs/tags/v0.2.0#koryph -- check .
   - make lint
   - make test
   - make remote T=test PLATFORM=x86_64-linux
@@ -26,11 +22,9 @@ verify:
 
 # 0014: koryph runs on its own release
 
-**Deferred (owner, 2026-12-02).** Trigger: a second koryph release, so koryph has a release to run on.
-
-koryph becomes a project like any other: its guard rails are the installed `v0.1.0`, not the
-working copy under `assets/`. Starts after the owner has released `v0.1.0`
-([0013](0013-release.md)) and installed that CLI.
+koryph's own commits are guarded by the working copy under `assets/`, so a broken edit to a hook
+or script guards the very commit that broke it. This plan makes koryph a project like any other:
+its guard rails are the installed last release. Follows [0013](0013-release.md).
 
 ## Why koryph, not Orca
 
@@ -38,31 +32,41 @@ This is koryph adopting its own assets.
 
 ## Steps
 
-1. **Install.** Run `koryph init` in this plan's worktree with the released CLI. It writes
-   `.koryph/` and keeps every existing seed. Commit this first.
+```mermaid
+flowchart LR
+  A[assets/<br/>next version] -->|tested by the suite| S[CLI built<br/>from the tree]
+  R[released CLI v0.2.0] -->|koryph init| K[.koryph/]
+  K -->|Makefile include,<br/>hooks, dev shell| G[guards koryph's<br/>own commits]
+```
+
+1. **Install.** In this plan's worktree run `koryph init .` with the CLI built from tag `v0.2.0`
+   (`nix run git+ssh://git@github.com/koryph/koryph?ref=refs/tags/v0.2.0#koryph -- init .`).
+   It writes `.koryph/`, `lock.toml` and `SHA256SUMS`. Commit this first, alone.
 2. **Switch.**
    - `Makefile` includes `.koryph/workflow.mk` instead of `assets/workflow.mk`.
-   - `flake.nix` imports the tool lists of both `.koryph/nix/tools.nix` (what guards koryph)
-     and `assets/nix/tools.nix` (what the next version needs).
+   - `flake.nix`: the dev shell takes the tools of both `.koryph/nix/tools.nix` (what guards
+     koryph) and `assets/nix/tools.nix` (what the next version needs), and its hook runs
+     `.koryph/nix/shell-hook.sh .koryph/hooks`.
    - `.claude/settings.json` denies edits under `.koryph/`.
-   - `VERSION` becomes `0.2.0-dev`.
-3. **Point the hooks at the release.** After the merge the owner runs `make setup`, which
-   points `core.hooksPath` at `.koryph/hooks` instead of `assets/hooks`.
-4. **Tests.** The suite keeps testing `assets/` through a CLI built from the working tree. Add
-   one case: with `core.hooksPath` at `.koryph/hooks`, an edit to `assets/hooks/pre-commit`
-   that would refuse everything does not affect a commit.
-5. **Docs.** `docs/dev/workflow.md`: koryph's own rules come from its installed release;
+3. **Hooks.** After the merge the owner runs `make setup`, which points `core.hooksPath` at
+   `.koryph/hooks`; `make doctor` reports the old path until then, so it is not a `verify:`.
+   `koryph check` runs with the released CLI: one built from this tree has the same `VERSION` but
+   newer assets, and would report every changed file.
+4. **Docs.** `docs/dev/architecture.md`: koryph's guards come from its installed release;
    changing them means changing `assets/`, releasing, then a `koryph update` plan here.
-   `docs/dev/testing.md`: what the suite builds and installs.
+   `docs/dev/testing.md`: the suite tests `assets/` through a CLI built from the working tree,
+   never through `.koryph/`.
+
+The suite needs no change: it already builds the CLI from the working tree and installs into a
+throwaway clone.
 
 ## Expected size
 
-About 30 lines of koryph's own changed, plus the installed `.koryph/` (about a thousand lines,
-never edited).
+About 40 lines of koryph's own, plus the installed `.koryph/` (left out of the size count).
 
 ## Risks
 
-- **Hooks run from `assets/hooks` until `make setup`.** `make doctor` reports the hooks path
-  until the owner runs it.
-- **A fix to a guard takes a release to reach koryph itself.** That delay is the point: a
-  guard is tested and released before it guards anything.
+- **A fix to a guard takes a release to reach koryph itself.** That delay is the point: a guard
+  is tested and released before it guards anything.
+- **v0.2.0 lacks 0012's doctor checks**, so koryph's own doctor runs without them until a
+  `koryph update` plan after the next release.

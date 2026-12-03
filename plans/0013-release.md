@@ -2,23 +2,19 @@
 issue: none
 spec: specs/project-assets.md
 status: draft
+size: 120
 files:
-  - VERSION
-  - upgrade/*
-  - assets/workflow.mk
-  - assets/scripts/plan.sh
+  - scripts/release.sh
   - Makefile
   - .claude/settings.json
-  - assets/harness/*
+  - assets/harness/claude/settings.json
+  - specs/project-assets.md
   - tests/workflow/*
-  - docs/dev/workflow.md
-  - docs/user/*
+  - docs/user/install.md
 verify:
   - make lint
   - make test
-  - make package
   - make remote T=test PLATFORM=x86_64-linux
-  - make remote T=package PLATFORM=x86_64-linux
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -27,11 +23,9 @@ verify:
 
 # 0013: Release koryph
 
-**Deferred (owner, 2026-12-02).** Trigger: a second koryph release. Until then the owner tags by hand, as plan 0010's last step describes.
-
-How a vetted koryph becomes a version projects can install. Covers AC8 of the
-[spec](../specs/project-assets.md). Follows [0012](0012-governance-assets.md). When it merges,
-the owner releases `v0.1.0`.
+The owner tags releases by hand (v0.1.0 and v0.2.0 so far): nothing checks that `main` is pushed,
+that `VERSION` was bumped, or that the tag is signed by a listed key. Covers AC8 of the
+[spec](../specs/project-assets.md). Comes before [0014](0014-self-host.md) and the next release.
 
 ## Why koryph, not Orca
 
@@ -39,54 +33,53 @@ Releasing koryph is koryph's own business.
 
 ## Steps
 
-1. **`make release V=x.y.z`** (owner only; a koryph target, not an installed one). It refuses
-   unless:
+```mermaid
+flowchart LR
+  O[owner: make release V=x.y.z] --> C{main clean, equal to origin/main,<br/>VERSION = x.y.z,<br/>no tag vx.y.z yet}
+  C -->|no| R[refused, names the check]
+  C -->|yes| T[signed tag vx.y.z<br/>shown, confirmed]
+  T --> V[verified against trust/approvers] --> P[push the tag only]
+```
 
-   - the checkout is `main`, clean, and equal to `origin/main`;
+1. **`make release V=x.y.z`** (owner only), in koryph's `Makefile`, running `scripts/release.sh`.
+   The script sources `assets/scripts/plan.sh` for its checks and confirmation, as `make push`
+   uses them. It refuses, naming the check, unless:
+
+   - `require_clean_main` passes and `main` equals `origin/main` after a fetch;
    - `VERSION` is exactly `x.y.z`;
-   - `upgrade/x.y.z.md` exists and `upgrade/pending/` is empty;
-   - `make lint`, `make test` and `make package` pass here and, through `make remote`, on one
-     enabled host of each other platform in the owner's pool.
+   - no tag `vx.y.z` exists, locally or on `origin`. With the previous check, this is AC8: an
+     unchanged `VERSION` names a release that already exists.
 
-   It then creates an SSH-signed tag `vx.y.z`, shows it, asks for confirmation as `make push`
-   does, and pushes only that tag.
+   No tests run: `make merge` ran every `verify:` on the commit `main` points at.
 
-2. **Version discipline.** A test fails when `assets/`, `seeds/` or `upgrade/` differ from the
-   latest tag while `VERSION` still equals that tag's version. The first plan after a release
-   sets the next version with a `-dev` suffix; the release plan removes the suffix.
+   It then creates an SSH-signed annotated tag `vx.y.z` on `main` ("koryph x.y.z") and verifies it
+   against `trust/approvers` on `main`. It shows the tag and asks for confirmation as `make push`
+   does (`confirmed`, with `CONFIRM=` and the tag's commit). It pushes only that tag. A refused
+   or unconfirmed run deletes the local tag it made.
 
-3. **This release.**
+2. **Permissions.** Agents are denied `make release` and `git tag` in `.claude/settings.json`;
+   `git tag` also in the harness baseline.
 
-   - `VERSION` becomes `0.1.0`.
-   - `upgrade/0.1.0.md` gathers the pending notes into "Adopting koryph from a hand-copied
-     workflow":
-     - split `allowed_signers` into `trust/`;
-     - delete the copied scripts, hooks and their tests;
-     - include `.koryph/workflow.mk` and import `.koryph/nix/tools.nix`;
-     - point `AGENTS.md` at the shared rules;
-     - replace an own compute runner with the `compute` group, and move the pool file (owner);
-     - set `user.signingkey` and run `make setup` (owner).
+3. **Spec.** "Releases and self-hosting" and the first-release table say what is built:
+   no `-dev` suffix, no upgrade notes, no test run at release. AC8 loses its "deferred" mark.
 
-4. **Permissions.** Deny `make release` and `git tag` to agents, in koryph's settings and in
-   the harness baseline.
+4. **Tests**, in a throwaway clone with a local bare `origin`:
 
-5. **Tests.**
+   - each unmet condition refuses and names it: off `main`, a change in the working tree,
+     `main` ahead of `origin/main`, `V` other than `VERSION`, an existing tag;
+   - without a terminal and `CONFIRM` it refuses and leaves no tag; with the printed `CONFIRM`
+     the tag reaches `origin` and `git tag -v` passes against `trust/approvers`.
 
-   - `make release` refuses each unmet precondition and names it.
-   - The version-discipline test fails on a changed asset with an unchanged `VERSION`.
-   - A release from a throwaway clone creates a tag that verifies against `trust/approvers`.
-
-6. **Docs.** `docs/user/install.md`: installing a release
-   (`nix profile install git+ssh://git@github.com/koryph/koryph?ref=refs/tags/vx.y.z#koryph`).
-   `docs/dev/workflow.md`: the release steps.
+5. **Docs.** `docs/user/install.md`: "Release (owner)" replaces the hand-tagging commands with
+   `make release V=x.y.z` after the plan that sets `VERSION` is merged and pushed.
 
 ## Expected size
 
-About 150 lines added and 10 removed.
+About 120 lines added: script about 40, tests about 50, spec and docs about 20, settings and
+Makefile about 10.
 
 ## Risks
 
 - A tag is hard to take back once projects install it. A bad release is fixed by the next
   version, never by moving the tag.
-- Contributors need read access to this private repository to install the CLI. Checking out,
-  building and committing in a project do not need it.
+- Contributors need read access to this private repository to install the CLI.
