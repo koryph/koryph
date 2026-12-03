@@ -4,8 +4,7 @@
 
 # koryph: agent instructions
 
-Read this whole file before doing anything. It applies to every harness (Claude Code, Codex, Grok
-Build, and any other). What koryph is and its status: [README.md](README.md).
+Read this whole file first. It applies to every harness. What koryph is: [README.md](README.md).
 
 ## How work happens
 
@@ -14,12 +13,11 @@ Every change follows one loop, described in [docs/dev/workflow.md](docs/dev/work
 1. **Spec** (`specs/<slug>.md`): what and why, with acceptance criteria.
 2. **Plan** (`plans/<slug>.md`): the exact `files:` that may change and the `verify:` commands
    that prove it. The owner approves it with a signed commit on `main`.
-3. **Implement** on branch `plan/<slug>` in its own worktree. Touch only the plan's files.
+3. **Implement** on branch `plan/<slug>` in its own worktree. Touch only the plan's files; if the
+   task needs another, stop and say so, never work around it.
 4. **Verify** by running every `verify:` command. Report the real output.
 5. **Review** by a different harness. The owner merges (fast-forward only) and approves the
    push; an agent may prepare it with `make push`.
-
-If the task needs a file the plan does not list, stop and say so. Do not work around it.
 
 Implementers and reviewers follow [agents/roles/](agents/roles/); every review applies
 [docs/dev/review.md](docs/dev/review.md).
@@ -31,7 +29,6 @@ Implementers and reviewers follow [agents/roles/](agents/roles/); every review a
 - Never approve plans, merge, rebase `main`, push other than through `make push`, or change
   git config. The owner does those.
 - Never bypass hooks (`--no-verify`, `core.hooksPath` changes, `-c` overrides).
-- Never edit files outside the approved plan. The pre-commit hook refuses it anyway.
 - Stay inside the plan's component. Reach other components only through their contracts,
   never their internals or their data ([architecture](docs/dev/architecture.md)).
 - Never add a list, registry or configuration file that every feature must edit; let each
@@ -60,21 +57,19 @@ Implementers and reviewers follow [agents/roles/](agents/roles/); every review a
   `Issue:` trailers. Docs and code never cite tracker issue ids.
 - Comment code only where a casual reader would not follow it: why a check exists or what its
   result implies. Never restate obvious code.
-- Write Markdown tersely: no history, hedging or repetition of another page. Every line costs
-  every agent's context.
+- Write Markdown tersely: no history, hedging or repetition; one page owns each fact. Mark
+  unbuilt things `**Status:** planned`; never cite tracker issue ids.
 
 ## Commands
 
-Entering the directory loads the pinned toolchain through direnv; otherwise run `nix develop`.
-Every command assumes it. `make help` lists the targets.
+Commands assume the pinned toolchain (direnv, else `nix develop`). `make help` lists targets.
 Work comes from the tracker: `bd ready` lists open issues, `bd show <id>` reads one. The tracker
 holds coordination only.
 
 ## Where things are
 
-Load only what the task needs ([how context is organised](docs/dev/context.md)). Start from
-[docs/README.md](docs/README.md), an index of indexes, and follow it to one page. The plan you
-are working on and its spec are always relevant.
+Load only what the task needs: start from [docs/README.md](docs/README.md) and follow the
+indexes to one page ([context](docs/dev/context.md)).
 
 The previous implementation (`koryph/koryph-old`) is a source of ideas and example code only.
 Never copy from it without the plan saying which pieces to lift.

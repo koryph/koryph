@@ -13,11 +13,6 @@ Load only the index for the area you work in, then only the pages it points to
 | [user/README.md](user/README.md)           | using koryph                            |
 | [decisions/README.md](decisions/README.md) | why things are the way they are         |
 
-Rules for every page:
-
-- One page owns each fact; others link to it.
-- Something not built yet is marked `**Status:** planned`.
-- A Mermaid diagram beats a paragraph for flows, states and dependencies.
-- Write tersely: no history, no hedging, nothing the reader already knows. No size limit, but
-  every line costs context. Never cite tracker issue ids.
-- Every page is listed in its directory's `README.md` (`make lint-docs` checks).
+Something not built yet is marked `**Status:** planned`. Indexing and writing rules:
+[AGENTS.md](../AGENTS.md) and [context](dev/context.md). Every page is listed in its directory's
+`README.md` (`make lint-docs` checks).
