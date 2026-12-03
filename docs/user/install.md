@@ -94,9 +94,8 @@ A file whose committed copy is also wrong is referred to `koryph update`.
 
 ## Release (owner)
 
-Set `VERSION`, merge, then sign and push the tag by hand:
+After the plan that sets `VERSION` is merged and pushed, sign and push the tag:
 
 ```sh
-git -c gpg.format=ssh tag -s v0.1.0 -m "koryph 0.1.0"
-git push origin v0.1.0
+make release V=x.y.z
 ```
