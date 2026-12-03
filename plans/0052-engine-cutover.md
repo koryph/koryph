@@ -27,7 +27,7 @@ verify:
 
 # 0052: Cut over to the engine
 
-Follows [0058](0058-review-independence.md): koryph's own commands become the engine's, and the
+Follows [0060](0060-main-branch-name.md): koryph's own commands become the engine's, and the
 shell, the hook scripts, the make includes, the shell suite and the old installer are deleted
 ([spec](../specs/engine.md), AC1, AC3, AC7, AC8, AC9). The tracked `.koryph/` stays until
 [the next step](#what-follows): the shell in it is what merges this plan.
@@ -47,8 +47,7 @@ flowchart LR
 ```
 
 1. **The package** loses `ORCA_MIN` and the minimum-Orca line of `koryph version`: nothing
-   reads them. The comment on the dev shell's build says what `koryph enter` compares: the
-   version and the hash of the build's source.
+   reads them.
 2. **The dev shell** no longer imports `assets/nix/`. It still sources v0.3.0's shell hook:
    `koryph enter` would rewrite the tracked `.koryph/`.
 3. **The Makefile** no longer includes `.koryph/workflow.mk`. The same targets call the

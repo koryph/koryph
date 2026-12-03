@@ -36,6 +36,14 @@ flowchart LR
   dev shell; `flake.lock` pins it. Updating koryph is updating that input, through a plan like
   any other change. Homebrew, apt and other package managers: **Status:** planned, for
   bootstrapping a project that has no flake yet.
+- **Provenance.** `koryph version` says where the binary came from: the version, the commit
+  and its date, the hash of the source it was built from, the Go version, the system and the
+  pinned nixpkgs revision. A build of uncommitted or unreleased source says so. It names no
+  branch and no wall-clock time: a flake build sees neither, and the same commit always
+  builds the same binary.
+- **The main branch** is the one `origin/HEAD` names in the clone, or the name the owner gave
+  `koryph setup`, or `main` when the clone records neither. Settings are read from it, and
+  every guard, message and remote ref uses its name.
 - **Setup.** The owner runs `koryph setup` once per clone; it writes the one-line hook calls
   into the clone's git directory, where every worktree runs them, and refuses when
   `core.hooksPath` points elsewhere. Each dev-shell entry writes `.koryph/` from the binary's
@@ -162,6 +170,14 @@ flowchart LR
   reaches `model`, with the same model `session`, and with the reviewer in another harness
   `harness`; the card and the done commit state it; a project whose `review.independence` is
   above the user's level refuses the merge and `koryph doctor` fails, naming what is missing.
+
+- [ ] AC18: `koryph version` of the released package prints the version, commit, commit date,
+  source hash, Go version, system and nixpkgs revision; the dev shell's build prints the source
+  hash and that it is a development build; two builds of one commit are identical.
+
+- [ ] AC19: in a clone whose `origin/HEAD` names `trunk`, every command guards `trunk` and
+  reads its settings there; a name given to `koryph setup` wins; with neither, `main` is used;
+  `koryph doctor` shows the name and where it came from.
 
 ## Out of scope
 

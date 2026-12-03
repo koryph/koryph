@@ -2,7 +2,7 @@
 issue: none
 spec: specs/engine.md
 status: draft
-size: 330
+size: 370
 files:
   - docs/*
   - assets/docs/*
@@ -45,8 +45,14 @@ flowchart LR
    `[autonomy]` in `koryph.toml` on `main` delegates that step, never releases, never rebases
    `main` or changes git config; formats only with `koryph fmt`; `koryph` alone lists the
    commands.
-2. **`assets/docs/workflow.md`**: the diagram and steps say owner or delegate for approve,
-   merge and push; the guard table names the hook each guard runs in (`koryph hook <name>`)
+2. **`assets/docs/workflow.md`**: an Autonomy section shows the loop once per mode, each with
+   its own diagram of who acts at every step, and one table of step against mode: guided
+   (the owner approves each plan, reviews each change before its merge, and pushes),
+   batched (agents approve and merge plan after plan; the owner reviews the accumulated
+   changes at the push and at every release) and autonomous (agents approve, merge and
+   push; the owner releases). Each names its `[autonomy]` settings, and the page says a
+   release is the owner's in every mode. The main diagram and steps say owner or delegate
+   for approve, merge and push; the guard table names the hook each guard runs in (`koryph hook <name>`)
    and the command; the size gate is `size_cap`; `koryph setup` installs the hooks in the
    clone's git directory; the sentence about the dev shell goes.
 3. **`docs/user/install.md`**, rewritten: koryph as a flake input and its package in the
@@ -55,8 +61,8 @@ flowchart LR
    plan; `koryph release <version>` and protecting `main` and `v*` tags on the platform.
    `init`, `check`, `update`, the pin, the release notice and `repair` go.
 4. **`docs/user/config.md`**: the table lists exactly the keys the engine decodes, among them
-   `[autonomy]`, `[refinement]`, `koryph.harnesses` and `[[harness.waive]]`; the tier file in
-   the user's configuration directory; each known limit is kept only if it is true of the Go.
+   `[autonomy]`, `[refinement]`, `review.independence` and `[[harness.waive]]`; the user's
+   settings file with its harnesses, tiers and roles; how the main branch is found; each known limit is kept only if it is true of the Go.
 5. **`docs/user/troubleshooting.md`**: doctor's checks as the engine runs them, one row each.
 6. **`docs/dev/`**: the architecture diagram and "The shared workflow" (the binary embeds
    `assets/`; koryph still guards its own commits with the hooks of its installed copy until
@@ -69,7 +75,7 @@ flowchart LR
 
 ## Expected size
 
-About 330 lines added, about as many removed.
+About 370 lines added, about as many removed.
 
 ## Risks
 

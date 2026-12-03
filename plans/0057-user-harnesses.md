@@ -17,7 +17,7 @@ verify:
 
 # 0057: Harnesses are the user's
 
-Follows [0056](0056-engine-on-path.md) and precedes [0058](0058-review-independence.md): the
+Follows [0059](0059-build-provenance.md) and precedes [0058](0058-review-independence.md): the
 harnesses a role can run in come from the user's settings, not the project's, and koryph
 writes nothing in a harness's home ([spec](../specs/engine.md), Harnesses are the user's,
 AC11).

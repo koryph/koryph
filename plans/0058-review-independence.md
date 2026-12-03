@@ -18,7 +18,7 @@ verify:
 
 # 0058: Review independence
 
-Follows [0057](0057-user-harnesses.md) and precedes the [cutover](0052-engine-cutover.md): a
+Follows [0057](0057-user-harnesses.md) and precedes [0060](0060-main-branch-name.md): a
 review states how independent it was, the project sets the least it accepts, and a user with
 one harness still gets the best review their setup allows ([spec](../specs/engine.md), Review
 independence, AC17).
