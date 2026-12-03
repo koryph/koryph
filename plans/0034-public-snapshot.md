@@ -2,81 +2,65 @@
 issue: none
 spec: specs/engine.md
 status: draft
-size: 15
+size: 25
 files:
   - docs/decisions/*
   - plans/*
 verify:
   - make lint
-  - make test
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# 0034: A tree fit to publish, then one clean public commit
+# 0034: A tree and a history fit to publish
 
 koryph goes public ([decision 0004](../docs/decisions/0004-engine.md)), and neither its tree nor
 its history may name a project that consumes it. Two decision records and nine plans do, and so
-does the history. Covers AC13 of the
-[spec](../specs/engine.md). Runs before the engine work, so that work lands in public history
-with its review records.
+do four commit messages and the older versions of those files. Covers AC13 of the
+[spec](../specs/engine.md).
 
 ## Steps
 
 ```mermaid
 flowchart LR
-  S[this plan: scrub the tree,<br/>drop completed plans] --> M[merged and pushed<br/>to the private origin]
-  M --> A[owner: private origin<br/>becomes the archive]
-  A --> C[owner: one signed commit<br/>of main's tree]
-  C --> P[owner: push to a new<br/>public koryph/koryph]
+  S[this plan: the tree<br/>names no project] --> W[engine work continues;<br/>no commit names one]
+  W --> R[at publication: rewrite history<br/>in a fresh copy, check it]
+  R --> P[push the copy to a new<br/>public koryph/koryph]
+  R --> A[the old repository<br/>becomes the private archive]
 ```
 
-1. **Decision records.** `docs/decisions/0001-reboot.md` and `0003-project-assets.md` say "a
-   pilot project" wherever they name one. Nothing else in them changes.
-2. **Completed plans.** Every plan with `status: done` is deleted (28 files, about 1,970 lines).
-   Their commits and review notes do not survive the snapshot, and the specs, decisions and
-   docs own every fact that is still true. The private archive keeps them.
-3. **Draft plans.** The three drafts that link to a deleted plan lose the link and keep the
-   sentence; 0018 says its branch is in the private archive.
-4. **Check.** `git grep -i` for each project name the owner gives the supervisor prints
-   nothing, in the tree and in this branch's commit messages.
+1. **The tree.** The two decision records and the nine plans say "a pilot project" (or "the
+   pilot project's") wherever they name one, and "the pilot's tracker" for its tracker. Nothing
+   else in them changes.
+2. **Check.** `git grep -i` for each project name the owner gives the supervisor prints
+   nothing.
 
-## After the merge (owner)
+## At publication
 
-No plan may be approved and unmerged when this runs.
+The owner, or the coordinating session if the owner's permissions then allow it. No plan may be
+approved and unmerged.
 
-1. Push `main` to the private origin, then rename that repository on GitHub (for example to
-   `koryph-archive`); it stays private and keeps the history, the tags and
-   `plan/0018-review-bindings`.
-
-2. Create an empty public `koryph/koryph`. Locally point `archive` at the renamed repository
-   and `origin` at the new one.
-
-3. Make one signed commit of `main`'s tree and move `main` to it (`git commit-tree` runs no
-   hooks, and the tree does not change, so the checkout stays clean):
-
-   ```sh
-   git branch pre-public main
-   c=$(git -c gpg.format=ssh commit-tree -S 'main^{tree}' -m "chore: koryph, public from here")
-   git update-ref refs/heads/main "$c"
-   ```
-
-4. Repeat step 4's check on `git log main`, then push: `make push`, or `git push origin main`
-   if it refuses a first commit.
-
-5. Delete the local tags once the archive holds them. The first public release is the engine's.
+1. In a fresh mirror clone outside the checkout, rewrite every commit with `git filter-repo`:
+   `--replace-text` for file contents and `--replace-message` for commit messages, from a list
+   of names kept outside the repository. Every commit, date and author survives; ids and
+   signatures change, and the review notes are carried to the new ids.
+2. Check the copy: `git log --all -p` names no project, the tree equals `main`'s tree at the
+   same commit, and `make test` passes in it.
+3. Push the copy to a new, empty, public `koryph/koryph`, never to the old repository: a host
+   keeps force-pushed commits reachable by id. The old repository is renamed and stays private.
+4. Tags are not carried. The first public release is the engine's, signed on the new history.
 
 ## Expected size
 
-About 15 lines changed in the decision records and drafts; about 1,970 removed.
+About 25 lines changed in eleven files.
 
 ## Risks
 
-- **Review history restarts.** Records of the 28 completed plans are reachable only in the
-  archive. The records that matter for the engine start after this.
-- **A name survives outside the grep** (an image, an encoded string). The tree holds only
-  text, and step 4 runs on the final commit.
+- **Signatures do not survive a rewrite.** Completed plans are not checked again, so only the
+  record of who signed is lost; the archive keeps it.
+- **A name survives outside the patterns** (a different spelling, an encoded string). Step 2 of
+  the publication runs on the rewritten copy, case-insensitively.
 - **The owner's email and signing key are public** in file headers and `trust/approvers`. They
-  are the owner's to keep or change before step 3.
+  are the owner's to keep or change before publication.

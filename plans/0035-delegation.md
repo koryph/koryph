@@ -2,9 +2,8 @@
 issue: none
 spec: specs/engine.md
 status: draft
-size: 20
+size: 15
 files:
-  - .claude/settings.json
   - AGENTS.md
 verify:
   - make lint
@@ -30,14 +29,13 @@ flowchart LR
   C --> I[implementer, standard tier]
   I --> R[reviewer on a different harness]
   R --> C
-  C -->|engine's first release| E[delegation removed,<br/>deny rules restored]
+  C -->|engine's first release| E[delegation removed]
 ```
 
-1. **Permissions.** In `.claude/settings.json` the eight deny rules for `make approve` and
-   `make merge` are removed, and allow rules are added for the three commands as the session
-   runs them: `nix develop --command make approve *`, `nix develop --command make merge *` and
-   `nix develop --command make push *`. Every other deny rule stays, including `git push`,
-   `git tag`, `make release`, `git update-ref`, `git config` and `make setup`.
+1. **Permissions.** Nothing tracked changes: every deny rule in `.claude/settings.json` stays.
+   The owner's local, untracked harness settings allow `make approve`, `make merge` and
+   `make push` for the coordinating session on the owner's machine; deleting them ends the
+   delegation.
 2. **The rule.** koryph's own `AGENTS.md` gains a Delegation section:
    - until the engine's first release, the coordinating session approves, merges and pushes
      plans for the engine work, on the planning tier; implementation goes to the standard tier
@@ -48,16 +46,13 @@ flowchart LR
    - the shared rule still binds every other agent;
    - the coordinator never releases, tags, changes `trust/`, this section or the harness
      permissions, and never publishes the repository;
-   - the plan that ships the engine's first release removes the section and restores the deny
-     rules.
+   - the plan that ships the engine's first release removes the section.
 
 ## Expected size
 
-About 20 lines added, 8 removed.
+About 15 lines added.
 
 ## Risks
 
-- **A harness may refuse to let an agent edit its own permission file.** Then the owner makes
-  step 1's change on the branch.
 - **Delegated approvals carry the owner's signature.** The section's dates and each plan's
   record tell them apart. A separate delegate key waits for AC14.
