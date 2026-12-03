@@ -123,10 +123,10 @@ func rebaseAndVerify(slug string, p plan, base, tip string) string {
 	for _, command := range commands {
 		fmt.Println("verify: " + command.(string))
 		cmd := exec.Command("sh", "-c", command.(string))
-		// As the owner would type it: the merge's own settings, CONFIRM above all, stay out.
+		// As the owner would type it: the merge's own settings and make's, CONFIRM above all, stay out.
 		cmd.Dir, cmd.Stdout, cmd.Stderr = wt, os.Stdout, os.Stderr
 		cmd.Env = slices.DeleteFunc(os.Environ(), func(v string) bool {
-			return strings.HasPrefix(v, "CONFIRM=") || strings.HasPrefix(v, "OVERSIZE=")
+			return slices.Contains([]string{"CONFIRM", "OVERSIZE", "P", "FILE", "MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES", "MAKELEVEL"}, strings.SplitN(v, "=", 2)[0])
 		})
 		var exit *exec.ExitError
 		if err := cmd.Run(); errors.As(err, &exit) {

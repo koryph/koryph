@@ -81,12 +81,12 @@ func TestMerge(t *testing.T) {
 	})
 
 	r.approved(t, "u", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - test -f docs/user/u.md\n"+
-		"  - grep -q more docs/user/a.md\n  - test -z \"${CONFIRM+x}${OVERSIZE+x}\"\n  - touch \"$MARK/verified\"\n"+
+		"  - grep -q more docs/user/a.md\n  - test -z \"${CONFIRM+x}${OVERSIZE+x}${P+x}${FILE+x}${MAKEFLAGS+x}${MFLAGS+x}${MAKEOVERRIDES+x}${MAKELEVEL+x}\"\n  - touch \"$MARK/verified\"\n"+
 		"  - \"git commit -q --allow-empty --no-verify -m 'chore: by verify'\"\n")
 	r.behind(t, "u")
 	want, mark := r.rebased(t, "u"), t.TempDir()
 	t.Run("a behind branch whose verify commands pass merges in one run", func(t *testing.T) {
-		r.ok(t, merging("u", "CONFIRM="+want[:12], "OVERSIZE=x", "MARK="+mark)...)
+		r.ok(t, merging("u", "CONFIRM="+want[:12], "OVERSIZE=x", "P=u", "FILE=x", "MAKEFLAGS=x", "MFLAGS=x", "MAKEOVERRIDES=x", "MAKELEVEL=1", "MARK="+mark)...)
 		if _, err := os.Stat(filepath.Join(mark, "verified")); err != nil {
 			t.Errorf("the verify commands did not run: %v", err)
 		}

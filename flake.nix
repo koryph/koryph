@@ -71,8 +71,6 @@
           dev = koryph pkgs [ ];
         in
         {
-          # Node and TypeScript are added by the plan that
-          # introduces the first code in that language.
           default = pkgs.mkShell {
             packages = (import ./.koryph/nix/tools.nix pkgs) ++ [
               pkgs.go

@@ -1,5 +1,0 @@
-# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
-# SPDX-License-Identifier: Apache-2.0
-#
-# Installed files are stored byte for byte, so their checksums hold on every platform.
-* -text

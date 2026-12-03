@@ -99,6 +99,9 @@ func enter() {
 	}
 	dir := filepath.Join(strings.TrimSpace(top), ".koryph")
 	if b, err := os.ReadFile(filepath.Join(dir, "VERSION")); err != nil || string(b) != Stamp+"\n" {
+		if must("-C", strings.TrimSpace(top), "ls-files", "--", ".koryph") != "" {
+			refuse("the entry", ".koryph/ holds files tracked in this repository, which entering would replace", "remove them from the repository through a plan first", "owner")
+		}
 		wrote(dir, os.RemoveAll(dir))
 		wrote(dir, os.CopyFS(dir, Assets))
 		// VERSION last: a write cut short is redone at the next entry.

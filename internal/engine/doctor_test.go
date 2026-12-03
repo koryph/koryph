@@ -76,10 +76,10 @@ func TestDoctor(t *testing.T) {
 			t.Errorf("before:\n%s\nafter:\n%s", before, after)
 		}
 	})
-	hook, call := filepath.Join(c.dir, ".git/hooks/pre-push"), c.read(".git/hooks/pre-push")
-	_ = os.WriteFile(hook, []byte("#!/bin/sh\n"), 0o755)
+	hook := filepath.Join(c.dir, ".git/hooks/pre-push")
+	_ = os.Chmod(hook, 0o644)
 	t.Run("a hook that is not executable", func(t *testing.T) { c.broken(t, "hooks: the hooks are not enabled in this clone") })
-	_ = os.WriteFile(hook, []byte(call), 0o755)
+	_ = os.Chmod(hook, 0o755)
 	bin := t.TempDir()
 	for _, p := range []string{"git", "ssh-keygen"} {
 		target, _ := exec.LookPath(p)

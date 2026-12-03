@@ -21,7 +21,7 @@ func TestFormat(t *testing.T) {
 	r = newRepo(t)
 	r.write("koryph.toml", "[commit]\ntypes = [\"oops\"]\n[[format]]\nglob = \"*.bash\"\ncheck = [\"false\"]\nwrite = [\"false\"]\n")
 	r.stage("docs/user/w.bash", "echo ok\n")
-	t.Run("a koryph.toml in the working tree changes neither the commit rules nor the formatters", func(t *testing.T) { r.commit(t) })
+	t.Run("nor change the commit rules or formatters", func(t *testing.T) { r.commit(t) })
 	r.plan("b", "approved", true)
 	r.git("switch", "-q", "-c", "plan/b")
 	r.git("add", "koryph.toml")
@@ -41,7 +41,7 @@ func TestFormat(t *testing.T) {
 	for _, c := range [][3]string{
 		{"a [[format]] entry without write is refused", "glob = \"*.bash\"\ncheck = [\"true\"]", "needs glob, check and write"},
 		{"a [[format]] glob with brackets is refused", "glob = \"*.[ch]\"\ncheck = [\"true\"]\nwrite = [\"true\"]", "not brackets"},
-		{"a [[format]] check given as a string is refused", "glob = \"*.bash\"\ncheck = \"true\"\nwrite = [\"true\"]", `"format.check".*incompatible types`},
+		{"a [[format]] command is a list, not a shell line", "glob = \"*.bash\"\ncheck = \"true\"\nwrite = [\"true\"]", `"format.check".*incompatible types`},
 	} {
 		r.stage("koryph.toml", "[[format]]\n"+c[1]+"\n")
 		r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml", "--", "koryph.toml")

@@ -1,8 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 # SPDX-License-Identifier: Apache-2.0
 #
-# Every target calls the dev shell's koryph, built from this tree. CONFIRM and OVERSIZE reach it
-# through the environment: make exports variables given on its command line.
+# CONFIRM and OVERSIZE reach koryph through the environment: make exports variables given on its command line.
 
 .PHONY: help approve merge push review diff plan-status doctor setup fmt lint test remote hosts host package release
 
@@ -15,7 +14,7 @@ approve: ## Owner only: approve plans/P.md in a signed commit (P=slug)
 merge: ## Owner only: merge plan/P with the review note (P=slug FILE=note [CONFIRM=<commit>] [OVERSIZE=<reason>])
 	koryph merge $(P) $(FILE)
 
-# The tracked shell merges the cutover; the engine's push refuses a done commit its own merge did not write.
+# The tracked shell keeps pushing until the self-hosting plan.
 push: ## Owner approves: push main as a fast-forward ([CONFIRM=<commit>])
 	CONFIRM=$(CONFIRM) .koryph/scripts/plan.sh push
 

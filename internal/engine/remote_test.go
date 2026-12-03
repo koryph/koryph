@@ -102,8 +102,13 @@ func TestRemote(t *testing.T) {
 		}
 	})
 	t.Run("it runs once the slot is released", func(t *testing.T) {
-		if status != 0 || read("head") != r.id(t, "HEAD") {
-			t.Errorf("status %d, head %q", status, read("head"))
+		if status != 0 {
+			t.Errorf("status %d", status)
+		}
+	})
+	t.Run("and receives the committed HEAD", func(t *testing.T) {
+		if read("head") != r.id(t, "HEAD") {
+			t.Errorf("head %q", read("head"))
 		}
 	})
 
