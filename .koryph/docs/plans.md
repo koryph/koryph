@@ -1,0 +1,49 @@
+<!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
+
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# Plans
+
+A plan says **how** a spec is implemented: exactly which files change, in what order, and which
+commands prove the spec is met. How a plan is approved and enforced: [workflow](workflow.md).
+
+File: `plans/<slug>.md`, branch `plan/<slug>`.
+
+```markdown
+---
+issue: none               # tracker id, used for coordination only
+spec: specs/<slug>.md
+status: draft             # draft -> approved (make approve, signed) -> done (make merge)
+size: 300                 # required: lines added in all files but plans and .koryph/; merge refuses over 2x
+files:                    # globs; * matches across directories
+  - plugin/src/*
+  - docs/dev/session.md
+verify:                   # run by the implementer, then by the supervisor
+  - make test-unit
+  - make test-integration
+---
+
+# <Feature name>: plan
+
+## Steps
+1. ...
+
+## Why koryph, not Orca
+What Orca, a harness or git lacks that this plan adds (a feature plan only).
+
+## Expected size
+Where the lines are added and removed.
+
+## Risks
+- ...
+```
+
+`make plan-status` lists every plan on `main` and its status. To change scope, the owner edits
+the plan on `main` and approves it again with `make approve`; the branch picks it up at its next
+commit.
+
+## Sizing plans for parallel work
+
+A plan should stay inside one component. Split a cross-component change into a contract plan
+and one plan per component, ordered in the tracker; the component plans then run in parallel.
+Plans whose `files:` overlap never run at the same time.

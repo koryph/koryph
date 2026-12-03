@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+# SPDX-License-Identifier: Apache-2.0
+#
+# Codex profile for an orchestrated implementer. Interactive sessions use the project's own
+# .codex/config.toml instead. Non-interactive: nothing can answer an approval prompt, so the
+# sandbox is the boundary and escapes fail closed.
+sandbox_mode = "workspace-write"
+approval_policy = "never"
+
+[sandbox_workspace_write]
+network_access = false
