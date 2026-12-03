@@ -55,10 +55,12 @@ flowchart LR
 - **Agents.** Each SDLC role is defined once in koryph: designer, planner, implementer,
   reviewer, auditor and supervisor, with more added by plan. A definition gives the role's
   purpose, capability tier, permissions, inputs, steps and output format, and links only to the
-  shared rules and docs. For each harness in `koryph.harnesses`, the dev-shell entry writes the
-  role in the form that harness loads, with the tier resolved to a model by the user's
-  `~/.config/koryph/`. Generated paths are ignored through the clone's `.git/info/exclude`, so
-  the project's own files do not change.
+  shared rules and docs. For each harness in `koryph.harnesses` (`claude`, `codex`), the
+  dev-shell entry writes the role in the form that harness loads, with the tier resolved to a
+  model by the user's `~/.config/koryph/`: a sub-agent file in the clone for Claude Code, a
+  profile in the user's Codex home for Codex. Generated paths in the clone are ignored through
+  its `.git/info/exclude`, so the project's own files do not change. **Status:** planned for
+  Grok Build.
 - **Autonomy.** `[autonomy]` in `koryph.toml` on `main` sets `approve`, `merge` and `push` to
   `owner` (the default) or `delegate`. An approval and a merge are signed commits: a key in
   `trust/approvers` always signs them; a key in `trust/delegates` only when the step is set to
