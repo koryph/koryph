@@ -17,9 +17,8 @@ func preCommit(author func() string) func() {
 		c := loadConfig()
 		b := branch()
 		slug, onPlan := strings.CutPrefix(b, "plan/")
-		if onPlan && (!slugPattern.MatchString(slug) || strings.Contains(slug, "..")) {
-			refuse("the commit", "'"+slug+"' is not a plan name",
-				"name a plan by its slug (lowercase letters, digits, dots, dashes, underscores)", "you")
+		if onPlan {
+			requireSlug("the commit", slug)
 		}
 		// --no-renames: a rename must show its source too, or moving a protected file looks like an add.
 		// A submodule's ignore setting must not hide a staged gitlink.

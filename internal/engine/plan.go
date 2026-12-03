@@ -17,6 +17,13 @@ import (
 // A slug becomes a ref and a path, so it may not climb out of either.
 var slugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 
+func requireSlug(what, slug string) {
+	if !slugPattern.MatchString(slug) || strings.Contains(slug, "..") {
+		refuse(what, "'"+slug+"' is not a plan name",
+			"name a plan by its slug (lowercase letters, digits, dots, dashes, underscores)", "you")
+	}
+}
+
 // plan is a plan's front matter as committed on main.
 type plan struct {
 	Status string

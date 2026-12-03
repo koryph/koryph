@@ -18,6 +18,9 @@ func Command(name string, args []string) (int, bool) {
 	case "approve":
 		// Joined, a missing or extra argument is refused as a plan name.
 		return run(name, func() { approve(strings.Join(args, " ")) }), true
+	case "review":
+		args = append(args, "", "")
+		return run(name, func() { review(args[0], args[1]) }), true
 	case "status":
 		return run(name, status), true
 	}
@@ -40,10 +43,7 @@ func requireCleanMain(what string) {
 
 func approve(slug string) {
 	c := loadConfig()
-	if !slugPattern.MatchString(slug) || strings.Contains(slug, "..") {
-		refuse("the approval", "'"+slug+"' is not a plan name",
-			"name a plan by its slug (lowercase letters, digits, dots, dashes, underscores)", "you")
-	}
+	requireSlug("the approval", slug)
 	out, _ := git("config", "--get", "user.signingkey")
 	key := regexp.MustCompile(`^~`).ReplaceAllLiteralString(cmp.Or(os.Getenv("PLAN_SIGNING_KEY"), strings.TrimSpace(out)), os.Getenv("HOME"))
 	file := "plans/" + slug + ".md"
