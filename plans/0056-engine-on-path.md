@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 45
 files:
   - flake.nix
@@ -35,8 +35,10 @@ flowchart LR
 
 1. **The package** wraps the binary so `git`, `gitleaks`, `ssh-keygen`, `delta`, `shfmt`,
    `nixfmt` and `mdformat` (with the two plugins v0.3.0 used) come first on its `PATH`. Its
-   source is only what the build reads, so a change to a plan or a doc rebuilds nothing.
-2. **The dev shell** puts this tree's package on `PATH` beside what it has. Its shell hook,
+   source is only what the build reads.
+2. **The dev shell** puts this tree's build on `PATH` beside what it has, stamped with its
+   source's hash where the package has the commit: there a change confined to `plans/` or
+   `docs/` rebuilds nothing. Its shell hook,
    the make targets and the git hooks stay v0.3.0's.
 3. **The shell suite** takes the dev shell's `koryph` off `PATH` before its section on a
    project that needs no CLI, so "koryph is not on PATH" and the three assertions after it
