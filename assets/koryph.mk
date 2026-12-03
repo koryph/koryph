@@ -9,7 +9,7 @@ koryph_goal := $(.DEFAULT_GOAL)
 
 approve: ## Approve plans/P.md in a signed commit; the owner's unless [autonomy] delegates it (P=slug)
 	koryph approve $(P)
-merge: ## Merge plan/P with the review note; the owner's unless [autonomy] delegates it (P=slug FILE=note [CONFIRM=plan/P's id] [OVERSIZE=<reason>])
+merge: ## Merge plan/P with the review note; the owner's unless [autonomy] delegates it (P=slug FILE=note [CONFIRM=the id the merge prints] [OVERSIZE=<reason>])
 	koryph merge "$(P)" "$(FILE)"
 push: ## Push main as a fast-forward; the owner's unless [autonomy] delegates it ([CONFIRM=main's id])
 	koryph push
@@ -23,9 +23,9 @@ doctor: ## Check the installation; changes nothing
 	koryph doctor
 setup: ## The owner's step: install the hooks in this clone
 	koryph setup
-fmt:: ## Format the tracked and untracked, not ignored, files with koryph.toml's formatters
+fmt:: ## Format project files with built-in and configured formatters
 	koryph fmt
-lint:: ## Check those files' formatting and that docs/ READMEs link every page
+lint:: ## Check project files' formatting and the Markdown indexes under docs/
 	koryph lint
 remote: ## Run make T on the committed HEAD on a compute host (T=target [PLATFORM=p] [HOST=alias])
 	koryph remote "$(T)" "$(HOST)" "$(PLATFORM)"
