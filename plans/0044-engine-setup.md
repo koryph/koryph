@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 240
 files:
   - internal/engine/*
@@ -51,7 +51,8 @@ flowchart TD
    once; and it prints one line when the hooks are not installed or `core.hooksPath` points
    elsewhere. Outside a git repository it does nothing.
 4. **No path under `.koryph/` is committed.** The pre-commit check refuses a staged path under
-   `.koryph/` on any branch, whatever a plan's `files:` say.
+   `.koryph/` on any branch, whatever a plan's `files:` say, unless the commit deletes it: a
+   project that committed v0.3.0's copy removes it that way.
 5. **The version** the binary was built with reaches the engine from `main`; `koryph version`
    stays as it is.
 6. **Tests.** In a fresh clone: the first entry writes `.koryph/` with the shared rules, a
@@ -59,7 +60,8 @@ flowchart TD
    guards, also from a second worktree that was never entered; a second run of either command
    changes nothing; setup refuses over a foreign hook and over a `core.hooksPath` set
    elsewhere; a `.koryph/` stamped with another version is rewritten and a stale file in it
-   is gone; `git add -f` of a path under `.koryph/` cannot be committed; the entry says when
+   is gone; `git add -f` of a path under `.koryph/` cannot be committed, and a committed one can be
+   deleted; the entry says when
    the hooks are not enabled (the suite's "the dev shell says when the hooks are off") and is
    silent outside a repository.
 7. **Measurement.** The record gives the product lines added beside the shell and Go they
