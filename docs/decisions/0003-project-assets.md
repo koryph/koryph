@@ -11,19 +11,15 @@ to 0016). The number 0002 stays reserved for the Orca decision.
 
 The shared workflow was copied between koryph and the first project by hand (about 930 lines), and each
 project ran its 21-second test suite on every change. An independent review of the first CLI
-plan found it carried about twice the machinery its goals needed. What koryph must do, in the
-owner's words:
-
-- simplify project setup and maintenance;
-- give agents basic troubleshooting;
-- extend Orca without reinventing it;
-- capture the governance workflows that keep a secure, consistent process across projects;
-- be able to evolve itself and upgrade the tooling for several months.
+plan found about twice the machinery its goals needed. The goals: simplify project setup and
+maintenance; give agents basic troubleshooting; extend Orca without reinventing it; capture the
+governance workflows that keep a secure, consistent process across projects; evolve and upgrade
+the tooling for several months.
 
 ## Decision
 
-Behaviour is specified in [project-assets](../../specs/project-assets.md). The choices and
-what they replaced:
+Behaviour and release scope are in [project-assets](../../specs/project-assets.md) (its Kept
+table). The choices and what they replaced:
 
 | Choice                                                                                                                                                          | Instead of                                             | Why                                                                                                                                                                                                                                                      |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -43,17 +39,15 @@ what they replaced:
 | The `Issue:` trailer is written only when the plan names an issue                                                                                               | `Issue: none` on every commit                          | The plan already holds the id.                                                                                                                                                                                                                           |
 | The Orca plugin lives in its own repository, created after the spike, set up with this CLI                                                                      | a `plugin/` directory here                             | Orca requires the plugin manifest at the repository root. It is also the second project that proves the CLI is generic.                                                                                                                                  |
 | The CLI may call the Orca CLI only as one step of a setup or upgrade it owns (a facade)                                                                         | one-to-one wrappers of Orca commands                   | A wrapper duplicates Orca's interface and breaks with its releases.                                                                                                                                                                                      |
-| The first two releases also ship: an auditor role (`v0.1.0`), a size gate (`make merge` refuses over twice the plan's size) and a CI re-check (`v0.2.0`)        | prose rules only                                       | OpenAI's Codex teams, Bun and Gemini CLI enforce size and structure mechanically and run recurring clean-up reviews. CI does not depend on local hooks.                                                                                                  |
-| The compute runner ships as an installed script, early in the sequence                                                                                          | a separate component now                               | It is 113 generic lines today, and it is how each later plan proves itself on Linux as well as macOS.                                                                                                                                                    |
+| An auditor role, a size gate and a CI re-check ship early                                                                                                       | prose rules only                                       | OpenAI's Codex teams, Bun and Gemini CLI enforce size and structure mechanically and run recurring clean-up reviews. CI does not depend on local hooks.                                                                                                  |
+| The compute runner ships as an installed script                                                                                                                 | a separate component now                               | It is generic and small, and it is how each later plan proves itself on Linux as well as macOS.                                                                                                                                                          |
 | Scripts depend only on the tools the dev shell pins; installed files are byte-exact with no symbolic links                                                      | relying on the host's bash and utilities               | macOS ships bash 3.2 and BSD utilities; Linux ships GNU ones. Windows stays possible later.                                                                                                                                                              |
 
 ## Consequences
 
 - `workflow.mk` targets, hook arguments, `lib.sh`, the `koryph.toml` keys and the doctor check
   names are an interface. A breaking change needs upgrade notes.
-- Every project carries about a thousand lines it never edits or tests.
 - Updating needs the CLI, which needs access to this repository while it is private.
-- Each release costs one generated plan per project.
 
 ## Revisit when
 

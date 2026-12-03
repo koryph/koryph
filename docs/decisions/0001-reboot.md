@@ -9,11 +9,9 @@
 ## Context
 
 koryph was built inside the the first project repository to dispatch AI coding harnesses across compute
-hosts. It reached about 408 thousand lines of Rust in 29 crates: a 106-thousand-line CLI, a
-24-thousand-line TUI, a daemon with a leased broker, a planned multi-coordinator protocol, and
-test corpora that reproduced the quirks of an earlier Python version. It became as hard to
-reason about as the product it served, and both stalled. Its code is kept in
-`koryph/koryph-old`.
+hosts. It grew into a large Rust codebase (a CLI, a TUI, a daemon with a leased broker, a planned
+multi-coordinator protocol, parity corpora for an earlier Python version) that became as hard to
+reason about as the product it served, and both stalled. Its code is kept in `koryph/koryph-old`.
 
 Since then, orchestrators that run the same harnesses on the user's own subscriptions have
 matured; Orca (stablyai/orca) covers much of what koryph was building.
@@ -31,16 +29,17 @@ matured; Orca (stablyai/orca) covers much of what koryph was building.
 
 ## What went wrong before, and what prevents it now
 
-| Mistake                                                                                                 | Prevention                                                                      |
-| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Utilisation became the goal: keep every harness busy                                                    | Work starts only from a signed plan; idle capacity is fine                      |
-| Machinery grew to manage its own consequences (gate fan-out, evidence chains, a broker, parity corpora) | Reuse Orca; every new mechanism needs a plan and a decision record              |
-| Validation dominated every change                                                                       | Hooks under two seconds; each plan names its checks                             |
-| Tests passed or failed by luck, and reruns stood in for fixes                                           | Deterministic tests only                                                        |
-| Parallel lanes without file ownership                                                                   | Plans list files; overlapping plans never run together                          |
-| Scope kept growing (a TUI, coordinator protocols) before the basics worked                              | Scope is the plan's file list; panels inside Orca instead of a separate console |
-| Compatibility and parity layers built before anything shipped                                           | None before the first release                                                   |
-| Project rules leaked into the tool                                                                      | koryph is generic; project settings live outside repositories                   |
+- Utilisation became the goal. Work starts only from a signed plan; idle capacity is fine.
+- Machinery grew to manage its own consequences. Reuse Orca; every new mechanism needs a plan and
+  a decision record.
+- Validation dominated every change, and reruns stood in for fixes. Hooks stay under two seconds,
+  each plan names its checks, tests are deterministic.
+- Parallel lanes had no file ownership, and scope grew before the basics worked. Plans list
+  files and overlapping plans never run together; panels live inside Orca, not a separate console.
+- Compatibility and parity layers were built before anything shipped. None before the first
+  release.
+- Project rules leaked into the tool. koryph is generic; project settings live outside
+  repositories.
 
 ## Revisit when
 
