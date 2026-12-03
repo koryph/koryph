@@ -16,7 +16,7 @@ flowchart LR
 
 ## The flake
 
-**Status:** planned: no release of the engine exists yet, so there is no tag to take.
+**Status:** planned. See [release status](../../README.md).
 
 ```nix
 {
@@ -38,18 +38,17 @@ The project commits only what it owns, and `koryph doctor` checks each:
 
 - `AGENTS.md`, pointing at `.koryph/AGENTS.md`, the shared agent rules;
 - `trust/approvers` and `trust/authors` ([trust lists](../dev/security.md#trust-lists));
-- `.claude/settings.json` with the rules of `.koryph/harness/claude/settings.json`, for users
-  with `claude`;
+- the project's [Claude permissions](../dev/security.md#agent-permissions), for users with Claude;
 - optionally `koryph.toml` ([configuration](config.md)).
 
 ## Entering the dev shell
 
 `koryph enter`, from the shell hook, writes `.koryph/` from the files the binary embeds
 (`AGENTS.md`, `docs/`, `roles/`, `harness/`, `koryph.mk`) and `.koryph/VERSION`, which names the
-build. It rewrites the directory only when another build wrote it, ignores it through the
-clone's `.git/info/exclude`, and refuses while the project tracks files there. For a user whose
-settings list `claude`, it also writes `.claude/agents/koryph-<role>.md` for each role
-([configuration](config.md#the-users-settings)), ignored the same way. It never fails the shell;
+build. It replaces `.koryph/` when that stamp is missing, unreadable or differs from this build's,
+and refuses the replacement if git tracks files there. A successful entry adds `/.koryph/` to the
+clone's `info/exclude`. For a user with `claude`, it also writes `.claude/agents/koryph-<role>.md`
+([generated roles](config.md#the-users-settings)). It never fails the shell;
 when the hooks are not enabled it prints
 `koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)`.
 
@@ -61,9 +60,9 @@ koryph setup [<branch>]
 
 It writes a hook calling `koryph hook <name>` for `pre-commit`, `commit-msg`, `pre-push`,
 `pre-applypatch` and `applypatch-msg` into the clone's git directory, where every worktree runs
-them. A branch name is stored as the clone's [main branch](config.md#the-main-branch). It
-refuses when `core.hooksPath` points elsewhere or a hook there is not koryph's; run again, it
-changes nothing.
+them. `koryph setup <branch>` requires an existing local branch and stores its name as the clone's
+[main branch](config.md#the-main-branch) before checking the hooks. Setup refuses a different
+`core.hooksPath` or a foreign hook and repairs a missing execute bit on its own hooks.
 
 ## Update
 
@@ -122,9 +121,9 @@ include .koryph/koryph.mk
 make exports variables given on its command line, so `CONFIRM` and `OVERSIZE` reach koryph
 (`make merge P=<slug> FILE=<note> CONFIRM=<id>`). The include leaves the project's default goal
 as it was. `fmt` and `lint` are double-colon rules: the project adds its own steps with its own
-`fmt::` and `lint::` rules, run in the order make reads them. For any other target name the
-project already uses, make warns and runs the recipe it reads last, so the project's wins when
-it follows the `include` line. A single-colon `fmt:` or `lint:` in the project is a make error.
+`fmt::` and `lint::` rules, run in the order make reads them. For a target the project also defines
+with single-colon rules, make combines prerequisites; if both rules supply recipes, make warns and
+uses the last recipe it reads. Mixing `:` and `::` for the same target is an error.
 
 ## Release (owner)
 
@@ -136,6 +135,7 @@ koryph release <version>
 
 It refuses unless `main` is clean, checked out and equal to `origin`'s, `<version>` matches the
 `VERSION` file when there is one, and the tag `v<version>` does not exist. It signs the tag on
-`main`, verifies the signature against `trust/approvers` alone, shows the tag, asks for
+`main`, verifies it by the [release signing rules](../../assets/docs/workflow.md#autonomy), shows
+the tag, asks for
 confirmation and pushes it; whatever stops it removes the tag here. Protect `main` and `v*`
 tags on the platform, so only the users it allows write them.

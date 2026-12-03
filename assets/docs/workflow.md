@@ -5,7 +5,7 @@
 # Development workflow
 
 Every change, by a person or an agent, goes through this loop, so the owner knows before any code
-is written which files change and how the result is proven. `koryph` alone lists its commands.
+is written which files change and how the result is proven.
 
 ```mermaid
 flowchart LR
@@ -21,9 +21,9 @@ flowchart LR
 1. **Spec.** The owner and a planning session write `specs/<slug>.md`: the behaviour and its
    acceptance criteria ([format](specs.md)).
 2. **Plan.** The same session writes `plans/<slug>.md`: the files that may change, the order of
-   work and the `verify:` commands ([format](plans.md)), normally inside one
-   component; a change that crosses components becomes a contract plan plus one plan per
-   component. It commits each on `main` as `draft`. The approver reads it and runs
+   work and the `verify:` commands ([format](plans.md)); see [sizing
+   plans](plans.md#sizing-plans-for-parallel-work). It commits each on `main` as `draft`. The
+   approver reads it and runs
    `koryph approve <slug>`, which commits `status: approved` signed with their key; the scope
    guard accepts no other approval. When the project has a tracker, an issue points at the plan.
 3. **Implement.** The supervisor claims the issue and assigns an implementer in a fresh
@@ -33,6 +33,7 @@ flowchart LR
    (`koryph remote`, [compute](compute.md)).
 5. **Review.** A reviewer as [independent](review.md#independence) as the project requires
    applies [review.md](review.md).
+   The [refinement rules](review.md#refinement) limit review and fix cycles.
 6. **Merge.** `koryph review <slug> [<note>]` prints the review card; `koryph merge <slug> <note>`
    merges, `<note>` being the reviewer's note as a Markdown file. It checks the scope, the signed
    approval, the author and `Plan:` trailer of every commit, not only the net diff, and the
@@ -42,9 +43,8 @@ flowchart LR
    prints the card, asks for confirmation when the merge is the owner's, fast-forwards `main` to exactly
    the confirmed commit (never a merge commit) and commits the plan `done`, signed, with the
    note and the `Added:`, `Size:`, `Base:` and `Independence:` trailers. It deletes
-   `plan/<slug>` unless a worktree has it checked out or it has moved since. It refuses a branch
-   that adds more than `size_cap` (default 2) times the plan's `size:` unless `OVERSIZE=<reason>`
-   is set, which goes into the done commit.
+   `plan/<slug>` unless a worktree has it checked out or it has moved since. For a branch over the
+   [merge size cap](review.md#refinement), set `OVERSIZE=<reason>`, which goes into the done commit.
 7. **Push.** `koryph push` lists the commits that would reach `origin/main` with their
    signatures, asks for confirmation when the push is the owner's, and pushes exactly the
    commit it listed.
@@ -52,9 +52,9 @@ flowchart LR
 Only the owner (and planning sessions the owner runs) commits `specs/`, `plans/` and `docs/`
 directly on `main`.
 
-Without a terminal (for example `!` inside a harness), confirm a merge, push or release with
-`CONFIRM=<id>`: at least the first 12 characters of the commit it prints, the one `main` moves
-to or that is pushed, so a change after you looked is refused.
+An owner-mode merge or push and every release require confirmation. Answer `y` on a terminal or set
+`CONFIRM` to a prefix of at least 12 characters of the plan tip being merged or the `main` commit
+being pushed or tagged.
 
 ## Autonomy
 
@@ -117,31 +117,27 @@ Each check reads `[autonomy]` and the trust lists as `main` has them when it run
 Each hook is a one-line call, `koryph hook <name>`, that `koryph setup` writes into the clone's
 git directory once per clone, so every worktree runs it.
 
-| Guard               | Hook or command                                | What it stops                                                                                                                                                              |
-| ------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Scope guard         | `pre-commit`, `pre-applypatch`; `koryph merge` | Committing a file the approved plan does not list (both paths of a rename); on `main`, a file outside `workflow.direct_on_main`; any other branch; a path under `.koryph/` |
-| Secret scan         | `pre-commit`, `pre-push`                       | Credentials in a commit or a pushed range                                                                                                                                  |
-| Format check        | `pre-commit`, `pre-applypatch`; `koryph lint`  | Unformatted staged content (what is committed, not the working tree)                                                                                                       |
-| Commit messages     | `commit-msg`, `applypatch-msg`                 | Subjects that are not Conventional Commits (`type(scope)!: subject`, 72 characters by default); adds `Plan:` and `Issue:` (when set) on plan branches                      |
-| Author identity     | `pre-commit`, `pre-applypatch`; `koryph merge` | Commits whose author email is not in `trust/authors` or `trust/approvers` (for example a global work address)                                                              |
-| Signed approval     | `pre-commit`; `koryph merge`                   | Implementing or merging a plan whose approval is not signed by a key that counts ([autonomy](#autonomy))                                                                   |
-| Size gate           | `koryph merge`                                 | A branch adding more than `size_cap` times the plan's `size:`, `plans/` left out                                                                                           |
-| Independence        | `koryph merge`                                 | A review below `review.independence` ([review](review.md#independence))                                                                                                    |
-| Linear history      | `pre-push`; `koryph merge`                     | Merge commits on `main`; pushes to `main` that are not fast-forwards; deleting `main` on the remote                                                                        |
-| Merge record        | `pre-push`                                     | A commit outside `workflow.direct_on_main` that reaches `main` without being followed by its plan's signed done commit (a `git cherry-pick` or `git revert`)               |
-| Harness permissions | `.claude/settings.json`; `koryph doctor`       | Approve, merge, push, release, setup, raw push, git config, hook bypass, vault access                                                                                      |
+| Guard               | Hook or command                                | What it stops                                                                                                                                                                                                                                                                                                                            |
+| ------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scope guard         | `pre-commit`, `pre-applypatch`; `koryph merge` | Both commit hooks reject out-of-scope changes (both paths of a rename), commits on other branches, and changes under `.koryph/` except deletions. `koryph merge` checks every plan commit against `files:`                                                                                                                               |
+| Secret scan         | `pre-commit`, `pre-applypatch`, `pre-push`     | `pre-commit` and `pre-applypatch` scan staged content. `pre-push` scans the outgoing range                                                                                                                                                                                                                                               |
+| Format check        | `pre-commit`, `pre-applypatch`; `koryph lint`  | `pre-commit` and `pre-applypatch` check staged content. `koryph lint` checks working-tree files and the documentation indexes                                                                                                                                                                                                            |
+| Commit messages     | `commit-msg`, `applypatch-msg`                 | Subjects that are not Conventional Commits (`type(scope)!: subject`, 72 characters by default); adds `Plan:` and `Issue:` (when set) on plan branches                                                                                                                                                                                    |
+| Author identity     | `pre-commit`, `pre-applypatch`; `koryph merge` | Commits whose author email is not in `trust/authors` or `trust/approvers` (for example a global work address)                                                                                                                                                                                                                            |
+| Signed approval     | `pre-commit`, `pre-applypatch`; `koryph merge` | `pre-commit`, `pre-applypatch` and `koryph merge` require the plan's current approval to bear a signature that counts ([autonomy](#autonomy))                                                                                                                                                                                            |
+| Size gate           | `koryph merge`                                 | [Merge size cap](review.md#refinement)                                                                                                                                                                                                                                                                                                   |
+| Independence        | `koryph merge`                                 | A review below `review.independence` ([review](review.md#independence))                                                                                                                                                                                                                                                                  |
+| Linear history      | `pre-push`; `koryph merge`                     | `koryph merge` rejects plan ranges containing merge commits. `pre-push` rejects, for the remote's `main`, merge commits, non-fast-forwards and deletion                                                                                                                                                                                  |
+| Merge record        | `pre-push`                                     | On updates to an existing remote `main`, each run of commits carrying a plan's `Plan:` trailer must end immediately in that plan's signed done commit. The done commit changes only the plan file and records in `Base:` the commit the run starts from. Commits without a plan trailer may change only paths allowed directly on `main` |
+| Harness permissions | `.claude/settings.json`; `koryph doctor`       | Approve, merge, push, release, setup, raw push, git config, hook bypass, vault access                                                                                                                                                                                                                                                    |
 
 What may change directly on `main`, the commit rules and extra formatters are project settings
-in `koryph.toml`, read from `main`. The harness rules are the baseline in
-`.koryph/harness/claude/settings.json`, which `koryph doctor` compares with the project's own.
+in `koryph.toml`, read from `main`.
 Hooks never run tests. Tests run where the plan's `verify:` says, so a commit stays fast. Every
 refusal names its next step. Where the platform cannot protect branches, these local checks are
 the enforcement.
 
 ## Adding a check
-
-Checks accumulate silently; that is how the previous codebase ended up with validation
-dominating every change. So:
 
 - Add a check only to prevent a failure that has happened or would be costly or irreversible,
   and only when the cause cannot be removed instead (delete the duplicate, change the design).

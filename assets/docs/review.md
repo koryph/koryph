@@ -5,8 +5,7 @@
 # Review
 
 An agent as [independent](#independence) of the author as the project requires reviews every
-change, then the owner at the merge, the push or the release, as
-[autonomy](workflow.md#autonomy) leaves them. This page is what both check.
+change. Owner review follows [autonomy](workflow.md#autonomy). This page is what both check.
 
 ## Evidence, not claims
 

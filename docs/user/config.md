@@ -8,7 +8,8 @@ A project's settings live in `koryph.toml`; a user's in their own settings file.
 
 ## `koryph.toml`
 
-Every command reads the file as committed on the [main branch](#the-main-branch): an uncommitted
+Commands that load project policy read the file as committed on the [main branch](#the-main-branch):
+an uncommitted
 edit or one on a plan branch changes nothing, and changing a setting takes an approved plan,
 whatever `workflow.direct_on_main` says. A missing file or key means the default. A missing main
 branch in a repository with commits, an unparseable file or a value of the wrong type or outside
@@ -82,8 +83,9 @@ reviewer = "codex"                # the harness that runs the role
 ```
 
 Each role's tier is in the front matter of its page under `.koryph/roles/`. An empty model counts
-as unset. A key koryph does not read stops every command that reads the file; a harness name it
-does not know is left out with a warning. A role whose `[roles]` entry names a harness not
+as unset. An unknown key stops commands that read the file, except keys under a table named for an
+unknown harness listed in `harnesses`; unknown listed harnesses are skipped with a warning. A role
+whose `[roles]` entry names a harness not
 listed runs in the first listed harness, with a warning; a role with no entry runs there too,
 with a warning when several are listed. A user who lists no harness, or has no file, gets no
 `.claude/agents/` files and no `koryph role`, `koryph doctor` skips its harness checks, and

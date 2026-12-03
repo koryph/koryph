@@ -12,9 +12,9 @@
 | `make lint`    | `koryph lint`, then `go vet ./...`                |
 | `make package` | `nix build .#koryph`: the package a project takes |
 
-The tests build `koryph` from the tree once and run its hooks and commands in throwaway
-repositories, with throwaway SSH keys, a local bare origin, fixed commit dates and git and
-koryph settings isolated from the host's.
+The engine test setup builds one shared `koryph` binary for the tests that exercise hooks and
+commands in throwaway repositories, with throwaway SSH keys, a local bare origin, fixed commit dates
+and isolated git and koryph settings. The version tests build their own binaries.
 
 A plan's `verify:` can also run them on a Linux host:
 `make remote T=test PLATFORM=x86_64-linux` ([compute hosts](../../assets/docs/compute.md)).

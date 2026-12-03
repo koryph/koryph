@@ -24,8 +24,8 @@ TOKEN=pass://<vault>/<item>/<field> pass-cli run -- <command>
 
 ## Hosts
 
-Compute hosts hold no keys or credentials, run no agents, and receive code only as git bundles over
-SSH ([compute hosts](../../assets/docs/compute.md)). Agent tools are denied reading `~/.ssh`.
+[Compute host rules](../../assets/docs/compute.md#host-rules). Agent tools are denied reading
+`~/.ssh`.
 
 ## Agent permissions
 
@@ -38,13 +38,10 @@ harness and person.
   tags and config, hook bypasses, `pass-cli` and reading `~/.ssh` and `~/.config/koryph/`, and
   asks before editing `AGENTS.md` or harness settings. A project may drop the rules of a step
   `[autonomy]` delegates, or waive a rule with a reason in `koryph.toml`.
-- **Roles:** `koryph enter` writes a sub-agent per role in `.claude/agents/`; the reviewer and
-  auditor get no editing tools. In Codex and Grok, the command `koryph role` prints gives them
-  a `read-only` sandbox ([configuration](../user/config.md#the-users-settings)).
+- **Roles:** [Generated roles and their permissions](../user/config.md#the-users-settings).
 
-Releasing, enabling hooks, changing git config, changing the host pool and running `pass-cli`
-are the owner's; approving, merging and pushing too, unless
-[autonomy](../../assets/docs/workflow.md#autonomy) delegates them.
+Enabling hooks, changing git config, changing the host pool and running `pass-cli` are the owner's.
+[Workflow authority](../../assets/docs/workflow.md#autonomy).
 
 ## Trust lists
 
@@ -55,41 +52,33 @@ read from its own `main`. Trust in one project grants nothing in another.
 | ----------------- | --------------------------------------------------------------------------------------- |
 | `trust/approvers` | keys whose SSH signature approves a plan                                                |
 | `trust/authors`   | identities that may author commits (approvers may as well)                              |
-| `trust/delegates` | keys whose signature approves or merges where `[autonomy]` delegates the step; optional |
+| `trust/delegates` | Optional keys allowed to sign [delegated steps](../../assets/docs/workflow.md#autonomy) |
 
-- **Add a contributor:** a plan that adds their line to `trust/authors` (or `trust/approvers`),
-  approved by the owner. It takes effect once merged.
-- **Remove one:** a plan that deletes their line. It takes effect once merged.
+Contributor changes: [development workflow](../../assets/docs/workflow.md).
 
 ## Signing
 
-An approval, a done commit and a release tag must carry an SSH signature from a key in
-`trust/approvers` on `main` (or in `trust/delegates`, where a
-[delegated](../../assets/docs/workflow.md#autonomy) step allows), so an OpenPGP signature
-trusted by the local keyring does not count. Without `trust/approvers` on `main`, nothing is
-approved and no plan's work is accepted. `koryph approve`, `merge` and `release` sign with git's
-`user.signingkey` for this repository, unless `PLAN_SIGNING_KEY` names another key for one run.
-The key stays on disk for now, so a signature shows the owner's deliberate act, not proof
-against a rogue local process.
+Approval and done commits require `trust/approvers` on `main` and an SSH signature accepted by the
+[autonomy rules](../../assets/docs/workflow.md#autonomy). Release tags: [release
+signing](../../assets/docs/workflow.md#autonomy). `koryph approve`, `merge` and `release` use the
+key file `PLAN_SIGNING_KEY` names or, when it is unset, git's effective `user.signingkey`, and
+refuse when that file is unreadable. A valid signature identifies the signing key; any local process
+with access to that key can sign.
 
 ## Commit identity
 
-Every commit's author email must be a principal in `trust/authors` or `trust/approvers` on
-`main`; the pre-commit hook refuses any other, `git am` runs the same checks through
-pre-applypatch and applypatch-msg, and `koryph merge` rechecks every commit. Set it per clone
+[Author identity guard](../../assets/docs/workflow.md#guard-rails). Set the clone's author email
 with `git config user.email`.
 Agents commit with the clone's identity and are credited in `Co-Authored-By` trailers.
 
 ## Secret scanning
 
-`gitleaks` scans staged changes on every commit and, on every push, what the ref's old tip
-lacks: a new ref's whole history. A finding
+[Secret scan scope](../../assets/docs/workflow.md#guard-rails). A finding
 blocks the commit. Never bypass it. Remove the secret and rotate it.
 
 ## Known limits
 
-The owner's review, at each merge or push the owner keeps and at each release, is the backstop
-for all of these.
+[Owner review](../../assets/docs/workflow.md#autonomy) is the backstop for these limits.
 
 - **Hooks run the `koryph` on `PATH`.** A local user who puts another `koryph` first runs
   theirs; `git am` applies a patch before its hooks run. `koryph merge` re-checks every

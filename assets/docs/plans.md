@@ -14,7 +14,7 @@ File: `plans/<slug>.md`, branch `plan/<slug>`.
 issue: none               # tracker id, used for coordination only
 spec: specs/<slug>.md
 status: draft             # draft -> approved (koryph approve, signed) -> done (koryph merge)
-size: 300                 # required: lines added in all files but plans/; merge refuses over size_cap times it
+size: 300                 # required added-line target; see Refinement below
 files:                    # globs; * matches across directories
   - plugin/src/*
   - docs/dev/session.md
@@ -40,7 +40,7 @@ Where the lines are added and removed.
 
 `koryph status` lists every plan on `main` and its status. To change scope, the owner edits
 the plan on `main` and approves it again with `koryph approve`; the branch picks it up at its next
-commit.
+commit. `size:` follows [refinement](review.md#refinement).
 
 ## Sizing plans for parallel work
 

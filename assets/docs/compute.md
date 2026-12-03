@@ -14,7 +14,7 @@ flowchart LR
   M[koryph remote<br/>TARGET HOST PLATFORM] --> S[free slot on a matching host<br/>wait only if all are busy]
   S -->|git bundle over ssh stdin| J[job script on host]
   S -->|local: bundle piped in| J
-  J --> C[clone into ~/koryph-jobs<br/>nix develop --command make TARGET]
+  J --> C[clone into ~/koryph-jobs<br/>nix develop --command make -- TARGET]
   C --> O[output streamed, status returned,<br/>directory removed]
 ```
 
@@ -28,11 +28,11 @@ koryph host local off                  # owner: take a host out of the pool
 
 `HOST` defaults to `auto` (any) and `PLATFORM` to `any`. `koryph remote` bundles the
 **committed** `HEAD` with `main`, sends it to the host over ssh stdin, clones it into a fresh
-directory under `~/koryph-jobs`, runs `nix develop --command make <target>`, streams the output,
-returns the exit status and removes the directory. Uncommitted changes are never tested. A
-`flock` slot lock per host, under `~/.cache/koryph/slots` (`$XDG_CACHE_HOME/koryph/slots` when
-that is set), limits concurrent jobs started from this workstation; when every matching slot is
-busy, the job waits on a lock.
+directory under `~/koryph-jobs`, runs `nix develop --command make -- <target>`, streams the output,
+returns the exit status and removes the directory. Uncommitted changes are never tested. Each
+numbered slot has its own `flock` lock under `~/.cache/koryph/slots` (`$XDG_CACHE_HOME/koryph/slots`
+when that is set); the slots limit concurrent jobs started from this workstation; when every
+matching slot is busy, the job waits on a lock.
 
 ## The pool
 
@@ -52,14 +52,16 @@ build1       x86_64-linux    on     3
 
 - Hosts run build and test jobs only: never a harness or a model call.
 - Hosts hold no keys and no credentials. Code arrives as a git bundle.
-- Each host needs `nix`, `git`, `base64` and a POSIX shell; anything else comes from the
-  project's dev shell.
+- Each host needs a POSIX shell, `nix`, `git`, `mkdir`, `mktemp`, `cat` and `rm` before the dev
+  shell starts. SSH hosts also need `base64`. The dev shell must provide `make` and the target's
+  tools.
 - Services a test starts bind to loopback on the host.
 
 ## Known limits
 
 - Jobs use the owner's `ssh` configuration as it is. Set `ForwardAgent no` for compute hosts.
-- A process a job leaves running keeps its slot lock until it ends.
+- A local process that inherits the slot's descriptor keeps its slot until it closes the descriptor
+  or exits.
 - Two `koryph host` runs with different `XDG_CACHE_HOME` values can overwrite each other's
   change.
 - A slot count with a leading zero (`02`) is refused.
