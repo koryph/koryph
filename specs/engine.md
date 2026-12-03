@@ -67,12 +67,22 @@ flowchart LR
 - **Agents.** Each SDLC role is defined once in koryph: designer, planner, implementer,
   reviewer, auditor and supervisor, with more added by plan. A definition gives the role's
   purpose, capability tier, permissions, inputs, steps and output format, and links only to the
-  shared rules and docs. For each harness in `koryph.harnesses` (`claude`, `codex`), the
-  dev-shell entry writes the role in the form that harness loads, with the tier resolved to a
-  model by the user's `~/.config/koryph/`: a sub-agent file in the clone for Claude Code, a
-  profile in the user's Codex home for Codex. Generated paths in the clone are ignored through
-  its `.git/info/exclude`, so the project's own files do not change. **Status:** planned for
-  Grok Build.
+  shared rules and docs.
+- **Harnesses are the user's.** Which harnesses a user has (`claude`, `codex`), the model each
+  tier means in each, and which harness runs each role are that user's settings in
+  `~/.config/koryph/`; a project lists none, so two contributors with different harnesses work
+  on the same project. `koryph role <role>` prints the command that starts the role in the
+  harness the user's settings give it, with the model and that harness's own permission
+  mechanism. What a harness must load from a file is written at dev-shell entry inside the
+  clone and ignored through its `.git/info/exclude`: a sub-agent file for Claude Code. koryph
+  writes nothing in a harness's home. **Status:** planned for Grok Build.
+- **Review independence.** A review has one of three levels, strongest first: `harness` (the
+  reviewer runs in another harness than the implementer), `model` (the same harness, another
+  model) and `session` (the same model, in a session that did not see the implementation).
+  koryph derives the level from the user's settings. `review.independence` in `koryph.toml` on
+  `main` is the least a project accepts (default `session`): `koryph doctor` and the review
+  card state the level a user reaches, the done commit records it, and `koryph merge` refuses
+  a level below the project's.
 - **Autonomy.** `[autonomy]` in `koryph.toml` on `main` sets `approve`, `merge` and `push` to
   `owner` (the default) or `delegate`. An approval and a merge are signed commits: a key in
   `trust/approvers` always signs them; a key in `trust/delegates` only when the step is set to
@@ -96,41 +106,62 @@ flowchart LR
 - [ ] AC1: a project whose flake takes koryph as an input has `koryph` in its dev shell; in a
   fresh clone the first shell entry writes `.koryph/`, `koryph setup` enables the hooks, and a
   second run of either changes nothing.
+
 - [ ] AC2: after setup `git status` is clean, and no path under `.koryph/` can be committed.
+
 - [ ] AC3: every assertion of v0.3.0's workflow suite has a Go test of the same behaviour, and
   the tests pass on `aarch64-darwin`, `x86_64-linux` and `aarch64-linux`.
+
 - [ ] AC4: `koryph push` refuses a cherry-picked or reverted commit on `main` that touches a
   file outside `workflow.direct_on_main`, and a done commit no approver or allowed delegate
   signed.
+
 - [ ] AC5: with the flake input moved to a newer tag, the next dev-shell entry rewrites
   `.koryph/` and `koryph doctor` reports the new version; nothing else is needed to update.
+
 - [ ] AC6: `koryph doctor` changes nothing, reports a crashing check as `FAIL`, and its verdict
   and exit status agree.
+
 - [ ] AC7: the binary links no network client (`go list -deps` shows no `net/http`), and no
   command other than `push`, `release` and `remote` runs `git` or `ssh` against another
   machine.
+
 - [ ] AC8: the tests need no terminal, no network and no host configuration, and every clock
   they read is injected.
+
 - [ ] AC9: at the cutover no shell script, hook script or make include ships, and the product
   code is within the size constraint.
+
 - [ ] AC10: koryph's repository runs on its own last release through its flake input.
-- [ ] AC11: for each role and each harness in `koryph.harnesses`, the dev-shell entry writes a
-  definition that the harness loads; the reviewer's and auditor's definitions cannot write, by
-  that harness's own permission mechanism; `koryph doctor` fails when one is missing.
+
+- [ ] AC11: for each role and each harness in the user's settings, `koryph role <role>` prints
+  a command that starts it; the reviewer's and auditor's cannot write, by that harness's own
+  permission mechanism; the dev-shell entry writes the files a harness loads inside the clone
+  and nothing in a harness's home; `koryph doctor` fails when one is missing.
+
 - [ ] AC12: every link in a role definition resolves inside `.koryph/`, and no role or shared
   rule tells an agent to use its memory for a rule.
+
 - [ ] AC13: neither the tree nor any commit reachable from the public `main` names a consuming
   project.
+
 - [ ] AC14: with `approve` or `merge` set to `delegate`, a key in `trust/delegates` completes
   the step and the commit records it; set to `owner`, that key is refused; a plan that changes
   `koryph.toml` or `trust/` takes an approver's key in either mode; a setting that is not on
   `main` changes nothing; with `push` set to `owner`, doctor fails a harness that lacks the deny
   rule.
+
 - [ ] AC15: in a project that is not koryph, `koryph release <version>` pushes a tag signed by
   a key in `trust/approvers`; a delegate's key, a version that disagrees with the project's
   `VERSION` file, or a remote that refuses the tag ends in a refusal with no tag left here.
+
 - [ ] AC16: on `plan/<slug>`, `koryph diff` with no argument shows that plan's change against
   `main` and nothing else; on `main` it is refused, naming the argument.
+
+- [ ] AC17: a user with one harness whose reviewer and implementer tiers give different models
+  reaches `model`, with the same model `session`, and with the reviewer in another harness
+  `harness`; the card and the done commit state it; a project whose `review.independence` is
+  above the user's level refuses the merge and `koryph doctor` fails, naming what is missing.
 
 ## Out of scope
 

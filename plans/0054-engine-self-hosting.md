@@ -33,8 +33,7 @@ without it the clone would commit unguarded once `.koryph/hooks` is gone.
 
 The owner has also added the deny rules of `assets/harness/claude/settings.json` to this
 repository's `.claude/settings.json` (agents never edit harness settings). The supervisor
-compares the two files before the merge: `koryph doctor` checks them only once step 4 is on
-`main`.
+compares the two files before the merge.
 
 ## Steps
 
@@ -50,8 +49,8 @@ flowchart LR
    its shell hook runs `koryph enter`. It lists Go, make and the tracker beside the package.
 3. **The Makefile's `push`** calls `koryph push`: the engine merged every commit since the
    cutover's was pushed, so each carries its record.
-4. **`koryph.toml`** lists `harnesses = ["claude", "codex"]`, so the dev-shell entry writes
-   koryph's own role definitions and `koryph doctor` checks them and the Claude baseline.
+4. **`koryph.toml`** sets `review.independence = "harness"`: koryph's own changes are
+   reviewed in another harness than the one that wrote them.
 5. **`docs/dev/architecture.md`**: "The shared workflow" says koryph guards its commits with
    the engine built from its own tree until a release exists to pin.
 
