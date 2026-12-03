@@ -20,7 +20,7 @@ var slugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 // plan is a plan's front matter as committed on main.
 type plan struct {
 	Status string
-	Size   int
+	Size   string
 	Issue  string
 	Files  []string
 }
@@ -53,18 +53,25 @@ func approvedPlan(slug string, c config) plan {
 		refuse(file, "there is no trust/approvers on main, so no approval can be verified",
 			"the owner commits trust/approvers on main", "owner")
 	}
-	// A delegate's key counts only when main allows it and the plan leaves the policy alone.
 	if delegates, ok := onMain("trust/delegates"); ok && c.Autonomy.Approve == "delegate" &&
-		!slices.ContainsFunc([]string{"koryph.toml", "trust/approvers", "trust/authors", "trust/delegates"},
-			func(f string) bool { return matches(f, p.Files) }) {
+		!matches("koryph.toml", p.Files) && !slices.ContainsFunc(p.Files, reachesTrust) {
 		approvers += "\n" + delegates
 	}
 	// The approval is the plan's last change on main, so an unsigned edit after it fails too.
 	commit := strings.TrimSpace(must("log", "-1", "--format=%H", mainID, "--", file))
+	if !signedBy(commit, approvers) {
+		refuse(file, fmt.Sprintf("it was last changed by %.7s, which is not signed by a key in trust/approvers", commit),
+			"koryph approve "+slug, "owner")
+	}
+	return p
+}
+
+// signedBy reports whether commit carries an SSH signature by a key in allowed, an allowed-signers text.
+func signedBy(commit, allowed string) bool {
 	signers, err := os.CreateTemp("", "koryph-signers")
 	if err == nil {
 		defer os.Remove(signers.Name())
-		_, err = signers.WriteString(approvers)
+		_, err = signers.WriteString(allowed)
 		err = errors.Join(err, signers.Close())
 	}
 	if err != nil {
@@ -74,11 +81,14 @@ func approvedPlan(slug string, c config) plan {
 	// fingerprint shows the kind (SSH: SHA256:..., OpenPGP: a hex key id).
 	status, key, _ := strings.Cut(strings.TrimSpace(must("-c", "gpg.ssh.allowedSignersFile="+signers.Name(),
 		"log", "-1", "--format=%G? %GK", commit)), " ")
-	if status != "G" || !strings.HasPrefix(key, "SHA256:") {
-		refuse(file, fmt.Sprintf("it was last changed by %.7s, which is not signed by a key in trust/approvers", commit),
-			"koryph approve "+slug, "owner")
-	}
-	return p
+	return status == "G" && strings.HasPrefix(key, "SHA256:")
+}
+
+// reachesTrust reports whether glob can match a path under trust/.
+func reachesTrust(glob string) bool {
+	head, _, star := strings.Cut(glob, "*")
+	n := min(len(head), len("trust/"))
+	return (star || n == len("trust/")) && matches("trust/"[:n], []string{head[:n]})
 }
 
 // requireAuthor refuses an author who is not a principal in main's trust lists (an approver is

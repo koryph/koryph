@@ -40,9 +40,11 @@ func setup(tmp string) error {
 	bin := filepath.Join(tmp, "bin")
 	for _, v := range []string{"GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
 		"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_CONFIG", "GIT_TEMPLATE_DIR",
-		"GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE", "GITLEAKS_CONFIG", "GITLEAKS_CONFIG_TOML"} {
+		"GITLEAKS_CONFIG", "GITLEAKS_CONFIG_TOML"} {
 		os.Unsetenv(v)
 	}
+	os.Setenv("GIT_AUTHOR_DATE", "2026-01-01T00:00:00Z")
+	os.Setenv("GIT_COMMITTER_DATE", "2026-01-01T00:00:00Z")
 	os.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(tmp, "gitconfig"))
 	os.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))

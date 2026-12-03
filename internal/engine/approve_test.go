@@ -43,9 +43,9 @@ func TestApprove(t *testing.T) {
 		r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("author", "k")...)
 	})
 	t.Run("a refused approval leaves main, the index and the plan unchanged", func(t *testing.T) {
-		r.ok(t, "diff", "--quiet", "HEAD")
-		if head, out := r.ok(t, "rev-parse", "HEAD"), r.ok(t, "koryph", "status"); head != draft || out != "draft      plans/k.md\n" {
-			t.Errorf("HEAD %s (was %s), status:\n%s", head, draft, out)
+		head, out, tree := r.ok(t, "rev-parse", "HEAD"), r.ok(t, "koryph", "status"), r.ok(t, "status", "--porcelain")
+		if head != draft || out != "draft      plans/k.md\n" || tree != "" {
+			t.Errorf("HEAD %s (was %s), status:\n%s\ngit status:\n%s", head, draft, out, tree)
 		}
 	})
 
@@ -67,10 +67,15 @@ func TestApprove(t *testing.T) {
 	})
 	r.git("reset", "-q", "--hard")
 
-	r.stage("plans/nosize.md", "---\nstatus: draft\nfiles:\n  - docs/user/*\n---\n")
-	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add nosize")
+	sizes := [][2]string{{"nosize", ""}, {"half", "size: 1.5\n"}, {"zero", "size: 0\n"}}
+	for _, s := range sizes {
+		r.stage("plans/"+s[0]+".md", "---\nstatus: draft\n"+s[1]+"files:\n  - docs/user/*\n---\n")
+	}
+	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add plans without a valid size")
 	t.Run("make approve refuses a plan without size", func(t *testing.T) {
-		r.fails(t, "states no size", refusal, approveAs("key", "nosize")...)
+		for _, s := range sizes {
+			r.fails(t, "states no size", refusal, approveAs("key", s[0])...)
+		}
 	})
 }
 
@@ -82,6 +87,8 @@ func TestDelegate(t *testing.T) {
 	r.plan("d", "draft", false)
 	r.plan("p", "draft", false, "docs/user/*", "trust/*")
 	r.plan("q", "draft", false, "koryph.*")
+	r.plan("n", "draft", false, "trust/new-list")
+	r.plan("w", "draft", false, "tru*")
 	t.Run("a delegate's key approves when autonomy.approve on main is delegate", func(t *testing.T) {
 		r.ok(t, approveAs("delegate", "d")...)
 	})
@@ -92,7 +99,9 @@ func TestDelegate(t *testing.T) {
 	})
 	t.Run("a delegate cannot approve a plan that changes koryph.toml or trust/", func(t *testing.T) {
 		r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", "p")...)
-		r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", "q")...)
+		for _, slug := range []string{"q", "n", "w"} {
+			r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", slug)...)
+		}
 	})
 
 	r.startBranch("d")
