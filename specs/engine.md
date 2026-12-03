@@ -145,8 +145,8 @@ flowchart LR
 - [ ] AC10: koryph's repository runs on its own last release through its flake input.
 
 - [ ] AC11: for each role and each harness in the user's settings, `koryph role <role>` prints
-  a command that starts it; the reviewer's and auditor's cannot write, by that harness's own
-  permission mechanism; the dev-shell entry writes the files a harness loads inside the clone
+  a command that starts it; the reviewer's and auditor's cannot write to the project, by that
+  harness's own permission mechanism; the dev-shell entry writes the files a harness loads inside the clone
   and nothing in a harness's home; `koryph doctor` fails when one is missing; a role whose
   harness the user does not list runs in the first they list, with a warning.
 

@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 90
 files:
   - internal/engine/*
@@ -33,8 +33,7 @@ flowchart LR
 ```
 
 1. **`grok` is a known harness**: the `harnesses` list accepts it, a `[grok]` table gives its
-   tiers' and roles' models like the other two, and `[roles]` may name it. The refusal of an
-   unknown name lists the three.
+   tiers' and roles' models like the other two, and `[roles]` may name it.
 2. **`koryph role <role>`** for a role in `grok` prints `grok --sandbox read-only` for a role
    that may not write and `grok --sandbox workspace` for one that may, `--model <model>` when
    the settings name one, then `--single` and the same quoted prompt as Codex. The sandbox
