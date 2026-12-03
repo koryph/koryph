@@ -37,8 +37,19 @@ flowchart LR
 
 ## The shared workflow
 
-`assets/` holds the shared workflow exactly as a project installs it in `.koryph/` (layout and
-overrides: [project assets spec](../../specs/project-assets.md)). koryph is not self-hosted: its
-`Makefile` includes `assets/workflow.mk`, `flake.nix` imports `assets/nix/tools.nix`, and
-`make setup` points `core.hooksPath` at `assets/hooks/`. Keep these files generic. The loop:
+`assets/` holds the next version of the shared workflow, exactly as a project installs it in
+`.koryph/` (layout and overrides: [project assets spec](../../specs/project-assets.md)). koryph
+guards its own commits with its installed release, as any project does: `Makefile`, `flake.nix`
+and `core.hooksPath` use `.koryph/`, and only the dev shell also takes the tools of `assets/`.
+A change to a guard means changing `assets/`, releasing, then a `koryph update` plan here. Keep
+these files generic.
+
+```mermaid
+flowchart LR
+  A[assets/<br/>next version] -->|tested by the suite| S[CLI built<br/>from the tree]
+  R[released CLI] -->|koryph init, update| K[.koryph/]
+  K -->|Makefile include,<br/>hooks, dev shell| G[guards koryph's<br/>own commits]
+```
+
+The loop:
 [workflow](../../assets/docs/workflow.md).
