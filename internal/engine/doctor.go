@@ -20,7 +20,6 @@ func finding(why, next, who string) {
 	panic(stop{why + ". Next: " + next + " (" + who + ")", failed})
 }
 
-// check is one of doctor's checks: it returns its detail, or stops.
 type check struct {
 	name string
 	run  func() string
@@ -145,7 +144,7 @@ func doctor() int {
 	findings := 0
 	for _, ch := range checks {
 		if i := slices.IndexFunc(c.Doctor.Skip, func(s skip) bool { return s.Check == ch.name && s.Reason != "" }); i >= 0 {
-			fmt.Printf("skip  %s: %s\n", ch.name, c.Doctor.Skip[i].Reason)
+			say("skip  ", ch.name, c.Doctor.Skip[i].Reason)
 		} else if !runCheck(ch) {
 			findings++
 		}
@@ -158,7 +157,12 @@ func doctor() int {
 	return 0
 }
 
-// runCheck prints ch's line and reports whether it passed; a missing signing key is the owner's line, not a failure.
+// say prints a check's line; a text holding line breaks stays on that one line.
+func say(label, name, text string) {
+	fmt.Println(strings.TrimSuffix(label+name+": "+strings.ReplaceAll(strings.TrimSpace(text), "\n", "; "), ": "))
+}
+
+// runCheck prints ch's line and reports whether it passed; only a refusal of the signing key is the owner's.
 func runCheck(ch check) (passed bool) {
 	defer func() {
 		r := recover()
@@ -166,19 +170,15 @@ func runCheck(ch check) (passed bool) {
 		why := strings.TrimSuffix(s.msg, ". Next: koryph doctor")
 		switch {
 		case r == nil:
-		case isStop && ch.name == "signing-key":
-			fmt.Printf("owner %s: %s; only the owner needs it, to approve and merge\n", ch.name, why)
+		case s.status == refused && ch.name == "signing-key":
+			say("owner ", ch.name, why+"; only the owner needs it, to approve and merge")
 			passed = true
 		case isStop:
-			fmt.Printf("FAIL  %s: %s\n", ch.name, why)
+			say("FAIL  ", ch.name, why)
 		default:
-			fmt.Printf("FAIL  %s: stopped unexpectedly (%v)\n", ch.name, r)
+			say("FAIL  ", ch.name, fmt.Sprintf("stopped unexpectedly (%v)", r))
 		}
 	}()
-	if detail := ch.run(); detail != "" {
-		fmt.Printf("ok    %s: %s\n", ch.name, detail)
-	} else {
-		fmt.Printf("ok    %s\n", ch.name)
-	}
+	say("ok    ", ch.name, ch.run())
 	return true
 }

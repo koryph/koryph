@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 // doctored is a clone set up and entered, whose AGENTS.md points at the installed rules.
@@ -22,7 +23,7 @@ func doctored(t *testing.T) *repo {
 	return c
 }
 
-// onMain commits path with content on main, past the guards: test setup only.
+// onMain commits path on main past the guards, as test setup.
 func (r *repo) onMain(path, content string) {
 	r.stage(path, content)
 	r.git("commit", "-q", "--no-verify", "-m", "test: "+path)
@@ -54,6 +55,8 @@ func TestDoctor(t *testing.T) {
 		return c.state(".git/config", ".git/index", ".git/hooks", ".koryph") +
 			c.ok(t, "--no-optional-locks", "status", "--porcelain") + c.ok(t, "for-each-ref")
 	}
+	// A stale index entry, which a git status that may take locks would refresh.
+	_ = os.Chtimes(filepath.Join(c.dir, "Makefile"), time.Unix(1e9, 0), time.Unix(1e9, 0))
 	before := snapshot()
 	var out string
 	t.Run("a healthy clone gives the OK verdict and exit 0", func(t *testing.T) {
@@ -71,10 +74,10 @@ func TestDoctor(t *testing.T) {
 			t.Errorf("before:\n%s\nafter:\n%s", before, after)
 		}
 	})
-	hook := filepath.Join(c.dir, ".git/hooks/pre-push")
-	_ = os.Chmod(hook, 0o644)
+	hook, call := filepath.Join(c.dir, ".git/hooks/pre-push"), c.read(".git/hooks/pre-push")
+	_ = os.WriteFile(hook, []byte("#!/bin/sh\n"), 0o755)
 	t.Run("a hook that is not executable", func(t *testing.T) { c.broken(t, "hooks: the hooks are not enabled in this clone") })
-	_ = os.Chmod(hook, 0o755)
+	_ = os.WriteFile(hook, []byte(call), 0o755)
 	bin := t.TempDir()
 	for _, p := range []string{"git", "ssh-keygen"} {
 		target, _ := exec.LookPath(p)
@@ -110,9 +113,9 @@ func TestDoctor(t *testing.T) {
 	t.Run("an unknown key in koryph.toml on main", func(t *testing.T) {
 		c.broken(t, `config: refused to use koryph\.toml: unknown key autonomy\.rebase, unknown key commit\.typo\. Next: ask the owner`)
 	})
-	c.onMain("koryph.toml", "[[doctor.skip]]\ncheck = \"tool:gitleaks\"\nreason = \"no scans here\"\n[[doctor.skip]]\ncheck = \"pointer\"\n")
+	c.onMain("koryph.toml", "[[doctor.skip]]\ncheck = \"tool:gitleaks\"\nreason = \"no scans\\nhere\"\n[[doctor.skip]]\ncheck = \"pointer\"\n")
 	t.Run("a skip with a reason turns the check into skip", func(t *testing.T) {
-		if out := c.healthy(t, "PATH="+bin); !strings.Contains(out, "\nskip  tool:gitleaks: no scans here\n") || !strings.Contains(out, "\nok    pointer\n") {
+		if out := c.healthy(t, "PATH="+bin); !strings.Contains(out, "\nskip  tool:gitleaks: no scans; here\n") || !strings.Contains(out, "\nok    pointer\n") {
 			t.Errorf("doctor:\n%s", out)
 		}
 	})
