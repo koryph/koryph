@@ -405,6 +405,8 @@ expect_fail "a commit on a branch that is neither main nor plan/<slug> is refuse
 fresh
 echo "# orphan" >docs/dev/orphan.md
 expect_error "make lint-docs refuses an unlisted page" "does not link orphan.md" make -s lint-docs
+printf '\n- [Orphan](orphan.md)\n' >>docs/dev/README.md
+expect_ok "a real link satisfies the index" make -s lint-docs
 
 # --- 20. fmt.sh leaves installed files to their release ----------------------------------
 fresh
