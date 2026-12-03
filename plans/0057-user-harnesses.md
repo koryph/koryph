@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 140
 files:
   - internal/engine/*
@@ -52,7 +52,7 @@ flowchart LR
 6. **Tests**: with only `claude`, entering writes the sub-agent files and nothing outside
    the clone; with only `codex`, every role's command is a `codex exec` line and no file is
    written; with both and `reviewer = "codex"`, `koryph role reviewer`
-   prints a `codex exec` line with the read-only sandbox and the planning model, and
+   prints a `codex exec` line with the read-only sandbox and its tier's model, and
    `koryph role implementer` without an entry is refused naming `roles.implementer`; a
    `koryph.toml` with `koryph.harnesses` is refused as an unknown key; no test reads the real
    home.
