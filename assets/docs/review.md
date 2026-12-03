@@ -90,7 +90,9 @@ gating finding is open beyond known limits the owner accepted.
 
 ### Settings
 
-**Status:** planned. `size_cap`, `fix_share`, `fix_decay`, `fix_floor` and `audit_share` become
-`koryph.toml` keys with the engine's merge command; until then the defaults apply. A setting
-changes only through a plan that cites the recorded cycles, sizes and stop reasons of the plans
-since its last change. `fix_floor` is positive and `fix_decay` is strictly between 0 and 1.
+`size_cap`, `fix_share`, `fix_decay`, `fix_floor` and `audit_share` are keys of `[refinement]` in
+`koryph.toml` on `main`. The merge gate reads `size_cap`; the review card shows each fix cycle's
+budget for the plan's `size:`. A setting changes only through a plan that cites the recorded
+cycles, sizes and stop reasons of the plans since its last change. `size_cap` is at least 1,
+`fix_share` and `audit_share` are above 0 and at most 1, `fix_floor` is a positive whole number
+and `fix_decay` is strictly between 0 and 1.

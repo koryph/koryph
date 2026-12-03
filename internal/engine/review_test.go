@@ -58,6 +58,9 @@ func TestReview(t *testing.T) {
 	t.Run("the card shows actual against expected size", func(t *testing.T) {
 		shows(t, card, `^size .* 16 lines \(\+15 -1\), 1\.50x of the expected 10$`)
 	})
+	t.Run("a plan small enough for the floor shows one cycle", func(t *testing.T) {
+		shows(t, card, `^budget +fix cycles of at most 10 lines$`)
+	})
 	t.Run("every changed file, marked against files:", func(t *testing.T) {
 		shows(t, card, `^  in +docs/user/k.md$`, `^  in +docs/user/b.md$`, `^  OUT +Makefile$`, `^  OUT +plans/k.md$`)
 	})
@@ -101,5 +104,15 @@ func TestReview(t *testing.T) {
 	t.Run("a branch on top of main needs no rebase and names the id to confirm", func(t *testing.T) {
 		id := strings.TrimSpace(r.ok(t, "rev-parse", "--short=12", "main"))
 		shows(t, r.ok(t, "koryph", "review", "k"), `^rebase +none needed`, "^approve .*plans/k.md at "+id+": koryph merge k, or with CONFIRM="+id+"$")
+	})
+	r.stage("plans/k.md", strings.Replace(plan, "size: 10", "size: 280", 1))
+	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): resize k") // setup only
+	t.Run("the card shows each fix cycle's budget", func(t *testing.T) {
+		shows(t, r.ok(t, "koryph", "review", "k"), `^budget +fix cycles of at most 70, 35, 17 lines$`)
+	})
+	r.stage("koryph.toml", "[refinement]\nfix_share = 0.5\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: double the fix share") // setup only
+	t.Run("a changed fix_share changes the budgets", func(t *testing.T) {
+		shows(t, r.ok(t, "koryph", "review", "k"), `^budget +fix cycles of at most 140, 70, 35, 17 lines$`)
 	})
 }

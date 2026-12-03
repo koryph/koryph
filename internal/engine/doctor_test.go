@@ -119,6 +119,10 @@ func TestDoctor(t *testing.T) {
 	t.Run("an unknown key in koryph.toml on main", func(t *testing.T) {
 		c.broken(t, `config: refused to use koryph\.toml: unknown key autonomy\.rebase, unknown key commit\.typo\. Next: ask the owner`)
 	})
+	c.onMain("koryph.toml", "[refinement]\nfix_decay = 1\n")
+	t.Run("a fix_decay of 1 is refused, naming the key", func(t *testing.T) {
+		c.broken(t, `config: refused to use koryph\.toml: refinement\.fix_decay on main must be above 0 and below 1\.`)
+	})
 	c.onMain("koryph.toml", "[[doctor.skip]]\ncheck = \"tool:gitleaks\"\nreason = \"no scans\\nhere\"\n[[doctor.skip]]\ncheck = \"pointer\"\n")
 	t.Run("a skip with a reason turns the check into skip", func(t *testing.T) {
 		if out := c.healthy(t, "PATH="+bin); !strings.Contains(out, "\nskip  tool:gitleaks: no scans; here\n") || !strings.Contains(out, "\nok    pointer\n") {

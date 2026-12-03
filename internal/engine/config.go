@@ -50,6 +50,13 @@ type config struct {
 	Harness struct {
 		Waive []waiver
 	}
+	Refinement struct {
+		SizeCap    float64 `toml:"size_cap"`
+		FixShare   float64 `toml:"fix_share"`
+		FixDecay   float64 `toml:"fix_decay"`
+		FixFloor   int     `toml:"fix_floor"`
+		AuditShare float64 `toml:"audit_share"`
+	}
 }
 
 type skip struct{ Check, Reason string }
@@ -68,6 +75,8 @@ func loadConfig() config {
 	c.Commit.Types = strings.Fields("feat fix docs style refactor perf test build ci chore revert")
 	c.Commit.SubjectMax = 72
 	c.Autonomy = map[string]string{"approve": "owner", "merge": "owner", "push": "owner"}
+	r := &c.Refinement
+	r.SizeCap, r.FixShare, r.FixDecay, r.FixFloor, r.AuditShare = 2, 0.25, 0.5, 10, 0.10
 	// git reads paths from where it runs, so every command runs from the top (a NOTE is made absolute first).
 	if top, code := git("rev-parse", "--show-toplevel"); code == 0 {
 		if err := os.Chdir(strings.TrimSpace(top)); err != nil {
@@ -118,6 +127,21 @@ func loadConfig() config {
 	for _, step := range []string{"approve", "merge", "push"} {
 		if c.Autonomy[step] != "owner" && c.Autonomy[step] != "delegate" {
 			configRefuse("autonomy." + step + " on main must be owner or delegate")
+		}
+	}
+	// The float ranges are negated so NaN, which TOML allows, is refused too.
+	for _, bad := range []struct {
+		key, rng string
+		out      bool
+	}{
+		{"size_cap", "at least 1", !(r.SizeCap >= 1)},
+		{"fix_share", "above 0 and at most 1", !(r.FixShare > 0 && r.FixShare <= 1)},
+		{"fix_decay", "above 0 and below 1", !(r.FixDecay > 0 && r.FixDecay < 1)},
+		{"fix_floor", "above 0", r.FixFloor <= 0},
+		{"audit_share", "above 0 and at most 1", !(r.AuditShare > 0 && r.AuditShare <= 1)},
+	} {
+		if bad.out {
+			configRefuse("refinement." + bad.key + " on main must be " + bad.rng)
 		}
 	}
 	return c

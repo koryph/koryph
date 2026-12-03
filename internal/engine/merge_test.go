@@ -218,8 +218,8 @@ func TestMerge(t *testing.T) {
 	r.git("switch", "-q", "main")
 	refs := r.ok(t, "for-each-ref")
 	t.Run("a branch adding over twice the size is refused", func(t *testing.T) {
-		r.fails(t, `adds 5 lines, over twice its size: 2.*OVERSIZE=<reason>`, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12])...)
-		r.fails(t, `adds 5 lines, over twice its size: 2`, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE= \t")...)
+		r.fails(t, `adds 5 lines, over 2 times its size: 2.*OVERSIZE=<reason>`, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12])...)
+		r.fails(t, `adds 5 lines, over 2 times its size: 2`, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE= \t")...)
 	})
 	t.Run("and nothing moved", func(t *testing.T) {
 		if out := r.ok(t, "for-each-ref"); out != refs {
@@ -233,6 +233,17 @@ func TestMerge(t *testing.T) {
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != "Added: 5\nSize: 2\nBase: "+r.id(t, "main~2")+"\nOversize: one file of data\n\n" {
 			t.Errorf("trailers:\n%s", out)
 		}
+	})
+
+	r.stage("koryph.toml", "[refinement]\nsize_cap = 3\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: cap at three times")
+	r.approved(t, "y", "size: 2\nfiles:\n  - docs/user/*\nverify: []\n")
+	r.git("switch", "-q", "-c", "plan/y")
+	r.stage("docs/user/y.md", "1\n2\n3\n4\n5\n")
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	t.Run("with size_cap 3 a branch between two and three times its size merges", func(t *testing.T) {
+		r.ok(t, merging("y", "CONFIRM="+r.id(t, "plan/y")[:12])...)
 	})
 
 	r.stage("docs/user/a.md", "patched\n")

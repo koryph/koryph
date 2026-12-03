@@ -35,8 +35,8 @@ func merge(slug, note string) {
 	if p.size() == 0 {
 		refuse("the merge", "plans/"+slug+".md states no size", "have the owner amend the plan on main", "owner")
 	}
-	if added, _ := lines(fork, orig); added > 2*p.size() && oversize == "" {
-		refuse("the merge", fmt.Sprintf("plan/%s adds %d lines, over twice its size: %d", slug, added, p.size()),
+	if added, _ := lines(fork, orig); float64(added) > c.Refinement.SizeCap*float64(p.size()) && oversize == "" {
+		refuse("the merge", fmt.Sprintf("plan/%s adds %d lines, over %g times its size: %d", slug, added, c.Refinement.SizeCap, p.size()),
 			"split the plan, or merge anyway with OVERSIZE=<reason>", "owner")
 	}
 	// Checked before anything of the branch runs, and before a rebase could drop a merge commit.
@@ -48,7 +48,7 @@ func merge(slug, note string) {
 		tip = rebaseAndVerify(slug, p, base, orig)
 		checkCommits(slug, p, base+".."+tip)
 	}
-	added, body := card(slug, tip, base, note)
+	added, body := card(c, slug, tip, base, note)
 	if strings.TrimSpace(body) == "" {
 		refuse("the note", "'"+note+"' is empty", "pass the reviewer's note as a Markdown file", "you")
 	} else if scissors.MatchString(body) {

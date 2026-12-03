@@ -11,19 +11,19 @@ import (
 )
 
 func review(slug, note string) {
-	loadConfig()
+	c := loadConfig()
 	requireSlug("the review", slug)
 	tip, code := git("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
 	if code != 0 {
 		refuse("the review", "there is no branch plan/"+slug, "name an existing plan branch", "you")
 	}
-	card(slug, strings.TrimSpace(tip), mainID, note)
+	card(c, slug, strings.TrimSpace(tip), mainID, note)
 }
 
 // card prints what merging tip into main brings for plan slug; every line but the claims comes
 // from git. note is the path of the reviewer's note, or empty. It returns the added lines and the
 // claims as printed.
-func card(slug, tip, main, note string) (int, string) {
+func card(c config, slug, tip, main, note string) (int, string) {
 	var claims []byte
 	if note != "" {
 		var err error
@@ -44,6 +44,9 @@ func card(slug, tip, main, note string) (int, string) {
 	}
 	fmt.Printf("plan/%s against main; every line but the claims comes from git\n", slug)
 	fmt.Printf("size     %d lines (+%d -%d), %s\n", added+removed, added, removed, ratio)
+	if size := p.size(); size > 0 {
+		fmt.Printf("budget   fix cycles of at most %s lines\n", strings.Trim(strings.ReplaceAll(fmt.Sprint(budgets(c, size)), " ", ", "), "[]"))
+	}
 	fmt.Printf("files    in: inside the files: of plans/%s.md on main; OUT: outside\n", slug)
 	for _, path := range strings.FieldsFunc(must("diff", "--name-only", "-z", "--no-renames", base, tip), func(r rune) bool { return r == 0 }) {
 		mark := "OUT"
@@ -71,6 +74,22 @@ func card(slug, tip, main, note string) (int, string) {
 		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s; the rebase gives a new id to confirm\n", slug, tip, slug)
 	}
 	return added, text
+}
+
+// budgets are the added lines each fix cycle may add for a plan of size, as assets/docs/review.md
+// states them, rounded down.
+func budgets(c config, size int) []int {
+	r := c.Refinement
+	first := r.FixShare * float64(size)
+	if first < float64(r.FixFloor) {
+		return []int{r.FixFloor}
+	}
+	var b []int
+	// Ends: a fix_decay below 1 shrinks each budget toward 0, so below a fix_floor above 0.
+	for x := first; x >= float64(r.FixFloor); x *= r.FixDecay {
+		b = append(b, int(x))
+	}
+	return b
 }
 
 // lines counts the lines base..tip adds and removes, plans/ left out.
