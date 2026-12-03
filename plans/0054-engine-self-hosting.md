@@ -6,6 +6,7 @@ size: 40
 files:
   - .koryph/*
   - flake.nix
+  - Makefile
   - docs/dev/architecture.md
 verify:
   - make lint
@@ -41,7 +42,9 @@ flowchart LR
 1. **Delete every tracked file under `.koryph/`.**
 2. **`flake.nix`**: the dev shell no longer imports `.koryph/nix/` or sources its shell hook;
    its shell hook runs `koryph enter`. It lists Go, make and the tracker beside the package.
-3. **`docs/dev/architecture.md`**: "The shared workflow" says koryph guards its commits with
+3. **The Makefile's `push`** calls `koryph push`: the engine merged every commit since the
+   cutover's was pushed, so each carries its record.
+4. **`docs/dev/architecture.md`**: "The shared workflow" says koryph guards its commits with
    the engine built from its own tree until a release exists to pin.
 
 ## Expected size

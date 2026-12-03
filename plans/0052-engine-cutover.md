@@ -27,7 +27,7 @@ verify:
 
 # 0052: Cut over to the engine
 
-Follows [0055](0055-engine-diff-view.md): koryph's own commands become the engine's, and the
+Follows [0056](0056-engine-on-path.md): koryph's own commands become the engine's, and the
 shell, the hook scripts, the make includes, the shell suite and the old installer are deleted
 ([spec](../specs/engine.md), AC1, AC3, AC7, AC8, AC9). The tracked `.koryph/` stays until
 [the next step](#what-follows): the shell in it is what merges this plan.
@@ -46,18 +46,18 @@ flowchart LR
   D[deleted: assets/scripts, hooks, make includes, nix,<br/>the Codex profiles, tests/workflow,<br/>internal/koryph, scripts/release.sh]
 ```
 
-1. **The package.** `nix build .#koryph` wraps the binary so `git`, `gitleaks`, `ssh-keygen`,
-   `delta`, `shfmt`, `nixfmt` and `mdformat` (with the two plugins v0.3.0 used) come first on its
-   `PATH`; a project needs nothing else from koryph in its dev shell. `ORCA_MIN` and the
-   minimum-Orca line of `koryph version` go: nothing reads them.
-2. **The dev shell** puts this tree's package on `PATH` beside Go. It still sources v0.3.0's
-   shell hook: `koryph enter` would rewrite the tracked `.koryph/`.
+1. **The package** loses `ORCA_MIN` and the minimum-Orca line of `koryph version`: nothing
+   reads them.
+2. **The dev shell** no longer imports `assets/nix/`. It still sources v0.3.0's shell hook:
+   `koryph enter` would rewrite the tracked `.koryph/`.
 3. **The Makefile** no longer includes `.koryph/workflow.mk`. The same targets call the
-   engine: `approve` (`P`), `merge` (`P`, `FILE` the review note), `push`, `review` (`P`,
-   `FILE`), `diff` (`P`), `plan-status`, `doctor`, `setup`, `fmt`, `lint` (the engine's lint, then
+   engine: `approve` (`P`), `merge` (`P`, `FILE` the review note), `review` (`P`, `FILE`),
+   `diff` (`P`), `plan-status`, `doctor`, `setup`, `fmt`, `lint` (the engine's lint, then
    `go vet`), `test` (`go test ./...`), `remote` (`T`, `HOST`, `PLATFORM`), `hosts`, `host`,
    `package`, `release` (`V`), and `help`, which lists them. `CONFIRM` and `OVERSIZE` reach
-   the engine through the environment as now.
+   the engine through the environment as now. `push` alone still calls the tracked
+   `.koryph/scripts/plan.sh push`: the shell merges this plan, and the engine's push refuses
+   a done commit without the record its own merge writes. The self-hosting plan switches it.
 4. **`cmd/koryph/main.go`** keeps `version`, `hook` and the engine's commands; `init`,
    `update`, `check` and the release notice go with `internal/koryph`. An unknown command
    prints the usage, which lists every command.
@@ -95,11 +95,14 @@ describe shell scripts are rewritten by their own plan between the two.
 
 ## Expected size
 
-About 260 lines added: the Makefile about 45, `flake.nix` about 15, `main.go` about 10,
+About 260 lines added: the Makefile about 45, `flake.nix` about 5, `main.go` about 10,
 ported tests about 30, and room for what the deletions uncover. About 5,000 lines are removed.
 
 ## Risks
 
+- **The engine's approve and merge first run here on the next plan**, under v0.3.0's commit
+  hooks, which check a commit on `main` only for its paths, author, secrets, format and
+  subject. If either fails, the owner recovers with the tracked `.koryph/scripts/plan.sh`.
 - **A deleted script is still called** from somewhere this plan does not see. `make lint`,
   `make test` and `make package` run from the plan's worktree, where only the engine exists
   for the make targets.
