@@ -58,7 +58,7 @@ Implementers and reviewers follow [agents/roles/](agents/roles/); every review a
 - Comment code only where a casual reader would not follow it: why a check exists or what its
   result implies. Never restate obvious code.
 - Write Markdown tersely: no history, hedging or repetition; one page owns each fact. Mark
-  unbuilt things `**Status:** planned`; never cite tracker issue ids.
+  unbuilt things `**Status:** planned`.
 
 ## Commands
 
