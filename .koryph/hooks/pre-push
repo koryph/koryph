@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+# SPDX-License-Identifier: Apache-2.0
+#
+# Pushes to main must be fast-forwards with linear history; every pushed range is scanned
+# for secrets (budget: under 10 seconds).
+set -euo pipefail
+scripts=$(dirname "$0")/../scripts
+# shellcheck source=assets/scripts/lib.sh
+. "$scripts/lib.sh"
+trap_unexpected
+
+zero=0000000000000000000000000000000000000000
+while read -r _local_ref local_sha remote_ref remote_sha; do
+  if [[ $local_sha == "$zero" ]]; then
+    [[ $remote_ref != refs/heads/main ]] || refuse "the push" "deleting main on the remote is not allowed" "push to another branch" you
+    continue # deleting another branch
+  fi
+  [[ $remote_sha == "$zero" ]] && remote_sha=""
+  [[ $remote_ref != refs/heads/main ]] || "$scripts/plan.sh" check-range "$remote_sha" "$local_sha"
+  # Scan what the ref's old tip lacks; a new ref, or an old tip this clone lacks, in full.
+  range=$local_sha
+  if [[ -n $remote_sha ]] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    range=$remote_sha..$local_sha
+  fi
+  # gitleaks exits 0 on a range git cannot walk, so check the range first.
+  git rev-list --quiet "$range" || die "cannot walk $range"
+  secret_scan --log-opts="$range"
+done
