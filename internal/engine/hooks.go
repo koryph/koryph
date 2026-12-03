@@ -1,0 +1,160 @@
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+package engine
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode/utf8"
+)
+
+const scope = `[a-z0-9][a-z0-9._/-]*`
+
+// Hook runs git hook name with git's arguments and returns its exit status.
+func Hook(name string, args []string) int {
+	hooks := map[string]func(){
+		"pre-commit":     preCommit(identAuthor),
+		"pre-applypatch": preCommit(patchAuthor),
+		"commit-msg":     func() { commitMsg(args[0]) },
+		"applypatch-msg": func() { commitMsg(args[0]) },
+		"pre-push":       prePush,
+	}
+	return run(name, func() {
+		hook, ok := hooks[name]
+		if !ok {
+			fail("there is no hook %s", name)
+		}
+		hook()
+	})
+}
+
+// secretScan runs gitleaks with its findings on the terminal.
+func secretScan(args ...string) {
+	cmd := exec.Command("gitleaks", append([]string{"git", "--no-banner", "--redact", "--log-level", "warn", "--exit-code", "99"}, args...)...)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	err := cmd.Run()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 99 {
+		refuse("the change", "gitleaks found what looks like a secret (redacted above)",
+			"remove it from the commits; the owner decides whether it is a false positive", "owner")
+	} else if err != nil {
+		fail("gitleaks failed: %v", err)
+	}
+}
+
+// commitMsg checks the subject and adds the trailers the branch's plan decides.
+func commitMsg(file string) {
+	text, err := os.ReadFile(file)
+	if err != nil {
+		fail("cannot read the commit message: %v", err)
+	}
+	// The first non-comment line above the `git commit -v` cut line: the diff below it is not part
+	// of the message, so none of its lines may stand in for a missing subject.
+	above := regexp.MustCompile(`(?m)^# -+ >8 -+$`).Split(string(text), 2)[0]
+	subject := regexp.MustCompile(`(?m)^([^#\n].*)?$`).FindString(above)
+	c := loadConfig()
+	m := regexp.MustCompile(`^(` + strings.Join(c.Commit.Types, "|") + `)(\((` + scope + `)\))?!?: [^ ]`).FindStringSubmatch(subject)
+	if m == nil {
+		refuse("the commit", fmt.Sprintf("the subject is not Conventional Commits <type>(<scope>)!: <subject> (types: %s; got: '%s')",
+			strings.Join(c.Commit.Types, ", "), subject), "reword the subject", "you")
+	}
+	if m[3] != "" && len(c.Commit.Scopes) > 0 && !slices.Contains(c.Commit.Scopes, m[3]) {
+		refuse("the commit", fmt.Sprintf("scope '%s' is not in commit.scopes: %s", m[3], strings.Join(c.Commit.Scopes, ", ")),
+			"use one of those scopes", "you")
+	}
+	if n := utf8.RuneCountInString(subject); n > c.Commit.SubjectMax {
+		refuse("the commit", fmt.Sprintf("the subject is %d characters; keep it to %d", n, c.Commit.SubjectMax), "shorten the subject", "you")
+	}
+	slug, onPlan := strings.CutPrefix(branch(), "plan/")
+	if !onPlan {
+		return
+	}
+	plan, issue := "plans/"+slug+".md", readPlan(slug).Issue
+	if issue == "" {
+		issue = "none"
+	}
+	// The plan decides these trailers; any already present, in any spelling, must agree.
+	missing := map[string]string{"plan": plan, "issue": issue}
+	for _, line := range strings.Split(must("interpret-trailers", "--no-divider", "--parse", file), "\n") {
+		key, _, _ := strings.Cut(line, ":")
+		_, value, _ := strings.Cut(line, ": ")
+		if want, ok := missing[strings.ToLower(key)]; ok && value != want {
+			refuse("the commit message", fmt.Sprintf("'%s' disagrees, and Plan and Issue trailers come from the branch's plan (%s)", line, want),
+				"remove that trailer; the hook adds the right one", "you")
+		}
+		delete(missing, strings.ToLower(key))
+	}
+	var add []string
+	if _, ok := missing["plan"]; ok {
+		add = append(add, "--trailer", "Plan: "+plan)
+	}
+	if _, ok := missing["issue"]; ok && issue != "none" {
+		add = append(add, "--trailer", "Issue: "+issue)
+	}
+	if len(add) > 0 {
+		must(append(append([]string{"interpret-trailers", "--no-divider", "--in-place", "--if-missing", "add",
+			"--if-exists", "add", "--where", "end"}, add...), file)...)
+	}
+}
+
+// prePush checks each ref git is about to push: main stays a linear fast-forward and is never
+// deleted, and every pushed range is scanned for secrets.
+func prePush() {
+	lines := bufio.NewScanner(os.Stdin)
+	for lines.Scan() {
+		f := strings.Fields(lines.Text())
+		local, remoteRef, remote := f[1], f[2], f[3]
+		// An all-zero name is a ref that does not exist.
+		if strings.Trim(local, "0") == "" {
+			if remoteRef == mainRef {
+				refuse("the push", "deleting main on the remote is not allowed", "push to another branch", "you")
+			}
+			continue
+		}
+		if strings.Trim(remote, "0") == "" {
+			remote = ""
+		}
+		if remoteRef == mainRef {
+			walk := local
+			if remote != "" {
+				if _, code := git("merge-base", "--is-ancestor", remote, local); code != 0 {
+					refuse("the push", "it is not a fast-forward of origin/main", "the owner decides how to reconcile the two", "owner")
+				}
+				walk = remote + ".." + local
+			}
+			if must("rev-list", "--merges", walk) != "" {
+				refuse("the push", "the range contains merge commits, and main stays linear", "rebase onto main (make merge does)", "you")
+			}
+		}
+		// Scan what the ref's old tip lacks; a new ref, or an old tip this clone lacks, in full.
+		scan := local
+		if _, code := git("cat-file", "-e", remote+"^{commit}"); remote != "" && code == 0 {
+			scan = remote + ".." + local
+		}
+		// gitleaks exits 0 on a range git cannot walk, so check the range first.
+		must("rev-list", "--quiet", scan)
+		secretScan("--log-opts=" + scan)
+	}
+}
+
+// patchAuthor is the author git am leaves in author-script, not in the environment, where the
+// author check would see the committer instead. git writes the value shell-quoted.
+func patchAuthor() string {
+	text, err := os.ReadFile(strings.TrimSpace(must("rev-parse", "--git-path", "rebase-apply/author-script")))
+	if err != nil {
+		fail("cannot read git am's author script: %v", err)
+	}
+	m := regexp.MustCompile(`(?m)^GIT_AUTHOR_EMAIL='([^']*)'$`).FindStringSubmatch(string(text))
+	if m == nil {
+		refuse("the patch", "its author address is not in the form GIT_AUTHOR_EMAIL='...' that koryph reads",
+			"apply it with a plain author address", "you")
+	}
+	return m[1]
+}

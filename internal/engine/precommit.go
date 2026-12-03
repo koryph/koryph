@@ -10,10 +10,10 @@ import (
 	"strings"
 )
 
-// PreCommit is the pre-commit hook: the staged paths must be in scope for the branch, and the
-// author in main's trust lists. It returns the exit status.
-func PreCommit() int {
-	return run("pre-commit", func() {
+// preCommit is the pre-commit hook: the staged paths must be in scope for the branch, the
+// author in main's trust lists, and the index free of secrets.
+func preCommit(author func() string) func() {
+	return func() {
 		c := loadConfig()
 		b := branch()
 		slug, onPlan := strings.CutPrefix(b, "plan/")
@@ -35,11 +35,16 @@ func PreCommit() int {
 					"commit on plan/<slug>, where <slug> names the approved plan", "you")
 			}
 		}
-		// git exports --author to the hook's environment.
-		_, rest, _ := strings.Cut(must("var", "GIT_AUTHOR_IDENT"), "<")
-		email, _, _ := strings.Cut(rest, ">")
-		requireAuthor(email)
-	})
+		requireAuthor(author())
+		secretScan("--staged")
+	}
+}
+
+// identAuthor is the author git exports to the hook's environment, --author included.
+func identAuthor() string {
+	_, rest, _ := strings.Cut(must("var", "GIT_AUTHOR_IDENT"), "<")
+	email, _, _ := strings.Cut(rest, ">")
+	return email
 }
 
 // branch is the checkout's branch, or (detached).

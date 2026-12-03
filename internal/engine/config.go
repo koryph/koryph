@@ -5,6 +5,8 @@ package engine
 
 import (
 	"errors"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -28,6 +30,11 @@ type config struct {
 	Workflow struct {
 		DirectOnMain []string `toml:"direct_on_main"`
 	}
+	Commit struct {
+		Types      []string
+		Scopes     []string
+		SubjectMax int `toml:"subject_max"`
+	}
 }
 
 func configRefuse(why string) {
@@ -39,6 +46,8 @@ func configRefuse(why string) {
 func loadConfig() config {
 	var c config
 	c.Workflow.DirectOnMain = []string{"specs/*", "plans/*", "docs/*"}
+	c.Commit.Types = strings.Fields("feat fix docs style refactor perf test build ci chore revert")
+	c.Commit.SubjectMax = 72
 	if _, code := git("rev-parse", "-q", "--verify", mainRef+"^{commit}"); code != 0 {
 		if _, code := git("rev-parse", "-q", "--verify", "HEAD"); code == 0 {
 			refuse("to read koryph.toml", "there is no main branch to read it from",
@@ -62,6 +71,17 @@ func loadConfig() config {
 		if g == "" || strings.Contains(g, "\n") {
 			configRefuse("every item of workflow.direct_on_main on main must be a non-empty one-line string")
 		}
+	}
+	// Types and scopes are spliced into a regex or matched whole, so each must be a plain word.
+	word := regexp.MustCompile(`^[a-z0-9-]+$`)
+	if len(c.Commit.Types) == 0 || slices.ContainsFunc(c.Commit.Types, func(t string) bool { return !word.MatchString(t) }) {
+		configRefuse("commit.types on main must be lowercase words")
+	}
+	if slices.ContainsFunc(c.Commit.Scopes, func(s string) bool { return !regexp.MustCompile(`^` + scope + `$`).MatchString(s) }) {
+		configRefuse("commit.scopes on main must be scope names")
+	}
+	if c.Commit.SubjectMax < 0 {
+		configRefuse("commit.subject_max on main must be a number")
 	}
 	return c
 }

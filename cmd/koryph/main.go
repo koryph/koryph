@@ -23,8 +23,8 @@ var version, orcaMin, commit string
 const usage = "usage: koryph version | init [DIR] [--dry-run] | update [DIR] [--dry-run] | check [DIR]"
 
 func main() {
-	if len(os.Args) == 3 && os.Args[1] == "hook" && os.Args[2] == "pre-commit" {
-		os.Exit(engine.PreCommit())
+	if len(os.Args) > 2 && os.Args[1] == "hook" {
+		os.Exit(engine.Hook(os.Args[2], os.Args[3:]))
 	}
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "koryph:", err)
