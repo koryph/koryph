@@ -75,8 +75,8 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
 
 The owner's review of each merge and push is the backstop for all of these.
 
-- **Hooks run from the worktree they check.** An edit to `assets/hooks/` or `assets/scripts/`
-  takes effect at the next hook run, and `git am` applies a patch before its hooks run;
+- **Hooks run from the worktree they check.** An edit under `.koryph/` (refused unless a plan
+  names it) takes effect at the next hook run, and `git am` applies a patch before its hooks run;
   `make merge` re-checks every commit against the plan from `main`'s scripts.
 - **gitleaks does not scan merge commits' diffs.** `main` has none, and `make merge` refuses a
   branch that contains one.
