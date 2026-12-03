@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/koryph/koryph/assets"
+	"github.com/koryph/koryph/internal/engine"
 	"github.com/koryph/koryph/internal/koryph"
 )
 
@@ -22,6 +23,9 @@ var version, orcaMin, commit string
 const usage = "usage: koryph version | init [DIR] [--dry-run] | update [DIR] [--dry-run] | check [DIR]"
 
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "hook" && os.Args[2] == "pre-commit" {
+		os.Exit(engine.PreCommit())
+	}
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "koryph:", err)
 		os.Exit(1)

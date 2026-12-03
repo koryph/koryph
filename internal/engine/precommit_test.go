@@ -1,0 +1,270 @@
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+package engine
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// Every refusal says what to do next and who does it.
+var refusal = regexp.MustCompile(`(?m)^koryph [a-z-]+: refused [^:]+: .+\. Next: .+ \((owner|you)\)$`)
+
+// keys holds the throwaway SSH keys; hooks holds the one-line pre-commit hook.
+var keys, hooks string
+
+func TestMain(m *testing.M) {
+	tmp, err := os.MkdirTemp("", "koryph-engine")
+	if err == nil {
+		err = setup(tmp)
+	}
+	status := 1
+	if err == nil {
+		status = m.Run()
+	} else {
+		fmt.Fprintln(os.Stderr, err)
+	}
+	os.RemoveAll(tmp)
+	os.Exit(status)
+}
+
+// setup builds koryph once, writes the hook and the keys, and isolates git from the host.
+func setup(tmp string) error {
+	keys, hooks = filepath.Join(tmp, "keys"), filepath.Join(tmp, "hooks")
+	bin := filepath.Join(tmp, "bin")
+	for _, v := range []string{"GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
+		"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"} {
+		os.Unsetenv(v)
+	}
+	os.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(tmp, "gitconfig"))
+	os.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	os.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	for _, d := range []string{keys, hooks} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			return err
+		}
+	}
+	if err := os.WriteFile(filepath.Join(tmp, "gitconfig"), nil, 0o644); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(hooks, "pre-commit"), []byte("#!/bin/sh\nexec koryph hook pre-commit\n"), 0o755); err != nil {
+		return err
+	}
+	if out, err := exec.Command("go", "build", "-o", filepath.Join(bin, "koryph"), "../../cmd/koryph").CombinedOutput(); err != nil {
+		return fmt.Errorf("%v: %s", err, out)
+	}
+	for _, k := range []string{"key", "other1", "other2", "stranger", "author"} {
+		if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", k, "-f", filepath.Join(keys, k)).CombinedOutput(); err != nil {
+			return fmt.Errorf("%v: %s", err, out)
+		}
+	}
+	return nil
+}
+
+type repo struct {
+	t   *testing.T
+	dir string
+}
+
+// signer is one trust-list line: principals and key's public half.
+func signer(t *testing.T, principals, key string) string {
+	pub, err := os.ReadFile(filepath.Join(keys, key+".pub"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := strings.Fields(string(pub))
+	return principals + " " + f[0] + " " + f[1] + "\n"
+}
+
+// newRepo is a project on main with several approvers, ours last, and one author.
+func newRepo(t *testing.T) *repo {
+	r := &repo{t, t.TempDir()}
+	r.git("init", "-q", "-b", "main")
+	r.git("config", "core.hooksPath", hooks)
+	r.git("config", "user.name", "test")
+	r.git("config", "user.email", "test@example.com")
+	r.write("Makefile", "all:\n")
+	r.write("docs/user/.gitkeep", "")
+	r.write("plans/.gitkeep", "")
+	r.write("trust/approvers", "# approvers\n"+signer(t, "ssh-bot@example.com", "other1")+
+		signer(t, "a@example.com,b@example.com", "other2")+signer(t, "test@example.com", "key"))
+	r.write("trust/authors", "# authors\n"+signer(t, "dev@example.com", "author"))
+	r.git("add", "-A")
+	r.git("commit", "-q", "--no-verify", "-m", "test: throwaway keys")
+	return r
+}
+
+func (r *repo) write(path, content string) {
+	path = filepath.Join(r.dir, path)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		r.t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+// try runs git; leading KEY=value arguments are added to its environment.
+func (r *repo) try(args ...string) (string, error) {
+	cmd := exec.Command("git")
+	cmd.Dir, cmd.Env = r.dir, os.Environ()
+	for _, a := range args {
+		if strings.Contains(a, "=") && len(cmd.Args) == 1 {
+			cmd.Env = append(cmd.Env, a)
+		} else {
+			cmd.Args = append(cmd.Args, a)
+		}
+	}
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+func (r *repo) git(args ...string) {
+	if out, err := r.try(args...); err != nil {
+		r.t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+// plan commits plans/slug.md on main; signed makes the commit an approval by our approver's key.
+func (r *repo) plan(slug, status string, signed bool, files ...string) {
+	if len(files) == 0 {
+		files = []string{"docs/user/*"}
+	}
+	r.stage("plans/"+slug+".md", fmt.Sprintf("---\nissue: none\nspec: none\nstatus: %s\nsize: 1000\nfiles:\n  - %s\nverify: []\n---\n\n# %s\n",
+		status, strings.Join(files, "\n  - "), slug))
+	if signed {
+		r.git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(keys, "key"), "commit", "-q", "-S", "--no-verify", "-m", "docs(plans): approve "+slug)
+	} else {
+		r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add "+slug)
+	}
+}
+
+// startBranch switches to plan/slug with docs/user/slug.md staged.
+func (r *repo) startBranch(slug string) {
+	r.git("switch", "-q", "-c", "plan/"+slug)
+	r.stage("docs/user/"+slug+".md", slug)
+}
+
+func (r *repo) stage(path, content string) {
+	r.write(path, content)
+	r.git("add", path)
+}
+
+// commit runs a guarded commit that must succeed; env sets variables such as GIT_AUTHOR_EMAIL.
+func (r *repo) commit(t *testing.T, env ...string) {
+	if out, err := r.try(append(env, "commit", "-q", "-m", "docs(user): change")...); err != nil {
+		t.Errorf("refused: %v\n%s", err, out)
+	}
+}
+
+// refused runs a guarded commit that must fail for reason why, in form unless form is nil.
+func (r *repo) refused(t *testing.T, why string, form *regexp.Regexp, env ...string) {
+	out, err := r.try(append(env, "commit", "-q", "-m", "docs(user): change")...)
+	if err == nil {
+		t.Errorf("was allowed:\n%s", out)
+	} else if !regexp.MustCompile(why).MatchString(out) {
+		t.Errorf("failed, but not with /%s/:\n%s", why, out)
+	} else if form != nil && !form.MatchString(out) {
+		t.Errorf("failed, but not in the form /%s/:\n%s", form, out)
+	}
+}
+
+func TestScopeGuard(t *testing.T) {
+	r := newRepo(t)
+	r.plan("n", "approved", false)
+	r.startBranch("n")
+	t.Run("scope guard refuses work under an unsigned approval", func(t *testing.T) { r.refused(t, "not signed", refusal) })
+	r.git("switch", "-q", "-c", "plan/ghost")
+	t.Run("scope guard refuses work without a plan on main", func(t *testing.T) {
+		r.refused(t, "no plans/ghost.md on main", refusal)
+	})
+
+	r = newRepo(t)
+	r.plan("t", "approved", true)
+	r.startBranch("t")
+	t.Run("scope guard accepts work under a signed approval", func(t *testing.T) { r.commit(t) })
+	r.stage("Makefile", "all:\n#\n")
+	t.Run("scope guard still refuses files outside the plan", func(t *testing.T) { r.refused(t, "Makefile is outside", refusal) })
+
+	r = newRepo(t)
+	r.plan("r", "approved", true)
+	r.git("switch", "-q", "-c", "plan/r")
+	r.git("mv", "trust/approvers", "docs/user/moved")
+	t.Run("scope guard sees the source of a rename", func(t *testing.T) { r.refused(t, "trust/approvers is outside", refusal) })
+
+	r = newRepo(t)
+	r.plan("m", "approved", true)
+	r.git("rm", "-q", "trust/approvers")
+	r.git("commit", "-q", "--no-verify", "-m", "test: drop approvers")
+	r.startBranch("m")
+	t.Run("no trust/approvers on main: work is refused", func(t *testing.T) { r.refused(t, "no trust/approvers on main", refusal) })
+
+	r = newRepo(t)
+	r.git("switch", "-q", "-c", "feature/x")
+	r.stage("docs/user/s.md", "s")
+	t.Run("a commit on a branch that is neither main nor plan/<slug> is refused", func(t *testing.T) {
+		r.refused(t, "not on 'feature/x'", refusal)
+	})
+}
+
+func TestConfig(t *testing.T) {
+	r := newRepo(t)
+	r.stage("Makefile", "all:\n#\n")
+	t.Run("without koryph.toml, the Makefile cannot change on main", func(t *testing.T) {
+		r.refused(t, "cannot be committed directly on main", refusal)
+	})
+	r.write("koryph.toml", "[workflow]\ndirect_on_main = [\"*\"]\n")
+	t.Run("a working-tree koryph.toml does not widen direct_on_main", func(t *testing.T) {
+		r.refused(t, "cannot be committed directly on main", refusal)
+	})
+
+	r.stage("koryph.toml", "[workflow]\ndirect_on_main = [\"docs/*\", \"Makefile\", \"*.toml\"]\n[commit]\ntypo = 1\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
+	r.stage("Makefile", "all:\n##\n")
+	t.Run("direct_on_main on main lets the Makefile change on main", func(t *testing.T) { r.commit(t) })
+	r.stage("koryph.toml", "#\n")
+	t.Run("koryph.toml takes a plan even when direct_on_main matches it", func(t *testing.T) {
+		r.refused(t, "koryph.toml cannot be committed directly", refusal)
+	})
+	r.git("checkout", "-q", "HEAD", "koryph.toml")
+	r.git("rm", "-q", "koryph.toml")
+	t.Run("so does deleting it", func(t *testing.T) { r.refused(t, "koryph.toml cannot be committed directly", refusal) })
+
+	r = newRepo(t)
+	r.git("switch", "-q", "-c", "plan/nomain")
+	r.git("update-ref", "-d", "refs/heads/main")
+	r.stage("docs/user/v.md", "v")
+	t.Run("without main, config is not taken as the defaults", func(t *testing.T) { r.refused(t, "no main branch", refusal) })
+
+	r = newRepo(t)
+	r.stage("koryph.toml", "[commit\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
+	r.stage("docs/user/p.md", "p")
+	t.Run("an unparseable koryph.toml on main fails closed", func(t *testing.T) {
+		r.refused(t, "does not parse.*Next: koryph doctor", nil)
+	})
+}
+
+func TestAuthors(t *testing.T) {
+	r := newRepo(t)
+	r.stage("docs/user/o.md", "o")
+	t.Run("an author in neither list cannot commit", func(t *testing.T) {
+		r.refused(t, "nobody@example.com is not in trust/approvers or trust/authors", refusal, "GIT_AUTHOR_EMAIL=nobody@example.com")
+	})
+	t.Run("an author only in trust/authors can", func(t *testing.T) { r.commit(t, "GIT_AUTHOR_EMAIL=dev@example.com") })
+
+	r.plan("j", "approved", true, "trust/*", "docs/user/*")
+	r.git("switch", "-q", "-c", "plan/j")
+	r.stage("trust/authors", "# authors\n"+signer(t, "dev@example.com", "author")+signer(t, "new@example.com", "stranger"))
+	r.git("commit", "-q", "-m", "chore(trust): add a contributor")
+	r.stage("docs/user/j.md", "j")
+	t.Run("a contributor a plan adds cannot commit before it merges", func(t *testing.T) {
+		r.refused(t, "new@example.com is not in", refusal, "GIT_AUTHOR_EMAIL=new@example.com")
+	})
+}

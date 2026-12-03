@@ -1,0 +1,104 @@
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+package engine
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"regexp"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// A slug becomes a ref and a path, so it may not climb out of either.
+var slugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+
+// plan is a plan's front matter as committed on main.
+type plan struct {
+	Status string
+	Size   int
+	Issue  string
+	Files  []string
+}
+
+func readPlan(slug string) plan {
+	text, ok := onMain("plans/" + slug + ".md")
+	if !ok {
+		refuse("work on plan/"+slug, "there is no plans/"+slug+".md on main",
+			"the owner commits the plan on main and runs koryph approve "+slug, "owner")
+	}
+	var p plan
+	front, _, found := strings.Cut(strings.TrimPrefix(text, "---\n"), "\n---\n")
+	if found && strings.HasPrefix(text, "---\n") && yaml.Unmarshal([]byte(front), &p) != nil {
+		fail("plans/%s.md on main does not parse", slug)
+	}
+	return p
+}
+
+// approvedPlan returns the plan for slug when it is approved and the approval is signed.
+func approvedPlan(slug string) plan {
+	p := readPlan(slug)
+	if p.Status != "approved" {
+		refuse("work on plan/"+slug, fmt.Sprintf("plans/%s.md on main has status '%s', not 'approved'", slug, p.Status),
+			"koryph approve "+slug, "owner")
+	}
+	file := "plans/" + slug + ".md"
+	// Without a trust list nothing can be verified, so nothing is approved.
+	approvers, ok := onMain("trust/approvers")
+	if !ok {
+		refuse(file, "there is no trust/approvers on main, so no approval can be verified",
+			"the owner commits trust/approvers on main", "owner")
+	}
+	// The approval is the plan's last change on main, so an unsigned edit after it fails too.
+	commit := strings.TrimSpace(must("log", "-1", "--format=%H", mainRef, "--", file))
+	signers, err := os.CreateTemp("", "koryph-signers")
+	if err == nil {
+		defer os.Remove(signers.Name())
+		_, err = signers.WriteString(approvers)
+		err = errors.Join(err, signers.Close())
+	}
+	if err != nil {
+		fail("cannot write main's approvers to a temporary file: %v", err)
+	}
+	// G alone would also accept an OpenPGP signature the local keyring trusts; the verified key's
+	// fingerprint shows the kind (SSH: SHA256:..., OpenPGP: a hex key id).
+	status, key, _ := strings.Cut(strings.TrimSpace(must("-c", "gpg.ssh.allowedSignersFile="+signers.Name(),
+		"log", "-1", "--format=%G? %GK", commit)), " ")
+	if status != "G" || !strings.HasPrefix(key, "SHA256:") {
+		refuse(file, fmt.Sprintf("it was last changed by %.7s, which is not signed by a key in trust/approvers", commit),
+			"koryph approve "+slug, "owner")
+	}
+	return p
+}
+
+// requireAuthor refuses an author who is not a principal in main's trust lists (an approver is
+// also an author). An author email is self-declared, so options on its line are not read.
+func requireAuthor(email string) {
+	var lists string
+	found := false
+	for _, f := range []string{"trust/approvers", "trust/authors"} {
+		if text, ok := onMain(f); ok {
+			lists += text + "\n"
+			found = true
+		}
+	}
+	if !found {
+		refuse("the commit", "there is no trust/approvers or trust/authors on main, so no author can be checked",
+			"the owner commits the trust lists on main", "owner")
+	}
+	for _, line := range strings.Split(lists, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 0 && !strings.HasPrefix(line, "#") {
+			for _, p := range strings.Split(fields[0], ",") {
+				if p == email {
+					return
+				}
+			}
+		}
+	}
+	refuse("the commit", "author "+email+" is not in trust/approvers or trust/authors",
+		"ask the owner to add "+email+" to trust/authors through a plan", "owner")
+}

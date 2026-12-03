@@ -1,0 +1,64 @@
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+package engine
+
+import (
+	"errors"
+	"strings"
+
+	"github.com/BurntSushi/toml"
+)
+
+// Policy is read from the main branch by its full name: a tag called main must not stand in.
+const mainRef = "refs/heads/main"
+
+// onMain returns path as committed on main, and whether it is there.
+func onMain(path string) (string, bool) {
+	out, code := git("show", mainRef+":"+path)
+	return out, code == 0
+}
+
+// config is koryph.toml as committed on main, so a branch or an uncommitted edit cannot change
+// a setting.
+type config struct {
+	Workflow struct {
+		DirectOnMain []string `toml:"direct_on_main"`
+	}
+}
+
+func configRefuse(why string) {
+	refuse("to use koryph.toml", why, "ask the owner to correct koryph.toml on main", "owner")
+}
+
+// loadConfig reads koryph.toml from main. No file is the defaults; no main is the defaults only
+// before the first commit, so a clone without main cannot fall back to them.
+func loadConfig() config {
+	var c config
+	c.Workflow.DirectOnMain = []string{"specs/*", "plans/*", "docs/*"}
+	if _, code := git("rev-parse", "-q", "--verify", mainRef+"^{commit}"); code != 0 {
+		if _, code := git("rev-parse", "-q", "--verify", "HEAD"); code == 0 {
+			refuse("to read koryph.toml", "there is no main branch to read it from",
+				"create main from the project's main branch (git branch main origin/main)", "you")
+		}
+		return c
+	}
+	text, ok := onMain("koryph.toml")
+	if !ok {
+		return c
+	}
+	// Decoding replaces the defaults only when the key is set; an empty list is a value.
+	_, err := toml.Decode(text, &c)
+	if errors.As(err, new(toml.ParseError)) {
+		fail("koryph.toml on main does not parse")
+	} else if err != nil {
+		// A value of the wrong type; the message names the key.
+		configRefuse(strings.TrimPrefix(err.Error(), "toml: "))
+	}
+	for _, g := range c.Workflow.DirectOnMain {
+		if g == "" || strings.Contains(g, "\n") {
+			configRefuse("every item of workflow.direct_on_main on main must be a non-empty one-line string")
+		}
+	}
+	return c
+}

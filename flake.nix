@@ -24,7 +24,7 @@
           version = nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION);
           src = ./.;
           subPackages = [ "cmd/koryph" ];
-          vendorHash = "sha256-pbA/AlBz3cQYRTMnQ/qBPcinYOKokrBLNhkbRTq54gE=";
+          vendorHash = "sha256-ZYiN+gx4ZgvsJL670HfNGBj2Mm0KeF6rSK5ZNkFHNDU=";
           env.CGO_ENABLED = "0";
           ldflags = [
             "-X main.version=${nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION)}"

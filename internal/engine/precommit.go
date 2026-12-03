@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+package engine
+
+import (
+	"fmt"
+	"os"
+	"regexp"
+	"strings"
+)
+
+// PreCommit is the pre-commit hook: the staged paths must be in scope for the branch, and the
+// author in main's trust lists. It returns the exit status.
+func PreCommit() int {
+	return run("pre-commit", func() {
+		c := loadConfig()
+		b := branch()
+		slug, onPlan := strings.CutPrefix(b, "plan/")
+		if onPlan && (!slugPattern.MatchString(slug) || strings.Contains(slug, "..")) {
+			refuse("the commit", "'"+slug+"' is not a plan name",
+				"name a plan by its slug (lowercase letters, digits, dots, dashes, underscores)", "you")
+		}
+		// --no-renames: a rename must show its source too, or moving a protected file looks like an add.
+		if staged := must("diff", "--cached", "--name-only", "-z", "--no-renames"); staged != "" {
+			paths := strings.Split(strings.TrimSuffix(staged, "\x00"), "\x00")
+			switch {
+			case b == "main":
+				checkMain(paths, c.Workflow.DirectOnMain)
+			case onPlan:
+				checkPlan(slug, paths)
+			default:
+				refuse("the commit", "commits go only on main or on plan/<slug> branches, not on '"+b+"'",
+					"commit on plan/<slug>, where <slug> names the approved plan", "you")
+			}
+		}
+		// git exports --author to the hook's environment.
+		_, rest, _ := strings.Cut(must("var", "GIT_AUTHOR_IDENT"), "<")
+		email, _, _ := strings.Cut(rest, ">")
+		requireAuthor(email)
+	})
+}
+
+// branch is the checkout's branch, or (detached).
+func branch() string {
+	ref, code := git("symbolic-ref", "--quiet", "HEAD")
+	switch code {
+	case 0:
+		return strings.TrimPrefix(strings.TrimSpace(ref), "refs/heads/")
+	case 1:
+		return "(detached)"
+	}
+	fail("cannot read the checkout's branch (git exit status %d)", code)
+	return ""
+}
+
+// matches reports whether path matches a glob; unlike path.Match, * matches across directories.
+func matches(path string, globs []string) bool {
+	for _, g := range globs {
+		pattern := strings.NewReplacer(`\*`, ".*", `\?`, ".").Replace(regexp.QuoteMeta(g))
+		if regexp.MustCompile(`(?s)^` + pattern + `$`).MatchString(path) {
+			return true
+		}
+	}
+	return false
+}
+
+func checkMain(paths, direct []string) {
+	bad := false
+	for _, p := range paths {
+		// The policy itself always takes a plan, whatever direct_on_main says.
+		if p == "koryph.toml" || !matches(p, direct) {
+			fmt.Fprintf(os.Stderr, "%s cannot be committed directly on main\n", p)
+			bad = true
+		}
+	}
+	if bad {
+		allowed := strings.Join(direct, " ")
+		if allowed == "" {
+			allowed = "nothing"
+		}
+		refuse("the commit", "on main only "+allowed+" change directly (workflow.direct_on_main)",
+			"commit the other files on the plan/<slug> branch of an approved plan", "you")
+	}
+}
+
+func checkPlan(slug string, paths []string) {
+	p := approvedPlan(slug)
+	if len(p.Files) == 0 {
+		refuse("work on plan/"+slug, "plans/"+slug+".md lists no files", "ask the owner to list the plan's files", "owner")
+	}
+	bad := false
+	for _, path := range paths {
+		if !matches(path, p.Files) {
+			fmt.Fprintf(os.Stderr, "%s is outside plans/%s.md files:\n", path, slug)
+			bad = true
+		}
+	}
+	if bad {
+		refuse("the change", "files outside plans/"+slug+".md are listed above",
+			"leave them out, or ask the owner to amend the plan on main", "owner")
+	}
+}
