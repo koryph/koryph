@@ -15,7 +15,7 @@ An agent on a different harness from the author reviews every change, then the o
 
 ## Runaway checks
 
-Answer each for every change; any "yes" needs a reason in the plan or the change goes back.
+Answer each for every change; a "yes" with no reason in the plan is a finding.
 
 1. **Does Orca, a harness or git already do this?** Add only what is missing.
 2. **Does it add machinery** (a daemon, a protocol, a scheduler, a cache, a new check, a
@@ -40,7 +40,8 @@ Every change is held to these.
 
 ## Verdict
 
-Reply `PASS` or `FAIL`, then at most five numbered findings with `file:line`, most severe first.
+Reply `PASS` (no open gating finding) or `FAIL`, then the count of open gating findings, then at
+most five numbered findings with `file:line`, most severe first; the count covers all of them.
 Only three kinds are gating and send work back:
 
 1. an acceptance criterion is not met;
@@ -50,7 +51,7 @@ Only three kinds are gating and send work back:
 Mark each gating finding with its kind. Every other finding is recorded and queued for at most
 one trim plan per release. Each finding gives its fix's added lines and what could be deleted
 instead. Formatting is `make fmt`'s job. One full review per plan; after a fix cycle, review
-only the fix.
+only the fix and re-check each finding still open, which stays in the count.
 
 ## Refinement
 
@@ -60,20 +61,20 @@ only the fix.
 flowchart LR
   I[implement<br/>up to size_cap x size] --> R[review:<br/>count gating findings]
   R -->|none| D[done: record the numbers]
-  R -->|first cycle, or fewer than last review<br/>and the budget is at least fix_floor| F[fix cycle k<br/>budget = fix_share x size x fix_decay^k-1,<br/>the first never under fix_floor]
+  R -->|first cycle, or fewer than last review<br/>and the budget is at least fix_floor| F["fix cycle k<br/>budget = fix_share x size x fix_decay^(k-1),<br/>cycle 1 at least fix_floor"]
   F --> R
   R -->|otherwise| O[stop: the owner splits the plan,<br/>re-plans it, or accepts known limits]
 ```
 
-- Implementation and every fix cycle together add at most `size_cap × S` (default 2, the merge
-  gate).
-- Fix cycle `k` adds at most `fix_share × S × fix_decay^(k-1)` lines (defaults 0.25 and 0.5),
-  the first never under `fix_floor` (default 10 lines). All cycles together add under
-  `fix_share × S ÷ (1 − fix_decay)`, half of `S` at the defaults; when the floor sets the first
-  cycle's budget, that cycle is the only one.
-- The first cycle always runs. A later cycle runs only when the review's count of gating
-  findings is lower than the review before it and its budget is at least `fix_floor`. At the
-  defaults a plan of 15 lines gets one cycle of 10 lines, 40 one, 120 two, 400 four, 1,000 five.
+- Implementation and every fix cycle together add at most `size_cap × S` (default 2) lines
+  against `main`, the [merge gate](workflow.md)'s measure; each cycle counts from its start commit.
+- Cycle 1 adds at most `fix_floor` (default 10) or `fix_share × S` (default 0.25), whichever is
+  larger; cycle `k` > 1 at most `fix_share × S × fix_decay^(k-1)` (default 0.5). If the floor
+  raised cycle 1, it is the only cycle; otherwise all cycles together add under
+  `fix_share × S ÷ (1 − fix_decay)`, half of `S` at the defaults.
+- Cycle 1 runs when the first review has open gating findings; a later cycle only when that
+  count fell since the review before and its budget is at least `fix_floor`. At the defaults a
+  plan gets at most one cycle at 15 or 40 lines, two at 120, four at 400, five at 1,000.
 - When the loop stops with findings open, the owner splits the plan, re-plans it with a new
   `size:`, or accepts the findings as known limits. The supervisor never extends it.
 - A plan is approved only when it is next to be built.
@@ -82,13 +83,14 @@ flowchart LR
 ### Releases
 
 The same loop runs on an independent audit of each release ([auditor](../roles/auditor.md)):
-`S` is the lines the release added since the last audited release, and the first cycle's share
-is `audit_share` (default 0.10) instead of `fix_share`. A project adopts a release only after an
-audit with no gating finding.
+`S`, fixed for the whole audit, is the lines added since the last audited release (all product
+lines for the first), and `audit_share` (default 0.10) replaces `fix_share` in every cycle.
+Reviews of the audit's fixes belong to the audit. A project adopts a release only when no
+gating finding is open beyond known limits the owner accepted.
 
 ### Settings
 
 **Status:** planned. `size_cap`, `fix_share`, `fix_decay`, `fix_floor` and `audit_share` become
 `koryph.toml` keys with the engine's merge command; until then the defaults apply. A setting
 changes only through a plan that cites the recorded cycles, sizes and stop reasons of the plans
-since its last change.
+since its last change. `fix_floor` is positive and `fix_decay` is strictly between 0 and 1.
