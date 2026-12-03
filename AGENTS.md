@@ -18,12 +18,12 @@ What koryph is: [README.md](README.md). The shared rules apply to every harness.
 
 ## Delegation
 
-The owner delegates the engine work ([decision 0004](docs/decisions/0004-engine.md)) to one
-coordinating session:
+Until the engine's first release the owner delegates the engine work
+([decision 0004](docs/decisions/0004-engine.md)) to one coordinating session:
 
-- The coordinator approves, merges and pushes the engine work's plans, on the planning tier.
-  Implementation goes to the standard tier and review to a different harness; the loop and
-  budgets of [review](assets/docs/review.md) apply.
+- The coordinator runs `make approve`, `make merge` and `make push` for the engine work's plans,
+  on the planning tier. Implementation goes to the standard tier and review to a different
+  harness; the loop and budgets of [review](assets/docs/review.md) apply.
 - Approvals are signed with the repository's configured key; each plan's record says the
   approval was delegated.
 - The shared rule against approving, merging and pushing still binds every other agent.
