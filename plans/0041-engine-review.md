@@ -47,7 +47,7 @@ flowchart LR
    expected size; every changed file marked against `files:`; the commits; that the merge will
    rebase; that there is no note; the approval line with the tip's short id; and changes
    nothing; the card shows the note under claims; the note is printed without terminal control
-   characters. The record lists the eight assertions not ported (the "Known limits" scan,
+   characters. The record lists the seven assertions not ported (the "Known limits" scan,
    attaching a note, the two views and `review-done`) with the reason in step 3.
 5. **Measurement.** The record gives the product lines added beside the roughly 75 shell lines
    they replace (`cmd_card`, `tip_of`, `diff_lines`, the dispatch), the roughly 90 lines not
