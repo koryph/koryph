@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: none
-status: draft
+status: approved
 size: 10
 files:
   - tests/workflow/guardrails.sh
