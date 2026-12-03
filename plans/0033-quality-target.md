@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: none
-status: approved
+status: done
 size: 90
 files:
   - assets/docs/review.md
