@@ -104,11 +104,11 @@ func enter() {
 	exclude("/.koryph/")
 	// loadConfig also moves to the top, where the definitions' paths start.
 	loadConfig()
-	harnesses := userSettings().Harnesses
-	if slices.Contains(harnesses, "claude") {
+	defs := map[string]string{}
+	if s := userSettings(); slices.Contains(s.Harnesses, "claude") {
 		exclude("/.claude/agents/koryph-*.md")
+		defs = definitions(s.Claude)
 	}
-	defs := definitions(harnesses)
 	for _, p := range outdated(defs) {
 		wrote(p, os.MkdirAll(filepath.Dir(p), 0o755))
 		wrote(p, os.WriteFile(p, []byte(defs[p]), 0o644))

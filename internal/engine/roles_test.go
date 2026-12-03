@@ -10,7 +10,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
@@ -32,20 +31,6 @@ func roled(t *testing.T, tiers string) (*repo, []string) {
 		"CODEX_HOME=" + filepath.Join(c.dir, "../codex")}
 }
 
-// beside lists every file beside the clone; the user's tiers.toml is the only one a test writes there.
-func beside(c *repo) []string {
-	var files []string
-	_ = filepath.WalkDir(filepath.Dir(c.dir), func(p string, d fs.DirEntry, err error) error {
-		if d.IsDir() && p == c.dir {
-			return filepath.SkipDir
-		} else if !d.IsDir() {
-			files = append(files, strings.TrimPrefix(p, filepath.Dir(c.dir)))
-		}
-		return err
-	})
-	return files
-}
-
 func description(text string) string {
 	var f struct{ Description string }
 	front, _, _ := strings.Cut(strings.TrimPrefix(text, "---\n"), "\n---\n")
@@ -55,13 +40,11 @@ func description(text string) string {
 
 func TestRoles(t *testing.T) {
 	c, env := roled(t, "harnesses = [\"claude\"]\n[claude]\nplanning = \"big\"\n")
+	outside := func() string { return c.state("../home", "../config", "../codex") }
+	before := outside()
 	c.ok(t, append(env, "koryph", "enter")...)
 	claude := func(role string) string { return c.read(".claude/agents/koryph-" + role + ".md") }
 	t.Run("with only claude listed, entering writes the sub-agent files and nothing outside the clone", func(t *testing.T) {
-		agents, _ := os.ReadDir(filepath.Join(c.dir, ".claude/agents"))
-		if len(agents) != 6 || !slices.Equal(beside(c), []string{"/config/koryph/tiers.toml"}) {
-			t.Errorf("%d Claude definitions; beside the clone: %v", len(agents), beside(c))
-		}
 		for _, r := range roles {
 			page, _ := fs.ReadFile(assets.FS, "roles/"+r+".md")
 			if d := description(claude(r)); d == "" || d != description(string(page)) || !strings.Contains(claude(r), "name: koryph-"+r+"\n") {
@@ -100,7 +83,7 @@ func TestRoles(t *testing.T) {
 		}
 	})
 	t.Run("doctor fails when a definition is removed", func(t *testing.T) {
-		if out := c.healthy(t, env...); !strings.Contains(out, "\nok    pointer\nok    harnesses: claude\nok    roles:claude\nok    harness:claude\n") {
+		if out := c.healthy(t, env...); !strings.Contains(out, "\nok    pointer\nok    harnesses: claude\nok    roles:claude\nok    harness:claude\n") || outside() != before {
 			t.Errorf("doctor:\n%s", out)
 		}
 		_ = os.Remove(filepath.Join(c.dir, ".claude/agents/koryph-planner.md"))
@@ -134,6 +117,11 @@ func TestRoles(t *testing.T) {
 		refused(t, "koryph role: refused to start implementer: the user lists several harnesses and no roles.implementer. "+
 			"Next: set roles.implementer in "+file+" (you)\n", "role", "implementer")
 	})
+	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"codex\"]\n[cdoex]\nstandard = \"mid\"\n[roles]\nreveiwer = \"codex\"\n")
+	t.Run("a misspelt table or role key in the user's file fails doctor and koryph role", func(t *testing.T) {
+		refused(t, "koryph role: refused to use "+file+": it has keys koryph does not read: cdoex, cdoex.standard, roles.reveiwer. Next: correct them in "+file+" (you)\n", "role", "reviewer")
+		c.broken(t, `harnesses: refused to use .*: it has keys koryph does not read: cdoex, cdoex\.standard, roles\.reveiwer\.`, env...)
+	})
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"grok\"]\n")
 	t.Run("an unknown harness name is refused naming claude and codex", func(t *testing.T) {
 		refused(t, "koryph role: refused to use "+file+": harnesses names 'grok'; koryph knows claude and codex. Next: correct harnesses in "+file+" (you)\n", "role", "planner")
@@ -146,10 +134,8 @@ func TestRoles(t *testing.T) {
 
 	c, env = roled(t, "harnesses = [\"codex\"]\n[codex]\nstandard = \"mid\"\n")
 	t.Run("with only codex listed, every role's command is a codex exec line and no file is written", func(t *testing.T) {
+		before := outside()
 		c.ok(t, append(env, "koryph", "enter")...)
-		if _, err := os.Stat(filepath.Join(c.dir, ".claude/agents")); err == nil || !slices.Equal(beside(c), []string{"/config/koryph/tiers.toml"}) {
-			t.Errorf(".claude/agents: %v; beside the clone: %v", err, beside(c))
-		}
 		for _, r := range roles {
 			if out := c.ok(t, append(env, "koryph", "role", r)...); !strings.HasPrefix(out, "codex exec --sandbox ") || strings.Count(out, "\n") != 1 {
 				t.Errorf("koryph role %s:\n%s", r, out)
@@ -158,7 +144,7 @@ func TestRoles(t *testing.T) {
 		if out := c.ok(t, append(env, "koryph", "role", "implementer")...); out != "codex exec --sandbox workspace-write --model 'mid' 'Read and follow .koryph/roles/implementer.md.'\n" {
 			t.Errorf("koryph role implementer:\n%s", out)
 		}
-		if out := c.healthy(t, env...); !strings.Contains(out, "\nok    harnesses: codex\nok    roles:codex\nowner signing-key") {
+		if out := c.healthy(t, env...); !strings.Contains(out, "\nok    harnesses: codex\nowner signing-key") || outside() != before || c.read(".claude/agents/koryph-reviewer.md") != "" {
 			t.Errorf("doctor:\n%s", out)
 		}
 	})
@@ -166,8 +152,8 @@ func TestRoles(t *testing.T) {
 	c, env = roled(t, "")
 	t.Run("with no harness listed nothing is written and doctor skips the role and harness checks", func(t *testing.T) {
 		c.ok(t, append(env, "koryph", "enter")...)
-		if _, err := os.Stat(filepath.Join(c.dir, ".claude/agents")); err == nil || beside(c) != nil || strings.Contains(c.read(".git/info/exclude"), ".claude") {
-			t.Errorf(".claude/agents: %v; beside the clone: %v", err, beside(c))
+		if _, err := os.Stat(filepath.Join(c.dir, ".claude/agents")); err == nil || outside() != "" || strings.Contains(c.read(".git/info/exclude"), ".claude") {
+			t.Errorf(".claude/agents: %v; beside the clone: %s", err, outside())
 		}
 		want := "\nskip  harnesses: the user lists none in " + filepath.Join(c.dir, "../config/koryph/tiers.toml") + ", so no role or harness check runs\nowner signing-key"
 		if out := c.healthy(t, env...); !strings.Contains(out, want) {

@@ -29,8 +29,21 @@ type settings struct {
 
 func userSettings() settings {
 	s := settings{file: filepath.Join(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(os.Getenv("HOME"), ".config")), "koryph", "tiers.toml")}
-	if _, err := toml.DecodeFile(s.file, &s); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	meta, err := toml.DecodeFile(s.file, &s)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		fail("%s does not parse", s.file)
+	}
+	var unread []string
+	for _, k := range meta.Undecoded() {
+		unread = append(unread, k.String())
+	}
+	for r := range s.Roles {
+		if _, ok := rolePages()[r]; !ok {
+			unread = append(unread, "roles."+r)
+		}
+	}
+	if slices.Sort(unread); unread != nil {
+		refuse("to use "+s.file, "it has keys koryph does not read: "+strings.Join(unread, ", "), "correct them in "+s.file, "you")
 	}
 	for _, h := range s.Harnesses {
 		if h != "claude" && h != "codex" {
@@ -40,7 +53,6 @@ func userSettings() settings {
 	return s
 }
 
-// harness is the user's harness that runs role.
 func (s settings) harness(role string) string {
 	h, set := s.Roles[role]
 	switch {
@@ -62,7 +74,6 @@ type rolePage struct {
 	Write             bool
 }
 
-// rolePages maps each role to its page's front matter.
 func rolePages() map[string]rolePage {
 	roles := map[string]rolePage{}
 	pages, _ := fs.Glob(Assets, "roles/*.md")
@@ -79,12 +90,8 @@ func rolePages() map[string]rolePage {
 }
 
 // definitions maps each file a harness of the user's loads for a role, relative to the top, to its content: Claude's sub-agents.
-func definitions(harnesses []string) map[string]string {
+func definitions(tiers map[string]string) map[string]string {
 	defs := map[string]string{}
-	if !slices.Contains(harnesses, "claude") {
-		return defs
-	}
-	tiers := userSettings().Claude
 	for role, r := range rolePages() {
 		a := struct {
 			Name        string `yaml:"name"`
@@ -103,7 +110,6 @@ func definitions(harnesses []string) map[string]string {
 	return defs
 }
 
-// role prints the command that starts the role named in args in the harness the user's settings give it.
 func role(args []string) {
 	roles := rolePages()
 	// Joined, a missing or extra argument is refused as a role.

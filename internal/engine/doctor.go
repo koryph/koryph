@@ -162,17 +162,14 @@ func doctor() int {
 			return strings.Join(u.Harnesses, ", ")
 		}},
 	}
-	for _, h := range u.Harnesses {
-		checks = append(checks, check{"roles:" + h, func() string {
-			if stale := outdated(definitions([]string{h})); stale != nil {
+	if slices.Contains(u.Harnesses, "claude") {
+		checks = append(checks, check{"roles:claude", func() string {
+			if stale := outdated(definitions(u.Claude)); stale != nil {
 				finding(fmt.Sprintf("%d role definitions are missing or out of date: %s", len(stale), stale[0]),
 					"enter the dev shell (koryph enter)", "you")
 			}
 			return ""
-		}})
-	}
-	if slices.Contains(u.Harnesses, "claude") {
-		checks = append(checks, check{"harness:claude", func() string {
+		}}, check{"harness:claude", func() string {
 			var base, have struct{ Permissions struct{ Ask, Deny []string } }
 			b, _ := fs.ReadFile(Assets, "harness/claude/settings.json")
 			_ = json.Unmarshal(b, &base)
