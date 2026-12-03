@@ -50,8 +50,17 @@ flowchart LR
 - **Doctor.** `koryph doctor` changes nothing. It reports the version in use, the hooks,
   the trust lists, `koryph.toml`, the project's pointer to the shared rules and the harness
   baseline rules, and its verdict and exit status agree.
-- **Network.** The binary holds no network client. Only `koryph push` and `koryph remote` run
-  `git` or `ssh` against another machine.
+- **Network.** The binary holds no network client. Only `koryph push`, `koryph release` and
+  `koryph remote` run `git` or `ssh` against another machine.
+- **Release.** `koryph release <version>` works in any project koryph manages: it signs the
+  tag `v<version>` on `main` and pushes it. Only the project's owner releases: the tag's
+  signature must count for `trust/approvers` on `main`, `[autonomy]` has no key for it, and
+  the harness baseline denies the command to agents.
+- **Platform permissions.** Where an action ends on the project's remote (`push`, `release`),
+  the remote's own permissions decide with koryph's: a branch or tag the platform protects is
+  written only by a user it allows, and its refusal is koryph's refusal, leaving nothing
+  half-done here. koryph asks the platform nothing itself. **Status:** planned: reading a
+  user's platform role to decide an action that does not end on the remote.
 - **Agents.** Each SDLC role is defined once in koryph: designer, planner, implementer,
   reviewer, auditor and supervisor, with more added by plan. A definition gives the role's
   purpose, capability tier, permissions, inputs, steps and output format, and links only to the
@@ -95,7 +104,8 @@ flowchart LR
 - [ ] AC6: `koryph doctor` changes nothing, reports a crashing check as `FAIL`, and its verdict
   and exit status agree.
 - [ ] AC7: the binary links no network client (`go list -deps` shows no `net/http`), and no
-  command other than `push` and `remote` runs `git` or `ssh` against another machine.
+  command other than `push`, `release` and `remote` runs `git` or `ssh` against another
+  machine.
 - [ ] AC8: the tests need no terminal, no network and no host configuration, and every clock
   they read is injected.
 - [ ] AC9: at the cutover no shell script, hook script or make include ships, and the product
@@ -113,6 +123,9 @@ flowchart LR
   `koryph.toml` or `trust/` takes an approver's key in either mode; a setting that is not on
   `main` changes nothing; with `push` set to `owner`, doctor fails a harness that lacks the deny
   rule.
+- [ ] AC15: in a project that is not koryph, `koryph release <version>` pushes a tag signed by
+  a key in `trust/approvers`; a delegate's key, a version that disagrees with the project's
+  `VERSION` file, or a remote that refuses the tag ends in a refusal with no tag left here.
 
 ## Out of scope
 
