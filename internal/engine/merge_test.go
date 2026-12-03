@@ -253,7 +253,9 @@ func TestMerge(t *testing.T) {
 	r.git("reset", "-q", "--hard", "HEAD~")
 	r.stage("docs/user/a.md", "other\n")
 	r.git("commit", "-q", "--no-verify", "-m", "docs(user): rewrite a")
-	r.fails(t, "", nil, "am", "-q", filepath.Join(r.dir, "..", "am", "0001-docs-user-patch-a.patch"))
+	t.Run("a patch that does not apply stops git am with the hooks installed", func(t *testing.T) {
+		r.fails(t, "[Pp]atch failed", nil, "am", "-q", filepath.Join(r.dir, "..", "am", "0001-docs-user-patch-a.patch"))
+	})
 	t.Run("make merge refuses during a stopped git am", func(t *testing.T) {
 		r.fails(t, "a git am is in progress", refusal, merging("z", "CONFIRM=x")...)
 	})
