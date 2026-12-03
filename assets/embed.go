@@ -6,5 +6,5 @@ package assets
 
 import "embed"
 
-//go:embed AGENTS.md docs harness roles
+//go:embed AGENTS.md docs harness roles koryph.mk
 var FS embed.FS

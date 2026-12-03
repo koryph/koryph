@@ -118,14 +118,14 @@ func (r *repo) write(path, content string) {
 	}
 }
 
-// try runs git, or koryph when that is the first argument; leading KEY=value arguments are added
+// try runs git, or koryph or make when that is the first argument; leading KEY=value arguments are added
 // to its environment.
 func (r *repo) try(args ...string) (string, error) {
 	env := os.Environ()
 	for ; strings.Contains(args[0], "="); args = args[1:] {
 		env = append(env, args[0])
 	}
-	if args[0] != "koryph" {
+	if args[0] != "koryph" && args[0] != "make" {
 		args = append([]string{"git"}, args...)
 	}
 	cmd := exec.Command(args[0], args[1:]...)

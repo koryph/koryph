@@ -10,9 +10,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/koryph/koryph/assets"
 )
 
 const notEnabled = "koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)\n"
@@ -57,7 +61,7 @@ func TestSetup(t *testing.T) {
 		if out := c.ok(t, "koryph", "enter"); out != notEnabled {
 			t.Errorf("enter:\n%s", out)
 		}
-		for _, f := range []string{"AGENTS.md", "roles/implementer.md", "docs/workflow.md", "VERSION"} {
+		for _, f := range []string{"AGENTS.md", "roles/implementer.md", "docs/workflow.md", "koryph.mk", "VERSION"} {
 			if c.read(".koryph/"+f) == "" {
 				t.Errorf(".koryph/%s is missing or empty", f)
 			}
@@ -177,6 +181,66 @@ func TestSetup(t *testing.T) {
 		s, err := out.try("GIT_CEILING_DIRECTORIES="+filepath.Dir(out.dir), "koryph", "enter")
 		if entries, _ := os.ReadDir(out.dir); s != "" || err != nil || len(entries) != 0 {
 			t.Errorf("enter: %v\n%s\n%s", err, s, out.state("."))
+		}
+	})
+}
+
+func TestMakeInclude(t *testing.T) {
+	b, _ := fs.ReadFile(assets.FS, "koryph.mk")
+	lines, rule, targets := strings.Split(string(b), "\n"), regexp.MustCompile(`^([a-z-]+)::? ## `), []string{}
+	t.Run("every recipe of the include is one call to a command koryph lists, and every listed command a person runs has a target", func(t *testing.T) {
+		unlisted := map[string]bool{}
+		for _, u := range Usage {
+			unlisted[strings.Fields(u)[0]] = !slices.Contains([]string{"enter", "role"}, strings.Fields(u)[0])
+		}
+		for i, l := range lines {
+			if m := rule.FindStringSubmatch(l); m != nil {
+				targets = append(targets, m[1])
+				f := append(strings.Fields(lines[i+1]), "", "")
+				if _, ok := unlisted[f[1]]; !strings.HasPrefix(lines[i+1], "\tkoryph ") || !ok || strings.HasPrefix(lines[i+2], "\t") {
+					t.Errorf("%s's recipe is not one call to a command koryph lists:\n%s", m[1], strings.Join(lines[i+1:i+3], "\n"))
+				}
+				delete(unlisted, f[1])
+			} else if strings.HasPrefix(l, "\t") && !rule.MatchString(lines[i-1]) {
+				t.Errorf("line %d is a recipe line of no target: %s", i+1, l)
+			}
+		}
+		for u, run := range unlisted {
+			if run {
+				t.Errorf("koryph %s has no target", u)
+			}
+		}
+		if !slices.Contains(lines, ".PHONY: "+strings.Join(targets, " ")) {
+			t.Errorf(".PHONY does not list exactly %v", targets)
+		}
+	})
+	c := clone(t, "main")
+	c.ok(t, "koryph", "enter")
+	t.Run("a project whose Makefile does not include the file has none of the targets", func(t *testing.T) {
+		for _, target := range targets {
+			c.fails(t, "No rule to make target '"+target+"'", nil, "make", "-n", target)
+		}
+	})
+	c.write("Makefile", "include .koryph/koryph.mk\nbuild:\n\t@echo built\nlint::\n\t@echo project lint\n")
+	t.Run("the include does not become the default goal", func(t *testing.T) {
+		if out := c.ok(t, "make", "-s"); out != "built\n" {
+			t.Errorf("make:\n%s", out)
+		}
+	})
+	t.Run("a target runs the command with its variables", func(t *testing.T) {
+		status, _ := c.try("koryph", "status")
+		review, _ := c.try("koryph", "review", "nosuch")
+		if out := c.ok(t, "make", "-s", "plan-status"); out != status {
+			t.Errorf("make plan-status:\n%s\nkoryph status:\n%s", out, status)
+		}
+		if out, _ := c.try("make", "-s", "review", "P=nosuch"); !strings.Contains(review, "plan/nosuch") || !strings.HasPrefix(out, review) {
+			t.Errorf("make review P=nosuch:\n%s\nkoryph review nosuch:\n%s", out, review)
+		}
+	})
+	t.Run("a project's own lint:: step runs beside the engine's", func(t *testing.T) {
+		lint := c.ok(t, "koryph", "lint")
+		if out := c.ok(t, "make", "-s", "lint"); out != lint+"project lint\n" {
+			t.Errorf("make lint:\n%s\nkoryph lint:\n%s", out, lint)
 		}
 	})
 }
