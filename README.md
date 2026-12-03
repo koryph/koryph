@@ -25,7 +25,8 @@ make help                   # list targets
 
 - [docs/](docs/README.md): developer and user documentation
 - [AGENTS.md](AGENTS.md): rules for AI agents working in this repository
-- [specs/](specs/README.md) and [plans/](plans/README.md): what is being built and how
+- `specs/` and `plans/`: what is being built and how ([specs](assets/docs/specs.md),
+  [plans](assets/docs/plans.md))
 
 ## License
 
