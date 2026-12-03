@@ -61,7 +61,9 @@ func doctor() int {
 		}},
 		tool("git"), tool("gitleaks"), tool("ssh-keygen"),
 		{"config", func() string {
-			if loadErr != nil {
+			if s, ok := loadErr.(stop); ok && s.status == failed {
+				finding(strings.TrimSuffix(s.msg, ". Next: koryph doctor"), "ask the owner to correct koryph.toml on main", "owner")
+			} else if loadErr != nil {
 				panic(loadErr)
 			}
 			text, _ := onMain("koryph.toml")

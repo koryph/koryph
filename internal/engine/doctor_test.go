@@ -109,6 +109,10 @@ func TestDoctor(t *testing.T) {
 	})
 
 	c = doctored(t)
+	c.onMain("koryph.toml", "[commit\n")
+	t.Run("a koryph.toml that does not parse says what to do", func(t *testing.T) {
+		c.broken(t, `config: koryph\.toml on main does not parse\. Next: ask the owner to correct koryph\.toml on main \(owner\)$`)
+	})
 	c.onMain("koryph.toml", "[commit]\ntypo = 1\n[autonomy]\nrebase = \"owner\"\n")
 	t.Run("an unknown key in koryph.toml on main", func(t *testing.T) {
 		c.broken(t, `config: refused to use koryph\.toml: unknown key autonomy\.rebase, unknown key commit\.typo\. Next: ask the owner`)
