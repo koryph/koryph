@@ -59,7 +59,7 @@ func TestRemote(t *testing.T) {
 		}
 	})
 
-	r.write("Makefile", "uncommitted\n")
+	r.write("docs/user/.gitkeep", "uncommitted\n")
 	t.Run("a job on local runs the target", func(t *testing.T) {
 		shows(t, r.ok(t, append(env, "koryph", "remote", "probe", "local")...), `^remote: job on local$`, `^remote: make probe at [0-9a-f]+$`)
 	})
