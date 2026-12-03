@@ -34,3 +34,11 @@ flowchart LR
 6. **Built for parallel work.** No shared hotspot file that every feature edits; a change that
    crosses components is a contract plan, then one plan per component.
 7. **Small and replaceable.** Before adding anything, check [decision 0001](../decisions/0001-reboot.md).
+
+## The shared workflow
+
+`assets/` holds the shared workflow exactly as a project installs it in `.koryph/` (layout and
+overrides: [project assets spec](../../specs/project-assets.md)). koryph is not self-hosted: its
+`Makefile` includes `assets/workflow.mk`, `flake.nix` imports `assets/nix/tools.nix`, and
+`make setup` points `core.hooksPath` at `assets/hooks/`. Keep these files generic. The loop:
+[workflow](../../assets/docs/workflow.md).

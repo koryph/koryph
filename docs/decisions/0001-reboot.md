@@ -22,7 +22,7 @@ matured; Orca (stablyai/orca) covers much of what koryph was building.
 - Build koryph as a thin layer: an Orca plugin, a project configurator, and an SSH compute
   runner. Whether Orca is the base is decided by the validation spike (plan 0000) and recorded
   in decision 0002.
-- Keep the development workflow the first project adopted on 2026-11-30 ([workflow](../dev/workflow.md))
+- Keep the development workflow the first project adopted on 2026-11-30 ([workflow](../../assets/docs/workflow.md))
   as koryph's own copy and the reference copy projects adopt. Its parts (signed plans, linear
   history, fast hooks, intent in the repository and coordination in a tracker, the rule for
   adding a check) stand unless a later decision here replaces one.

@@ -33,7 +33,7 @@ Each harness is restricted in its own configuration (`.claude/settings.json`, wh
 Grok both read, and the Codex profiles); the git hooks are the backstop for every harness and
 person. Approving a plan, merging, changing git config, enabling hooks, changing the host pool and
 running `pass-cli` are owner only; agents may start `make push`, and ask first before editing
-`AGENTS.md`, hooks or harness settings ([workflow](workflow.md)).
+`AGENTS.md`, hooks or harness settings ([workflow](../../assets/docs/workflow.md)).
 
 ## Trust lists
 
