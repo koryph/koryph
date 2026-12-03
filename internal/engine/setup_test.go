@@ -187,7 +187,10 @@ func TestSetup(t *testing.T) {
 
 func TestMakeInclude(t *testing.T) {
 	b, _ := fs.ReadFile(assets.FS, "koryph.mk")
-	lines, rule, targets := strings.Split(string(b), "\n"), regexp.MustCompile(`^([a-z-]+)::? ## `), []string{}
+	lines, rule, targets := strings.Split(string(b), "\n"), regexp.MustCompile(`(?m)^([a-z-]+)::? ## `), []string{}
+	for _, m := range rule.FindAllStringSubmatch(string(b), -1) {
+		targets = append(targets, m[1])
+	}
 	t.Run("every recipe of the include is one call to a command koryph lists, and every listed command a person runs has a target", func(t *testing.T) {
 		unlisted := map[string]bool{}
 		for _, u := range Usage {
@@ -195,9 +198,8 @@ func TestMakeInclude(t *testing.T) {
 		}
 		for i, l := range lines {
 			if m := rule.FindStringSubmatch(l); m != nil {
-				targets = append(targets, m[1])
 				f := append(strings.Fields(lines[i+1]), "", "")
-				if _, ok := unlisted[f[1]]; !strings.HasPrefix(lines[i+1], "\tkoryph ") || !ok || strings.HasPrefix(lines[i+2], "\t") {
+				if _, ok := unlisted[f[1]]; !strings.HasPrefix(lines[i+1], "\tkoryph ") || !ok || strings.HasPrefix(lines[i+2], "\t") || strings.ContainsAny(lines[i+1], ";&|<>`") || strings.Contains(lines[i+1], "$$") {
 					t.Errorf("%s's recipe is not one call to a command koryph lists:\n%s", m[1], strings.Join(lines[i+1:i+3], "\n"))
 				}
 				delete(unlisted, f[1])
@@ -233,8 +235,12 @@ func TestMakeInclude(t *testing.T) {
 		if out := c.ok(t, "make", "-s", "plan-status"); out != status {
 			t.Errorf("make plan-status:\n%s\nkoryph status:\n%s", out, status)
 		}
-		if out, _ := c.try("make", "-s", "review", "P=nosuch"); !strings.Contains(review, "plan/nosuch") || !strings.HasPrefix(out, review) {
+		made := regexp.MustCompile(`^` + regexp.QuoteMeta(review) + `make: \*\*\* \[\.koryph/koryph\.mk:\d+: review\] Error \d+\n$`)
+		if out, err := c.try("make", "-s", "review", "P=nosuch"); err == nil || !strings.Contains(review, "plan/nosuch") || !made.MatchString(out) {
 			t.Errorf("make review P=nosuch:\n%s\nkoryph review nosuch:\n%s", out, review)
+		}
+		if out, _ := c.try("make", "-s", "review", "FILE=note"); !strings.Contains(out, "'' is not a plan name") {
+			t.Errorf("make review FILE=note:\n%s", out)
 		}
 	})
 	t.Run("a project's own lint:: step runs beside the engine's", func(t *testing.T) {

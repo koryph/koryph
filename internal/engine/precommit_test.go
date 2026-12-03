@@ -121,7 +121,7 @@ func (r *repo) write(path, content string) {
 // try runs git, or koryph or make when that is the first argument; leading KEY=value arguments are added
 // to its environment.
 func (r *repo) try(args ...string) (string, error) {
-	env := os.Environ()
+	env := append(os.Environ(), "MAKEFLAGS=", "MFLAGS=", "MAKELEVEL=", "LC_ALL=C")
 	for ; strings.Contains(args[0], "="); args = args[1:] {
 		env = append(env, args[0])
 	}
