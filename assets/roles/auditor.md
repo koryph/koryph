@@ -1,3 +1,9 @@
+---
+description: Audits the whole project before a release and returns its trim plan; changes nothing.
+tier: planning
+write: false
+---
+
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->

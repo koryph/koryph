@@ -1,3 +1,9 @@
+---
+description: Implements one approved plan on its branch and reports the real verify output.
+tier: standard
+write: true
+---
+
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->

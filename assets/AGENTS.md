@@ -20,7 +20,7 @@ Every change follows one loop, described in [docs/workflow.md](docs/workflow.md)
 5. **Review** by a different harness. The owner merges (fast-forward only) and approves the
    push; an agent may prepare it with `make push`.
 
-Implementers and reviewers follow [roles/](roles/); every review applies
+Every session has one role and follows its page in [roles/](roles/); every review applies
 [docs/review.md](docs/review.md).
 
 ## Hard rules

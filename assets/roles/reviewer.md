@@ -1,3 +1,9 @@
+---
+description: Reviews one plan branch against its spec, plan and the review rules; changes nothing.
+tier: standard
+write: false
+---
+
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->

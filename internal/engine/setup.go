@@ -101,16 +101,30 @@ func enter() {
 		// VERSION last: a write cut short is redone at the next entry.
 		wrote(dir, os.WriteFile(filepath.Join(dir, "VERSION"), []byte(Stamp+"\n"), 0o644))
 	}
-	exclude := commonDir("info/exclude")
-	text, _ := os.ReadFile(exclude)
-	if lines := strings.Split(string(text), "\n"); !slices.Contains(lines, "/.koryph/") {
-		if lines[len(lines)-1] != "" {
-			text = append(text, '\n')
-		}
-		wrote(exclude, os.MkdirAll(filepath.Dir(exclude), 0o755))
-		wrote(exclude, os.WriteFile(exclude, append(text, "/.koryph/\n"...), 0o644))
+	exclude("/.koryph/")
+	c := loadConfig()
+	if slices.Contains(c.Koryph.Harnesses, "claude") {
+		exclude("/.claude/agents/koryph-*.md")
+	}
+	defs := definitions(c.Koryph.Harnesses)
+	for _, p := range outdated(defs) {
+		wrote(p, os.MkdirAll(filepath.Dir(p), 0o755))
+		wrote(p, os.WriteFile(p, []byte(defs[p]), 0o644))
 	}
 	if !hooksInstalled(commonDir("hooks")) {
 		fmt.Fprintln(os.Stderr, "koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)")
+	}
+}
+
+// exclude adds line to the clone's info/exclude unless it is there.
+func exclude(line string) {
+	file := commonDir("info/exclude")
+	text, _ := os.ReadFile(file)
+	if lines := strings.Split(string(text), "\n"); !slices.Contains(lines, line) {
+		if lines[len(lines)-1] != "" {
+			text = append(text, '\n')
+		}
+		wrote(file, os.MkdirAll(filepath.Dir(file), 0o755))
+		wrote(file, os.WriteFile(file, append(text, line+"\n"...), 0o644))
 	}
 }

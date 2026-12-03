@@ -141,8 +141,17 @@ func doctor() int {
 			}
 			return ""
 		}},
-		{"signing-key", func() string { signingKey("to sign"); return "" }},
 	}
+	for _, h := range c.Koryph.Harnesses {
+		checks = append(checks, check{"roles:" + h, func() string {
+			if stale := outdated(definitions([]string{h})); stale != nil {
+				finding(fmt.Sprintf("%d role definitions are missing or out of date: %s", len(stale), stale[0]),
+					"enter the dev shell (koryph enter)", "you")
+			}
+			return ""
+		}})
+	}
+	checks = append(checks, check{"signing-key", func() string { signingKey("to sign"); return "" }})
 	findings := 0
 	for _, ch := range checks {
 		if i := slices.IndexFunc(c.Doctor.Skip, func(s skip) bool { return s.Check == ch.name && s.Reason != "" }); i >= 0 {

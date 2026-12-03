@@ -31,6 +31,9 @@ func onMain(path string) (string, bool) {
 // config is koryph.toml as committed on main, so a branch or an uncommitted edit cannot change
 // a setting.
 type config struct {
+	Koryph struct {
+		Harnesses []string
+	}
 	Workflow struct {
 		DirectOnMain []string `toml:"direct_on_main"`
 	}
@@ -101,6 +104,11 @@ func loadConfig() config {
 	}
 	if c.Commit.SubjectMax < 0 {
 		configRefuse("commit.subject_max on main must be a number")
+	}
+	for _, h := range c.Koryph.Harnesses {
+		if h != "claude" && h != "codex" {
+			configRefuse("koryph.harnesses on main names '" + h + "'; koryph writes roles for claude and codex")
+		}
 	}
 	for _, step := range []string{"approve", "merge", "push"} {
 		if c.Autonomy[step] != "owner" && c.Autonomy[step] != "delegate" {
