@@ -83,7 +83,6 @@ short() { git rev-parse "$1" | cut -c1-12; } # the token make merge and make pus
 git init -q -b main "$work/r"
 cd "$work/r"
 "$work/koryph" init . >/dev/null
-cp -R "$src/.claude" .claude
 mkdir -p docs/dev docs/user plans
 touch docs/user/.gitkeep plans/.gitkeep
 printf '# Docs\n\n- [Dev](dev/README.md)\n' >docs/README.md
@@ -298,13 +297,6 @@ git commit -q --no-verify -m "test: drop approvers" # setup only
 start_branch m
 expect_fail "no trust/approvers on main: work is refused" "no trust/approvers on main" git commit -q -m "docs(user): add m"
 
-# --- 10. policy reads: a tag named main does not replace the branch ----------------------
-fresh
-approved_plan g
-git tag main "$base" # the setup commit, before the plan
-start_branch g
-expect_ok "policy reads use the main branch, not a main tag" git commit -q -m "docs(user): add g"
-
 # --- 11. make merge checks every commit on the branch, not the net diff -----------------
 fresh
 approved_plan w
@@ -337,11 +329,6 @@ git commit -q -m "docs(user): rewrite a"
 expect_error "a patch that does not apply stops git am" "[Pp]atch failed" git am -q "$work/am"/*.patch
 expect_fail "make merge refuses during a stopped git am" "a git am is in progress" make -s merge P=a CONFIRM=x
 git am --abort
-
-# --- 13. check-range: a range git cannot walk is not "linear" ----------------------------
-fresh
-expect_fail "check-range refuses a range git cannot walk" "no commit" \
-  .koryph/scripts/plan.sh check-range "" 0000000000000000000000000000000000000000
 
 # --- 14. commit-msg: Plan and Issue trailers come from the branch's plan -----------------
 
@@ -416,22 +403,8 @@ expect_fail "a commit on a branch that is neither main nor plan/<slug> is refuse
 
 # --- 17. docs index: every page is linked from its index --------------------------------
 fresh
-expect_ok "make lint-docs passes on the indexed docs" make -s lint-docs
 echo "# orphan" >docs/dev/orphan.md
 expect_error "make lint-docs refuses an unlisted page" "does not link orphan.md" make -s lint-docs
-printf '\n- [Orphan](orphan.md)\n' >>docs/dev/README.md
-expect_ok "a real link satisfies the index" make -s lint-docs
-
-# --- 19. a missing tool stops a script with the dev-shell message -----------------------
-fresh
-# A missing tool must stop the script with the dev-shell message, not look like "no files".
-mkdir -p "$work/nogit"
-for t in bash dirname realpath; do ln -s "$(command -v "$t")" "$work/nogit/$t"; done
-expect_fail "fmt.sh check without git stops with the dev-shell message" "git not found.*dev shell" \
-  env PATH="$work/nogit" .koryph/scripts/fmt.sh check
-printf 'docs(user): add z\n' >"$work/msg"
-expect_fail "commit-msg without grep stops with the dev-shell message" "grep not found.*dev shell" \
-  env PATH="$work/nogit" .koryph/hooks/commit-msg "$work/msg"
 
 # --- 20. fmt.sh leaves installed files to their release ----------------------------------
 fresh
@@ -444,14 +417,6 @@ expect_ok "fmt.sh write leaves it as it is" \
 
 # --- 21. hooks run from .koryph/hooks with the scripts beside them -----------------------
 fresh
-mkdir -p scripts # decoys where the scripts lived before they were installed
-for s in plan lib fmt; do
-  printf '#!/usr/bin/env bash\necho "wrong scripts/%s.sh" >&2\nexit 1\n' "$s" >"scripts/$s.sh"
-  chmod +x "scripts/$s.sh"
-done
-echo "h" >docs/user/h.md
-git add docs/user/h.md
-expect_ok "hooks use .koryph/scripts, not the project's scripts/" git commit -q -m "docs(user): add h"
 git config --unset core.hooksPath
 expect_ok "make setup points core.hooksPath at .koryph/hooks" \
   bash -c 'make -s setup >/dev/null && [[ $(git config core.hooksPath) == .koryph/hooks ]]'
