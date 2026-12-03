@@ -75,6 +75,8 @@
       "Bash(git commit --gpg-sign*)",
       "Bash(git update-ref)",
       "Bash(git update-ref *)",
+      "Bash(git tag)",
+      "Bash(git tag *)",
       "Bash(git commit -n*)",
       "Bash(git commit * -n*)",
       "Bash(make host)",
