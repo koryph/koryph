@@ -7,43 +7,48 @@
 ## Refusals
 
 ```text
-koryph <where>: refused <what>: <why>. Next: <one action> (owner|you)
+koryph <command or hook>: refused <what>: <why>. Next: <one action> (owner|you)
 ```
 
 `(you)` means the action is yours; `(owner)` means ask the owner, for example to approve a
-plan. A refusal is the workflow working: do the `Next:` action, never bypass it. Any other stop
-ends with `Next: make doctor`.
+plan. A refusal is the workflow working (exit status 3): do the `Next:` action, never bypass it.
+Any other stop ends with `Next: koryph doctor` (exit status 4).
 
-## make doctor
+## koryph doctor
 
-`make doctor` prints one line per check, then a verdict: exit 0 for `installation OK`, exit 1
-for `installation BROKEN: <n> findings`.
+`koryph doctor` prints one line per check, then a verdict: exit 0 for
+`installation OK: a refusal is policy, not breakage`, exit 1 for
+`installation BROKEN: <n> findings`.
 
-| Line    | Meaning                                                                         |
-| ------- | ------------------------------------------------------------------------------- |
-| `ok`    | The check passed                                                                |
-| `FAIL`  | Broken, with its `Next:` action; a check that crashes is also a `FAIL`          |
-| `owner` | Only the owner needs this (a signing key); never a failure                      |
-| `skip`  | Skipped by a `[[doctor.skip]]` entry with a reason ([configuration](config.md)) |
+| Line    | Meaning                                                                                                     |
+| ------- | ----------------------------------------------------------------------------------------------------------- |
+| `ok`    | The check passed                                                                                            |
+| `FAIL`  | Broken, with its `Next:` action; a check that crashes is also a `FAIL`                                      |
+| `owner` | Only the owner needs this (a signing key); never a failure                                                  |
+| `skip`  | Skipped by a `[[doctor.skip]]` entry with a reason ([configuration](config.md)), or a waiver, or no harness |
 
-| Check         | Passes when                                                                                          |
-| ------------- | ---------------------------------------------------------------------------------------------------- |
-| `hooks`       | Every installed hook is executable                                                                   |
-| `hooks-path`  | `core.hooksPath` is the hooks directory `make setup` enables                                         |
-| `tool:<name>` | The tool is on `PATH`: the dev shell is active                                                       |
-| `config`      | `koryph.toml` on `main` parses and has no unknown keys                                               |
-| `main`        | The `main` branch exists                                                                             |
-| `trust`       | Every trust list is on `main`, each entry reads as OpenSSH reads it, and your author email is listed |
-| `plan`        | On `plan/<slug>`: the plan is on `main`, approved, and its approval is signed                        |
-| `primary`     | The primary checkout is on `main`, has no uncommitted or untracked changes                           |
-| `signing-key` | `user.signingkey` is set and readable (`owner`)                                                      |
+| Check             | Passes when                                                                                                                                               |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`         | `.koryph/` was written by this build of koryph                                                                                                            |
+| `hooks`           | Every hook `koryph setup` writes is in the clone's git directory, executable, and `core.hooksPath` points nowhere else                                    |
+| `main`            | Always; shows the main branch and where its name came from                                                                                                |
+| `tool:git`        | `git` is on `PATH`                                                                                                                                        |
+| `tool:gitleaks`   | `gitleaks` is on `PATH`                                                                                                                                   |
+| `tool:ssh-keygen` | `ssh-keygen` is on `PATH`                                                                                                                                 |
+| `config`          | `koryph.toml` on `main` loads and has no unknown keys; shows the `[autonomy]` settings                                                                    |
+| `trust`           | `trust/approvers` and `trust/authors` are on `main`, each entry of those and `trust/delegates` reads as OpenSSH reads it, and your author email is listed |
+| `plan`            | On `plan/<slug>`: the plan is on `main`, approved, and its approval is signed by a key that counts                                                        |
+| `primary`         | The primary checkout is on `main` and has no uncommitted or untracked changes                                                                             |
+| `pointer`         | `AGENTS.md` points at `.koryph/AGENTS.md`                                                                                                                 |
+| `harnesses`       | Always; shows your settings' harnesses and warnings, or `skip` when you list none                                                                         |
+| `roles:claude`    | With `claude` listed: every `.claude/agents/koryph-<role>.md` is as `koryph enter` writes it                                                              |
+| `harness:claude`  | With `claude` listed: `.claude/settings.json` holds every baseline rule not waived, or lifted by `[autonomy]`; `skip` lists the waived ones               |
+| `review`          | Your settings reach `review.independence`; shows the level                                                                                                |
+| `signing-key`     | `user.signingkey` (or `PLAN_SIGNING_KEY`) names a readable key (`owner`)                                                                                  |
 
-Doctor only reads. It never fixes anything, fetches, changes git config, reads key contents,
-runs lint or tests, or judges scope (`make plan-check` does).
-
-Entering the dev shell prints one line when the hooks are not enabled in this clone.
+Doctor only reads. It never fixes anything, fetches, changes git config, runs lint or tests, or
+judges scope (the hooks and `koryph merge` do).
 
 ## Known limits
 
 - With `status.showUntrackedFiles=no`, an untracked file does not count against a clean checkout.
-- A check whose temporary file cannot be read may leave it in the system's temporary directory.

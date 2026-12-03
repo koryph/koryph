@@ -4,9 +4,9 @@
 
 # User guides
 
-| Guide                                       | Read when                                             |
-| ------------------------------------------- | ----------------------------------------------------- |
-| [Install the CLI and a project](install.md) | Setting up a project, or checking its installed files |
-| [Project configuration](config.md)          | Changing a workflow setting in `koryph.toml`          |
-| [Troubleshooting](troubleshooting.md)       | A hook or script stopped you                          |
-| [Review and merge](review.md)               | Reviewing a plan branch and merging it                |
+| Guide                                     | Read when                                                     |
+| ----------------------------------------- | ------------------------------------------------------------- |
+| [Install koryph in a project](install.md) | Setting up or updating a project, the make include, a release |
+| [Configuration](config.md)                | Changing `koryph.toml` or your harnesses and models           |
+| [Troubleshooting](troubleshooting.md)     | A hook or command stopped you                                 |
+| [Review and merge](review.md)             | Reviewing a plan branch and merging it                        |

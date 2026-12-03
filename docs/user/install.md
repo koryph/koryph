@@ -2,100 +2,140 @@
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# Install the CLI and a project
+# Install koryph in a project
 
-The `koryph` CLI carries the workflow files of its own version and installs them, read-only,
-into a project's `.koryph/`. The project never needs the CLI to build, test or commit.
-
-## Install the CLI
-
-Build it from a signed release tag: one binary, static on Linux.
-
-```sh
-git clone https://github.com/koryph/koryph && cd koryph
-git -c gpg.ssh.allowedSignersFile=trust/approvers tag -v v0.1.0   # trust that key independently
-git switch --detach v0.1.0
-nix build .#koryph           # ./result/bin/koryph
-```
-
-`koryph version` prints the version, the commit and the minimum Orca version.
-
-## Install into a project
-
-```sh
-koryph init [DIR] --dry-run   # list what would be written; writes nothing
-koryph init [DIR]
-```
-
-`init` writes only `.koryph/` and prints the steps the project does itself. On a project that
-already has `.koryph/` it writes nothing and names `koryph check`.
-
-## Check a project
-
-```sh
-koryph check [DIR]
-```
-
-It fails on an installed file that is edited, missing or extra, and, at the lock's version, on
-any file that differs from the CLI's copy. Installed files change only through a koryph release.
-
-## Update a project
-
-```sh
-koryph update [DIR] --dry-run   # list what would change; writes nothing
-koryph update [DIR]
-```
-
-`update` adds, replaces and removes installed files to match the CLI, rewrites the lock and
-`SHA256SUMS`, and never commits: review the result and merge it through a plan. At the lock's
-version it does nothing. It refuses, writing nothing, on uncommitted changes, an installed file
-that differs from `SHA256SUMS`, a CLI older than the lock, or a version outside the pin.
+koryph is one Go binary, `koryph`, that a project takes as a flake input and puts in its dev
+shell. Nothing of koryph's is committed in the project.
 
 ```mermaid
-flowchart TD
-  A[koryph update] --> B{same version?}
-  B -- yes --> Z[nothing to do]
-  B -- no --> C{clean tree, no drift,<br/>CLI not older, within pin?}
-  C -- no --> R[refuse, write nothing]
-  C -- yes --> D[add, replace, remove files<br/>rewrite lock and SHA256SUMS]
-  D --> E[review, then merge through a plan]
+flowchart LR
+  T[koryph release tag] -->|flake input,<br/>pinned by flake.lock| D[project dev shell]
+  D -->|shell hook: koryph enter| K[.koryph/ and harness files<br/>generated, untracked]
+  D -->|owner, once per clone:<br/>koryph setup| H[hook calls in<br/>the clone's git directory]
 ```
 
-### Pin
+## The flake
 
-`pin` in `koryph.toml` on `main` limits `update` to an exact version or a release line:
+**Status:** planned: no release of the engine exists yet, so there is no tag to take.
 
-```toml
-[koryph]
-pin = "0.2"   # accepts 0.2.0, 0.2.1, ...; "0.2.0" accepts only that version
+```nix
+{
+  inputs.koryph.url = "github:koryph/koryph/<tag>";
+  outputs = { nixpkgs, koryph, ... }: {
+    # one entry per system the project supports
+    devShells.<system>.default = nixpkgs.legacyPackages.<system>.mkShell {
+      packages = [ koryph.packages.<system>.koryph ];
+      shellHook = "koryph enter";
+    };
+  };
+}
 ```
 
-Only the copy on `main` counts. Changing the pin takes a plan.
+The package carries the tools its commands run: `git`, `gitleaks`, `ssh`, `delta` and the
+built-in formatters.
 
-### New-release notice
+The project commits only what it owns, and `koryph doctor` checks each:
 
-At most once a day a `koryph` command runs `git ls-remote --tags` against
-`https://github.com/koryph/koryph`, saves the highest `vMAJOR.MINOR.PATCH` under
-`~/.cache/koryph/` (or `$XDG_CACHE_HOME/koryph/`), and prints one line when it is newer than the
-CLI. It is silent when the lookup fails. `make doctor` and the dev shell only read the saved
-answer, and say so when the pin holds the project back. `KORYPH_NO_UPDATE_CHECK=1` turns the
-lookup off.
+- `AGENTS.md`, pointing at `.koryph/AGENTS.md`, the shared agent rules;
+- `trust/approvers` and `trust/authors` ([trust lists](../dev/security.md#trust-lists));
+- `.claude/settings.json` with the rules of `.koryph/harness/claude/settings.json`, for users
+  with `claude`;
+- optionally `koryph.toml` ([configuration](config.md)).
 
-## Repair a project
+## Entering the dev shell
+
+`koryph enter`, from the shell hook, writes `.koryph/` from the files the binary embeds
+(`AGENTS.md`, `docs/`, `roles/`, `harness/`, `koryph.mk`) and `.koryph/VERSION`, which names the
+build. It rewrites the directory only when another build wrote it, ignores it through the
+clone's `.git/info/exclude`, and refuses while the project tracks files there. For a user whose
+settings list `claude`, it also writes `.claude/agents/koryph-<role>.md` for each role
+([configuration](config.md#the-users-settings)), ignored the same way. It never fails the shell;
+when the hooks are not enabled it prints
+`koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)`.
+
+## Setup (owner, once per clone)
 
 ```sh
-make repair
+koryph setup [<branch>]
 ```
 
-`make repair` needs no CLI. It restores an edited or deleted installed file from `HEAD` when that
-copy matches `SHA256SUMS`, removes stray files under `.koryph/`, and touches nothing else. It
-shows the diff it discards and asks; without a terminal it takes the `CONFIRM=<token>` it prints.
-A file whose committed copy is also wrong is referred to `koryph update`.
+It writes a hook calling `koryph hook <name>` for `pre-commit`, `commit-msg`, `pre-push`,
+`pre-applypatch` and `applypatch-msg` into the clone's git directory, where every worktree runs
+them. A branch name is stored as the clone's [main branch](config.md#the-main-branch). It
+refuses when `core.hooksPath` points elsewhere or a hook there is not koryph's; run again, it
+changes nothing.
+
+## Update
+
+A new version is a changed flake input: the new tag in `flake.nix` and an updated `flake.lock`,
+merged through a plan like any change. The next shell entry rewrites `.koryph/`, and
+`koryph doctor` shows the new version.
+
+`koryph version` says where the binary came from. A release's package prints:
+
+```text
+koryph <version>
+commit   <commit>
+date     <commit date, UTC>
+source   <piece of the source's hash>
+go       <go version>
+system   <os>/<arch>
+nixpkgs  <nixpkgs revision>
+```
+
+A development build, such as the one in koryph's own dev shell, is linked without the commit,
+its date and nixpkgs:
+
+```text
+koryph 0.3.0
+commit   development build
+source   6jcma7p402rw
+go       go1.27.4
+system   darwin/arm64
+```
+
+## The make include
+
+A project that uses make may add one line to its `Makefile`:
+
+```make
+include .koryph/koryph.mk
+```
+
+| Target        | Runs                                           |
+| ------------- | ---------------------------------------------- |
+| `approve`     | `koryph approve $(P)`                          |
+| `merge`       | `koryph merge "$(P)" "$(FILE)"`                |
+| `push`        | `koryph push`                                  |
+| `review`      | `koryph review "$(P)" "$(FILE)"`               |
+| `diff`        | `koryph diff $(P)`                             |
+| `plan-status` | `koryph status`                                |
+| `doctor`      | `koryph doctor`                                |
+| `setup`       | `koryph setup`                                 |
+| `fmt`         | `koryph fmt`                                   |
+| `lint`        | `koryph lint`                                  |
+| `remote`      | `koryph remote "$(T)" "$(HOST)" "$(PLATFORM)"` |
+| `hosts`       | `koryph hosts`                                 |
+| `host`        | `koryph host "$(HOST)" "$(STATE)"`             |
+| `release`     | `koryph release $(V)`                          |
+
+make exports variables given on its command line, so `CONFIRM` and `OVERSIZE` reach koryph
+(`make merge P=<slug> FILE=<note> CONFIRM=<id>`). The include leaves the project's default goal
+as it was. `fmt` and `lint` are double-colon rules: the project adds its own steps with its own
+`fmt::` and `lint::` rules, run in the order make reads them. For any other target name the
+project already uses, make warns and runs the recipe it reads last, so the project's wins when
+it follows the `include` line. A single-colon `fmt:` or `lint:` in the project is a make error.
 
 ## Release (owner)
 
-After the plan that sets `VERSION` is merged and pushed, sign and push the tag:
+After the plan that sets `VERSION` is merged and pushed:
 
 ```sh
-make release V=x.y.z
+koryph release <version>
 ```
+
+It refuses unless `main` is clean, checked out and equal to `origin`'s, `<version>` matches the
+`VERSION` file when there is one, and the tag `v<version>` does not exist. It signs the tag on
+`main`, verifies the signature against `trust/approvers` alone, shows the tag, asks for
+confirmation and pushes it; whatever stops it removes the tag here. Protect `main` and `v*`
+tags on the platform, so only the users it allows write them.

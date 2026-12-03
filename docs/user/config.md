@@ -2,47 +2,50 @@
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# Project configuration: `koryph.toml`
+# Configuration
 
-A project changes workflow behaviour only here, never by editing installed files. The guards
-read the file as committed on `main`: an uncommitted edit or one on a plan branch changes
-nothing, and changing a setting takes an approved plan, whatever `workflow.direct_on_main` says. A missing file or key means the default;
-a missing `main` branch, an unparseable file or a value of the wrong type stops the guard.
-`.koryph/scripts/config-check.sh` lists every unknown key on `main` and fails when there is one.
+A project's settings live in `koryph.toml`; a user's in their own settings file.
 
-## Keys
+## `koryph.toml`
 
-| Key                                               | Default                                                        | Effect                                                                                                             |
-| ------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `workflow.direct_on_main`                         | `["specs/*", "plans/*", "docs/*"]`                             | Globs that may be committed directly on `main`; `*` matches across directories                                     |
-| `commit.types`                                    | `feat fix docs style refactor perf test build ci chore revert` | Allowed Conventional Commits types (lowercase words)                                                               |
-| `commit.scopes`                                   | `[]`                                                           | Allowed scopes; empty allows any. A scope stays optional                                                           |
-| `commit.subject_max`                              | `72`                                                           | Longest subject, in characters                                                                                     |
-| `[[format]]` `glob`, `check`, `write`             | none                                                           | A formatter for the project's own files; see below                                                                 |
-| `koryph.groups`, `koryph.harnesses`, `koryph.pin` | (CLI)                                                          | Installed groups, enabled harnesses, version pin; read by the `koryph` CLI ([spec](../../specs/project-assets.md)) |
-| `[[harness.waive]]` `harness`, `rule`, `reason`   | (planned)                                                      | Reserved: a baseline permission rule the project does not apply                                                    |
-| `[[doctor.skip]]` `check`, `reason`               | none                                                           | A doctor check the project skips                                                                                   |
+Every command reads the file as committed on the [main branch](#the-main-branch): an uncommitted
+edit or one on a plan branch changes nothing, and changing a setting takes an approved plan,
+whatever `workflow.direct_on_main` says. A missing file or key means the default. A missing main
+branch in a repository with commits, an unparseable file or a value of the wrong type or outside
+its range stops the command. Commands ignore an unknown key; `koryph doctor`'s `config` check
+fails, naming each.
 
-Tables that repeat use TOML arrays of tables (`[[format]]`); the pinned `yq` reads them.
+| Key                                                                         | Default                                                        | Effect                                                                                                                           |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `workflow.direct_on_main`                                                   | `["specs/*", "plans/*", "docs/*"]`                             | Globs that may be committed directly on `main`; `*` matches across directories; never `koryph.toml`                              |
+| `commit.types`                                                              | `feat fix docs style refactor perf test build ci chore revert` | Allowed Conventional Commits types (lowercase words)                                                                             |
+| `commit.scopes`                                                             | `[]`                                                           | Allowed scopes; empty allows any. A scope stays optional                                                                         |
+| `commit.subject_max`                                                        | `72`                                                           | Longest subject, in characters                                                                                                   |
+| `autonomy.approve`, `autonomy.merge`, `autonomy.push`                       | `"owner"`                                                      | `owner` or `delegate` ([autonomy](../../assets/docs/workflow.md#autonomy))                                                       |
+| `review.independence`                                                       | `"session"`                                                    | The least independence a review must reach: `harness`, `model` or `session` ([review](../../assets/docs/review.md#independence)) |
+| `refinement.size_cap`, `fix_share`, `fix_decay`, `fix_floor`, `audit_share` | `2`, `0.25`, `0.5`, `10`, `0.10`                               | The merge gate and the fix budgets ([settings](../../assets/docs/review.md#settings))                                            |
+| `[[format]]` `glob`, `check`, `write`                                       | none                                                           | A formatter for the project's own files; see below                                                                               |
+| `[[doctor.skip]]` `check`, `reason`                                         | none                                                           | A doctor check the project skips; without a reason it runs                                                                       |
+| `[[harness.waive]]` `harness`, `rule`, `reason`                             | none                                                           | A rule of the `claude` baseline the project does not apply; without a reason it is a finding                                     |
 
-## Formatters
+### Formatters
 
-`sh`, `nix` and `md` files are built in. Each `[[format]]` entry covers project files matching
-`glob` that no built-in covers; the first matching entry wins. `check` and `write` are lists:
-an executable and its arguments, run directly without a shell, with the files appended. `make fmt` runs `write`; `make lint` and the
-pre-commit hook run `check`, which must fail on an unformatted file. The hook runs it in a
+`sh` files and extensionless shell scripts, `nix` and `md` files are built in. Each `[[format]]`
+entry covers project files matching `glob` (`*` and `?` only) that no built-in covers; the first
+matching entry wins. `check` and `write` are lists: an executable and its arguments, run
+directly without a shell, with the files appended. `koryph fmt` runs `write`; `koryph lint` and
+the pre-commit hook run `check`, which must fail on an unformatted file. The hook runs it in a
 scratch copy of the staged files, so pass settings as flags: repository files such as
-`.editorconfig` are not there.
-
-## Example
+`.editorconfig` are not there. Files under `.koryph/` are never formatted.
 
 ```toml
-[workflow]
-direct_on_main = ["specs/*", "plans/*", "docs/*"]
-
 [commit]
 scopes = ["api", "web"]
 subject_max = 60
+
+[autonomy]
+approve = "delegate"
+merge = "delegate"
 
 [[format]]
 glob = "*.rs"
@@ -50,11 +53,52 @@ check = ["rustfmt", "--edition", "2021", "--check"]
 write = ["rustfmt", "--edition", "2021"]
 ```
 
-## Known limits
+## The main branch
 
-- A list item that is only a NUL byte reads as empty, so `commit.scopes = ["\u0000"]` acts like
-  no scope restriction.
-- The guards trust their process environment: a local user who exports the loader's cache
-  variables can supply other settings.
-- A `check` list may start with a shell builtin such as `exec`, which can end the lint run
-  early. Name a program.
+Settings, guards and messages use one branch, found in this order: the name given to
+`koryph setup <branch>` (stored as `koryph.main` in the clone's git config), the branch
+`origin/HEAD` names, then `main`. `koryph doctor` shows it and where it came from:
+`ok    main: main (origin/HEAD)`.
+
+## The user's settings
+
+Which harnesses a user has and the models they use are the user's, in
+`~/.config/koryph/tiers.toml` (`$XDG_CONFIG_HOME/koryph/tiers.toml` when that is set); a project
+lists none.
+
+```toml
+harnesses = ["claude", "codex"]   # claude, codex or grok; the first is the fallback
+
+[claude]
+planning = "<model>"              # a tier: planning, standard or fast
+standard = "<model>"
+
+[codex]
+standard = "<model>"
+reviewer = "<model>"              # a role's own model wins over its tier's
+
+[roles]
+reviewer = "codex"                # the harness that runs the role
+```
+
+Each role's tier is in the front matter of its page under `.koryph/roles/`. An empty model counts
+as unset. A key koryph does not read stops every command that reads the file; a harness name it
+does not know is left out with a warning. A role whose `[roles]` entry names a harness not
+listed runs in the first listed harness, with a warning; a role with no entry runs there too,
+with a warning when several are listed. A user who lists no harness, or has no file, gets no
+`.claude/agents/` files and no `koryph role`, `koryph doctor` skips its harness checks, and
+their reviews reach `session`.
+
+`koryph role <role>` prints the command that starts the role in its harness, with its model and
+that harness's own permissions. `reviewer` and `auditor` cannot write: their Claude sub-agents
+get only `Read, Grep, Glob, Bash`, with `Edit, Write, NotebookEdit` disallowed; Codex and Grok
+get a `read-only` sandbox.
+
+| Harness  | `koryph role reviewer` prints                                                                      |
+| -------- | -------------------------------------------------------------------------------------------------- |
+| `claude` | `claude --agent koryph-reviewer`, the sub-agent `koryph enter` writes in `.claude/agents/`         |
+| `codex`  | `codex exec --sandbox read-only --model '<model>' 'Read and follow .koryph/roles/reviewer.md.'`    |
+| `grok`   | `grok --sandbox read-only --model '<model>' --single 'Read and follow .koryph/roles/reviewer.md.'` |
+
+A role that writes gets `--sandbox workspace-write` in Codex and `--sandbox workspace` in Grok;
+without a model for the role, `--model` is left out.
