@@ -16,7 +16,7 @@ File: `specs/<slug>.md`, where `<slug>` is short kebab-case and shared with its 
 Who needs this and why.
 
 ## Behaviour
-What a user (or another component) observes. Diagrams welcome.
+What a user (or another component) observes, with a Mermaid diagram for any flow or relationship.
 
 ## Acceptance criteria
 - [ ] AC1: a checkable statement, e.g. "a poll with 0 options is rejected with error X".
