@@ -2,7 +2,7 @@
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-Agent rules shared by every project: [assets/AGENTS.md](assets/AGENTS.md). Read them first.
+Agent rules shared by every project: [.koryph/AGENTS.md](.koryph/AGENTS.md). Read them first.
 
 # koryph: agent instructions
 

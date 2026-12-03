@@ -41,7 +41,9 @@ flowchart LR
 `.koryph/` (layout and overrides: [project assets spec](../../specs/project-assets.md)). koryph
 guards its own commits with its installed release, as any project does: `Makefile`, `flake.nix`
 and `core.hooksPath` use `.koryph/`, and only the dev shell also takes the tools of `assets/`.
-A change to a guard means changing `assets/`, releasing, then a `koryph update` plan here. Keep
+koryph's agents read the released rules in `.koryph/AGENTS.md`; `assets/AGENTS.md` is the next
+version. A change to a guard or a rule means changing `assets/`, releasing, then a
+`koryph update` plan here. Keep
 these files generic.
 
 ```mermaid
