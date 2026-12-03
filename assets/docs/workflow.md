@@ -70,8 +70,7 @@ What may change directly on `main`, the commit rules and extra formatters are pr
 in `koryph.toml`, read from `main`.
 `hooks/` and `scripts/` are under `.koryph/` in a project.
 Hooks never run tests. Tests run where the plan's `verify:` says, so a commit stays fast.
-`make setup` enables the hooks once per clone. Every refusal names its next step; `make doctor`
-says which check stopped you. Where GitHub cannot protect branches, these local checks and the
+`make setup` enables the hooks once per clone. Every refusal names its next step. Where GitHub cannot protect branches, these local checks and the
 owner's confirmation are the enforcement.
 
 ## Adding a check

@@ -11,7 +11,7 @@ File: `plans/<slug>.md`, branch `plan/<slug>`.
 
 ```markdown
 ---
-issue: kv-12              # tracker id, used for coordination only
+issue: none               # tracker id, used for coordination only
 spec: specs/<slug>.md
 status: draft             # draft -> approved (make approve, signed) -> done (make merge)
 size: 300                 # required: lines added in all files but plans and .koryph/; merge refuses over 2x

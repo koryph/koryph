@@ -632,9 +632,9 @@ git add .claude
 git commit -q --no-verify -m "test: the baseline settings" # setup only
 on_main '[koryph]' 'harnesses = ["claude"]'
 expect_ok "a project with every baseline rule passes" doctor_ok
-yq -p json -o json -i 'del(.permissions.deny[] | select(. == "Bash(git push)"))' .claude/settings.json
-git commit -q -a --no-verify -m "test: a missing deny rule" # setup only
-broken "a missing baseline deny rule" 'harness:claude: .*Bash\(git push\)' make -s doctor
+yq -p json -o json -i '.permissions.deny -= ["Bash(git push)"] | .permissions.ask += ["Bash(git push)"]' .claude/settings.json
+git commit -q -a --no-verify -m "test: a deny rule moved to ask" # setup only
+broken "a baseline deny rule moved to ask" 'harness:claude: .*Bash\(git push\)' make -s doctor
 on_main '[koryph]' 'harnesses = ["claude"]' '[[harness.waive]]' 'harness = "claude"' 'rule = "Bash(git push)"' 'reason = "pushes by hand"'
 # shellcheck disable=SC2329 # called through expect_ok
 waived() { doctor_ok && grep -qx 'skip  harness:claude: Bash(git push): pushes by hand' "$work/doctor"; }

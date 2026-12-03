@@ -133,8 +133,11 @@ func Init(r Release, dir string, dryRun bool, out io.Writer) error {
 Next, in the project:
   1. include .koryph/workflow.mk in the Makefile
   2. use packages = import ./.koryph/nix/tools.nix pkgs in the flake's dev shell
-  3. point AGENTS.md at .koryph/AGENTS.md, and import it and AGENTS.md in CLAUDE.md
-     (@.koryph/AGENTS.md, @AGENTS.md)
+  3. add to AGENTS.md the line
+       Shared agent rules: .koryph/AGENTS.md
+     and to CLAUDE.md the lines
+       @.koryph/AGENTS.md
+       @AGENTS.md
   4. list the signing keys in trust/approvers and trust/authors
   5. make setup
 `)

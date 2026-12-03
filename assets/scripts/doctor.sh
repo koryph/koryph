@@ -143,23 +143,30 @@ waivers=$( (
   done
 ) 2>/dev/null) || waivers=""
 
-rules() { yq -p json -o tsv '.permissions.ask[], .permissions.deny[]' <"$1"; }
+rules() { yq -p json -o tsv ".permissions.$1[]" <"$2"; }
 
-# check_harness NAME: every ask and deny rule of the baseline is in the project's settings, unless
+# check_harness NAME: every baseline deny rule is in the project's deny list and every ask rule in
+# its ask or deny list, unless
 # a waiver with a reason covers it. Grok reads Claude's settings file.
 check_harness() {
-  local h=$1 rule harness reason present="" unwaived=() waived=()
+  local h=$1 rule harness reason kind present deny="" ask="" unwaived=() waived=()
   local base=$here/../harness/claude/settings.json have=.claude/settings.json
   [[ -f $base ]] || return 0
   while IFS=$'\t' read -r harness rule reason; do
     [[ $harness == "$h" && -z $reason ]] && unwaived+=("waiver of $rule has no reason")
   done <<<"$waivers"
-  [[ ! -f $have ]] || present=$(rules "$have")
-  while IFS= read -r rule; do
-    ! grep -qxF -- "$rule" <<<"$present" || continue
-    reason=$(awk -F '\t' -v h="$h" -v r="$rule" '$1 == h && $2 == r { print $3; exit }' <<<"$waivers")
-    if [[ -n $reason ]]; then waived+=("$rule: $reason"); else unwaived+=("missing from $have: $rule"); fi
-  done < <(rules "$base")
+  if [[ -f $have ]]; then
+    deny=$(rules deny "$have")
+    ask=$deny$'\n'$(rules ask "$have")
+  fi
+  for kind in ask deny; do
+    [[ $kind == ask ]] && present=$ask || present=$deny
+    while IFS= read -r rule; do
+      ! grep -qxF -- "$rule" <<<"$present" || continue
+      reason=$(awk -F '\t' -v h="$h" -v r="$rule" '$1 == h && $2 == r { print $3; exit }' <<<"$waivers")
+      if [[ -n $reason ]]; then waived+=("$rule: $reason"); else unwaived+=("missing from $kind in $have: $rule"); fi
+    done < <(rules "$kind" "$base")
+  done
   ((${#unwaived[@]} == 0)) ||
     finding "$(
       IFS=';'
