@@ -90,6 +90,8 @@ touch docs/user/.gitkeep plans/.gitkeep
 printf '# Docs\n\n- [Dev](dev/README.md)\n' >docs/README.md
 printf '# Dev\n' >docs/dev/README.md
 echo "include .koryph/workflow.mk" >Makefile
+echo "Shared rules: .koryph/AGENTS.md" >AGENTS.md
+echo "{ packages = import ./.koryph/nix/tools.nix; }" >flake.nix
 git config core.hooksPath .koryph/hooks
 git config user.name test
 git config user.email test@example.com # the throwaway key's principal, so the author check passes
@@ -617,6 +619,28 @@ on_main '[[doctor.skip]]' 'check = "tool:flock"' 'reason = "no slots here"'
 # shellcheck disable=SC2329 # called through expect_ok
 skipped() { PATH=$no_flock doctor_ok && grep -qx "skip  tool:flock: no slots here" "$work/doctor"; }
 expect_ok "a skip with a reason turns the check into skip" skipped
+for seed in AGENTS.md Makefile flake.nix; do
+  fresh
+  : >"$seed"
+  git commit -q -a --no-verify -m "test: an emptied seed" # setup only
+  broken "doctor fails when $seed no longer pulls in the installed files" "seeds: .*$seed" .koryph/scripts/doctor.sh
+done
+fresh
+mkdir .claude
+cp .koryph/harness/claude/settings.json .claude/settings.json
+git add .claude
+git commit -q --no-verify -m "test: the baseline settings" # setup only
+on_main '[koryph]' 'harnesses = ["claude"]'
+expect_ok "a project with every baseline rule passes" doctor_ok
+yq -p json -o json -i 'del(.permissions.deny[] | select(. == "Bash(git push)"))' .claude/settings.json
+git commit -q -a --no-verify -m "test: a missing deny rule" # setup only
+broken "a missing baseline deny rule" 'harness:claude: .*Bash\(git push\)' make -s doctor
+on_main '[koryph]' 'harnesses = ["claude"]' '[[harness.waive]]' 'harness = "claude"' 'rule = "Bash(git push)"' 'reason = "pushes by hand"'
+# shellcheck disable=SC2329 # called through expect_ok
+waived() { doctor_ok && grep -qx 'skip  harness:claude: Bash(git push): pushes by hand' "$work/doctor"; }
+expect_ok "a waiver with a reason turns it into skip" waived
+on_main '[koryph]' 'harnesses = ["claude"]' '[[harness.waive]]' 'harness = "claude"' 'rule = "Bash(git push)"' 'reason = ""'
+broken "a waiver without a reason" 'harness:claude: .*has no reason' make -s doctor
 fresh
 echo "not a key" >>trust/authors
 git commit -q -a --no-verify -m "test: a broken authors line" # setup only

@@ -16,6 +16,8 @@ top=$(git rev-parse --show-toplevel 2>/dev/null) ||
 cd "$top"
 hooks=$(realpath -m --relative-to="$top" "$here/../hooks")
 OWNER=10
+SKIPPED=11
+root=$(realpath -m --relative-to="$top" "$here/..")
 
 # finding WHY NEXT WHO: the check's one line, then its failure.
 finding() {
@@ -116,6 +118,62 @@ check_signing_key() {
   }
 }
 
+# The project's seeds still pull in the installed files: the pointer in AGENTS.md, the include in
+# the Makefile and the import in flake.nix.
+check_seeds() {
+  local missing=()
+  grep -qsF "$root/AGENTS.md" AGENTS.md || missing+=("AGENTS.md does not point at $root/AGENTS.md")
+  grep -qsE "^-?include .*$root/workflow\\.mk" Makefile || missing+=("Makefile does not include $root/workflow.mk")
+  grep -qsF "$root/nix/tools.nix" flake.nix || missing+=("flake.nix does not import $root/nix/tools.nix")
+  ((${#missing[@]} == 0)) ||
+    finding "$(
+      IFS=';'
+      echo "${missing[*]}"
+    )" "add what is missing; koryph init lists the lines" you
+}
+
+# Waivers on main: "harness<TAB>rule<TAB>reason" lines. A waiver without a reason waives nothing
+# and is a finding; a koryph.toml that cannot be read waives nothing either.
+waivers=$( (
+  set -e
+  [[ $(config_query '.harness.waive | tag') == '!!seq' ]] || exit 0
+  n=$(config_query '.harness.waive | length')
+  for ((j = 0; j < n; j++)); do
+    printf '%s\t%s\t%s\n' "$(config "harness.waive[$j].harness" str)" "$(config "harness.waive[$j].rule" str)" "$(config "harness.waive[$j].reason" str)"
+  done
+) 2>/dev/null) || waivers=""
+
+rules() { yq -p json -o tsv '.permissions.ask[], .permissions.deny[]' <"$1"; }
+
+# check_harness NAME: every ask and deny rule of the baseline is in the project's settings, unless
+# a waiver with a reason covers it. Grok reads Claude's settings file.
+check_harness() {
+  local h=$1 rule harness reason present="" unwaived=() waived=()
+  local base=$here/../harness/claude/settings.json have=.claude/settings.json
+  [[ -f $base ]] || return 0
+  while IFS=$'\t' read -r harness rule reason; do
+    [[ $harness == "$h" && -z $reason ]] && unwaived+=("waiver of $rule has no reason")
+  done <<<"$waivers"
+  [[ ! -f $have ]] || present=$(rules "$have")
+  while IFS= read -r rule; do
+    ! grep -qxF -- "$rule" <<<"$present" || continue
+    reason=$(awk -F '\t' -v h="$h" -v r="$rule" '$1 == h && $2 == r { print $3; exit }' <<<"$waivers")
+    if [[ -n $reason ]]; then waived+=("$rule: $reason"); else unwaived+=("missing from $have: $rule"); fi
+  done < <(rules "$base")
+  ((${#unwaived[@]} == 0)) ||
+    finding "$(
+      IFS=';'
+      echo "${unwaived[*]}"
+    )" "add the rules to $have, or ask the owner to waive them in koryph.toml with a reason" you
+  ((${#waived[@]} == 0)) || {
+    (
+      IFS=';'
+      echo "${waived[*]}"
+    )
+    exit "$SKIPPED"
+  }
+}
+
 # Checks the project skips: "check<TAB>reason" lines from [[doctor.skip]] on main. An entry
 # without a reason skips nothing. A koryph.toml that cannot be read skips nothing either; the
 # config check reports it.
@@ -154,6 +212,7 @@ run() {
   case $rc in
     0) printf 'ok    %s%s\n' "$name" "${out:+: $out}" ;;
     "$OWNER") printf 'owner %s: %s\n' "$name" "$out" ;;
+    "$SKIPPED") printf 'skip  %s: %s\n' "$name" "$out" ;;
     *)
       printf 'FAIL  %s: %s\n' "$name" "${out:-stopped with exit status $rc}"
       findings=$((findings + 1))
@@ -171,6 +230,10 @@ run main check_main
 run trust check_trust
 run plan check_plan
 run primary check_primary
+run seeds check_seeds
+for h in $(config koryph.harnesses list 2>/dev/null); do
+  [[ $h == claude || $h == grok ]] && run "harness:$h" check_harness "$h"
+done
 run signing-key check_signing_key
 
 notice=$(release_notice 2>/dev/null) || notice=""
