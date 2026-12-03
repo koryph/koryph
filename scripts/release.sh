@@ -12,7 +12,7 @@ require git yq
 v=${1:-}
 tag=v$v
 require_clean_main "the release"
-git fetch --quiet origin 2>/dev/null ||
+git fetch --quiet --no-tags origin 2>/dev/null ||
   refuse "the release" "origin cannot be reached" "check the network and origin's URL, then make release again" owner
 head=$(git rev-parse --verify "$MAIN^{commit}")
 [[ $head == "$(git rev-parse --verify --quiet refs/remotes/origin/main || true)" ]] ||

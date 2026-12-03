@@ -18,9 +18,9 @@ Why each choice was made: [decision 0003](../docs/decisions/0003-project-assets.
 The first release is plan 0010; `update`, the pin, the notice and `make repair` follow in plan
 0025, before the second. Each deferred piece returns when its trigger happens.
 
-| Kept                                                                                                                                                            | Deferred until                                                                                                                                  | Cut                                                                                                     |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `init`, `check`, `update`, `version`, `--dry-run`, pin, new-release notice, merge's installed-file check, `make repair` from git, governance assets (plan 0012) | self-hosting: a second release. GitHub re-check: the first contributor with push access. Asset groups: a second project with a different bundle | seed files, generated upgrade plans, `koryph repair` and `koryph doctor` in the CLI, `-dev` lock checks |
+| Kept                                                                                                                                                                            | Deferred until                                                                                                                                  | Cut                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `init`, `check`, `update`, `version`, `--dry-run`, pin, new-release notice, merge's installed-file check, `make repair` from git, governance assets (plan 0012), `make release` | self-hosting: a second release. GitHub re-check: the first contributor with push access. Asset groups: a second project with a different bundle | seed files, generated upgrade plans, `koryph repair` and `koryph doctor` in the CLI, `-dev` lock checks |
 
 ## Behaviour
 
@@ -124,15 +124,14 @@ its `Makefile` adds targets, and its `flake.nix` adds tools.
 
 ### Commands
 
-| Command                | Does                                                                                                                                                                                                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `koryph init`          | installs the groups, creates missing seeds, writes the lock, prints the remaining steps; never overwrites an existing file. On a project that is already installed it writes nothing, reports the state, and offers `update --plan` when the project is older |
-| `koryph update`        | replaces, adds and removes installed files to match the CLI's version; `--dry-run` lists the changes                                                                                                                                                          |
-| `koryph update --plan` | writes `plans/koryph-<version>.md`: files, checks, and the upgrade notes of every version between the lock and the CLI                                                                                                                                        |
-| `koryph check`         | installed files match `SHA256SUMS`; when the CLI and lock versions match, also byte-for-byte with the CLI's own copy                                                                                                                                          |
-| `koryph doctor`        | runs the installed `make doctor`, then adds what only the CLI knows (lock older or newer than the CLI, content differs from the release)                                                                                                                      |
-| `koryph repair`        | restores installed files from the CLI's own copy, after showing what it discards and asking; only at the lock's version                                                                                                                                       |
-| `koryph version`       | CLI version, commit, minimum Orca                                                                                                                                                                                                                             |
+| Command          | Does                                                                                                                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `koryph init`    | installs the groups, creates missing seeds, writes the lock, prints the remaining steps; never overwrites an existing file. On a project that is already installed it writes nothing, reports the state and says when the project is older |
+| `koryph update`  | replaces, adds and removes installed files to match the CLI's version; `--dry-run` lists the changes                                                                                                                                       |
+| `koryph check`   | installed files match `SHA256SUMS`; when the CLI and lock versions match, also byte-for-byte with the CLI's own copy                                                                                                                       |
+| `koryph doctor`  | runs the installed `make doctor`, then adds what only the CLI knows (lock older or newer than the CLI, content differs from the release)                                                                                                   |
+| `koryph repair`  | restores installed files from the CLI's own copy, after showing what it discards and asking; only at the lock's version                                                                                                                    |
+| `koryph version` | CLI version, commit, minimum Orca                                                                                                                                                                                                          |
 
 `init` and `update` write files only. They never commit, push or change git config.
 `update` refuses when:
@@ -143,8 +142,8 @@ its `Makefile` adds targets, and its `flake.nix` adds tools.
 
 It is a no-op at the same version.
 
-A project stays at its lock's version until an upgrade plan merges. With `pin` set, `update` and
-`update --plan` also refuse to go past the pin, and say that changing it takes a plan.
+A project stays at its lock's version until an upgrade plan merges. With `pin` set, `update`
+also refuses to go past the pin, and say that changing it takes a plan.
 
 ### Noticing a new release
 
@@ -161,11 +160,8 @@ A project stays at its lock's version until an upgrade plan merges. With `pin` s
 ### Upgrades
 
 - Installed files are replaced by the CLI.
-- When a release needs a change in a file the project owns, it ships upgrade notes: numbered
-  steps, each with the doctor check that proves it. The agent implementing the generated plan
-  applies them.
-- An upgrade is one generated plan through the project's normal loop. Its `verify:` is
-  `koryph check`, `make doctor` and `make lint`.
+- An upgrade is a plan through the project's normal loop; its `verify:` is `koryph check`,
+  `make doctor` and `make lint`.
 
 ### Troubleshooting
 
@@ -228,8 +224,7 @@ a plan that the project's owner approves.
 
 - koryph's source for the installed files is `assets/`. `VERSION` holds the released version: no
   `-dev` suffix, no upgrade notes.
-- `make release V=x.y.z` (owner only) runs no tests: `make merge` ran every `verify:` on the
-  commit `main` points at. It refuses unless `main` is clean and equal to `origin/main`, `V` is
+- `make release V=x.y.z` (owner only) runs no tests. It refuses unless `main` is clean and equal to `origin/main`, `V` is
   `VERSION` and no tag `vV` exists, locally or on `origin`. It then creates an SSH-signed tag,
   verifies it against `trust/approvers` on `main`, asks for confirmation as `make push` does and
   pushes only that tag.
@@ -243,17 +238,15 @@ flowchart LR
 
 - koryph develops under its own last release, installed in its `.koryph/` like any project.
   Editing `assets/` never changes the hooks that guard koryph's own commits.
-- A `-dev` build can install, for koryph's tests. Doctor fails on a `-dev` lock and
-  `make merge` refuses it.
 
 ### Flows
 
-| Flow                | Steps                                                                                                                 |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| New project         | `git init` → `koryph init` → add your key to `trust/` as printed → first commit → `make setup` → `make doctor`        |
-| Contributor day one | clone → enter the dev shell → `make setup` → `make doctor` (no CLI needed)                                            |
-| koryph upgrade      | install the new CLI → `koryph update --plan` → approve → an agent runs `koryph update` and the notes → verify → merge |
-| Blocked agent       | read the `Next:` line; if it is not policy, run `make doctor`                                                         |
+| Flow                | Steps                                                                                                          |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- |
+| New project         | `git init` → `koryph init` → add your key to `trust/` as printed → first commit → `make setup` → `make doctor` |
+| Contributor day one | clone → enter the dev shell → `make setup` → `make doctor` (no CLI needed)                                     |
+| koryph upgrade      | install the new CLI → a plan runs `koryph update` → verify → merge                                             |
+| Blocked agent       | read the `Next:` line; if it is not policy, run `make doctor`                                                  |
 
 ## Acceptance criteria
 
@@ -311,7 +304,7 @@ flowchart LR
 - [ ] AC18: the whole test suite passes on `aarch64-darwin` and on `x86_64-linux`, with `PATH`
   reduced to the dev shell's own tools, and no test's outcome depends on the host.
 
-- [ ] AC19: with `pin` set, `update` and `update --plan` refuse a version past the pin and name
+- [ ] AC19: with `pin` set, `update` refuses a version past the pin and name
   the pin; a patch release inside a pinned release line is accepted; a pin edited off `main`
   has no effect.
 

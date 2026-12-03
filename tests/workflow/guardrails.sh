@@ -903,11 +903,14 @@ token=$(sed -n 's/.*re-run with CONFIRM=\([0-9a-f]*\).*/\1/p' "$work/out")
 expect_ok "and leaves no tag" bash -c '[[ -z $(git tag) && -z $(git ls-remote --tags origin) ]]'
 expect_ok "release with its token pushes the tag" env CONFIRM="$token" "$rel" 1.2.3
 git show main:trust/approvers >"$work/signers"
-expect_ok "the tag on origin verifies against trust/approvers" bash -c \
-  'git ls-remote --tags origin | grep -q refs/tags/v1.2.3 && git -c gpg.ssh.allowedSignersFile="$0" tag -v v1.2.3' "$work/signers"
-expect_fail "release refuses an existing tag" "tag v1.2.3 already exists" "$rel" 1.2.3
+expect_ok "the tag as origin holds it verifies against trust/approvers" \
+  git -C "$work/release-origin.git" -c gpg.ssh.allowedSignersFile="$work/signers" tag -v v1.2.3
 git tag -d v1.2.3 >/dev/null
-expect_fail "and one that only origin has" "tag v1.2.3 already exists" "$rel" 1.2.3
+expect_fail "release refuses a tag only origin has" "tag v1.2.3 already exists" "$rel" 1.2.3
+expect_ok "and made no local tag" bash -c '[[ -z $(git tag) ]]'
+git push -q --no-verify origin :refs/tags/v1.2.3 # setup only
+git tag v1.2.3
+expect_fail "release refuses a tag only here" "tag v1.2.3 already exists" "$rel" 1.2.3
 
 echo
 echo "$pass passed, $fail failed"
