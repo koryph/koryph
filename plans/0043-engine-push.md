@@ -52,7 +52,8 @@ flowchart TD
    for the merge step. A cherry-picked or reverted commit, a plan's commits without their
    done commit, and a done commit nobody allowed signed are refused, naming the commit. A
    first push of `main` to a remote is not walked: history from before koryph has no record.
-2. **Which signature counts** is the rule 0042 wrote, read from the `main` being pushed: a
+2. **Which signature counts** is the rule 0042 wrote, with the policy this clone's `main`
+   holds at the push and the done commit's `Oversize:` trailer in place of the environment: a
    delegation withdrawn before the push no longer covers what the delegate merged.
 3. **`koryph push`.** As `cmd_push` does: a clean `main`; `git fetch origin`, refused when it
    cannot be reached; `nothing to push`; the listing of the commits with `G` or `N`; then the
