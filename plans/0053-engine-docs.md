@@ -2,7 +2,7 @@
 issue: none
 spec: specs/engine.md
 status: draft
-size: 370
+size: 400
 files:
   - docs/*
   - assets/docs/*
@@ -44,7 +44,8 @@ flowchart LR
    `host`, `release`. `assets/AGENTS.md`: an agent approves, merges or pushes only where
    `[autonomy]` in `koryph.toml` on `main` delegates that step, never releases, never rebases
    `main` or changes git config; formats only with `koryph fmt`; `koryph` alone lists the
-   commands.
+   commands. `assets/docs/compute.md` describes `koryph remote`, `hosts` and `host` and the
+   hosts file as the engine reads it.
 2. **`assets/docs/workflow.md`**: an Autonomy section shows the loop once per mode, each with
    its own diagram of who acts at every step, and one table of step against mode: guided
    (the owner approves each plan, reviews each change before its merge, and pushes),
@@ -54,16 +55,22 @@ flowchart LR
    release is the owner's in every mode. The main diagram and steps say owner or delegate
    for approve, merge and push; the guard table names the hook each guard runs in (`koryph hook <name>`)
    and the command; the size gate is `size_cap`; `koryph setup` installs the hooks in the
-   clone's git directory; the sentence about the dev shell goes.
+   clone's git directory; the sentence about the dev shell goes. A review is as
+   [independent](../assets/docs/review.md#independence) as the project requires, not always
+   in another harness, and the refinement loop's limit is the one the review page gives.
 3. **`docs/user/install.md`**, rewritten: koryph as a flake input and its package in the
    project's dev shell; `koryph enter` from the shell hook and what it generates, untracked;
    `koryph setup` once per clone; a new version is a changed flake input, merged through a
    plan; `koryph release <version>` and protecting `main` and `v*` tags on the platform.
-   `init`, `check`, `update`, the pin, the release notice and `repair` go.
+   `init`, `check`, `update`, the pin, the release notice and `repair` go. `koryph version`
+   is shown as the engine prints it, for a release and for a development build.
 4. **`docs/user/config.md`**: the table lists exactly the keys the engine decodes, among them
    `[autonomy]`, `[refinement]`, `review.independence` and `[[harness.waive]]`; the user's
-   settings file with its harnesses, tiers and roles; how the main branch is found; each known limit is kept only if it is true of the Go.
+   settings file with its harnesses, tiers, a role's own model and `[roles]`, and
+   `koryph role`; how the main branch is found; `koryph.harnesses` goes; an unknown key is
+   reported by `koryph doctor` only; each known limit is kept only if it is true of the Go.
 5. **`docs/user/troubleshooting.md`**: doctor's checks as the engine runs them, one row each.
+   **`docs/user/review.md`**: the card's rows as the engine prints them, and `koryph diff`.
 6. **`docs/dev/`**: the architecture diagram and "The shared workflow" (the binary embeds
    `assets/`; koryph still guards its own commits with the hooks of its installed copy until
    the next plan); security (the generated role definitions and baseline, delegates'
@@ -75,7 +82,7 @@ flowchart LR
 
 ## Expected size
 
-About 370 lines added, about as many removed.
+About 400 lines added, about as many removed.
 
 ## Risks
 
