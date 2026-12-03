@@ -47,6 +47,9 @@ flowchart LR
   its review record, and `koryph push` refuses a range in which a commit touching a file outside
   `workflow.direct_on_main` is not followed by the signed done commit of the plan its `Plan:`
   trailer names. That closes `git cherry-pick` and `git revert`.
+- **Review in the terminal.** `koryph review <slug>` prints the review card and
+  `koryph diff [<slug>]` shows the plan's change against `main` side by side; without a slug it
+  takes the plan of the branch checked out.
 - **Doctor.** `koryph doctor` changes nothing. It reports the version in use, the hooks,
   the trust lists, `koryph.toml`, the project's pointer to the shared rules and the harness
   baseline rules, and its verdict and exit status agree.
@@ -126,6 +129,8 @@ flowchart LR
 - [ ] AC15: in a project that is not koryph, `koryph release <version>` pushes a tag signed by
   a key in `trust/approvers`; a delegate's key, a version that disagrees with the project's
   `VERSION` file, or a remote that refuses the tag ends in a refusal with no tag left here.
+- [ ] AC16: on `plan/<slug>`, `koryph diff` with no argument shows that plan's change against
+  `main` and nothing else; on `main` it is refused, naming the argument.
 
 ## Out of scope
 
