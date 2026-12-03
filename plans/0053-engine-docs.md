@@ -66,8 +66,9 @@ flowchart LR
    is shown as the engine prints it, for a release and for a development build.
 4. **`docs/user/config.md`**: the table lists exactly the keys the engine decodes, among them
    `[autonomy]`, `[refinement]`, `review.independence` and `[[harness.waive]]`; the user's
-   settings file with its harnesses, tiers, a role's own model and `[roles]`, and
-   `koryph role`; how the main branch is found; `koryph.harnesses` goes; an unknown key is
+   settings file with its harnesses (`claude`, `codex`, `grok`), tiers, a role's own model
+   and `[roles]`, the fallback to the first listed harness with its warning, and
+   `koryph role` with the command it prints for each harness; how the main branch is found; `koryph.harnesses` goes; an unknown key is
    reported by `koryph doctor` only; each known limit is kept only if it is true of the Go.
 5. **`docs/user/troubleshooting.md`**: doctor's checks as the engine runs them, one row each.
    **`docs/user/review.md`**: the card's rows as the engine prints them, and `koryph diff`.
