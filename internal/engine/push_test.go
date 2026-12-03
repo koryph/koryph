@@ -83,6 +83,13 @@ func TestPush(t *testing.T) {
 		r.fails(t, "(?m)^koryph pre-push: refused the push: the commits of plans/q.md are not followed by its signed done commit \\(at "+
 			r.id(t, "main")[:12]+"\\)", refusal, r.pushing(t)...)
 	})
+	r.stage("plans/b.md", "b\n")
+	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): mark b done\n\nPlan: plans/q.md")
+	r.stage("plans/q.md", "q\n")
+	r.git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(keys, "key"), "commit", "-q", "-S", "--no-verify", "-m", "docs(plans): mark q done", "--trailer", "Base: "+r.id(t, "main~2"))
+	t.Run("a done record for another plan inside a run is refused", func(t *testing.T) {
+		r.fails(t, "(?m)^koryph pre-push: refused the push: commit "+r.id(t, "main~1")[:12]+" has the subject of a done record", refusal, r.pushing(t)...)
+	})
 
 	r.git("reset", "-q", "--hard", "origin/main")
 	r.building(t, "s")

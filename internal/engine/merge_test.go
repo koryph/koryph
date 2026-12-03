@@ -178,6 +178,10 @@ func TestMerge(t *testing.T) {
 	t.Run("make merge refuses a branch commit without the plan's trailer", func(t *testing.T) {
 		r.fails(t, "commit "+r.id(t, "plan/n")[:12]+" does not carry the trailer Plan: plans/n.md", refusal, merging("n", "CONFIRM=x")...)
 	})
+	r.git("branch", "-f", "plan/n", strings.TrimSpace(r.ok(t, "commit-tree", "-p", "plan/n", "-m", "docs(plans): mark n done", "plan/n^{tree}")))
+	t.Run("make merge refuses a branch commit with a done record's subject", func(t *testing.T) {
+		r.fails(t, "commit "+r.id(t, "plan/n")[:12]+" has the subject of a done record", refusal, merging("n", "CONFIRM=x")...)
+	})
 	r.approved(t, "a", plain)
 	r.startBranch("a")
 	r.git("commit", "-q", "--no-verify", "--author=x <nobody@example.com>", "-m", "docs(user): add a")

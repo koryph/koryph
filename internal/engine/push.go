@@ -87,9 +87,9 @@ walk:
 			return strings.TrimSpace(must("log", "-1", "--format=%(trailers:key="+key+",valueonly)", id))
 		}
 		slug := planOf(id)
-		done, _ := strings.CutSuffix(strings.TrimPrefix(strings.Join(paths, " "), "plans/"), ".md")
+		done := append(doneRecord.FindStringSubmatch(must("log", "-1", "--format=%H %s", id)), "", "", "")[2]
 		switch {
-		case (open == "" || done == open) && must("log", "-1", "--format=%s", id) == "docs(plans): mark "+done+" done\n" && slices.Equal(paths, []string{"plans/" + done + ".md"}):
+		case done != "" && (open == "" || done == open) && slices.Equal(paths, []string{"plans/" + done + ".md"}):
 			// Base: is where the plan's commits begin; with none, where the done commit does.
 			if base := strings.TrimSpace(must("rev-parse", cmp.Or(first, id)+"^")); trailer("Base") != base {
 				refuse("the push", fmt.Sprintf("done commit %.12s of plans/%s.md does not record Base: %s, where its commits begin", id, done, base),
@@ -97,6 +97,8 @@ walk:
 			}
 			requireSigned("merge", done, id, readPlan(done).Files, c, trailer("Oversize") != "")
 			open, first = "", ""
+		case done != "":
+			refuse("the push", fmt.Sprintf("commit %.12s has the subject of a done record but is not the done commit of plans/%s.md here", id, done), "drop it from main", "owner")
 		case slug != "" && (open == "" || slug == open):
 			open, first = slug, cmp.Or(first, id)
 		case open != "":

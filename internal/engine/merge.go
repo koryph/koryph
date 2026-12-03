@@ -90,6 +90,9 @@ func checkCommits(slug string, p plan, rng string) {
 	if must("rev-list", "--merges", rng) != "" {
 		refuse("the merge", "plan/"+slug+" contains merge commits", "rebase it onto main", "owner")
 	}
+	if m := doneRecord.FindStringSubmatch(must("log", "--abbrev=12", "--format=%h %s", rng)); m != nil {
+		refuse("the merge", "commit "+m[1]+" has the subject of a done record, which only koryph merge writes", "reword it on the branch", "you")
+	}
 	for _, id := range strings.Fields(must("rev-list", rng)) {
 		if planOf(id) != slug {
 			refuse("the merge", fmt.Sprintf("commit %.12s does not carry the trailer Plan: plans/%s.md", id, slug),

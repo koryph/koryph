@@ -82,6 +82,7 @@ func signingKey(what string) string {
 }
 
 var statusLine = regexp.MustCompile(`(?m)^status:.*$`)
+var doneRecord = regexp.MustCompile(`(?m)^(\S+) docs\(plans\): mark (.+) done$`)
 
 // commitStatus sets the status: line of plans/<slug>.md to status in a commit on main signed with
 // key, and refuses unless the signature counts for step. Whatever stops it resets main to reset.
