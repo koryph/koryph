@@ -10,10 +10,12 @@ What koryph is and its status: [README](../../README.md); why it is a thin layer
 ```mermaid
 flowchart LR
   C[koryph CLI<br/>cmd/koryph, internal/koryph] -->|installs| K[project .koryph/<br/>hooks, scripts, workflow.mk,<br/>nix tools, docs]
-  K --> R[compute runner<br/>scripts/remote.sh, make remote]
+  K -->|Makefile includes workflow.mk,<br/>make remote| R[compute runner<br/>scripts/remote.sh]
+  R --> P[(~/.config/koryph/hosts)]
   R -->|SSH, git bundles| H[hosts<br/>no agents, no keys]
-  R -.-> P[(~/.config/koryph/hosts)]
-  O[Orca plugin] -.->|planned| C
+  R -->|local host| L[this workstation]
+  O[Orca plugin<br/>planned]:::planned
+  classDef planned stroke-dasharray: 4 4
 ```
 
 1. **A thin layer over Orca.** Use what Orca and the harnesses already do; add only what is

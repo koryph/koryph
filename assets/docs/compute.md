@@ -11,10 +11,11 @@ repository, so tests run on every supported platform.
 
 ```mermaid
 flowchart LR
-  W[workstation<br/>make remote] -->|git bundle over ssh stdin| H1[build1<br/>x86_64-linux]
-  W -->|git bundle over ssh stdin| H2[other host<br/>per platform]
-  W -->|same job script, when enabled| L[local]
-  H1 --> J[fresh clone in ~/koryph-jobs<br/>nix develop --command make target]
+  M[make remote<br/>T, HOST, PLATFORM] --> S[pick one enabled host<br/>wait for a free slot]
+  S -->|git bundle over ssh stdin| J[job script on host]
+  S -->|local: bundle piped in| J
+  J --> C[clone into ~/koryph-jobs<br/>nix develop --command make T]
+  C --> O[output streamed, status returned,<br/>directory removed]
 ```
 
 ```sh

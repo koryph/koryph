@@ -9,13 +9,13 @@ is written which files change and how the result is proven.
 
 ```mermaid
 flowchart LR
-  S[spec and plan<br/>owner and planner] -->|make approve| M[approved on main]
-  M --> I[implementer on plan/slug<br/>hooks guard commits]
+  P[planning session<br/>writes spec, then plan] -->|make approve, signed| A[owner approves]
+  A --> W[supervisor assigns worktree<br/>plan/slug]
+  W --> I[implementer<br/>hooks guard commits, local verify]
   I --> V[supervisor runs verify]
-  V --> R[reviewer on another harness]
-  R --> G[owner: make merge]
-  G --> P[make push]
-  P --> O[origin/main]
+  V --> R[reviewer on a different harness]
+  R --> M[owner: make review, make merge<br/>fast-forward, re-verifies if main moved,<br/>plan marked done]
+  M -->|owner confirms make push| O[origin/main]
 ```
 
 1. **Spec.** The owner and a planning session write `specs/<slug>.md`: the behaviour and its

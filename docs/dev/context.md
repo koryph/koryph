@@ -10,7 +10,7 @@ flowchart LR
   R --> I[docs/*/README.md]
   I --> P[one page or decision]
   A --> L[plan]
-  L --> S[spec]
+  L -->|if the plan names one| S[spec]
   A -.-> N[nested AGENTS.md<br/>planned]
 ```
 
