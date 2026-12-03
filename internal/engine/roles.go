@@ -5,6 +5,7 @@ package engine
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -17,20 +18,16 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// definitions is every role definition koryph writes for harnesses, path to content. A Claude
-// path is relative to the working tree's top, where loadConfig runs every command.
+// definitions maps each role definition koryph writes for harnesses to its content; a Claude path is relative to the top.
 func definitions(harnesses []string) map[string]string {
 	defs := map[string]string{}
 	if len(harnesses) == 0 {
 		return defs
 	}
-	home := os.Getenv("HOME")
 	var tiers map[string]map[string]string
-	file := filepath.Join(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(home, ".config")), "koryph", "tiers.toml")
-	if text, err := os.ReadFile(file); err == nil {
-		if _, err := toml.Decode(string(text), &tiers); err != nil {
-			fail("%s does not parse", file)
-		}
+	file := filepath.Join(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(os.Getenv("HOME"), ".config")), "koryph", "tiers.toml")
+	if _, err := toml.DecodeFile(file, &tiers); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		fail("%s does not parse", file)
 	}
 	pages, _ := fs.Glob(Assets, "roles/*.md")
 	for _, page := range pages {
@@ -47,14 +44,19 @@ func definitions(harnesses []string) map[string]string {
 		for _, h := range harnesses {
 			model := tiers[h][r.Tier]
 			if h == "claude" {
-				d := "---\nname: koryph-" + role + "\ndescription: " + r.Description + "\n"
-				if model != "" {
-					d += "model: " + model + "\n"
-				}
+				a := struct {
+					Name        string `yaml:"name"`
+					Description string `yaml:"description"`
+					Model       string `yaml:"model,omitempty"`
+					Tools       string `yaml:"tools,omitempty"`
+					Disallowed  string `yaml:"disallowedTools,omitempty"`
+					Mode        string `yaml:"permissionMode,omitempty"`
+				}{Name: "koryph-" + role, Description: r.Description, Model: model}
 				if !r.Write {
-					d += "tools: Read, Grep, Glob, Bash\ndisallowedTools: Edit, Write, NotebookEdit\npermissionMode: dontAsk\n"
+					a.Tools, a.Disallowed, a.Mode = "Read, Grep, Glob, Bash", "Edit, Write, NotebookEdit", "dontAsk"
 				}
-				defs[".claude/agents/koryph-"+role+".md"] = d + "---\n\nRead and follow `.koryph/roles/" + role + ".md`.\n"
+				front, _ := yaml.Marshal(a)
+				defs[".claude/agents/koryph-"+role+".md"] = "---\n" + string(front) + "---\n\nRead and follow `.koryph/roles/" + role + ".md`.\n"
 				continue
 			}
 			d := "# Written by koryph; the role's rules are in .koryph/roles/" + role + ".md\napproval_policy = \"never\"\n"
@@ -62,13 +64,12 @@ func definitions(harnesses []string) map[string]string {
 			if model != "" {
 				d += fmt.Sprintf("model = %q\n", model)
 			}
-			defs[filepath.Join(cmp.Or(os.Getenv("CODEX_HOME"), filepath.Join(home, ".codex")), "koryph-"+role+".config.toml")] = d
+			defs[filepath.Join(cmp.Or(os.Getenv("CODEX_HOME"), filepath.Join(os.Getenv("HOME"), ".codex")), "koryph-"+role+".config.toml")] = d
 		}
 	}
 	return defs
 }
 
-// outdated lists, sorted, the paths in defs whose file is missing or differs.
 func outdated(defs map[string]string) []string {
 	var paths []string
 	for p, want := range defs {

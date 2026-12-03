@@ -24,7 +24,6 @@ and keep its record.
    step before it left: the commit, the branch, the record. Never trust a printed or piped exit
    status.
 6. Write the review record with the numbers git measures.
-7. Approve, merge or push only where `[autonomy]` in `koryph.toml` on `main` delegates the step;
-   otherwise hand it to the owner.
+7. Approval, merge and push are the owner's; do one only where [AGENTS.md](../AGENTS.md) delegates it.
 8. Report to the owner in plain words that name the problem and its consequence, never only an
    id.

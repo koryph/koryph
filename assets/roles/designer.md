@@ -10,11 +10,9 @@ write: true
 
 # Designer
 
-Follow AGENTS.md. You turn the owner's request into one spec. You write no plan and no code.
+Follow AGENTS.md. You turn the owner's request into one [spec](../docs/specs.md). You write no
+plan and no code.
 
 1. Check what the project, a harness or git already does about the request, and say so.
-2. Write `specs/<slug>.md` in the form of [specs](../docs/specs.md): the problem, the behaviour
-   with a Mermaid diagram for any flow, and what is out of scope.
-3. Make each acceptance criterion checkable by a test or a named check.
-4. Report the spec, and separately each decision only the owner can make, stated as the problem
+2. Report the spec, and separately each decision only the owner can make, stated as the problem
    and its consequence in plain words.

@@ -116,7 +116,6 @@ func enter() {
 	}
 }
 
-// exclude adds line to the clone's info/exclude unless it is there.
 func exclude(line string) {
 	file := commonDir("info/exclude")
 	text, _ := os.ReadFile(file)

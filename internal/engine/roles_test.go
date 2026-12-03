@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/koryph/koryph/assets"
+	"go.yaml.in/yaml/v3"
 )
 
 var roles = []string{"auditor", "designer", "implementer", "planner", "reviewer", "supervisor"}
@@ -28,6 +29,13 @@ func roled(t *testing.T, harnesses string) (*repo, []string) {
 		"CODEX_HOME=" + filepath.Join(c.dir, "../codex")}
 }
 
+func description(text string) string {
+	var f struct{ Description string }
+	front, _, _ := strings.Cut(strings.TrimPrefix(text, "---\n"), "\n---\n")
+	_ = yaml.Unmarshal([]byte(front), &f)
+	return f.Description
+}
+
 func TestRoles(t *testing.T) {
 	c, env := roled(t, `"claude", "codex"`)
 	c.write("../config/koryph/tiers.toml", "[claude]\nplanning = \"big\"\n[codex]\nstandard = \"mid\"\n")
@@ -41,7 +49,9 @@ func TestRoles(t *testing.T) {
 			t.Errorf("%d Claude and %d Codex definitions", len(agents), len(profiles))
 		}
 		for _, r := range roles {
-			if !strings.Contains(claude(r), "name: koryph-"+r+"\n") || !strings.Contains(codex(r), "in .koryph/roles/"+r+".md\n") {
+			page, _ := fs.ReadFile(assets.FS, "roles/"+r+".md")
+			if d := description(claude(r)); d == "" || d != description(string(page)) || !strings.Contains(claude(r), "name: koryph-"+r+"\n") ||
+				!strings.Contains(codex(r), "in .koryph/roles/"+r+".md\n") {
 				t.Errorf("%s:\n%s\n%s", r, claude(r), codex(r))
 			}
 		}
@@ -54,7 +64,7 @@ func TestRoles(t *testing.T) {
 					t.Errorf("%s:\n%s", r, claude(r))
 				}
 			}
-			if sandbox := map[bool]string{true: "read-only", false: "workspace-write"}[readOnly]; !strings.Contains(codex(r), "\nsandbox_mode = \""+sandbox+"\"\n") {
+			if sandbox := map[bool]string{true: "read-only", false: "workspace-write"}[readOnly]; !strings.Contains(codex(r), "\napproval_policy = \"never\"\nsandbox_mode = \""+sandbox+"\"\n") {
 				t.Errorf("%s:\n%s", r, codex(r))
 			}
 		}
