@@ -18,9 +18,9 @@ Why each choice was made: [decision 0003](../docs/decisions/0003-project-assets.
 The first release is plan 0010; `update`, the pin, the notice and `make repair` follow in plan
 0025, before the second. Each deferred piece returns when its trigger happens.
 
-| Kept                                                                                                                                                            | Deferred until                                                                                                                                                                | Cut                                                                                                     |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `init`, `check`, `update`, `version`, `--dry-run`, pin, new-release notice, merge's installed-file check, `make repair` from git, governance assets (plan 0012) | `make release` automation and self-hosting: a second release. GitHub re-check: the first contributor with push access. Asset groups: a second project with a different bundle | seed files, generated upgrade plans, `koryph repair` and `koryph doctor` in the CLI, `-dev` lock checks |
+| Kept                                                                                                                                                            | Deferred until                                                                                                                                  | Cut                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `init`, `check`, `update`, `version`, `--dry-run`, pin, new-release notice, merge's installed-file check, `make repair` from git, governance assets (plan 0012) | self-hosting: a second release. GitHub re-check: the first contributor with push access. Asset groups: a second project with a different bundle | seed files, generated upgrade plans, `koryph repair` and `koryph doctor` in the CLI, `-dev` lock checks |
 
 ## Behaviour
 
@@ -226,11 +226,21 @@ a plan that the project's owner approves.
 
 ### Releases and self-hosting
 
-- koryph's source for the installed files is `assets/`. `VERSION` holds the version, with a
-  `-dev` suffix between releases.
-- `make release V=x.y.z` (owner only) checks that `main` is clean and pushed, that `VERSION`
-  matches, that the tests pass and that upgrade notes exist. It then creates and pushes a
-  signed tag.
+- koryph's source for the installed files is `assets/`. `VERSION` holds the released version: no
+  `-dev` suffix, no upgrade notes.
+- `make release V=x.y.z` (owner only) runs no tests: `make merge` ran every `verify:` on the
+  commit `main` points at. It refuses unless `main` is clean and equal to `origin/main`, `V` is
+  `VERSION` and no tag `vV` exists, locally or on `origin`. It then creates an SSH-signed tag,
+  verifies it against `trust/approvers` on `main`, asks for confirmation as `make push` does and
+  pushes only that tag.
+
+```mermaid
+flowchart LR
+  O[make release V=x.y.z] --> C{main clean, equal to origin,<br/>VERSION = V, no tag vV}
+  C -->|no| R[refused, names the check]
+  C -->|yes| T[signed tag] --> V[verified against trust/approvers] --> P[confirmed, tag pushed]
+```
+
 - koryph develops under its own last release, installed in its `.koryph/` like any project.
   Editing `assets/` never changes the hooks that guard koryph's own commits.
 - A `-dev` build can install, for koryph's tests. Doctor fails on a `-dev` lock and
@@ -269,7 +279,7 @@ a plan that the project's owner approves.
 - [ ] AC7: `koryph check` fails on an edited, missing or extra installed file, and on a file
   edited together with `SHA256SUMS` when the versions match.
 
-- [ ] AC8: (deferred: second release) `make release` refuses when `assets/` differs from the previous tag and `VERSION` does
+- [ ] AC8: `make release` refuses when `assets/` differs from the previous tag and `VERSION` does
   not.
 
 - [ ] AC9: `make doctor` changes nothing, reports a crashing check as `FAIL`, and its verdict and
