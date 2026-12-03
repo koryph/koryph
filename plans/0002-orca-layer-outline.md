@@ -14,7 +14,7 @@ An outline only; it becomes a full plan once spike 0000 has a result.
 
 | Where                                            | Purpose                                                                                                                                                                                                                                                        |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| this repository                                  | the `koryph` CLI and the assets it installs ([decision 0003](../docs/decisions/0003-project-assets.md)), including the compute runner                                                                                                                          |
+| this repository                                  | the `koryph` engine that projects consume ([decision 0004](../docs/decisions/0004-engine.md)), including the compute runner                                                                                                                                    |
 | `koryph/koryph-plugin` (created after the spike) | the Orca plugin (TypeScript worker): policy guards, per-project account pinning, panels for what Orca's own views lack. Its own repository because Orca requires `orca-plugin.json` at the root. It installs its workflow with `koryph init`, like any project |
 
 Settings that belong to a person or machine (pinned accounts, hosts, paths) live in
@@ -52,17 +52,17 @@ The plugin runs each agent inside its project's dev shell by rewriting the launc
 
 ## Contributor onboarding
 
-A project never requires koryph or Orca: a fresh clone builds and tests with `nix develop` and
+A project never requires Orca, and koryph comes with its dev shell: a fresh clone builds and tests with `nix develop` and
 `make`. koryph is how a contributor works with agents in parallel.
 
-| Step                  | Command                                                                                 | Notes                                                                 |
-| --------------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| 1. Orca               | install the desktop app from its GitHub release                                         | `koryph doctor` reports an Orca older than the minimum                |
-| 2. koryph CLI         | `nix profile install git+ssh://git@github.com/koryph/koryph?ref=refs/tags/<tag>#koryph` | needed to install or upgrade assets, not to work in a project         |
-| 3. Plugin             | `orca plugin install koryph/koryph-plugin@<tag>`, then approve it in Orca               | Orca's own command                                                    |
-| 4. Accounts           | `orca account add` per subscription                                                     | Orca's own command; each contributor's own subscriptions              |
-| 5. Project            | `orca repo add --path <path>`, then pin its accounts in the plugin's settings           | Orca's own command                                                    |
-| 6. Compute (optional) | edit `~/.config/koryph/hosts`                                                           | the installed compute runner reads it ([0006](0006-compute-asset.md)) |
+| Step                  | Command                                                                       | Notes                                                                 |
+| --------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 1. Orca               | install the desktop app from its GitHub release                               | `koryph doctor` reports an Orca older than the minimum                |
+| 2. koryph             | nothing to install: it is an input of the project's flake                     | `koryph setup` once per clone                                         |
+| 3. Plugin             | `orca plugin install koryph/koryph-plugin@<tag>`, then approve it in Orca     | Orca's own command                                                    |
+| 4. Accounts           | `orca account add` per subscription                                           | Orca's own command; each contributor's own subscriptions              |
+| 5. Project            | `orca repo add --path <path>`, then pin its accounts in the plugin's settings | Orca's own command                                                    |
+| 6. Compute (optional) | edit `~/.config/koryph/hosts`                                                 | the installed compute runner reads it ([0006](0006-compute-asset.md)) |
 
 The `koryph host`, `koryph trust` and `koryph tracker` commands sketched below are not CLI
 commands ([decision 0003](../docs/decisions/0003-project-assets.md)). When this outline becomes

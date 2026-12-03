@@ -8,14 +8,14 @@
 
 Projects that ship services need images that are secure, observable, small and portable. Without
 shared rules each project picks its own base images, users, logging and tags, and the images
-share no layers. The owner chose (2026-12-02) Nix-built OCI images, installed by koryph like the
-rest of the workflow.
+share no layers. The owner chose (2026-12-02) Nix-built OCI images, with the defaults supplied by koryph's flake
+([decision 0004](../docs/decisions/0004-engine.md)).
 
 ## Behaviour
 
 ```mermaid
 flowchart LR
-  F[project flake<br/>package + entrypoint] --> O[.koryph/nix/oci.nix<br/>image defaults]
+  F[project flake<br/>package + entrypoint] --> O[koryph flake output<br/>image defaults]
   O --> I1[OCI image<br/>x86_64-linux]
   O --> I2[OCI image<br/>aarch64-linux]
   I1 & I2 --> C[image check<br/>user, size, SBOM, scan]
@@ -23,8 +23,8 @@ flowchart LR
   C --> R[owner release<br/>signed, pushed by digest]
 ```
 
-An optional `containers` group installs `.koryph/nix/oci.nix`, `.koryph/docs/containers.md` and
-two make targets. A project declares each image in its own flake with one call.
+koryph's flake exports the image function, and the rules page comes with the shared docs. The
+two targets below are revised to `koryph` commands when this spec is planned. A project declares each image in its own flake with one call.
 
 - **Build.** Images are built by Nix from the project's flake, layered by store path so images
   that share dependencies share layers. Each platform builds natively on a compute host of that

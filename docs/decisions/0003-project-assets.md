@@ -5,7 +5,7 @@
 # 0003: koryph installs and upgrades project assets
 
 **Date:** 2026-12-01 · **Status:** accepted (owner's answers of 2026-12-01; built by plans 0004
-to 0016). The number 0002 stays reserved for the Orca decision.
+to 0016); superseded in part by [0004](0004-engine.md), which lists what stays. The number 0002 stays reserved for the Orca decision.
 
 ## Context
 

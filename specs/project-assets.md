@@ -4,7 +4,8 @@
 
 # Project assets: install, upgrade and troubleshoot the shared workflow
 
-Why each choice was made: [decision 0003](../docs/decisions/0003-project-assets.md).
+Why each choice was made: [decision 0003](../docs/decisions/0003-project-assets.md). This spec
+describes v0.3.x; the [engine spec](engine.md) replaces it when its cutover plan merges.
 
 ## Problem
 

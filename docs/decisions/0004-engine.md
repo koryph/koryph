@@ -1,0 +1,63 @@
+<!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
+
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# 0004: koryph is a Go engine that projects consume
+
+**Date:** 2026-12-03 · **Status:** proposed (the owner's direction of 2026-12-03; accepted when
+the owner approves the first plan built on it). Supersedes most of
+[0003](0003-project-assets.md); behaviour is in the [engine spec](../../specs/engine.md).
+
+## Context
+
+An independent review of v0.3.0 found a tool that works on its main paths but carries the cost
+of copying itself into every project: a lock, checksums, `init`, `update`, `check`, a pin, a
+release notice and a repair command exist only to manage the copies, and six of the review's
+ten defects were in that machinery. The guards are 1,624 lines of shell beside 517 lines of
+Go, with checksum checking written three times across the two. The owner then set the
+direction below.
+
+## Decided by the owner
+
+| Choice                                                                                                              | Instead of                                       | Why                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| koryph is a tool projects consume. Only this repository changes it; a project asks for a change in koryph's tracker | files copied into each project and committed     | One source of every guard. A project cannot weaken or fork what governs it.            |
+| All logic is Go                                                                                                     | a Go CLI beside shell hooks and scripts          | One language, one test framework, no second copy of logic, no GNU and BSD differences. |
+| A project takes koryph as a Nix flake input, and updates it by updating that input                                  | `koryph init` and `koryph update` writing copies | The flake lock already pins a version by hash.                                         |
+| OS package managers (Homebrew, apt and others) come later, for bootstrapping a project that has no flake yet        | Nix only                                         | A new project needs the tool before it has a dev shell.                                |
+| koryph governs its own development with its own release once the engine is complete enough                          | self-hosting before the engine is right          | The engine must be right first.                                                        |
+| No other project adopts koryph until it meets its quality target, and the loop that gets it there converges         | adopting, then fixing                            | A loop with no fixed target and no stop rule iterates without arriving.                |
+
+## Proposed, to carry it out
+
+| Choice                                                                                                                                     | Instead of                                                | Why                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| The flake lock is the only lock                                                                                                            | `lock.toml`, `SHA256SUMS`, the pin, the release notice    | Nothing is copied, so nothing can drift.                                                                                    |
+| Every operation is a `koryph` command; git hooks are one-line calls to it                                                                  | make targets from an installed `workflow.mk`              | One interface. A project's own `Makefile` calls `koryph` where it wants to.                                                 |
+| Agent rules, roles and docs are embedded in the binary; `koryph setup` writes them to a git-ignored `.koryph/` that harnesses read by path | committed copies; a link into the Nix store               | Harnesses import files, not command output. A generated directory works under every package manager and is never committed. |
+| The package carries the tools koryph runs (git, the secret scanner)                                                                        | a tool list each project imports into its dev shell       | A consumer adds one input, not a list to keep in step.                                                                      |
+| Go tests against real git in temporary repositories replace the shell suite; each of its assertions maps to a Go test before it is deleted | keeping a shell suite for a Go engine                     | The suite is the only record of what the guards do. It is also the last shell.                                              |
+| The engine at parity is no larger than v0.3.0's product code (2,464 lines of Go, shell, make, Nix and harness baselines; tests excluded)   | growth as the price of the port                           | The machinery removed above pays for Go's extra lines. A fixed number makes the port's size a measurement, not an opinion.  |
+| koryph stays on its installed v0.3.x until one cutover plan switches it to the engine                                                      | replacing shell piece by piece under the running workflow | The running guards and the new engine never mix, so there is no half-ported state to reason about.                          |
+
+## Consequences
+
+- From 0003 these stay: overrides in `koryph.toml` read from `main`, the two trust lists, the
+  `Issue:` trailer rule, the Orca plugin in its own repository, the facade rule, the size gate.
+  Everything about installed files, their lock, upgrade, doctor as a shell script, repair and
+  the compute runner as an installed script is superseded.
+- A commit needs the `koryph` binary, which comes with the project's dev shell. v0.3.x hooks
+  already need that shell's tools.
+- While this repository is private, every contributor, CI runner and compute host of a
+  consuming project needs read access to it to build the flake input.
+- The interface is the command names, their exit statuses, the `koryph.toml` keys and the
+  doctor check names.
+- [0001](0001-reboot.md) still bounds the scope: koryph defines roles, gates and records;
+  launching and scheduling harness sessions stays with Orca.
+
+## Revisit when
+
+- The first ported guard shows the size target cannot hold: stop and bring the measurement to
+  the owner before porting more.
+- A harness cannot read rules from a generated directory.
+- koryph becomes public: add package-manager builds.

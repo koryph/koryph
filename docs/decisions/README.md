@@ -7,7 +7,8 @@
 One record per decision: context, decision, consequences, when to revisit. Read a record when
 a change would contradict it.
 
-| Record                                           | Decision                                                                                                                                                                                        | Status   |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| [0001-reboot.md](0001-reboot.md)                 | Restart koryph as a thin layer; the inherited workflow; what went wrong before. Read before proposing any tool, gate, check or orchestration feature                                            | accepted |
-| [0003-project-assets.md](0003-project-assets.md) | koryph is a scaffolding tool with a Go CLI: installed read-only assets, overrides in `koryph.toml`, upgrade notes, doctor, self-hosting. Read before changing how projects receive the workflow | accepted |
+| Record                                           | Decision                                                                                                                                                                                        | Status                     |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| [0001-reboot.md](0001-reboot.md)                 | Restart koryph as a thin layer; the inherited workflow; what went wrong before. Read before proposing any tool, gate, check or orchestration feature                                            | accepted                   |
+| [0003-project-assets.md](0003-project-assets.md) | koryph is a scaffolding tool with a Go CLI: installed read-only assets, overrides in `koryph.toml`, upgrade notes, doctor, self-hosting. Read before changing how projects receive the workflow | superseded in part by 0004 |
+| [0004-engine.md](0004-engine.md)                 | koryph is a Go engine that projects consume as a Nix flake input: no copied files, one binary, a fixed size target. Read before changing what a project receives or how                         | proposed                   |

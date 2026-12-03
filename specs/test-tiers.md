@@ -9,7 +9,7 @@
 Projects need integration and end-to-end tests, including tests that drive the user interface
 headlessly, without letting slow or flaky suites into every change. Each project would otherwise
 invent its own tiers, fixtures and browser setup. The owner chose (2026-12-02) one strategy,
-installed by koryph, with Playwright for the user interface.
+supplied by koryph, with Playwright for the user interface.
 
 ## Behaviour
 

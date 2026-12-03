@@ -26,7 +26,8 @@ verify:
 
 # 0016: Re-check the guard rails on GitHub
 
-**Deferred (owner, 2026-12-02).** Trigger: the first contributor with push access.
+**Deferred (owner, 2026-12-02).** Trigger: the first contributor with push access. Its steps
+predate [decision 0004](../docs/decisions/0004-engine.md); re-plan against the engine then.
 
 Every guard today runs on the pusher's machine, where hooks can be off. Once contributors push,
 a second check that does not depend on local setup is needed. It detects; it cannot prevent,
