@@ -36,16 +36,18 @@ flowchart LR
   dev shell; `flake.lock` pins it. Updating koryph is updating that input, through a plan like
   any other change. Homebrew, apt and other package managers: **Status:** planned, for
   bootstrapping a project that has no flake yet.
-- **Setup.** The owner runs `koryph setup` once per clone; it points `core.hooksPath` at
-  `.koryph/hooks`. Each dev-shell entry writes `.koryph/` from the binary's embedded files (the
-  shared agent rules, roles, docs and the hook calls) when it is missing or another version
-  wrote it, and says when the hooks are not enabled. The directory is git-ignored.
+- **Setup.** The owner runs `koryph setup` once per clone; it writes the one-line hook calls
+  into the clone's git directory, where every worktree runs them, and refuses when
+  `core.hooksPath` points elsewhere. Each dev-shell entry writes `.koryph/` from the binary's
+  embedded files (the shared agent rules, roles and docs) when it is missing or another
+  version wrote it, and says when the hooks are not enabled. The directory is ignored through
+  the clone's `.git/info/exclude`.
 - **Guards.** The guard rails keep the behaviour [workflow](../assets/docs/workflow.md) lists.
   One is added. `koryph merge` ends with a signed commit that marks the plan done and carries
   its review record, and `koryph push` refuses a range in which a commit touching a file outside
   `workflow.direct_on_main` is not followed by the signed done commit of the plan its `Plan:`
   trailer names. That closes `git cherry-pick` and `git revert`.
-- **Doctor.** `koryph doctor` changes nothing. It reports the version in use, the hooks path,
+- **Doctor.** `koryph doctor` changes nothing. It reports the version in use, the hooks,
   the trust lists, `koryph.toml`, the project's pointer to the shared rules and the harness
   baseline rules, and its verdict and exit status agree.
 - **Network.** The binary holds no network client. Only `koryph push` and `koryph remote` run
