@@ -149,7 +149,7 @@ func TestDoctor(t *testing.T) {
 	t.Run("a .koryph/ another version wrote fails the version check", func(t *testing.T) {
 		c.broken(
 			t,
-			`version: \.koryph/ was written by 0\.3\.0 0123abc, not by this koryph \(1\.2\.3 abc1234\)\. `+
+			`version: \.koryph/VERSION says \.koryph/ was written by 0\.3\.0 0123abc, not by this koryph \(1\.2\.3 abc1234\)\. `+
 				`Next: enter the dev shell \(koryph enter\) \(you\)$`,
 		)
 	})

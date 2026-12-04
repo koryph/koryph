@@ -68,7 +68,7 @@ func doctor() int {
 				}
 				why := ".koryph/" + p + " differs from this koryph's embedded files"
 				if string(b) != Stamp+"\n" {
-					why = fmt.Sprintf(".koryph/ was written by %s, not by this koryph (%s)",
+					why = fmt.Sprintf(".koryph/VERSION says .koryph/ was written by %s, not by this koryph (%s)",
 						cmp.Or(strings.TrimSpace(string(b)), "nothing"), Stamp)
 				}
 				finding(why, next, who)
