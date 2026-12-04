@@ -50,7 +50,7 @@ About 40 lines added: product code about 15, tests about 22, the page about 2.
 
 ## Risks
 
-- **Entry reads every generated file each time**: about thirty small files, compared in
-  memory with the embedded ones.
+- **Entry reads every generated file each time**: 15 small files today, compared in memory
+  with the embedded ones.
 - **A project that keeps its own file under `.koryph/`** loses it at the next entry; the
   directory is the engine's, ignored and never committed.
