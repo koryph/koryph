@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 160
 files:
   - internal/engine/*
@@ -10,6 +10,7 @@ files:
   - assets/docs/plans.md
   - assets/docs/review.md
   - assets/docs/workflow.md
+  - assets/roles/implementer.md
   - docs/user/config.md
   - docs/user/review.md
 verify:
@@ -63,7 +64,8 @@ flowchart LR
    `assets/AGENTS.md`, the plan template's `size:` comment, the first Refinement bullet and
    the over-target rule in `assets/docs/review.md`, the merge gate's row in
    `assets/docs/workflow.md`, the keys in `docs/user/config.md`, the card's rows in
-   `docs/user/review.md`. The fix-cycle budgets are another plan's.
+   `docs/user/review.md`, and what the implementer reports against `size:` in
+   `assets/roles/implementer.md`. The fix-cycle budgets are another plan's.
 6. **Tests**: lines under each glob count as their kind and never against `size:`; a path
    matching two globs takes the first kind; a change over `size:` is refused without the
    note's line and merges with it; over `size_cap` times `size:` a delegate's merge is refused
