@@ -15,7 +15,11 @@ import (
 	"testing"
 )
 
-const hostsPool = "# alias platform state slots\nlocal aarch64-darwin on 1 # this machine\nbox-x x86_64-linux on 3\nbox-a aarch64-linux off 1\nbox-b x86_64-linux on two\n"
+const hostsPool = "# alias platform state slots\n" +
+	"local aarch64-darwin on 1 # this machine\n" +
+	"box-x x86_64-linux on 3\n" +
+	"box-a aarch64-linux off 1\n" +
+	"box-b x86_64-linux on two\n"
 
 // sshStub records the host it was asked to reach in $PROBE/ssh-host.
 const sshStub = "#!/bin/sh\necho \"$1\" >\"$PROBE/ssh-host\"\n[ -z \"$SSH_FAIL\" ] || exit 1\ncat >/dev/null\n"
@@ -46,7 +50,8 @@ func TestRemote(t *testing.T) {
 	r.stage(
 		"Makefile",
 		"probe:\n\tgit rev-parse HEAD >$$PROBE/head; git status --porcelain >$$PROBE/status; pwd >$$PROBE/dir\n"+
-			"broken:\n\tpwd >$$PROBE/dir; exit 3\ntrunk:\n\tgit config koryph.main >$$PROBE/main; git rev-parse trunk >$$PROBE/trunk\n",
+			"broken:\n\tpwd >$$PROBE/dir; exit 3\n"+
+			"trunk:\n\tgit config koryph.main >$$PROBE/main; git rev-parse trunk >$$PROBE/trunk\n",
 	)
 	r.git("commit", "-q", "--no-verify", "-m", "test: probe targets") // setup only
 	read := func(name string) string {

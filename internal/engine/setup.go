@@ -13,7 +13,8 @@ import (
 	"strings"
 )
 
-// Assets and Stamp are set by main: the embedded files, and the version and a piece of the filtered source's store-path hash.
+// Assets and Stamp are set by main: the embedded files, and the version and a piece of the
+// filtered source's store-path hash.
 var Assets fs.FS
 var Stamp string
 
@@ -32,7 +33,8 @@ func hooksPath() (value, origin string) {
 	return value, origin
 }
 
-// readHook says whether hook name exists in dir, holds koryph's call, and may be run: git skips a hook without its execute bit.
+// readHook says whether hook name exists in dir, holds koryph's call, and may be run: git skips
+// a hook without its execute bit.
 func readHook(dir, name string) (exists, ours, runs bool) {
 	info, err := os.Stat(filepath.Join(dir, name))
 	b, _ := os.ReadFile(filepath.Join(dir, name))

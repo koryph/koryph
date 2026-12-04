@@ -94,7 +94,8 @@ func requireRecord(from, to string) {
 	open, first, id := "", "", ""
 walk:
 	for _, id = range strings.Fields(must("rev-list", "--reverse", from+".."+to)) {
-		paths := strings.FieldsFunc(must("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--no-renames", id), func(r rune) bool { return r == 0 })
+		paths := strings.FieldsFunc(must("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--no-renames", id),
+			func(r rune) bool { return r == 0 })
 		trailer := func(key string) string {
 			return strings.TrimSpace(must("log", "-1", "--format=%(trailers:key="+key+",valueonly)", id))
 		}
@@ -104,21 +105,23 @@ walk:
 		case done != "" && (open == "" || done == open) && slices.Equal(paths, []string{"plans/" + done + ".md"}):
 			// Base: is where the plan's commits begin; with none, where the done commit does.
 			if base := strings.TrimSpace(must("rev-parse", cmp.Or(first, id)+"^")); trailer("Base") != base {
-				refuse("the push", fmt.Sprintf("done commit %.12s of plans/%s.md does not record Base: %s, where its commits begin", id, done, base),
+				refuse("the push", fmt.Sprintf("done commit %.12s of plans/%s.md does not record Base: %s, "+
+					"where its commits begin", id, done, base),
 					"drop the plan's commits from "+mainBranch()+" and merge the plan with koryph merge", "owner")
 			}
 			requireSigned("merge", done, id, readPlan(done).Files, c, trailer("Oversize") != "")
 			open, first = "", ""
 		case done != "":
-			refuse("the push", fmt.Sprintf("commit %.12s has the subject of a done record but is not the done commit of plans/%s.md here", id, done), "drop it from "+mainBranch(), "owner")
+			refuse("the push", fmt.Sprintf("commit %.12s has the subject of a done record "+
+				"but is not the done commit of plans/%s.md here", id, done), "drop it from "+mainBranch(), "owner")
 		case slug != "" && (open == "" || slug == open):
 			open, first = slug, cmp.Or(first, id)
 		case open != "":
 			break walk
 		default:
 			if slices.ContainsFunc(paths, func(p string) bool { return !directOnMain(p, c.Workflow.DirectOnMain) }) {
-				refuse("the push", fmt.Sprintf("commit %.12s changes files outside workflow.direct_on_main without a Plan trailer, "+
-					"and a change to those files reaches %s only through a merged plan", id, mainBranch()),
+				refuse("the push", fmt.Sprintf("commit %.12s changes files outside workflow.direct_on_main "+
+					"without a Plan trailer, and a change to those files reaches %s only through a merged plan", id, mainBranch()),
 					"drop it from "+mainBranch()+" and bring the change through a plan", "owner")
 			}
 		}

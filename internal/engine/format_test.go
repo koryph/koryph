@@ -42,9 +42,12 @@ func TestFormat(t *testing.T) {
 		r.commit(t)
 	})
 	for _, c := range [][3]string{
-		{"a [[format]] entry without write is refused", "glob = \"*.bash\"\ncheck = [\"true\"]", "needs glob, check and write"},
-		{"a [[format]] glob with brackets is refused", "glob = \"*.[ch]\"\ncheck = [\"true\"]\nwrite = [\"true\"]", "not brackets"},
-		{"a [[format]] command is a list, not a shell line", "glob = \"*.bash\"\ncheck = \"true\"\nwrite = [\"true\"]", `"format.check".*incompatible types`},
+		{"a [[format]] entry without write is refused", "glob = \"*.bash\"\ncheck = [\"true\"]",
+			"needs glob, check and write"},
+		{"a [[format]] glob with brackets is refused", "glob = \"*.[ch]\"\ncheck = [\"true\"]\nwrite = [\"true\"]",
+			"not brackets"},
+		{"a [[format]] command is a list, not a shell line", "glob = \"*.bash\"\ncheck = \"true\"\nwrite = [\"true\"]",
+			`"format.check".*incompatible types`},
 	} {
 		r.stage("koryph.toml", "[[format]]\n"+c[1]+"\n")
 		r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml", "--", "koryph.toml")

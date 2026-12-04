@@ -210,7 +210,8 @@ func commitStatus(step, slug, status, message, key, reset string, files []string
 		}
 	}
 	signed("-m", message, "--", file)
-	// A signature git does not verify against the approvers alone is a delegate's; requireSigned decides whether it counts.
+	// A signature git does not verify against the approvers alone is a delegate's; requireSigned
+	// decides whether it counts.
 	if approvers, _ := onMain("trust/approvers"); !signedBy("HEAD", approvers) {
 		signed("--amend", "--no-edit", "--trailer", "Delegated: "+step)
 	}

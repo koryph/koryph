@@ -72,7 +72,11 @@ func TestRoles(t *testing.T) {
 	t.Run("the reviewer's and auditor's cannot write and the others can", func(t *testing.T) {
 		for _, r := range roles {
 			readOnly := r == "reviewer" || r == "auditor"
-			for _, line := range []string{"\ntools: Read, Grep, Glob, Bash\n", "\ndisallowedTools: Edit, Write, NotebookEdit\n", "\npermissionMode: dontAsk\n"} {
+			for _, line := range []string{
+				"\ntools: Read, Grep, Glob, Bash\n",
+				"\ndisallowedTools: Edit, Write, NotebookEdit\n",
+				"\npermissionMode: dontAsk\n",
+			} {
 				if strings.Contains(claude(r), line) != readOnly {
 					t.Errorf("%s:\n%s", r, claude(r))
 				}
@@ -99,14 +103,16 @@ func TestRoles(t *testing.T) {
 	t.Run("doctor fails when a definition is removed", func(t *testing.T) {
 		if out := c.healthy(
 			t,
-			env...); !strings.Contains(out, "\nok    pointer\nok    harnesses: claude\nok    roles:claude\nok    harness:claude\n") ||
+			env...); !strings.Contains(out, "\nok    pointer\nok    harnesses: claude\n"+
+			"ok    roles:claude\nok    harness:claude\n") ||
 			outside() != before {
 			t.Errorf("doctor:\n%s", out)
 		}
 		_ = os.Remove(filepath.Join(c.dir, ".claude/agents/koryph-planner.md"))
 		c.broken(
 			t,
-			`roles:claude: 1 role definitions are missing or out of date: \.claude/agents/koryph-planner\.md\. Next: enter the dev shell \(koryph enter\) \(you\)$`,
+			`roles:claude: 1 role definitions are missing or out of date: \.claude/agents/koryph-planner\.md\. `+
+				`Next: enter the dev shell \(koryph enter\) \(you\)$`,
 			env...)
 	})
 	t.Run(
@@ -201,14 +207,16 @@ func TestRoles(t *testing.T) {
 		},
 	)
 	t.Run(
-		"with two harnesses and no entry the role runs in the first with the warning, and its command is the only line on standard output",
+		"with two harnesses and no entry the role runs in the first with the warning, "+
+			"and its command is the only line on standard output",
 		func(t *testing.T) {
 			falls(
 				t,
 				"implementer",
 				"claude, codex",
 				"claude --agent koryph-implementer\n",
-				file+" lists several harnesses and sets no roles.auditor, roles.designer, roles.implementer, roles.planner, roles.supervisor; those roles run in claude",
+				file+" lists several harnesses and sets no roles.auditor, roles.designer, roles.implementer, "+
+					"roles.planner, roles.supervisor; those roles run in claude",
 			)
 		},
 	)
@@ -221,7 +229,8 @@ func TestRoles(t *testing.T) {
 		func(t *testing.T) {
 			refused(
 				t,
-				"koryph role: refused to use "+file+": it has keys koryph does not read: cdoex, cdoex.standard, roles.reveiwer. Next: correct them in "+file+" (you)\n",
+				"koryph role: refused to use "+file+": it has keys koryph does not read: cdoex, cdoex.standard, roles.reveiwer. "+
+					"Next: correct them in "+file+" (you)\n",
 				"role",
 				"reviewer",
 			)
@@ -236,7 +245,8 @@ func TestRoles(t *testing.T) {
 		"harnesses = [\"claude\", \"gork\"]\n[gork]\nstandard = \"mid\"\n[roles]\nreviewer = \"gork\"\n",
 	)
 	t.Run(
-		"a listed name koryph does not know warns, a role entry naming it falls back, and a table named after it is not refused",
+		"a listed name koryph does not know warns, a role entry naming it falls back, "+
+			"and a table named after it is not refused",
 		func(t *testing.T) {
 			falls(
 				t,
@@ -282,7 +292,8 @@ func TestRoles(t *testing.T) {
 	)
 	c.write(
 		"../config/koryph/tiers.toml",
-		"harnesses = [\"claude\", \"codex\"]\n[codex]\nreviewer = \"big\"\n[roles]\nimplementer = \"claude\"\nreviewer = \"codex\"\n",
+		"harnesses = [\"claude\", \"codex\"]\n[codex]\nreviewer = \"big\"\n"+
+			"[roles]\nimplementer = \"claude\"\nreviewer = \"codex\"\n",
 	)
 	t.Run(
 		"the reviewer in another harness gives harness",
@@ -300,7 +311,8 @@ func TestRoles(t *testing.T) {
 	t.Run("a misspelt tier in a harness's table is refused", func(t *testing.T) {
 		refused(
 			t,
-			"koryph role: refused to use "+file+": it has keys koryph does not read: claude.standrad. Next: correct them in "+file+" (you)\n",
+			"koryph role: refused to use "+file+": it has keys koryph does not read: claude.standrad. "+
+				"Next: correct them in "+file+" (you)\n",
 			"role",
 			"reviewer",
 		)
@@ -313,7 +325,8 @@ func TestRoles(t *testing.T) {
 
 	c, env = roled(t, "harnesses = [\"codex\"]\n[codex]\nstandard = \"mid\"\nreviewer = \"big\"\n")
 	t.Run(
-		"with only codex listed, every role's command is a codex exec line and no file is written; a model of its own for the reviewer gives model",
+		"with only codex listed, every role's command is a codex exec line and no file is written; "+
+			"a model of its own for the reviewer gives model",
 		func(t *testing.T) {
 			before := outside()
 			c.ok(t, append(env, "koryph", "enter")...)
@@ -332,7 +345,8 @@ func TestRoles(t *testing.T) {
 					"koryph",
 					"role",
 					"implementer",
-				)...); out != "codex exec --sandbox workspace-write --model 'mid' 'Read and follow .koryph/roles/implementer.md.'\n" {
+				)...); out != "codex exec --sandbox workspace-write --model 'mid' "+
+				"'Read and follow .koryph/roles/implementer.md.'\n" {
 				t.Errorf("koryph role implementer:\n%s", out)
 			}
 			if out := c.ok(
@@ -347,7 +361,9 @@ func TestRoles(t *testing.T) {
 			}
 			if out := c.healthy(
 				t,
-				env...); !strings.Contains(out, "\nok    harnesses: codex\nok    review: model (implementer codex mid, reviewer codex big)\nowner signing-key") || outside() != before ||
+				env...); !strings.Contains(out, "\nok    harnesses: codex\n"+
+				"ok    review: model (implementer codex mid, reviewer codex big)\nowner signing-key") ||
+				outside() != before ||
 				c.read(".claude/agents/koryph-reviewer.md") != "" {
 				t.Errorf("doctor:\n%s", out)
 			}
@@ -356,12 +372,14 @@ func TestRoles(t *testing.T) {
 
 	c, env = roled(t, "harnesses = [\"grok\"]\n[grok]\nstandard = \"mid\"\nreviewer = \"o'big\"\n")
 	t.Run(
-		"with only grok listed every role's command is a grok line with the sandbox its writing allows, a role's own model reaches it, and no file is written",
+		"with only grok listed every role's command is a grok line with the sandbox its writing allows, "+
+			"a role's own model reaches it, and no file is written",
 		func(t *testing.T) {
 			before := outside()
 			c.ok(t, append(env, "koryph", "enter")...)
 			for _, r := range roles {
-				sandbox, model := map[bool]string{false: "read-only", true: "workspace"}[r != "reviewer" && r != "auditor"], map[string]string{"implementer": " --model 'mid'", "reviewer": ` --model 'o'\''big'`}[r]
+				sandbox, model := map[bool]string{false: "read-only", true: "workspace"}[r != "reviewer" && r != "auditor"],
+					map[string]string{"implementer": " --model 'mid'", "reviewer": ` --model 'o'\''big'`}[r]
 				if out := c.ok(
 					t,
 					append(
@@ -403,7 +421,8 @@ func TestRoles(t *testing.T) {
 		file := filepath.Join(c.dir, "../config/koryph/tiers.toml")
 		refused(
 			t,
-			"koryph role: warning: harnesses in "+file+" names 'gork', which koryph does not know (claude, codex, grok); it uses none\n"+
+			"koryph role: warning: harnesses in "+file+" names 'gork', "+
+				"which koryph does not know (claude, codex, grok); it uses none\n"+
 				"koryph role: refused to start planner: the user lists no known harness. Next: set harnesses in "+file+" (you)\n",
 			"role",
 			"planner",

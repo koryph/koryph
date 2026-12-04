@@ -68,7 +68,9 @@ func setup(tmp string) error {
 			return err
 		}
 	}
-	if out, err := exec.Command("go", "build", "-ldflags", "-X main.version=1.2.3 -X main.commit=c0ffee -X main.source=abc1234", "-o", filepath.Join(bin, "koryph"), "../../cmd/koryph").
+	if out, err := exec.Command("go", "build",
+		"-ldflags", "-X main.version=1.2.3 -X main.commit=c0ffee -X main.source=abc1234",
+		"-o", filepath.Join(bin, "koryph"), "../../cmd/koryph").
 		CombinedOutput(); err != nil {
 		return fmt.Errorf("%v: %s", err, out)
 	}
@@ -292,7 +294,8 @@ func TestScopeGuard(t *testing.T) {
 	t.Run("a signed edit of an approved plan does not carry its approval", func(t *testing.T) {
 		r.refused(
 			t,
-			`last changed by [0-9a-f]{7}, which is not its approval\. Next: set status: draft in plans/t\.md and commit it, then koryph approve t \(owner\)`,
+			`last changed by [0-9a-f]{7}, which is not its approval\. `+
+				`Next: set status: draft in plans/t\.md and commit it, then koryph approve t \(owner\)`,
 			refusal,
 		)
 	})

@@ -103,8 +103,8 @@ func TestPush(t *testing.T) {
 	t.Run("a plan's commits without their done commit are refused", func(t *testing.T) {
 		r.fails(
 			t,
-			"(?m)^koryph pre-push: refused the push: the commits of plans/q.md are not followed by its signed done commit \\(at "+
-				r.id(t, "main")[:12]+"\\)",
+			"(?m)^koryph pre-push: refused the push: the commits of plans/q.md "+
+				"are not followed by its signed done commit \\(at "+r.id(t, "main")[:12]+"\\)",
 			refusal,
 			r.pushing(t)...)
 	})

@@ -77,7 +77,8 @@ func TestMerge(t *testing.T) {
 		r.ok(t, merging("c", "CONFIRM="+r.id(t, "plan/c")[:16])...)
 	})
 	t.Run(
-		"the done commit's body is the note and its trailers the measured numbers; a user with no settings file merges at the default floor and the record says session",
+		"the done commit's body is the note and its trailers the measured numbers; a user with no settings file "+
+			"merges at the default floor and the record says session",
 		func(t *testing.T) {
 			want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\nFix cycles: 0\n\n" +
 				"Product: 2\nTests: 0\nDocs: 0\nSize: 1000\nTotal: 9\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n\n"
@@ -91,7 +92,9 @@ func TestMerge(t *testing.T) {
 	})
 
 	r.approved(t, "u", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - test -f docs/user/u.md\n"+
-		"  - grep -q more docs/user/a.md\n  - test -z \"${CONFIRM+x}${OVERSIZE+x}${P+x}${FILE+x}${MAKEFLAGS+x}${MFLAGS+x}${MAKEOVERRIDES+x}${MAKELEVEL+x}\"\n  - touch \"$MARK/verified\"\n"+
+		"  - grep -q more docs/user/a.md\n"+
+		"  - test -z \"${CONFIRM+x}${OVERSIZE+x}${P+x}${FILE+x}${MAKEFLAGS+x}${MFLAGS+x}${MAKEOVERRIDES+x}${MAKELEVEL+x}\"\n"+
+		"  - touch \"$MARK/verified\"\n"+
 		"  - \"git commit -q --allow-empty --no-verify -m 'chore: by verify'\"\n")
 	r.behind(t, "u")
 	want, mark := r.rebased(t, "u"), t.TempDir()
@@ -186,7 +189,8 @@ func TestMerge(t *testing.T) {
 		}
 	})
 	t.Run("and says the done step failed", func(t *testing.T) {
-		if !regexp.MustCompile(`(?m)^koryph merge: the signed commit setting plans/d.md to done failed .*so main is unchanged\. Next: koryph doctor$`).
+		if !regexp.MustCompile(`(?m)^koryph merge: the signed commit setting plans/d.md to done failed .*` +
+			`so main is unchanged\. Next: koryph doctor$`).
 			MatchString(out) {
 			t.Errorf("output:\n%s", out)
 		}
@@ -372,9 +376,8 @@ func TestMergeIndependence(t *testing.T) {
 	t.Run(
 		"with the floor at harness and one harness the merge is refused and doctor fails, naming another harness",
 		func(t *testing.T) {
-			next := `, below review\.independence harness on main\. Next: set another harness for the reviewer in ` + regexp.QuoteMeta(
-				file,
-			) + ` \(you\)$`
+			next := `, below review\.independence harness on main\. ` +
+				`Next: set another harness for the reviewer in ` + regexp.QuoteMeta(file) + ` \(you\)$`
 			r.fails(
 				t,
 				`(?m)^koryph merge: refused the merge: the settings reach session \(implementer claude, reviewer claude\)`+next,
@@ -457,7 +460,8 @@ func TestMergeSize(t *testing.T) {
 		shows(
 			t,
 			r.ok(t, "koryph", "review", "w"),
-			`^size +2 product lines added, 1\.00x of the expected 2; tests \+4, docs \+5, removed -0; the tip holds 16 product lines$`,
+			`^size +2 product lines added, 1\.00x of the expected 2; tests \+4, docs \+5, removed -0; `+
+				`the tip holds 16 product lines$`,
 		)
 	})
 	t.Run("product lines at exactly size: merge without a reason", func(t *testing.T) {

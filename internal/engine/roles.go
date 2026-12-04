@@ -51,7 +51,9 @@ func userSettings() settings {
 		}
 	}
 	pages := rolePages()
-	for table, keys := range map[string]map[string]string{"roles": s.Roles, "claude": s.Claude, "codex": s.Codex, "grok": s.Grok} {
+	for table, keys := range map[string]map[string]string{
+		"roles": s.Roles, "claude": s.Claude, "codex": s.Codex, "grok": s.Grok,
+	} {
 		for k := range keys {
 			if _, role := pages[k]; !role && (table == "roles" || !slices.Contains(tiers, k)) {
 				unread = append(unread, table+"."+k)
@@ -88,7 +90,8 @@ func userSettings() settings {
 			if set {
 				s.warnings = append(
 					s.warnings,
-					"roles."+r+" in "+s.file+" names '"+h+"', which is not among the known harnesses it lists; "+r+" runs in "+s.Harnesses[0],
+					"roles."+r+" in "+s.file+" names '"+h+"', which is not among the known harnesses it lists; "+
+						r+" runs in "+s.Harnesses[0],
 				)
 			} else if len(s.Harnesses) > 1 {
 				unset = append(unset, "roles."+r)
@@ -145,7 +148,10 @@ func (s settings) independence() (level int, line, next string) {
 func requireIndependence(what string, c config, s settings) string {
 	level, line, next := s.independence()
 	if floor := c.Review.Independence; level < slices.Index(levels, floor) {
-		lack := map[string]string{"harness": "another harness for the reviewer", "model": "a model of its own for the reviewer beside a named one for the implementer"}[floor]
+		lack := map[string]string{
+			"harness": "another harness for the reviewer",
+			"model":   "a model of its own for the reviewer beside a named one for the implementer",
+		}[floor]
 		refuse(
 			what,
 			"the settings reach "+line+", below review.independence "+floor+" on "+mainBranch(),
@@ -178,7 +184,8 @@ func rolePages() map[string]rolePage {
 	return roles
 }
 
-// definitions maps each file a harness of the user's loads for a role, relative to the top, to its content: Claude's sub-agents.
+// definitions maps each file a harness of the user's loads for a role, relative to the top, to its
+// content: Claude's sub-agents.
 func definitions(s settings) map[string]string {
 	defs := map[string]string{}
 	for role, r := range rolePages() {
@@ -245,7 +252,10 @@ func role(args []string) {
 		return
 	}
 	// Each harness's command, its writing sandbox and what precedes the prompt.
-	cmd := map[string][3]string{"codex": {"codex exec", "workspace-write", ""}, "grok": {"grok", "workspace", " --single"}}[h]
+	cmd := map[string][3]string{
+		"codex": {"codex exec", "workspace-write", ""},
+		"grok":  {"grok", "workspace", " --single"},
+	}[h]
 	line := cmd[0] + " --sandbox " + map[bool]string{false: "read-only", true: cmd[1]}[r.Write]
 	if m := s.model(h, name); m != "" {
 		line += " --model " + quote(m)

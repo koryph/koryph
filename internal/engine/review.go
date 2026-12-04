@@ -83,7 +83,8 @@ func card(c config, slug, tip, main, note, level string) (count, int, string, in
 	fmt.Printf("cycles   %d allowed by refinement.fix_cycles; more need a 'Past the cycles:' line in the note\n",
 		c.Refinement.FixCycles)
 	fmt.Printf("files    in: inside the files: of plans/%s.md on %s; OUT: outside\n", slug, mainBranch())
-	for _, path := range strings.FieldsFunc(must("diff", "--name-only", "-z", "--no-renames", base, tip), func(r rune) bool { return r == 0 }) {
+	for _, path := range strings.FieldsFunc(must("diff", "--name-only", "-z", "--no-renames", base, tip),
+		func(r rune) bool { return r == 0 }) {
 		mark := "OUT"
 		if matches(path, p.Files) {
 			mark = "in"

@@ -231,7 +231,8 @@ func TestMakeInclude(t *testing.T) {
 		targets = append(targets, m[1])
 	}
 	t.Run(
-		"every recipe of the include is one call to a command koryph lists, and every listed command a person runs has a target",
+		"every recipe of the include is one call to a command koryph lists, "+
+			"and every listed command a person runs has a target",
 		func(t *testing.T) {
 			unlisted := map[string]bool{}
 			for _, u := range Usage {
@@ -317,7 +318,8 @@ func TestVersion(t *testing.T) {
 	goLine := "go       " + runtime.Version() + "\nsystem   " + runtime.GOOS + "/" + runtime.GOARCH + "\n"
 	for _, c := range []struct{ name, flags, want string }{
 		{"a build with every flag names each fact",
-			"-X main.version=1.2.3 -X main.commit=c0ffee -X main.date=2026-12-03T17:50:50Z -X main.source=abc1234 -X main.nixpkgs=e713fda",
+			"-X main.version=1.2.3 -X main.commit=c0ffee -X main.date=2026-12-03T17:50:50Z " +
+				"-X main.source=abc1234 -X main.nixpkgs=e713fda",
 			"koryph 1.2.3\ncommit   c0ffee\ndate     2026-12-03T17:50:50Z\nsource   abc1234\n" + goLine + "nixpkgs  e713fda\n"},
 		{"a build without a commit says it is a development build", "-X main.version=1.2.3 -X main.source=abc1234",
 			"koryph 1.2.3\ncommit   development build\nsource   abc1234\n" + goLine},

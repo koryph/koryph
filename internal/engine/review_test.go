@@ -59,7 +59,8 @@ func TestReview(t *testing.T) {
 		shows(
 			t,
 			card,
-			`^size +15 product lines added, 1\.50x of the expected 10; tests \+0, docs \+0, removed -1; the tip holds 23 product lines$`,
+			`^size +15 product lines added, 1\.50x of the expected 10; tests \+0, docs \+0, removed -1; `+
+				`the tip holds 23 product lines$`,
 		)
 	})
 	t.Run("the card shows the fix cycles allowed", func(t *testing.T) {

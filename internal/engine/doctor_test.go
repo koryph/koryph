@@ -149,7 +149,8 @@ func TestDoctor(t *testing.T) {
 	t.Run("a .koryph/ another version wrote fails the version check", func(t *testing.T) {
 		c.broken(
 			t,
-			`version: \.koryph/ was written by 0\.3\.0 0123abc, not by this koryph \(1\.2\.3 abc1234\)\. Next: enter the dev shell \(koryph enter\) \(you\)$`,
+			`version: \.koryph/ was written by 0\.3\.0 0123abc, not by this koryph \(1\.2\.3 abc1234\)\. `+
+				`Next: enter the dev shell \(koryph enter\) \(you\)$`,
 		)
 	})
 
@@ -206,7 +207,8 @@ func TestDoctor(t *testing.T) {
 	t.Run("a plan that is not approved", func(t *testing.T) {
 		c.broken(
 			t,
-			`plan: refused work on plan/q: plans/q\.md on main has status 'draft', not 'approved'\. Next: koryph approve q \(owner\)$`,
+			`plan: refused work on plan/q: plans/q\.md on main has status 'draft', not 'approved'\. `+
+				`Next: koryph approve q \(owner\)$`,
 		)
 	})
 	t.Run("outside a repository the checks fail rather than crash", func(t *testing.T) {
@@ -271,7 +273,8 @@ func TestHarness(t *testing.T) {
 		func(t *testing.T) {
 			c.broken(
 				t,
-				`harness:claude: `+m+`make setup \*\);`+m+`koryph push\);`+m+`koryph push \*\);`+m+`make push\);`+m+`make push \*\);`+m+`make release\)\. Next: add the rules`,
+				`harness:claude: `+m+`make setup \*\);`+m+`koryph push\);`+m+`koryph push \*\);`+m+`make push\);`+
+					m+`make push \*\);`+m+`make release\)\. Next: add the rules`,
 				env...)
 		},
 	)
@@ -303,7 +306,8 @@ func TestHarness(t *testing.T) {
 		func(t *testing.T) {
 			out := c.broken(
 				t,
-				`harness:claude: `+m+`make setup\);`+m+`make setup \*\);`+m+`koryph release\);`+m+`koryph release \*\);`+m+`make release\);`+m+`make release \*\)\. Next`,
+				`harness:claude: `+m+`make setup\);`+m+`make setup \*\);`+m+`koryph release\);`+m+`koryph release \*\);`+
+					m+`make release\);`+m+`make release \*\)\. Next`,
 				env...)
 			if !strings.Contains(out, "unknown key autonomy.release") {
 				t.Errorf("doctor:\n%s", out)
