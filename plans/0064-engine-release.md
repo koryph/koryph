@@ -66,27 +66,37 @@ flowchart LR
 ## After the merge, the owner
 
 - adds the deny rules for `approve`, `merge` and `push` back to `.claude/settings.json`;
-- runs `koryph release 0.4.0`;
-- publishes the repository with a history that names no consuming project (AC13).
+- publishes the repository with a history that names no consuming project (AC13), in the
+  order below;
+- runs `koryph release 0.4.0` on the published history: a released tag is never moved.
 
 ### Publication order
 
-Measured on `main` on 2026-12-04: 16 of 589 commits name a consuming project (4 in their
-message, 15 in their diff), the newest from 2026-12-03, and no file of the tree does. The
-older tags are part of that history.
+Measured on `main` on 2026-12-04: 16 of 590 commits name a consuming project (4 in their
+message, 15 in their diff), the root among them, and no file of the tree does. The tags
+`v0.1.0` to `v0.3.0` each point at a tree in which 11 files name it, and `origin` holds the
+same commits and tags.
 
 ```mermaid
 flowchart LR
-  T[release tree on main] --> R[a new root commit of that tree,<br/>signed by the owner]
-  R --> P[origin's main replaced by it:<br/>a first push, which the guard allows]
+  T[release tree on main] --> R[a new repository whose root commit<br/>is that tree, signed by the owner]
+  R --> S[koryph setup there]
+  S --> P[koryph push to an empty remote:<br/>a first push, which the guard allows]
   P --> G[koryph release 0.4.0<br/>tags the new root]
 ```
 
-Suggested, for the owner to decide: publish from a new root commit and tag that.
-Rewriting the 16 commits in place would change the id of every later commit, so their
-signatures and the `Base:` ids in the done records would no longer hold. With a new root the
-approvals and review records before the release stay in the private history, and the public
-record (N8) starts at the release.
+Suggested, for the owner to decide: publish from a new root commit in a new repository, to
+an empty remote, and tag that.
+
+- The pre-push guard refuses to replace or delete an existing `main` on a remote, so the new
+  root cannot go to today's `origin`; the older tags stay behind with it.
+- Rewriting the 16 commits in place would change the id of every later commit, so their
+  signatures and the `Base:` ids in the done records would no longer hold, and it would meet
+  the same refusal at `origin`.
+- With a new root the approvals and review records before the release stay in the private
+  history, and the public record (N8) starts at the release.
+- No older release is then public, so a flake pin has nothing older to move from: how AC5 is
+  shown is the owner's to say.
 
 The plan after the tag sets the flake input to it, removes the planned mark from the install
 page and checks AC10.
