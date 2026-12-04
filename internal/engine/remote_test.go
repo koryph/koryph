@@ -17,6 +17,9 @@ import (
 
 const hostsPool = "# alias platform state slots\nlocal aarch64-darwin on 1 # this machine\nbox-x x86_64-linux on 3\nbox-a aarch64-linux off 1\nbox-b x86_64-linux on two\n"
 
+// sshStub records the host it was asked to reach in $PROBE/ssh-host.
+const sshStub = "#!/bin/sh\necho \"$1\" >\"$PROBE/ssh-host\"\n[ -z \"$SSH_FAIL\" ] || exit 1\ncat >/dev/null\n"
+
 func TestRemote(t *testing.T) {
 	r := newRepo(t)
 	tmp, _ := filepath.EvalSymlinks(t.TempDir())
@@ -26,7 +29,7 @@ func TestRemote(t *testing.T) {
 		_ = os.MkdirAll(d, 0o755)
 	}
 	_ = os.WriteFile(filepath.Join(stub, "nix"), []byte("#!/bin/sh\n[ \"$1 $2\" = 'develop --command' ] || exit 64\nshift 2\nexec \"$@\"\n"), 0o755)
-	_ = os.WriteFile(filepath.Join(stub, "ssh"), []byte("#!/bin/sh\necho \"$1\" >\"$PROBE/ssh-host\"\n[ -z \"$SSH_FAIL\" ] || exit 1\ncat >/dev/null\n"), 0o755)
+	_ = os.WriteFile(filepath.Join(stub, "ssh"), []byte(sshStub), 0o755)
 	pool := filepath.Join(home, ".config/koryph/hosts")
 	_ = os.WriteFile(pool, []byte(hostsPool), 0o600)
 	_ = os.Chmod(pool, 0o640)
@@ -140,4 +143,45 @@ func TestRemote(t *testing.T) {
 			t.Errorf("koryph.main %q, trunk %q", read("main"), read("trunk"))
 		}
 	})
+}
+
+// transport matches, in git's trace2 events, a transport command or a child git started to reach a repository.
+var transport = regexp.MustCompile(`"name":"(fetch|push|pull|clone|ls-remote|fetch-pack|send-pack|upload-pack|receive-pack)"|"child_class":"transport/`)
+
+// Each command Usage lists but push, release and remote, and each hook named here, runs in a clone with an
+// origin without a git transport or ssh.
+func TestNoTransportOrSSH(t *testing.T) {
+	c, env := roled(t, "harnesses = [\"claude\"]\n[claude]\nplanning = \"big\"\n")
+	c.ok(t, append(env, "koryph", "enter")...)
+	tmp := t.TempDir()
+	_ = os.WriteFile(filepath.Join(tmp, "ssh"), []byte(sshStub), 0o755)
+	c.write("../config/koryph/hosts", hostsPool)
+	c.write("../note.md", "docs(user): change\n")
+	c.approved(t, "p", plain)
+	c.startBranch("p")
+	c.commit(t)
+	c.git("switch", "-q", "main")
+	c.git("worktree", "add", "-q", filepath.Join(tmp, "wt"), "plan/p") // so merge keeps plan/p for diff
+	c.onMain("plans/q.md", "---\nstatus: draft\n"+plain+"---\n")
+	env = append(env, "PROBE="+tmp, "PATH="+tmp+":"+os.Getenv("PATH"), "PLAN_SIGNING_KEY="+filepath.Join(keys, "key"), "GIT_TRACE2_EVENT="+filepath.Join(tmp, "trace"))
+	args := map[string][]string{"approve": {"q"}, "review": {"p"}, "merge": {"p", "../note.md"}, "diff": {"p"}, "role": {"reviewer"}, "host": {"box-x", "off"}}
+	runs := [][]string{{"hook", "pre-commit"}, {"hook", "commit-msg", "../note.md"}, {"hook", "pre-applypatch"}, {"hook", "applypatch-msg", "../note.md"}}
+	for _, line := range Usage {
+		if name := strings.Fields(line)[0]; !slices.Contains([]string{"push", "release", "remote"}, name) {
+			runs = append(runs, append([]string{name}, args[name]...))
+		}
+	}
+	for _, run := range runs {
+		run = append([]string{"koryph"}, run...)
+		if run[1] == "merge" { // main has moved since plan/p branched, so merge confirms the rebased tip
+			run = append([]string{"CONFIRM=" + c.rebased(t, "p")[:12]}, run...)
+		}
+		out, _ := c.try(append(env, run...)...)
+		trace, _ := os.ReadFile(filepath.Join(tmp, "trace"))
+		if _, ssh := os.Stat(filepath.Join(tmp, "ssh-host")); transport.Match(trace) || ssh == nil {
+			t.Errorf("%v ran a git transport or ssh: %s\n%s", run, transport.FindAll(trace, -1), out)
+		}
+		_ = os.Remove(filepath.Join(tmp, "trace"))
+		_ = os.Remove(filepath.Join(tmp, "ssh-host"))
+	}
 }
