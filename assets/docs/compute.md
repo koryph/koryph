@@ -67,5 +67,5 @@ build1       x86_64-linux    on     3
 - Two `koryph host` runs with different `XDG_CACHE_HOME` values can overwrite each other's
   change.
 - A slot count with a leading zero (`02`) is refused.
-- A job on a host reached over `ssh` that itself exits 255 is reported as an unreachable host,
+- A job on a host reached over `ssh` that itself exits 255 is refused as an `ssh` failure,
   because 255 is also `ssh`'s own exit status.
