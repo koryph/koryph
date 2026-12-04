@@ -22,5 +22,5 @@ worktree you were given.
    git-measured added lines against `size:` and, in a fix cycle, against its
    [budget](../docs/review.md#refinement); rejecting a finding with a reason is normal.
    For each sentence you added or changed in a page, a comment or a message, find the code that
-   makes it true and narrow the sentence to what that code does.
+   makes it true: narrow the sentence to what that code does, and delete it when none does.
 6. Report what changed, the real verify output, and anything left undone.
