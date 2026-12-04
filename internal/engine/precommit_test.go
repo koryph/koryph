@@ -370,6 +370,14 @@ func TestConfig(t *testing.T) {
 	t.Run("so does deleting it", func(t *testing.T) { r.refused(t, "koryph.toml cannot be committed directly", refusal) })
 
 	r = newRepo(t)
+	r.stage("koryph.toml", "[workflow]\ndirect_on_main = [\"*\"]\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
+	r.stage("trust/delegates", "# delegates\n")
+	t.Run("a trust/ change takes a plan even when direct_on_main is everything", func(t *testing.T) {
+		r.refused(t, "trust/delegates cannot be committed directly", refusal)
+	})
+
+	r = newRepo(t)
 	r.stage("koryph.toml", "[workflow]\ndirect_on_main = []\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
 	r.stage("docs/user/e.md", "e\n")

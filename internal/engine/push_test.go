@@ -180,6 +180,24 @@ func TestPush(t *testing.T) {
 	t.Run("a commit cherry-picked from a plan branch before its merge is refused at push", func(t *testing.T) {
 		r.fails(t, "(?m)^koryph pre-push: refused the push: .*plans/c.md", refusal, r.pushing(t)...)
 	})
+
+	r.git("reset", "-q", "--hard", "origin/main")
+	r.stage("koryph.toml", "[workflow]\ndirect_on_main = [\"*\"]\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: everything is direct")
+	r.git("push", "-q", "--no-verify", "origin", "main")
+	r.stage("trust/delegates", "# delegates\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: add delegates")
+	t.Run("a trust/ change on main is refused at push even when direct_on_main is everything", func(t *testing.T) {
+		r.fails(
+			t,
+			"(?m)^koryph pre-push: refused the push: commit "+r.id(t, "main")[:12]+" changes files outside",
+			refusal,
+			"push",
+			"-q",
+			"origin",
+			"main",
+		)
+	})
 }
 
 func TestPushDelegate(t *testing.T) {
