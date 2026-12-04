@@ -36,9 +36,9 @@ Each is a target. It gates only where the Gate column says so.
 | Id  | Category        | Requirement                                                                                             | Observed by                                           | Gate |
 | --- | --------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---- |
 | N1  | Portability     | Runs and passes its tests on `aarch64-darwin` and `x86_64-linux`. **Status:** planned: `aarch64-linux`  | the `verify:` commands of a plan that name a platform | yes  |
-| N2  | Testability     | The tests need no terminal, no network and no host configuration, and every clock they read is injected | the review of each plan                               | no   |
+| N2  | Testability     | The tests need no terminal, no network and no host configuration, and every clock they read is injected | the review of each plan                               | yes  |
 | N3  | Maintainability | koryph's product code is expected within 10,000 lines; past it is a warning                             | `koryph doctor`, each merge record                    | no   |
-| N4  | Maintainability | No line of koryph's product or test code is wider than 120 characters                                   | `koryph lint`                                         | no   |
+| N4  | Maintainability | No line of koryph's product or test code is wider than 120 characters                                   | `koryph lint`                                         | yes  |
 | N5  | Observability   | A refusal says what was refused, why, what to do next and who does it                                   | the review of each plan                               | no   |
 
 Availability, recovery time and point, storage and scale are not stated: koryph runs as a
@@ -51,11 +51,3 @@ command in a clone and offers no service.
 | Engine    | The `koryph` binary, built by the flake: the one deployment unit       | [engine](engine.md)                                 |
 | Assets    | The rules, roles and docs the binary embeds and writes into `.koryph/` | [engine](engine.md)                                 |
 | Planned   | Containers and test tiers a project can take from koryph               | [containers](containers.md), [tiers](test-tiers.md) |
-
-## Open questions
-
-To confirm with the owner:
-
-- The definitions of Delegate and Maintainer, and P3's wording.
-- That availability, recovery, storage and scale need no requirement.
-- N5: nothing checks every message for the form. Suggested default: leave it to review.

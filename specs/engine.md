@@ -260,11 +260,12 @@ acceptance criteria that check the use case.
 ### UC14 Keep code formatted and within the width
 
 - **Actor:** contributor or agent.
-- **Goal:** files are formatted by the project's tools, and no code line is too wide.
-- **Preconditions:** `koryph.toml` names the project's formatters.
+- **Goal:** files are formatted and checked by the project's own tools, and no code line is
+  too wide.
+- **Preconditions:** `koryph.toml` names the project's tools (F24).
 - **Criteria:** AC25.
 - **Main flow:**
-  1. `koryph fmt` runs each formatter on the files its glob matches.
+  1. `koryph fmt` runs each of the project's formatters on the files its glob matches.
   2. `koryph lint` checks the same without writing, and the width of each code line (F22).
 - **Extensions:**
   - 2a. A file is not formatted, or a code line is too wide: refused, naming it.
@@ -279,6 +280,24 @@ acceptance criteria that check the use case.
   1. The change is planned, built, reviewed and merged under the last release's guards.
   2. The maintainer releases (UC8), and a plan moves the flake input to the new tag (UC2).
 - **Extensions:** none known.
+
+### UC16 Audit a release
+
+**Status:** proposed from the shipped review rules and auditor role; not confirmed by the owner.
+
+- **Actor:** agent in the auditor role.
+- **Goal:** an independent read of the whole project before a release is adopted.
+- **Preconditions:** the auditor runs read-only, in a different harness from the one that
+  built the release.
+- **Criteria:** none yet.
+- **Main flow:**
+  1. The auditor reviews the whole project and replies in the review's verdict format.
+  2. Its gating findings start the release's fix cycles, each bound as a plan's are (F18).
+  3. It returns what to delete or merge as the release's trim plan.
+  4. A project adopts the release when no gating finding is open beyond known limits the
+     owner accepted.
+- **Extensions:**
+  - 2a. A fix of the audit is reviewed: the review belongs to the audit.
 
 ## Functional requirements
 
@@ -364,7 +383,7 @@ acceptance criteria that check the use case.
   work stops for a scope review, a planning-tier read of every product line against the
   plan and the spec at the project's review independence. What is still over after it
   merges only with the owner's reason and an approver's key, never a delegate's.
-- **F18 Refinement** (UC6; AC23). A fix cycle changes only what the accepted findings name, and
+- **F18 Refinement** (UC6, UC16; AC23). A fix cycle changes only what the accepted findings name, and
   the open findings fall with each cycle. A plan has `refinement.fix_cycles` cycles
   (default 3). The note states the cycles used; past the allowance, or for work after the
   findings reached none, it states the reason, the card warns, and the merge is accepted as
@@ -396,29 +415,30 @@ acceptance criteria that check the use case.
   record and `koryph doctor` report the total, as a warning past the ceiling; it refuses
   nothing.
 
+### Project tools
+
+- **F24 Pluggable tools** (UC14). A project plugs in its own formatters, linters and other
+  tools for its languages and SDKs. Formatters are `[[format]]` entries in `koryph.toml`
+  (a glob, a check command and a write command), run by `koryph fmt`, `koryph lint` and the
+  commit guard; a project that uses make also extends `fmt` and `lint` with its own steps
+  (UC12). **Status:** planned: plugging in linters and other tools.
+
 ## Non-functional requirements
 
-Beyond those of [project](project.md). Each is a target; none is marked as a gate.
+Beyond those of [project](project.md). Each is a target. It gates only where the Gate column
+says so.
 
-| Id  | Category        | Requirement                                                                                                                                                                         | Observed by                                                               |
-| --- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| N6  | Security        | The binary holds no network client                                                                                                                                                  | AC7, at the release audit                                                 |
-| N7  | Reproducibility | Two builds of one commit are identical                                                                                                                                              | AC18, at the release audit                                                |
-| N8  | Observability   | The record of who approved, merged and released is git history alone: the signed approval commit, the signed done commit with its review record, and the signed tag. No log is kept | not yet measured                                                          |
-| N9  | Reliability     | A step that changes the main branch, a tag or the remote either completes or leaves them as they were, and running it again is safe                                                 | tests of the cases found so far; not yet measured for an interrupted step |
+| Id  | Category        | Requirement                                                                                                                                                                         | Observed by                                                               | Gate |
+| --- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---- |
+| N6  | Security        | The binary holds no network client                                                                                                                                                  | AC7, at the release audit                                                 | yes  |
+| N7  | Reproducibility | Two builds of one commit are identical                                                                                                                                              | AC18, at the release audit                                                | yes  |
+| N8  | Observability   | The record of who approved, merged and released is git history alone: the signed approval commit, the signed done commit with its review record, and the signed tag. No log is kept | not yet measured                                                          | no   |
+| N9  | Reliability     | A step that changes the main branch, a tag or the remote either completes or leaves them as they were, and running it again is safe                                                 | tests of the cases found so far; not yet measured for an interrupted step | no   |
 
 ## Open questions
 
-To confirm with the owner; each is written from how the engine behaves today, not from a
-decision.
-
-- UC4's precondition and UC14 as a whole (`koryph fmt` and the format check of
-  `koryph lint`).
-- The actor named in each use case, and the "what they want" column of Actors.
-- AC7, AC8, AC18 and AC25 check requirements this spec and [project](project.md) list as
-  non-functional and not gating, while the review rules treat an unmet criterion as gating.
-- F18 says a release's audit follows the same rules, and no use case here describes the
-  audit.
+- UC16 as a whole, and whether the auditor's trim plan keeps a limit on its size.
+- F24: how a project plugs in a linter or another tool, and where each runs.
 
 ## Acceptance criteria
 
