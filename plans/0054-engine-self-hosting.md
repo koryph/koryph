@@ -22,7 +22,7 @@ verify:
 
 # 0054: koryph runs on its own engine
 
-Follows [0063](0063-baseline-make-targets.md): the tracked copy of v0.3.0 under `.koryph/` is deleted
+Follows [0063](0063-baseline-make-targets.md): the tracked copy of the shell version under `.koryph/` is deleted
 and the dev shell enters through `koryph enter`, as in any project
 ([spec](../specs/engine.md), AC8, AC10).
 

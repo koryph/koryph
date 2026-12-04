@@ -9,7 +9,7 @@
 
 ## Context
 
-An independent review of v0.3.0 found a tool that works on its main paths but carries the cost
+An independent review of the shell version (commit `bf21750`) found a tool that works on its main paths but carries the cost
 of copying itself into every project: a lock, checksums, `init`, `update`, `check`, a pin, a
 release notice and a repair command exist only to manage the copies, and six of the review's
 ten defects were in that machinery. The guards are 1,624 lines of shell beside 517 lines of

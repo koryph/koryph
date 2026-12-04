@@ -11,7 +11,7 @@ Inherits: the actors, P1 to P3 and N1 to N5 of [project](project.md).
 
 ## Problem
 
-v0.3.0 copies its hooks, scripts and rules into every project and then needs a lock, checksums
+The shell version of koryph (commit `bf21750`) copies its hooks, scripts and rules into every project and then needs a lock, checksums
 and five commands to keep the copies honest. Its guards are shell, its CLI is Go, and some logic
 exists in both. A project can edit what governs it, and a review found the copy machinery held
 most of the defects.
@@ -473,7 +473,7 @@ says so.
 
 - [ ] AC2: after setup `git status` is clean, and no path under `.koryph/` can be committed.
 
-- [ ] AC3: every assertion of v0.3.0's workflow suite has a Go test of the same behaviour,
+- [ ] AC3: every assertion of the shell version's workflow suite has a Go test of the same behaviour,
   but for the [assertions the engine drops](#assertions-the-engine-drops), and the tests pass
   on `aarch64-darwin` and `x86_64-linux`. **Status:** planned: `aarch64-linux`.
 
@@ -567,10 +567,10 @@ says so.
 
 ### Assertions the engine drops
 
-Each tested behaviour of v0.3.0's shell that the engine does not have, so no Go test repeats
+Each tested behaviour of the shell version that the engine does not have, so no Go test repeats
 it.
 
-| What v0.3.0 tested                                                                      | Assertions | Why the engine has none                                                                |
+| What the shell version tested                                                           | Assertions | Why the engine has none                                                                |
 | --------------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------- |
 | The review note stored as a git note that follows the rebase                            | 2          | The note is the done commit's body                                                     |
 | The card's row of lines a change adds under a Known limits heading                      | 1          | Limits are stated in the review note                                                   |
