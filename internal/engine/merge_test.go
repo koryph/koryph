@@ -384,7 +384,9 @@ func TestMergeSize(t *testing.T) {
 		shows(t, r.ok(t, "koryph", "review", "w"),
 			`^size +2 product lines added, 1\.00x of the expected 2; tests \+4, docs \+5, removed -0$`)
 	})
-	t.Run("product lines at exactly size: merge without a reason", func(t *testing.T) { r.ok(t, merging("w")...) })
+	t.Run("product lines at exactly size: merge without a reason", func(t *testing.T) {
+		r.ok(t, merging("w")...)
+	})
 	t.Run("the done commit's trailers give the product, test and doc lines", func(t *testing.T) {
 		want := "Product: 2\nTests: 4\nDocs: 5\nSize: 2\nBase: " + r.id(t, "main~2") + "\nIndependence: session\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
@@ -394,10 +396,12 @@ func TestMergeSize(t *testing.T) {
 
 	branch("o", "2", 3)
 	t.Run("product lines over size: are refused without the note's Over target: line", func(t *testing.T) {
-		for _, note := range []string{"fine\n", "fine\nOver target:  \t\n", "fine\n Over target: indented\n"} {
+		for _, note := range []string{
+			"fine\n", "fine\nOver target:  \t\n", "fine\n Over target: indented\n", "fine\nOver target: <reason> \n",
+		} {
 			r.write("note.md", note)
 			r.fails(t, `(?m)refused the merge: plan/o adds 3 lines of product code, over its size: 2, `+
-				`and the note has no line 'Over target: <reason>'\. Next: have the reviewer add to the note `+
+				`and no line of the note starts 'Over target: ' with a reason\. Next: have the reviewer add to the note `+
 				`a line 'Over target: ' and what the extra product lines are for \(you\)$`, refusal, merging("o", delegate)...)
 		}
 	})

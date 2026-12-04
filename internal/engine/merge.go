@@ -53,13 +53,15 @@ func merge(slug, note string) {
 		checkCommits(slug, p, base+".."+tip)
 	}
 	n, body := card(c, slug, tip, base, note, level)
+	// The refusal's own placeholder, pasted as it is, is not a reason.
+	reasons := regexp.MustCompile(`(?m)^Over target:[ \t]*(.*\S)`).FindAllStringSubmatch(body, -1)
 	if strings.TrimSpace(body) == "" {
 		refuse("the note", "'"+note+"' is empty", "pass the reviewer's note as a Markdown file", "you")
 	} else if scissors.MatchString(body) {
 		refuse("the note", "'"+note+"' holds a scissors line, which would hide the done commit's trailers", "remove that line from the note", "you")
-	} else if n.product > p.size() && !regexp.MustCompile(`(?m)^Over target:[ \t]*\S`).MatchString(body) {
+	} else if n.product > p.size() && !slices.ContainsFunc(reasons, func(m []string) bool { return m[1] != "<reason>" }) {
 		refuse("the merge", fmt.Sprintf("plan/%s adds %d lines of product code, over its size: %d, "+
-			"and the note has no line 'Over target: <reason>'", slug, n.product, p.size()),
+			"and no line of the note starts 'Over target: ' with a reason", slug, n.product, p.size()),
 			"have the reviewer add to the note a line 'Over target: ' and what the extra product lines are for", "you")
 	}
 	if c.Autonomy["merge"] == "owner" {
