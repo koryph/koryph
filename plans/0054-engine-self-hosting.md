@@ -32,8 +32,10 @@ The owner has run, in this clone, `git config --unset core.hooksPath` and `koryp
 without it the clone would commit unguarded once `.koryph/hooks` is gone.
 
 The owner has also added the deny rules of `assets/harness/claude/settings.json` to this
-repository's `.claude/settings.json` (agents never edit harness settings). The supervisor
-compares the two files before the merge.
+repository's `.claude/settings.json` (agents never edit harness settings), except those for
+`approve`, `merge` and `push` as `koryph` commands and make targets, which step 4 delegates.
+The supervisor compares the two files before the merge; `koryph doctor` reports those rules
+missing until this plan is on `main`.
 
 The owner's settings file lists the harnesses they have and gives the reviewer another
 harness than the implementer: `koryph doctor` shows `ok    review: harness`. Without it
@@ -57,7 +59,10 @@ flowchart LR
    then on: it merged every commit since the cutover's was pushed, so each carries its
    record.
 4. **`koryph.toml`** sets `review.independence = "harness"`: koryph's own changes are
-   reviewed in another harness than the one that wrote them.
+   reviewed in another harness than the one that wrote them. It also sets `[autonomy]`
+   `approve`, `merge` and `push` to `"delegate"`, the owner's choice for the engine work that
+   the Delegation section of `AGENTS.md` describes: `koryph doctor` then requires no deny
+   rule for those steps and a merge or push asks for no confirmation.
 5. **`docs/dev/architecture.md`**: "The shared workflow" says koryph guards its commits with
    the engine built from its own tree until a release exists to pin.
 
@@ -66,6 +71,11 @@ flowchart LR
 About 40 lines added; about 3,000 removed.
 
 ## Risks
+
+- **Delegation is the whole clone's.** With the three steps delegated, the harness stops no
+  session here from approving, merging or pushing: the shared rule binds every agent but
+  the coordinator, and each approval and done commit is still signed. The plan that ships
+  the first release sets the three back to `owner` when it removes the Delegation section.
 
 - **The engine guards itself with the code under change.** A broken hook in the tree would
   stop every commit; the owner recovers by building the last good commit. The plan after the
