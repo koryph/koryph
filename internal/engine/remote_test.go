@@ -24,7 +24,8 @@ const hostsPool = "# alias platform state slots\n" +
 	"box-b x86_64-linux on two\n"
 
 // sshStub records the host it was asked to reach in $PROBE/ssh-host, and exits $SSH_FAIL when that is set.
-const sshStub = "#!/bin/sh\necho \"$1\" >\"$PROBE/ssh-host\"\n[ -z \"$SSH_FAIL\" ] || exit \"$SSH_FAIL\"\ncat >/dev/null\n"
+const sshStub = "#!/bin/sh\necho \"$1\" >\"$PROBE/ssh-host\"\n" +
+	"[ -z \"$SSH_FAIL\" ] || exit \"$SSH_FAIL\"\ncat >/dev/null\n"
 
 func TestRemote(t *testing.T) {
 	r := newRepo(t)
