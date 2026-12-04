@@ -18,8 +18,8 @@ flowchart LR
   M -->|koryph push, owner or delegate| O[origin/main]
 ```
 
-1. **Spec.** The owner and a planning session write `specs/<slug>.md`: the behaviour and its
-   acceptance criteria ([format](specs.md)).
+1. **Spec.** The owner and a planning session write `specs/<slug>.md`: its actors, use cases,
+   requirements and acceptance criteria ([format](specs.md)).
 2. **Plan.** The same session writes `plans/<slug>.md`: the files that may change, the order of
    work and the `verify:` commands ([format](plans.md)); see
    [sizing plans](plans.md#sizing-plans-for-parallel-work). It commits each on `main` as `draft`.

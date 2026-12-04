@@ -11,7 +11,8 @@ other).
 
 Every change follows one loop, described in [docs/workflow.md](docs/workflow.md):
 
-1. **Spec** (`specs/<slug>.md`): what and why, with acceptance criteria.
+1. **Spec** (`specs/<slug>.md`): who needs what and why, as actors, use cases, requirements and
+   acceptance criteria ([specs](docs/specs.md)).
 2. **Plan** (`plans/<slug>.md`): the exact `files:` that may change and the `verify:` commands
    that prove it. `koryph approve` approves it with a signed commit on `main`.
 3. **Implement** on branch `plan/<slug>` in its own worktree. Touch only the plan's files; if the

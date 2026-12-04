@@ -5,7 +5,8 @@
 # Plans
 
 A plan says **how** a spec is implemented: exactly which files change, in what order, and which
-commands prove the spec is met. How a plan is approved and enforced: [workflow](workflow.md).
+commands prove the requirements it cites are met. It cites the spec's requirement and criterion
+ids and restates none. How a plan is approved and enforced: [workflow](workflow.md).
 
 File: `plans/<slug>.md`, branch `plan/<slug>`.
 
