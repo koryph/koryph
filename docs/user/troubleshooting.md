@@ -29,7 +29,7 @@ Any other stop ends with `Next: koryph doctor` (exit status 4).
 
 | Check             | Passes when                                                                                                                                               |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`         | `.koryph/VERSION` matches this build's stamp                                                                                                              |
+| `version`         | `.koryph/VERSION` matches this build's stamp and the other files there are exactly this build's embedded files, byte for byte                             |
 | `hooks`           | Every expected hook has the exact generated contents and its owner execute bit set; `core.hooksPath` is unset, empty or the clone's hooks directory       |
 | `main`            | Always; shows the main branch and where its name came from                                                                                                |
 | `tool:git`        | `git` is on `PATH`                                                                                                                                        |

@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"bytes"
 	"fmt"
 	"io/fs"
 	"os"
@@ -100,7 +101,7 @@ func enter() {
 		return
 	}
 	dir := filepath.Join(strings.TrimSpace(top), ".koryph")
-	if b, err := os.ReadFile(filepath.Join(dir, "VERSION")); err != nil || string(b) != Stamp+"\n" {
+	if drift(dir) != "" {
 		if must("-C", strings.TrimSpace(top), "ls-files", "--", ".koryph") != "" {
 			refuse("the entry", ".koryph/ holds files tracked in this repository, which entering would replace", "remove them from the repository through a plan first", "owner")
 		}
@@ -124,6 +125,32 @@ func enter() {
 	if !hooksInstalled(commonDir("hooks")) {
 		fmt.Fprintln(os.Stderr, "koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)")
 	}
+}
+
+// drift is the first path, in sorted order, at which dir differs from what enter writes: each embedded file, VERSION
+// holding this build's stamp, and no other file. It is "" when there is none.
+func drift(dir string) string {
+	paths := []string{"VERSION"}
+	for _, root := range []fs.FS{Assets, os.DirFS(dir)} {
+		_ = fs.WalkDir(root, ".", func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				paths = append(paths, p)
+			}
+			return nil
+		})
+	}
+	slices.Sort(paths)
+	for _, p := range paths {
+		have, err := os.ReadFile(filepath.Join(dir, p))
+		want, wantErr := fs.ReadFile(Assets, p)
+		if p == "VERSION" {
+			want, wantErr = []byte(Stamp+"\n"), nil
+		}
+		if err != nil || wantErr != nil || !bytes.Equal(have, want) {
+			return p
+		}
+	}
+	return ""
 }
 
 func exclude(line string) {

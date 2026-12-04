@@ -58,12 +58,17 @@ func doctor() int {
 	checks := []check{
 		{"version", func() string {
 			b, _ := os.ReadFile(".koryph/VERSION")
-			if string(b) != Stamp+"\n" {
+			if p := drift(".koryph"); p != "" {
 				next, who := "enter the dev shell (koryph enter)", "you"
 				if tracked, _ := git("ls-files", "--", ".koryph"); tracked != "" {
 					next, who = "remove the tracked files under .koryph/ from the repository through a plan first", "owner"
 				}
-				finding(fmt.Sprintf(".koryph/ was written by %s, not by this koryph (%s)", cmp.Or(strings.TrimSpace(string(b)), "nothing"), Stamp), next, who)
+				why := ".koryph/" + p + " differs from this koryph's embedded files"
+				if string(b) != Stamp+"\n" {
+					why = fmt.Sprintf(".koryph/ was written by %s, not by this koryph (%s)",
+						cmp.Or(strings.TrimSpace(string(b)), "nothing"), Stamp)
+				}
+				finding(why, next, who)
 			}
 			return Stamp
 		}},

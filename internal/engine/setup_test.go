@@ -152,6 +152,14 @@ func TestSetup(t *testing.T) {
 		c.refused(t, `\.koryph/AGENTS\.md is under \.koryph/.*git restore --staged \.koryph/AGENTS\.md`, refusal)
 	})
 	c.git("commit", "-q", "--no-verify", "-m", "chore: commit a generated file")
+	c.write(".koryph/roles/implementer.md", "changed\n")
+	t.Run("enter refuses to replace a .koryph/ that holds tracked files when a file in it differs, changing nothing", func(t *testing.T) {
+		before := c.state(".koryph")
+		out := c.ok(t, "koryph", "enter")
+		if !refusal.MatchString(out) || !strings.Contains(out, "files tracked") || c.state(".koryph") != before {
+			t.Errorf("enter:\n%s\n%s", out, c.state(".koryph"))
+		}
+	})
 	c.write(".koryph/VERSION", "0.3.0 0123abc\n")
 	t.Run("enter refuses to replace a .koryph/ that holds tracked files, changing nothing", func(t *testing.T) {
 		before := c.state(".koryph")

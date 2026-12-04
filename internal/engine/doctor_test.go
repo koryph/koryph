@@ -105,6 +105,26 @@ func TestDoctor(t *testing.T) {
 			t.Errorf("doctor:\n%s", out)
 		}
 	})
+	rules := c.read(".koryph/AGENTS.md")
+	for _, f := range []struct{ name, path string }{
+		{"edited", "AGENTS.md"}, {"deleted", "roles/implementer.md"}, {"added", "roles/stray.md"},
+	} {
+		t.Run("a file under .koryph/ "+f.name+" by hand fails the version check, and the next entry restores it", func(t *testing.T) {
+			if f.name == "deleted" {
+				_ = os.Remove(filepath.Join(c.dir, ".koryph", f.path))
+			} else {
+				c.write(".koryph/"+f.path, "changed\n")
+			}
+			c.broken(t, `version: \.koryph/`+regexp.QuoteMeta(f.path)+` differs from this koryph's embedded files\. `+
+				`Next: enter the dev shell \(koryph enter\) \(you\)$`)
+			c.ok(t, "koryph", "enter")
+			c.healthy(t)
+			if c.read(".koryph/AGENTS.md") != rules || c.read(".koryph/roles/implementer.md") == "" ||
+				c.read(".koryph/roles/stray.md") != "" {
+				t.Errorf(".koryph/:\n%s", c.state(".koryph"))
+			}
+		})
+	}
 	c.write(".koryph/VERSION", "0.3.0 0123abc\n")
 	t.Run("a .koryph/ another version wrote fails the version check", func(t *testing.T) {
 		c.broken(t, `version: \.koryph/ was written by 0\.3\.0 0123abc, not by this koryph \(1\.2\.3 abc1234\)\. Next: enter the dev shell \(koryph enter\) \(you\)$`)
