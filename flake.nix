@@ -31,7 +31,8 @@
           version = nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION);
           inherit src;
           subPackages = [ "cmd/koryph" ];
-          vendorHash = "sha256-ZYiN+gx4ZgvsJL670HfNGBj2Mm0KeF6rSK5ZNkFHNDU=";
+          proxyVendor = true;
+          vendorHash = "sha256-kJozKjX8ZWJ3cp26abc0yt940kKZNxCqkR8Gc5mG+JY=";
           env.CGO_ENABLED = "0";
           ldflags = [
             "-X main.version=${nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION)}"
@@ -79,6 +80,8 @@
               pkgs.golines
               dev
             ];
+            # go reads modules from the package's module copy, so it never reaches the network.
+            GOPROXY = "file://${dev.goModules}";
             # The tracker is the koryph-beads checkout beside the primary checkout; git's common
             # directory gives the same answer from any worktree. A BEADS_DIR already set wins.
             shellHook = ''
