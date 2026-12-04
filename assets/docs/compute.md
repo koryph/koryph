@@ -26,13 +26,15 @@ koryph hosts                           # owner: show the pool
 koryph host local off                  # owner: take a host out of the pool
 ```
 
-`HOST` defaults to `auto` (any) and `PLATFORM` to `any`. `koryph remote` bundles the
-**committed** `HEAD` with `main`, sends it to the host over ssh stdin, clones it into a fresh
-directory under `~/koryph-jobs`, runs `nix develop --command make -- <target>`, streams the output,
-returns the exit status and removes the directory. Uncommitted changes are never tested. Each
-numbered slot has its own `flock` lock under `~/.cache/koryph/slots` (`$XDG_CACHE_HOME/koryph/slots`
-when that is set); the slots limit concurrent jobs started from this workstation; when every
-matching slot is busy, the job waits on a lock.
+`HOST` defaults to `auto` (any) and `PLATFORM` to `any`. `koryph remote` bundles the **committed**
+`HEAD` with `main`, sends it to the host over ssh stdin, clones it into a fresh directory under
+`~/koryph-jobs`, runs `nix develop --command make -- <target>`, streams the output, returns the
+job's exit status and removes the directory. When `ssh` itself fails (its exit status 255, as for a
+host it cannot reach), `koryph remote` refuses, naming the host (exit status 3 like any refusal),
+and changes nothing in the clone it was run from. Uncommitted changes are never tested. Each
+numbered slot has its own `flock` lock under `~/.cache/koryph/slots`
+(`$XDG_CACHE_HOME/koryph/slots` when that is set); the slots limit concurrent jobs started from
+this workstation; when every matching slot is busy, the job waits on a lock.
 
 ## The pool
 
@@ -65,3 +67,5 @@ build1       x86_64-linux    on     3
 - Two `koryph host` runs with different `XDG_CACHE_HOME` values can overwrite each other's
   change.
 - A slot count with a leading zero (`02`) is refused.
+- A job that itself exits 255 is reported as an unreachable host, because 255 is also `ssh`'s own
+  exit status.

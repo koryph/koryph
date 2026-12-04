@@ -13,7 +13,8 @@ koryph <command or hook>: refused <what>: <why>. Next: <one action> (owner|you)
 `(you)` means the action is yours; `(owner)` means ask the owner, for example to approve a
 plan. A refusal is the workflow working (exit status 3): do the `Next:` action, never bypass it.
 Any other stop ends with `Next: koryph doctor` (exit status 4). When
-`koryph remote` runs its job, it returns the job's own exit status, whatever that is.
+`koryph remote` runs its job, it ends with the job's exit status, except as
+[compute hosts](../../assets/docs/compute.md#commands) states.
 
 ## koryph doctor
 

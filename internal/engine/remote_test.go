@@ -23,8 +23,9 @@ const hostsPool = "# alias platform state slots\n" +
 	"box-a aarch64-linux off 1\n" +
 	"box-b x86_64-linux on two\n"
 
-// sshStub records the host it was asked to reach in $PROBE/ssh-host, and exits $SSH_FAIL when that is set.
-const sshStub = "#!/bin/sh\necho \"$1\" >\"$PROBE/ssh-host\"\n" +
+// sshStub records the host it was asked to reach in $PROBE/ssh-host, and exits $SSH_FAIL when that is set: after
+// reading the bundle for 7, a job's own status, and before it otherwise.
+const sshStub = "#!/bin/sh\necho \"$1\" >\"$PROBE/ssh-host\"\n[ \"$SSH_FAIL\" != 7 ] || cat >/dev/null\n" +
 	"[ -z \"$SSH_FAIL\" ] || exit \"$SSH_FAIL\"\ncat >/dev/null\n"
 
 func TestRemote(t *testing.T) {
@@ -167,8 +168,12 @@ func TestRemote(t *testing.T) {
 		r.fails(t, "remote: job on box-x", nil, append(env, "SSH_FAIL=1", "koryph", "remote", "probe", "box-x")...)
 	})
 	t.Run("a host ssh cannot reach is refused, naming it", func(t *testing.T) {
-		r.fails(t, "ssh could not run it on box-x .*Next: check that box-x is up, or turn it off \\(koryph host box-x off\\)",
-			refusal, append(env, "SSH_FAIL=255", "koryph", "remote", "probe", "box-x")...)
+		r.fails(
+			t,
+			"ssh could not run it on box-x .*Next: check that box-x is up, "+
+				"or turn it off \\(koryph host box-x off\\) \\(owner\\)",
+			refusal,
+			append(env, "SSH_FAIL=255", "koryph", "remote", "probe", "box-x")...)
 	})
 	t.Run("a job's own exit status is returned unchanged", func(t *testing.T) {
 		var exit *exec.ExitError

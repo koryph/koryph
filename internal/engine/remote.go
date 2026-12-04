@@ -169,7 +169,7 @@ func job(host, target string, slot *os.File) int {
 	// ssh exits 255 for its own errors, such as a host it cannot reach.
 	if host != "local" && cmd.ProcessState.ExitCode() == 255 {
 		refuse("the job", "ssh could not run it on "+host+" (exit status 255)",
-			"check that "+host+" is up, or turn it off (koryph host "+host+" off)", "you")
+			"check that "+host+" is up, or turn it off (koryph host "+host+" off)", "owner")
 	}
 	return cmd.ProcessState.ExitCode()
 }
