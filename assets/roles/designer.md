@@ -18,7 +18,7 @@ plan and no code.
 3. Identify the actors, write the use cases with every extension you know of, and group the
    requirements. Cite what `specs/project.md` already states; never restate it.
 4. Ask the owner about every constraint of a use case you do not know, each question with a
-   suggested default. Never fill a gap with a guess.
+   suggested default ([rules](../docs/specs.md#rules)). Never fill a gap with a guess.
 5. You may propose complete use cases. Mark every statement the owner has neither given nor
    confirmed as [propose, then confirm](../docs/specs.md#rules) says, and never treat it as
    agreed.

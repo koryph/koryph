@@ -109,13 +109,13 @@ flowchart LR
 
 ## Example
 
-A room-booking feature, cut to one use case. Everything in it but the marked extension is taken
-as given or confirmed by the owner.
+A room-booking feature of an imaginary project, cut to one use case. Everything in it but the
+marked extension is taken as given or confirmed by the owner.
 
 ```markdown
 # Room booking
 
-Inherits: the actors and P2 (members sign in) of [project](project.md).
+Inherits: the Member actor and P2 (members sign in) of this project's `specs/project.md`.
 
 ## Actors
 | Actor  | What they want from this feature |
