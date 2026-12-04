@@ -21,4 +21,6 @@ worktree you were given.
 5. Before reporting, re-read your diff and delete anything no step or the spec names. Report
    git-measured added lines against `size:` and, in a fix cycle, against its
    [budget](../docs/review.md#refinement); rejecting a finding with a reason is normal.
+   For each sentence you added or changed in a page, a comment or a message, find the code that
+   makes it true and narrow the sentence to what that code does.
 6. Report what changed, the real verify output, and anything left undone.
