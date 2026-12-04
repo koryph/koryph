@@ -143,9 +143,10 @@ func TestRoles(t *testing.T) {
 			t.Errorf("doctor:\n%s", out)
 		}
 	}
+	reviewer := c.ok(t, append(env, "koryph", "role", "reviewer")...)
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\"]\n[roles]\nreviewer = \"codex\"\n")
 	t.Run("an entry naming an unlisted harness warns and falls back", func(t *testing.T) {
-		falls(t, "reviewer", "claude", "claude --agent koryph-reviewer --settings ", "roles.reviewer in "+file+" names 'codex', which is not among the known harnesses it lists; reviewer runs in claude")
+		falls(t, "reviewer", "claude", reviewer, "roles.reviewer in "+file+" names 'codex', which is not among the known harnesses it lists; reviewer runs in claude")
 	})
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"codex\"]\n[codex]\nstandard = \"o'big\"\n[roles]\nreviewer = \"codex\"\n")
 	t.Run("with both and reviewer on codex, koryph role reviewer prints a read-only codex line with its tier's model", func(t *testing.T) {
@@ -163,7 +164,7 @@ func TestRoles(t *testing.T) {
 	})
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"gork\"]\n[gork]\nstandard = \"mid\"\n[roles]\nreviewer = \"gork\"\n")
 	t.Run("a listed name koryph does not know warns, a role entry naming it falls back, and a table named after it is not refused", func(t *testing.T) {
-		falls(t, "reviewer", "claude", "claude --agent koryph-reviewer --settings ", "harnesses in "+file+" names 'gork', which koryph does not know (claude, codex, grok); it uses claude", "roles.reviewer in "+file+" names 'gork', which is not among the known harnesses it lists; reviewer runs in claude")
+		falls(t, "reviewer", "claude", reviewer, "harnesses in "+file+" names 'gork', which koryph does not know (claude, codex, grok); it uses claude", "roles.reviewer in "+file+" names 'gork', which is not among the known harnesses it lists; reviewer runs in claude")
 	})
 	level := func(t *testing.T, want string) {
 		if out, _ := c.try(append(env, "koryph", "doctor")...); !strings.Contains(out, "\n"+want+"\n") {
