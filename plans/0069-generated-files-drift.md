@@ -1,11 +1,12 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 40
 files:
   - internal/engine/*
   - docs/user/troubleshooting.md
+  - docs/user/install.md
 verify:
   - make lint
   - make test
@@ -39,6 +40,7 @@ flowchart LR
    directory when it fails, as it does for another version's stamp; `koryph doctor`'s
    `version` check fails naming the first path that differs, with the next step it has now.
 2. **`docs/user/troubleshooting.md`**: the `version` row says what the check compares.
+   **`docs/user/install.md`**: the sentence on when entry rewrites `.koryph/` says the same.
 3. **Tests**: an edited file, a deleted file and a file added beside them each fail doctor
    naming the path and are restored by the next entry; an untouched directory is not
    rewritten (the second-run test keeps passing); a directory with tracked files is still
