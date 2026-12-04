@@ -89,7 +89,7 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
   a branch that contains one.
 - **Harness deny rules match command text.** They cannot list every spelling of a hook bypass or
   a piped shell; a bypassed commit is still checked at `koryph merge` and push. The rules guide
-  agents; they are not a boundary. `make -s approve` or a variable before the target is not
-  matched either; signatures and confirmations still guard approve, merge, push and release.
+  agents; they are not a boundary. `make -s approve` or a make variable assignment after `make`
+  is not matched either; the recipes still run each command's normal checks.
 - **The trailer hook rewrites messages with `git interpret-trailers`.** A clone's `trailer.*`
   settings may change them; `koryph merge` then refuses a commit without its `Plan:` trailer.

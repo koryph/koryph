@@ -101,9 +101,9 @@ func card(c config, slug, tip, main, note, level string) (int, string) {
 		fmt.Println("  " + strings.ReplaceAll(text, "\n", "\n  "))
 	}
 	if base == main {
-		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s <NOTE>, or with CONFIRM=%.12s\n", slug, tip, slug, tip)
+		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s <NOTE>, or in owner mode with CONFIRM=%.12s\n", slug, tip, slug, tip)
 	} else {
-		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s <NOTE>; the rebase gives a new id to confirm\n", slug, tip, slug)
+		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s <NOTE>; in owner mode the rebase gives a new id to confirm\n", slug, tip, slug)
 	}
 	return added, text
 }
