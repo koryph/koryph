@@ -4,6 +4,8 @@
 package engine
 
 import (
+	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -51,7 +53,8 @@ func TestRoles(t *testing.T) {
 			if d := description(claude(r)); d == "" || d != description(string(page)) || !strings.Contains(claude(r), "name: koryph-"+r+"\n") {
 				t.Errorf("%s:\n%s", r, claude(r))
 			}
-			if out := c.ok(t, append(env, "koryph", "role", r)...); out != "claude --agent koryph-"+r+"\n" {
+			out := c.ok(t, append(env, "koryph", "role", r)...)
+			if command, _, sandboxed := strings.Cut(out, " --settings "); strings.TrimSuffix(command, "\n") != "claude --agent koryph-"+r || sandboxed != (r == "reviewer" || r == "auditor") {
 				t.Errorf("koryph role %s:\n%s", r, out)
 			}
 		}
@@ -90,6 +93,24 @@ func TestRoles(t *testing.T) {
 		_ = os.Remove(filepath.Join(c.dir, ".claude/agents/koryph-planner.md"))
 		c.broken(t, `roles:claude: 1 role definitions are missing or out of date: \.claude/agents/koryph-planner\.md\. Next: enter the dev shell \(koryph enter\) \(you\)$`, env...)
 	})
+	t.Run("the reviewer's and auditor's sandbox denies writes to the top and the common git directory, in a worktree too", func(t *testing.T) {
+		c.git("worktree", "add", "-q", "-b", "plan/w", filepath.Join(c.dir, "../w"))
+		top, _ := filepath.EvalSymlinks(c.dir)
+		worktree, _ := filepath.EvalSymlinks(filepath.Join(c.dir, "../w"))
+		for _, at := range []*repo{{t, top}, {t, worktree}} {
+			for _, r := range []string{"reviewer", "auditor"} {
+				out := at.ok(t, append(env, "koryph", "role", r)...)
+				_, quoted, _ := strings.Cut(out, " --settings '")
+				var s struct{ Sandbox map[string]any }
+				err := json.Unmarshal([]byte(strings.TrimSuffix(quoted, "'\n")), &s)
+				b := s.Sandbox
+				deny := fmt.Sprint(map[string]any{"denyWrite": []string{at.dir, filepath.Join(top, ".git")}})
+				if err != nil || b["enabled"] != true || b["failIfUnavailable"] != true || b["allowUnsandboxedCommands"] != false || fmt.Sprint(b["filesystem"]) != deny {
+					t.Errorf("koryph role %s in %s:\n%s", r, at.dir, out)
+				}
+			}
+		}
+	})
 	file := filepath.Join(c.dir, "../config/koryph/tiers.toml")
 	refused := func(t *testing.T, want string, args ...string) {
 		out, err := c.try(append(env, append([]string{"koryph"}, args...)...)...)
@@ -115,7 +136,7 @@ func TestRoles(t *testing.T) {
 		return string(out), stderr.String()
 	}
 	falls := func(t *testing.T, role, names, stdout string, warnings ...string) {
-		if out, errs := split(t, "role", role); out != stdout || errs != "koryph role: warning: "+strings.Join(warnings, "\nkoryph role: warning: ")+"\n" {
+		if out, errs := split(t, "role", role); !strings.HasPrefix(out, stdout) || errs != "koryph role: warning: "+strings.Join(warnings, "\nkoryph role: warning: ")+"\n" {
 			t.Errorf("koryph role %s:\n%s\nstderr:\n%s", role, out, errs)
 		}
 		if out, _ := c.try(append(env, "koryph", "doctor")...); !strings.Contains(out, "\nok    harnesses: "+names+"; "+strings.Join(warnings, "; ")+"\n") {
@@ -124,7 +145,7 @@ func TestRoles(t *testing.T) {
 	}
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\"]\n[roles]\nreviewer = \"codex\"\n")
 	t.Run("an entry naming an unlisted harness warns and falls back", func(t *testing.T) {
-		falls(t, "reviewer", "claude", "claude --agent koryph-reviewer\n", "roles.reviewer in "+file+" names 'codex', which is not among the known harnesses it lists; reviewer runs in claude")
+		falls(t, "reviewer", "claude", "claude --agent koryph-reviewer --settings ", "roles.reviewer in "+file+" names 'codex', which is not among the known harnesses it lists; reviewer runs in claude")
 	})
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"codex\"]\n[codex]\nstandard = \"o'big\"\n[roles]\nreviewer = \"codex\"\n")
 	t.Run("with both and reviewer on codex, koryph role reviewer prints a read-only codex line with its tier's model", func(t *testing.T) {
@@ -142,7 +163,7 @@ func TestRoles(t *testing.T) {
 	})
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"gork\"]\n[gork]\nstandard = \"mid\"\n[roles]\nreviewer = \"gork\"\n")
 	t.Run("a listed name koryph does not know warns, a role entry naming it falls back, and a table named after it is not refused", func(t *testing.T) {
-		falls(t, "reviewer", "claude", "claude --agent koryph-reviewer\n", "harnesses in "+file+" names 'gork', which koryph does not know (claude, codex, grok); it uses claude", "roles.reviewer in "+file+" names 'gork', which is not among the known harnesses it lists; reviewer runs in claude")
+		falls(t, "reviewer", "claude", "claude --agent koryph-reviewer --settings ", "harnesses in "+file+" names 'gork', which koryph does not know (claude, codex, grok); it uses claude", "roles.reviewer in "+file+" names 'gork', which is not among the known harnesses it lists; reviewer runs in claude")
 	})
 	level := func(t *testing.T, want string) {
 		if out, _ := c.try(append(env, "koryph", "doctor")...); !strings.Contains(out, "\n"+want+"\n") {

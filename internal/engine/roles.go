@@ -5,6 +5,7 @@ package engine
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -186,12 +187,19 @@ func role(args []string) {
 		refuse("to start "+name, "the user lists no known harness", "set harnesses in "+s.file, "you")
 	}
 	h := s.Roles[name]
-	if h == "claude" {
-		fmt.Println("claude --agent koryph-" + name)
-		return
-	}
 	// Single quotes keep the line one shell word per argument when pasted.
 	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+	if h == "claude" {
+		line := "claude --agent koryph-" + name
+		if !r.Write {
+			// The session's sandbox keeps the shell from writing to the clone or committing; it needs absolute paths.
+			deny := map[string]any{"denyWrite": []string{strings.TrimSpace(must("rev-parse", "--show-toplevel")), commonDir("")}}
+			sandbox, _ := json.Marshal(map[string]any{"sandbox": map[string]any{"enabled": true, "failIfUnavailable": true, "allowUnsandboxedCommands": false, "filesystem": deny}})
+			line += " --settings " + quote(string(sandbox))
+		}
+		fmt.Println(line)
+		return
+	}
 	// Each harness's command, its writing sandbox and what precedes the prompt.
 	cmd := map[string][3]string{"codex": {"codex exec", "workspace-write", ""}, "grok": {"grok", "workspace", " --single"}}[h]
 	line := cmd[0] + " --sandbox " + map[bool]string{false: "read-only", true: cmd[1]}[r.Write]

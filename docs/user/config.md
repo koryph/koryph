@@ -93,12 +93,13 @@ files and no `koryph role`, `koryph doctor` skips its harness checks, and their 
 
 `koryph role <role>` prints the command that starts the role in its harness, with its model and
 that harness's own permissions. `reviewer` and `auditor` cannot write: their Claude sub-agents
-get only `Read, Grep, Glob, Bash`, with `Edit, Write, NotebookEdit` disallowed; Codex and Grok
-get a `read-only` sandbox.
+get only `Read, Grep, Glob, Bash`, with `Edit, Write, NotebookEdit` disallowed, and `<sandbox>`
+enables Claude Code's session sandbox: it fails if unavailable, runs no command outside it and
+denies writes to the checkout and its git directory. Codex and Grok get a `read-only` sandbox.
 
 | Harness  | `koryph role reviewer` prints                                                                      |
 | -------- | -------------------------------------------------------------------------------------------------- |
-| `claude` | `claude --agent koryph-reviewer`, the sub-agent `koryph enter` writes in `.claude/agents/`         |
+| `claude` | `claude --agent koryph-reviewer --settings '<sandbox>'`, the sub-agent in `.claude/agents/`        |
 | `codex`  | `codex exec --sandbox read-only --model '<model>' 'Read and follow .koryph/roles/reviewer.md.'`    |
 | `grok`   | `grok --sandbox read-only --model '<model>' --single 'Read and follow .koryph/roles/reviewer.md.'` |
 
