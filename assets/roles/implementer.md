@@ -19,8 +19,9 @@ worktree you were given.
 4. Commit after each step that passes local checks. These commits are the checkpoints the owner
    can rewind to. If a hook refuses a commit, fix the cause.
 5. Before reporting, re-read your diff and delete anything no step or the spec names. Report
-   git-measured added lines against `size:` and, in a fix cycle, against its
-   [budget](../docs/review.md#refinement); rejecting a finding with a reason is normal.
+   git-measured product lines added against `size:` with the test and doc lines beside them
+   and, in a fix cycle, added lines against its [budget](../docs/review.md#refinement);
+   rejecting a finding with a reason is normal.
    For each sentence you added or changed in a page, a comment or a message that says what the
    code does, find the code that makes it true: narrow the sentence to what that code does, and
    delete it when no code does.

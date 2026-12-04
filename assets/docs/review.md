@@ -81,21 +81,22 @@ only the fix and re-check each finding still open, which stays in the count.
 
 ```mermaid
 flowchart LR
-  I[implement<br/>up to size_cap x size] --> R[review:<br/>count open gating findings]
+  I[implement; over size_cap x size<br/>the merge needs OVERSIZE] --> R[review:<br/>count open gating findings]
   R -->|none| D[done: record the numbers]
   R -->|first cycle, or fewer than last review<br/>and the budget is at least fix_floor| F[fix cycle k,<br/>within its budget below]
   F --> R
   R -->|otherwise| O[stop: the owner splits the plan,<br/>re-plans it, or accepts known limits]
 ```
 
-- Implementation and every fix cycle together add at most `size_cap × S` (default 2) lines of
-  product code against `main`, the [merge gate](workflow.md)'s measure; each cycle counts from
-  its start commit. A path's lines are uncounted, test, doc or product by the first of the
-  `refinement.uncounted`, `tests` and `docs` globs it matches; `plans/` is never counted.
-- Over `S` product lines the merge takes a line `Over target: <reason>` in the note, saying what
-  the extra lines are for. Over `size_cap × S` it is refused, naming first a scope review: a
-  planning-tier read of every product line against the plan and the spec. What is still over
-  merges only with the owner's `OVERSIZE=<reason>` and an approver's key.
+- The [merge gate](workflow.md) counts the product lines implementation and every fix cycle
+  together add against `main`; each cycle counts from its start commit. A path's lines are
+  uncounted, test, doc or product by the first of the `refinement.uncounted`, `tests` and `docs`
+  globs it matches; `plans/` is never counted.
+- Over `S` product lines the merge requires a line `Over target: <reason>` in the note, saying what
+  the extra lines are for. Over `size_cap × S` (default 2) it is refused without the owner's
+  `OVERSIZE=<reason>`, and with it the done commit counts only when an approver's key signs it. The
+  refusal first names the workflow's scope review, a planning-tier read of every product line
+  against the plan and the spec; the engine does not check that it happened.
 - Cycle 1 adds at most `fix_floor` (default 10) or `fix_share × S` (default 0.25), whichever is
   larger; cycle `k` > 1 at most `fix_share × S × fix_decay^(k-1)` (default 0.5). If the floor
   raised cycle 1, it is the only cycle; otherwise all cycles together add under
@@ -119,8 +120,9 @@ gating finding is open beyond known limits the owner accepted.
 ### Settings
 
 `size_cap`, `fix_share`, `fix_decay`, `fix_floor` and `audit_share` are keys of `[refinement]` in
-`koryph.toml` on `main`. The merge gate reads `size_cap`; the review card shows each fix cycle's
-budget for the plan's `size:`. A setting changes only through a plan that cites the recorded
+`koryph.toml` on `main`. The merge gate reads `size_cap` and the `uncounted`, `tests` and `docs`
+globs; the review card shows each fix cycle's budget for the plan's `size:`. A setting changes
+only through a plan that cites the recorded
 cycles, sizes and stop reasons of the plans since its last change. `size_cap` is at least 1,
 `fix_share` and `audit_share` are above 0 and at most 1, `fix_floor` is a positive whole number
 and `fix_decay` is strictly between 0 and 1.

@@ -3,7 +3,7 @@
 #
 # koryph's own settings; the rest are the defaults. Reference: docs/user/config.md
 
-# A plan's size: counts product code: the lines of paths these globs do not match.
+# A plan's size: counts the lines added outside these globs; plans/ is never counted.
 [refinement]
 tests = ["*_test.go"]
 docs = ["*.md"]
