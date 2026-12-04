@@ -46,7 +46,8 @@ The project commits only what it owns, and `koryph doctor` checks each:
 `koryph enter`, from the shell hook, writes `.koryph/` from the files the binary embeds
 (`AGENTS.md`, `docs/`, `roles/`, `harness/`, `koryph.mk`) and `.koryph/VERSION`, which names the
 build. It replaces `.koryph/` when that stamp is missing, unreadable or differs from this build's,
-and refuses the replacement if git tracks files there. It then ensures the clone's
+or when a file there was changed, removed or added since it was written, and refuses the
+replacement if git tracks files there. It then ensures the clone's
 `info/exclude` contains `/.koryph/`. If project policy loads, including defaults when
 `koryph.toml` is absent, and the user's settings list `claude`, it writes missing or outdated
 [Claude role files](config.md#the-users-settings). The command exits 0. A refusal is printed and

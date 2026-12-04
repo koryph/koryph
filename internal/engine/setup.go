@@ -140,13 +140,16 @@ func drift(dir string) string {
 		})
 	}
 	slices.Sort(paths)
-	for _, p := range paths {
-		have, err := os.ReadFile(filepath.Join(dir, p))
-		want, wantErr := fs.ReadFile(Assets, p)
-		if p == "VERSION" {
-			want, wantErr = []byte(Stamp+"\n"), nil
+	for _, p := range slices.Compact(paths) {
+		want, err := []byte(Stamp+"\n"), error(nil)
+		if p != "VERSION" {
+			want, err = fs.ReadFile(Assets, p)
 		}
-		if err != nil || wantErr != nil || !bytes.Equal(have, want) {
+		// Nothing is expected at p, so the file there is not read.
+		if err != nil {
+			return p
+		}
+		if have, err := os.ReadFile(filepath.Join(dir, p)); err != nil || !bytes.Equal(have, want) {
 			return p
 		}
 	}
