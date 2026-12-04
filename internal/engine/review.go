@@ -71,14 +71,14 @@ func card(c config, slug, tip, main, note, level string) (count, string, int) {
 		fail("plan/%s shares no history with %s", slug, mainBranch())
 	}
 	base := strings.TrimSpace(out)
-	n := lines(c, base, tip)
+	n, all := lines(c, base, tip), total(c, tip)
 	ratio := "plans/" + slug + ".md states no size"
 	if size := p.size(); size > 0 {
 		ratio = fmt.Sprintf("%.2fx of the expected %d", float64(n.product)/float64(size), size)
 	}
 	fmt.Printf("plan/%s against %s\n", slug, mainBranch())
-	fmt.Printf("size     %d product lines added, %s; tests +%d, docs +%d, removed -%d\n",
-		n.product, ratio, n.tests, n.docs, n.removed)
+	fmt.Printf("size     %d product lines added, %s; tests +%d, docs +%d, removed -%d; the tip holds %d product lines\n",
+		n.product, ratio, n.tests, n.docs, n.removed, all)
 	fmt.Printf("cycles   %d allowed by refinement.fix_cycles; more need a 'Past the cycles:' line in the note\n",
 		c.Refinement.FixCycles)
 	fmt.Printf("files    in: inside the files: of plans/%s.md on %s; OUT: outside\n", slug, mainBranch())
@@ -116,6 +116,9 @@ func card(c config, slug, tip, main, note, level string) (count, string, int) {
 	} else if stated(text, "Past the cycles:") {
 		fmt.Println("warning  the note holds a 'Past the cycles:' reason")
 	}
+	if c.Refinement.Ceiling > 0 && all > c.Refinement.Ceiling {
+		fmt.Printf("warning  the tip holds %d product lines, over refinement.ceiling: %d\n", all, c.Refinement.Ceiling)
+	}
 	if base == main {
 		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s <NOTE>, or in owner mode with CONFIRM=%.12s\n", slug, tip, slug, tip)
 	} else {
@@ -151,6 +154,12 @@ func lines(c config, base, tip string) (n count) {
 		n.removed += removed
 	}
 	return n
+}
+
+// total is the product lines of the files in commit tip, as lines counts them against the empty tree.
+func total(c config, tip string) int {
+	// The empty tree's id depends on the repository's hash format.
+	return lines(c, strings.TrimSpace(must("hash-object", "-t", "tree", "/dev/null")), tip).product
 }
 
 // printable drops control characters but keep's: one could redraw or forge a row of the card.

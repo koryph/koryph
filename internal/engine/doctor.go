@@ -25,6 +25,9 @@ func finding(why, next, who string) {
 // skipped ends a check as skip with its text, which is not a finding.
 type skipped string
 
+// warned ends a check as warn with its text, which is not a finding.
+type warned string
+
 type check struct {
 	name string
 	run  func() string
@@ -105,6 +108,13 @@ func doctor() int {
 				configRefuse(strings.Join(unknown, ", "))
 			}
 			return fmt.Sprintf("autonomy approve=%s merge=%s push=%s", c.Autonomy["approve"], c.Autonomy["merge"], c.Autonomy["push"])
+		}},
+		{"size", func() string {
+			n := total(c, "HEAD")
+			if c.Refinement.Ceiling > 0 && n > c.Refinement.Ceiling {
+				panic(warned(fmt.Sprintf("HEAD holds %d product lines, over refinement.ceiling: %d", n, c.Refinement.Ceiling)))
+			}
+			return fmt.Sprintf("HEAD holds %d product lines", n)
 		}},
 		{"trust", func() string {
 			var bad []string
@@ -258,10 +268,14 @@ func runCheck(ch check) (passed bool) {
 		s, isStop := r.(stop)
 		why := strings.TrimSuffix(s.msg, ". Next: koryph doctor")
 		skip, isSkip := r.(skipped)
+		warn, isWarn := r.(warned)
 		switch {
 		case r == nil:
 		case isSkip:
 			say("skip  ", ch.name, string(skip))
+			passed = true
+		case isWarn:
+			say("warn  ", ch.name, string(warn))
 			passed = true
 		case s.status == refused && ch.name == "signing-key":
 			say("owner ", ch.name, why+"; whoever approves, merges or releases needs one")

@@ -72,7 +72,7 @@ func TestMerge(t *testing.T) {
 	})
 	t.Run("the done commit's body is the note and its trailers the measured numbers; a user with no settings file merges at the default floor and the record says session", func(t *testing.T) {
 		want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\nFix cycles: 0\n\n" +
-			"Product: 2\nTests: 0\nDocs: 0\nSize: 1000\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n\n"
+			"Product: 2\nTests: 0\nDocs: 0\nSize: 1000\nTotal: 9\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%B", "main"); out != want {
 			t.Errorf("message:\n%q", out)
 		}
@@ -233,7 +233,7 @@ func TestMerge(t *testing.T) {
 		r.ok(t, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE=one file of data")...)
 	})
 	t.Run("the reason is in the done commit", func(t *testing.T) {
-		want := "Product: 5\nTests: 0\nDocs: 0\nSize: 2\nBase: " + r.id(t, "main~2") +
+		want := "Product: 5\nTests: 0\nDocs: 0\nSize: 2\nTotal: 17\nBase: " + r.id(t, "main~2") +
 			"\nIndependence: session\nOversize: one file of data\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
 			t.Errorf("trailers:\n%s", out)
@@ -286,7 +286,7 @@ func TestMergeDelegate(t *testing.T) {
 		r.ok(t, merging("d", delegate)...)
 	})
 	t.Run("and the done commit carries the Delegated trailer", func(t *testing.T) {
-		want := "Product: 1\nTests: 0\nDocs: 0\nSize: 1000\nBase: " + r.id(t, "main~2") +
+		want := "Product: 1\nTests: 0\nDocs: 0\nSize: 1000\nTotal: 11\nBase: " + r.id(t, "main~2") +
 			"\nIndependence: session\nDelegated: merge\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
 			t.Errorf("trailers:\n%s", out)
@@ -382,13 +382,13 @@ func TestMergeSize(t *testing.T) {
 	branch("w", "2", 2)
 	t.Run("the card counts test, doc and uncounted lines apart from the product lines", func(t *testing.T) {
 		shows(t, r.ok(t, "koryph", "review", "w"),
-			`^size +2 product lines added, 1\.00x of the expected 2; tests \+4, docs \+5, removed -0$`)
+			`^size +2 product lines added, 1\.00x of the expected 2; tests \+4, docs \+5, removed -0; the tip holds 16 product lines$`)
 	})
 	t.Run("product lines at exactly size: merge without a reason", func(t *testing.T) {
 		r.ok(t, merging("w")...)
 	})
 	t.Run("the done commit's trailers give the product, test and doc lines", func(t *testing.T) {
-		want := "Product: 2\nTests: 4\nDocs: 5\nSize: 2\nBase: " + r.id(t, "main~2") + "\nIndependence: session\n\n"
+		want := "Product: 2\nTests: 4\nDocs: 5\nSize: 2\nTotal: 16\nBase: " + r.id(t, "main~2") + "\nIndependence: session\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
 			t.Errorf("trailers:\n%s", out)
 		}
@@ -473,4 +473,40 @@ func TestMergeSize(t *testing.T) {
 			r.fails(t, `refused to use koryph\.toml: .*refinement\.`+key, refusal, "koryph", "review", "c")
 		})
 	}
+}
+
+func TestMergeCeiling(t *testing.T) {
+	r := newRepo(t)
+	globs := "[refinement]\nuncounted = [\"trust/*\", \"koryph.toml\"]\ntests = [\"*_test.go\"]\ndocs = [\"*.md\"]\n"
+	r.stage("koryph.toml", globs+"ceiling = 4\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: set a ceiling")
+	r.approved(t, "g", plain)
+	r.git("switch", "-q", "-c", "plan/g")
+	r.stage("docs/user/g.go", strings.Repeat("code\n", 3))
+	r.stage("docs/user/g_test.go", strings.Repeat("test\n", 4))
+	r.stage("docs/user/g.md", strings.Repeat("doc\n", 5))
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	r.write("note.md", "fine\nFix cycles: 0\n")
+	// Makefile's one line and g.go's three; trust/, koryph.toml, plans/, the test and the doc are left out.
+	t.Run("the card gives the tip's product total, and at the ceiling no warning", func(t *testing.T) {
+		card := r.ok(t, "koryph", "review", "g")
+		shows(t, card, `^size +3 product lines added, .*, removed -0; the tip holds 4 product lines$`)
+		if strings.Contains(card, "warning") {
+			t.Errorf("a warning:\n%s", card)
+		}
+	})
+	r.onMain("koryph.toml", globs+"ceiling = 3\n")
+	t.Run("past the ceiling the card warns with both numbers and the merge still lands", func(t *testing.T) {
+		shows(t, r.ok(t, merging("g", "CONFIRM="+r.rebased(t, "g"))...),
+			`^warning +the tip holds 4 product lines, over refinement\.ceiling: 3$`)
+		if !strings.Contains(r.ok(t, "show", "main:plans/g.md"), "\nstatus: done\n") {
+			t.Errorf("main:\n%s", r.ok(t, "log", "-3", "--stat", "main"))
+		}
+	})
+	t.Run("the done commit's Total: trailer gives the total the merge leaves", func(t *testing.T) {
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Total)", "main"); out != "Total: 4\n\n" {
+			t.Errorf("trailer:\n%q", out)
+		}
+	})
 }

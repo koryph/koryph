@@ -72,6 +72,8 @@ type config struct {
 	Refinement struct {
 		SizeCap   float64 `toml:"size_cap"`
 		FixCycles int     `toml:"fix_cycles"`
+		// The product total past which doctor and the review card warn; 0 is no ceiling.
+		Ceiling int
 		// Globs of paths whose lines are uncounted, tests or docs; any other path is product code.
 		Uncounted, Tests, Docs []string
 	}
@@ -162,6 +164,7 @@ func loadConfig() config {
 	}{
 		{"size_cap", "at least 1", !(r.SizeCap >= 1)},
 		{"fix_cycles", "above 0", r.FixCycles <= 0},
+		{"ceiling", "at least 0", r.Ceiling < 0},
 	} {
 		if bad.out {
 			configRefuse("refinement." + bad.key + " on " + mainBranch() + " must be " + bad.rng)

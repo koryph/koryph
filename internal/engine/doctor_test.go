@@ -220,3 +220,37 @@ func TestHarness(t *testing.T) {
 		}
 	})
 }
+
+func TestDoctorSize(t *testing.T) {
+	c := doctored(t)
+	globs := "[refinement]\nuncounted = [\"trust/*\", \"koryph.toml\"]\ntests = [\"*_test.go\"]\ndocs = [\"*.md\"]\n"
+	c.onMain("koryph.toml", globs)
+	c.onMain("src/a.go", strings.Repeat("code\n", 10))
+	c.onMain("src/a_test.go", strings.Repeat("test\n", 4))
+	c.onMain("src/a.md", strings.Repeat("doc\n", 5))
+	c.onMain("trust/notes", strings.Repeat("note\n", 6))
+	c.onMain("plans/b.go", strings.Repeat("plan\n", 7))
+	// Makefile's one line and src/a.go's ten: the test, doc, uncounted and plans/ files are left out.
+	line := "size: HEAD holds 11 product lines"
+	t.Run("doctor prints the checked-out commit's product total with no ceiling", func(t *testing.T) {
+		if out := c.healthy(t); !strings.Contains(out, "\nok    "+line+"\n") {
+			t.Errorf("doctor:\n%s", out)
+		}
+	})
+	c.onMain("koryph.toml", globs+"ceiling = 11\n")
+	t.Run("and at the ceiling", func(t *testing.T) {
+		if out := c.healthy(t); !strings.Contains(out, "\nok    "+line+"\n") {
+			t.Errorf("doctor:\n%s", out)
+		}
+	})
+	c.onMain("koryph.toml", globs+"ceiling = 10\n")
+	t.Run("over the ceiling the line is a warn line with both numbers, the verdict OK and the exit status 0", func(t *testing.T) {
+		if out := c.healthy(t); !strings.Contains(out, "\nwarn  "+line+", over refinement.ceiling: 10\n") {
+			t.Errorf("doctor:\n%s", out)
+		}
+	})
+	c.onMain("koryph.toml", "[refinement]\nceiling = -1\n")
+	t.Run("a ceiling below 0 is refused, naming the key", func(t *testing.T) {
+		c.broken(t, `config: refused to use koryph\.toml: refinement\.ceiling on main must be at least 0\.`)
+	})
+}

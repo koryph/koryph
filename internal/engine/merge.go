@@ -79,7 +79,8 @@ func merge(slug, note string) {
 	// The confirmed commit, not whatever the branch points at by now.
 	must("merge", "--quiet", "--ff-only", tip)
 	message := fmt.Sprintf("docs(plans): mark %s done\n\n%s\n\nProduct: %d\nTests: %d\nDocs: %d\n"+
-		"Size: %d\nBase: %s\nIndependence: %s\n", slug, body, n.product, n.tests, n.docs, p.size(), base, level)
+		"Size: %d\nTotal: %d\nBase: %s\nIndependence: %s\n", slug, body, n.product, n.tests, n.docs, p.size(),
+		total(c, tip), base, level)
 	if oversize != "" {
 		message += "Oversize: " + oversize + "\n"
 	}

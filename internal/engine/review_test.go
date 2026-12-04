@@ -56,7 +56,7 @@ func TestReview(t *testing.T) {
 	card := r.ok(t, "koryph", "review", "k")
 	// +13 in k.md, +1 each in new\nline.md and Makefile, -1 in b.md; the branch's plan edit is left out.
 	t.Run("the card shows actual against expected size", func(t *testing.T) {
-		shows(t, card, `^size +15 product lines added, 1\.50x of the expected 10; tests \+0, docs \+0, removed -1$`)
+		shows(t, card, `^size +15 product lines added, 1\.50x of the expected 10; tests \+0, docs \+0, removed -1; the tip holds 23 product lines$`)
 	})
 	t.Run("the card shows the fix cycles allowed", func(t *testing.T) {
 		shows(t, card, `^cycles +3 allowed by refinement\.fix_cycles; more need a 'Past the cycles:' line in the note$`)
