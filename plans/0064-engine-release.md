@@ -72,31 +72,48 @@ flowchart LR
 
 ### Publication order
 
-Measured on `main` on 2026-12-04: 16 of 590 commits name a consuming project (4 in their
-message, 15 in their diff), the root among them, and no file of the tree does. The tags
-`v0.1.0` to `v0.3.0` each point at a tree in which 11 files name it, and `origin` holds the
-same commits and tags.
+The owner chose to rewrite the history (2026-12-04). Measured on `main` that day: 16 of 591
+commits name a consuming project (4 in their message, 15 in their diff), the root among
+them, and no file of the tree does. The tags `v0.1.0` to `v0.3.0` each point at a tree in
+which 11 files name it, and `origin` holds the same commits and tags.
 
 ```mermaid
 flowchart LR
-  T[release tree on main] --> R[a new repository whose root commit<br/>is that tree, signed by the owner]
-  R --> S[koryph setup there]
-  S --> P[koryph push to an empty remote:<br/>a first push, which the guard allows]
-  P --> G[koryph release 0.4.0<br/>tags the new root]
+  M[0054 and this plan merged,<br/>no approved plan left unmerged] --> C[a fresh clone]
+  C --> W[rewrite: names replaced,<br/>cited commit ids re-pointed]
+  W --> V[check: no commit, tree or tag names it]
+  V --> P[koryph setup, koryph push<br/>to an empty remote]
+  P --> G[koryph release 0.4.0<br/>tags the rewritten tip]
 ```
 
-Suggested, for the owner to decide: publish from a new root commit in a new repository, to
-an empty remote, and tag that.
+The rewrite is a script the owner keeps outside the repository; it takes the strings to
+replace as input, so nothing here names them. It replaces them in every file, commit message
+and tag message, keeps each author, committer and date, and re-points every commit id that a
+message or a file cites.
 
-- The pre-push guard refuses to replace or delete an existing `main` on a remote, so the new
-  root cannot go to today's `origin`; the older tags stay behind with it.
-- Rewriting the 16 commits in place would change the id of every later commit, so their
-  signatures and the `Base:` ids in the done records would no longer hold, and it would meet
-  the same refusal at `origin`.
-- With a new root the approvals and review records before the release stay in the private
-  history, and the public record (N8) starts at the release.
-- No older release is then public, so a flake pin has nothing older to move from: how AC5 is
-  shown is the owner's to say.
+Rehearsed on a throwaway clone of `main` on 2026-12-04:
+
+- 591 commits and the three tags were rewritten in under a minute. Afterwards no commit
+  message, diff, root tree or tag named it, and subjects, authors and dates were unchanged.
+- The tip's tree changed in two cited commit ids only (`.koryph/lock.toml`, which this plan's
+  predecessor deletes, and `plans/0020-trim-guards.md`); all 15 `Base:` trailers pointed at
+  the rewritten commits.
+- `koryph push` sent the result to an empty remote: a first push, its secrets scanned.
+- The 118 signatures of the history do not survive. The engine reads a signature only on a
+  plan's approval at its merge, on a done commit when it is pushed and on a release tag, so
+  the unsigned commits stop nothing. Signing them again is the owner's choice and was not
+  rehearsed: the script can sign each commit that carried a signature.
+
+For the owner to decide:
+
+- **The words that replace the name.**
+- **The remote.** The pre-push guard refuses a `main` that is not a fast-forward, so the
+  rewritten history goes to an empty remote, not to today's `origin`.
+- **The older tags**: pushed as rewritten, or left behind.
+- **Signing again**, as above.
+
+Work continues from a fresh clone of that remote. The old clone keeps the old history, its
+review notes (never pushed; three name the project) and any unmerged branch.
 
 The plan after the tag sets the flake input to it, removes the planned mark from the install
 page and checks AC10.
