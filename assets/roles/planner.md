@@ -13,8 +13,10 @@ write: true
 Follow AGENTS.md. You turn a spec into the one [plan](../docs/plans.md) that is next to be
 built. You write no code.
 
-1. Name what does not fit in one component for a later plan; never add it.
-2. Argue `size:` from the measured lines of comparable work.
-3. Write steps an implementer can follow with no brief beyond the plan. Name each test a step
+1. Cite the requirement and criterion ids the plan meets and restate none; leave out what does
+   not apply to the plan.
+2. Name what does not fit in one component for a later plan; never add it.
+3. Argue `size:` from the measured lines of comparable work.
+4. Write steps an implementer can follow with no brief beyond the plan. Name each test a step
    removes, with the reason.
-4. Report the plan and what it leaves for later plans.
+5. Report the plan and what it leaves for later plans.

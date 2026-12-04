@@ -17,8 +17,9 @@ Review against the spec, the plan and [docs/review.md](../docs/review.md), using
 `git diff --stat main...plan/<slug>` for scope. Reply in its [verdict](../docs/review.md#verdict)
 format, naming each gating finding's kind. Judge each added test by the criterion or step it
 covers and whether it fails without the code it tests; a removed or weakened test the plan does
-not name fails. In a fix cycle, check that it changed only what its accepted findings name. Your
-note states `Fix cycles: <n>`; past `fix_cycles`, or after no finding was open, it gives the
-stated reason as `Past the cycles: <reason>` and whether it holds. Carry the implementer's
-`Proposed, not built` list into the note. Whether a fix cycle follows is
-[refinement](../docs/review.md#refinement)'s rule, not yours.
+not name fails. A missed non-functional target the spec does not mark a gate is reported and is
+no gating finding ([verdict](../docs/review.md#verdict)). In a fix cycle, check that it changed
+only what its accepted findings name. Your note states `Fix cycles: <n>`; past `fix_cycles`, or
+after no finding was open, it gives the stated reason as `Past the cycles: <reason>` and whether
+it holds. Carry the implementer's `Proposed, not built` list into the note. Whether a fix cycle
+follows is [refinement](../docs/review.md#refinement)'s rule, not yours.
