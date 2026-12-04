@@ -265,10 +265,14 @@ acceptance criteria that check the use case.
 - **Preconditions:** `koryph.toml` names the project's tools (F24).
 - **Criteria:** AC25.
 - **Main flow:**
-  1. `koryph fmt` runs each of the project's formatters on the files its glob matches.
-  2. `koryph lint` checks the same without writing, and the width of each code line (F22).
+  1. `koryph fmt` runs the write command of each tool that has one, on the files its glob
+     matches.
+  2. `koryph lint` runs each tool's check command without writing, and checks the width of
+     each code line (F22).
 - **Extensions:**
-  - 2a. A file is not formatted, or a code line is too wide: refused, naming it.
+  - 2a. A check fails, or a code line is too wide: refused, naming it.
+  - 2b. A tool's command is not on `PATH`: refused, naming the tool.
+  - A commit is made: the commit guard runs only the tools the project set to run there.
 
 ### UC15 Change koryph itself
 
@@ -283,8 +287,6 @@ acceptance criteria that check the use case.
 
 ### UC16 Audit a release
 
-**Status:** proposed from the shipped review rules and auditor role; not confirmed by the owner.
-
 - **Actor:** agent in the auditor role.
 - **Goal:** an independent read of the whole project before a release is adopted.
 - **Preconditions:** the auditor runs read-only, in a different harness from the one that
@@ -293,7 +295,8 @@ acceptance criteria that check the use case.
 - **Main flow:**
   1. The auditor reviews the whole project and replies in the review's verdict format.
   2. Its gating findings start the release's fix cycles, each bound as a plan's are (F18).
-  3. It returns what to delete or merge as the release's trim plan.
+  3. It returns what to delete or merge as the release's trim plan, which is bound as any
+     plan is (F16, F19) and by no line count of its own.
   4. A project adopts the release when no gating finding is open beyond known limits the
      owner accepted.
 - **Extensions:**
@@ -418,10 +421,14 @@ acceptance criteria that check the use case.
 ### Project tools
 
 - **F24 Pluggable tools** (UC14). A project plugs in its own formatters, linters and other
-  tools for its languages and SDKs. Formatters are `[[format]]` entries in `koryph.toml`
-  (a glob, a check command and a write command), run by `koryph fmt`, `koryph lint` and the
-  commit guard; a project that uses make also extends `fmt` and `lint` with its own steps
-  (UC12). **Status:** planned: plugging in linters and other tools.
+  tools for its languages and SDKs, each as one `[[tool]]` entry in `koryph.toml`: a name,
+  the glob of files it covers, a check command, an optional write command, and where it
+  runs. `koryph fmt` runs the write commands. `koryph lint` runs every check command. The
+  commit guard runs a tool only when its entry says so; by default a tool runs on
+  `koryph lint` alone. The project provides each tool in its own dev shell: koryph ships
+  only its built-in formatters for shell, Nix and Markdown, and refuses, naming the tool,
+  when a command is not on `PATH`. **Status:** planned; today a formatter is a `[[format]]`
+  entry (a glob, a check command and a write command) that also runs in the commit guard.
 
 ## Non-functional requirements
 
@@ -437,8 +444,10 @@ says so.
 
 ## Open questions
 
-- UC16 as a whole, and whether the auditor's trim plan keeps a limit on its size.
-- F24: how a project plugs in a linter or another tool, and where each runs.
+- F24: whether a `[[format]]` entry, which the last release reads, keeps working beside
+  `[[tool]]`; what a tool with no glob covers; and whether F24 is part of the engine's first
+  release.
+- UC16 and F24 have no acceptance criterion yet.
 
 ## Acceptance criteria
 
