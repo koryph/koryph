@@ -79,30 +79,32 @@ which 11 files name it, and `origin` holds the same commits and tags.
 
 ```mermaid
 flowchart LR
-  M[0054 and this plan merged,<br/>no approved plan left unmerged] --> C[a fresh clone]
-  C --> W[rewrite: names replaced,<br/>cited commit ids re-pointed]
-  W --> V[check: no commit, tree or tag names it]
-  V --> P[koryph setup, koryph push<br/>to an empty remote]
+  B[a mirror backup] --> W[the owner stages the rewrite in this clone:<br/>names replaced, cited ids re-pointed,<br/>signed commits signed again]
+  W --> V[check: nothing names it,<br/>the same commits are signed by the same key]
+  V --> S[main moves to the staged history]
+  S --> P[koryph push to an empty remote]
   P --> G[koryph release 0.4.0<br/>tags the rewritten tip]
 ```
 
 The rewrite is a script the owner keeps outside the repository; it takes the strings to
 replace as input, so nothing here names them. It replaces them in every file, commit message
 and tag message, keeps each author, committer and date, and re-points every commit id that a
-message or a file cites.
+message or a file cites. It refuses what it does not handle and reads back what it writes.
 
-Rehearsed on a throwaway clone of `main` on 2026-12-04:
+The signing key is this clone's own setting, so the owner runs the rewrite here, staged: it
+writes the rewritten `main` and tags under `refs/rewritten/` and moves nothing. No agent
+signs with the owner's key. Commits made after the rewrite land on top of it.
 
-- 591 commits and the three tags were rewritten in under a minute. Afterwards no commit
-  message, diff, root tree or tag named it, and subjects, authors and dates were unchanged.
+Rehearsed unsigned on throwaway clones of `main` on 2026-12-04:
+
+- 592 commits and the three tags were rewritten in under a minute. Afterwards no object
+  named it, and subjects, authors and dates were unchanged.
 - The tip's tree changed in two cited commit ids only (`.koryph/lock.toml`, which this plan's
   predecessor deletes, and `plans/0020-trim-guards.md`); all 15 `Base:` trailers pointed at
   the rewritten commits.
 - `koryph push` sent the result to an empty remote: a first push, its secrets scanned.
-- The 118 signatures of the history do not survive. The engine reads a signature only on a
-  plan's approval at its merge, on a done commit when it is pushed and on a release tag, so
-  the unsigned commits stop nothing. Signing them again is the owner's choice and was not
-  rehearsed: the script can sign each commit that carried a signature.
+- 118 commits carry a signature: 103 approvals and 15 done commits. The owner chose to sign
+  those again; that run was not rehearsed. The three tags are staged unsigned.
 
 For the owner to decide:
 
@@ -110,10 +112,9 @@ For the owner to decide:
 - **The remote.** The pre-push guard refuses a `main` that is not a fast-forward, so the
   rewritten history goes to an empty remote, not to today's `origin`.
 - **The older tags**: pushed as rewritten, or left behind.
-- **Signing again**, as above.
 
-Work continues from a fresh clone of that remote. The old clone keeps the old history, its
-review notes (never pushed; three name the project) and any unmerged branch.
+The mirror backup keeps the old history, its review notes (never pushed; three name the
+project) and every branch. Unmerged branches are rebuilt on the rewritten `main`.
 
 The plan after the tag sets the flake input to it, removes the planned mark from the install
 page and checks AC10.
