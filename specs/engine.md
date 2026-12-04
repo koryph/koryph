@@ -134,8 +134,9 @@ flowchart LR
 
 ### Constraints
 
-- The engine's product code (tests excluded) is expected within `refinement.ceiling` lines
-  (3,500 here), measured by git. Each merge record and `koryph doctor` report the total, as
+- A project's product code is expected within `refinement.ceiling` lines (3,500 here),
+  measured by git: the tracked files that no `refinement` glob names as tests, docs or
+  uncounted, `plans/` left out. Each merge record and `koryph doctor` report the total, as
   a warning past the ceiling; it refuses nothing.
 - A guarded commit stays under the two-second budget of
   [decision 0001](../docs/decisions/0001-reboot.md).
