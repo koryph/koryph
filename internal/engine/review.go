@@ -55,9 +55,8 @@ func diff(slug string) int {
 }
 
 // card prints what merging tip into main brings for plan slug. note is the path of the reviewer's
-// note, or empty; level states the review's independence. It returns the lines counted, tip's
-// product total, the claims as printed, and the count on the note's one Fix cycles: line, or -1
-// without exactly one valid count.
+// note, or empty; level states the review's independence. It returns the lines counted, tip's product total,
+// the claims as printed, and the count on the note's one Fix cycles: line, or -1 without exactly one valid count.
 func card(c config, slug, tip, main, note, level string) (count, int, string, int) {
 	var claims []byte
 	if note != "" {

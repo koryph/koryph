@@ -3,8 +3,7 @@
 #
 # koryph's own settings; the rest are the defaults. Reference: docs/user/config.md
 
-# A plan's size: counts the lines added outside these globs, and the product total the lines of
-# the files outside them; plans/ is never counted. Past ceiling, doctor and the review card warn.
+# A plan's size: counts the lines added outside these globs; plans/ is never counted.
 [refinement]
 tests = ["*_test.go"]
 docs = ["*.md"]
