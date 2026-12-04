@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -53,8 +54,8 @@ func diff(slug string) int {
 }
 
 // card prints what merging tip into main brings for plan slug. note is the path of the reviewer's
-// note, or empty; level states the review's independence. It returns the added lines and the claims as printed.
-func card(c config, slug, tip, main, note, level string) (int, string) {
+// note, or empty; level states the review's independence. It returns the lines counted and the claims as printed.
+func card(c config, slug, tip, main, note, level string) (count, string) {
 	var claims []byte
 	if note != "" {
 		var err error
@@ -68,13 +69,14 @@ func card(c config, slug, tip, main, note, level string) (int, string) {
 		fail("plan/%s shares no history with %s", slug, mainBranch())
 	}
 	base := strings.TrimSpace(out)
-	added, removed := lines(base, tip)
+	n := lines(c, base, tip)
 	ratio := "plans/" + slug + ".md states no size"
 	if size := p.size(); size > 0 {
-		ratio = fmt.Sprintf("%.2fx of the expected %d", float64(added)/float64(size), size)
+		ratio = fmt.Sprintf("%.2fx of the expected %d", float64(n.product)/float64(size), size)
 	}
 	fmt.Printf("plan/%s against %s\n", slug, mainBranch())
-	fmt.Printf("size     %d lines (+%d -%d), %s\n", added+removed, added, removed, ratio)
+	fmt.Printf("size     %d product lines added, %s; tests +%d, docs +%d, removed -%d\n",
+		n.product, ratio, n.tests, n.docs, n.removed)
 	if size := p.size(); size > 0 {
 		fmt.Printf("budget   fix cycles of at most %s lines\n", strings.Trim(strings.ReplaceAll(fmt.Sprint(budgets(c, size)), " ", ", "), "[]"))
 	}
@@ -105,7 +107,7 @@ func card(c config, slug, tip, main, note, level string) (int, string) {
 	} else {
 		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s <NOTE>; in owner mode the rebase gives a new id to confirm\n", slug, tip, slug)
 	}
-	return added, text
+	return n, text
 }
 
 // budgets are the added lines each fix cycle may add for a plan of size, as assets/docs/review.md
@@ -124,14 +126,33 @@ func budgets(c config, size int) []int {
 	return b
 }
 
-// lines counts the lines base..tip adds and removes, plans/ left out.
-func lines(base, tip string) (added, removed int) {
-	for _, line := range strings.Split(must("diff", "--numstat", "--no-renames", base, tip, "--", ".", ":(exclude)plans"), "\n") {
-		var a, r int
-		_, _ = fmt.Sscan(line, &a, &r) // a binary file's - counts 0
-		added, removed = added+a, removed+r
+// count is the lines a range adds to product code, tests and docs, and removes from all three.
+type count struct{ product, tests, docs, removed int }
+
+// lines counts base..tip, plans/ left out. A path is uncounted, test, doc or product by the first
+// of refinement's uncounted, tests and docs globs it matches.
+func lines(c config, base, tip string) (n count) {
+	r := c.Refinement
+	// -z leaves each path unquoted for the globs.
+	numstat := must("diff", "--numstat", "-z", "--no-renames", base, tip, "--", ".", ":(exclude)plans")
+	for _, line := range strings.Split(numstat, "\x00") {
+		f := strings.SplitN(line, "\t", 3)
+		if len(f) < 3 || matches(f[2], r.Uncounted) {
+			continue
+		}
+		added, _ := strconv.Atoi(f[0]) // a binary file's - counts 0
+		removed, _ := strconv.Atoi(f[1])
+		switch {
+		case matches(f[2], r.Tests):
+			n.tests += added
+		case matches(f[2], r.Docs):
+			n.docs += added
+		default:
+			n.product += added
+		}
+		n.removed += removed
 	}
-	return added, removed
+	return n
 }
 
 // printable drops control characters but keep's: one could redraw or forge a row of the card.

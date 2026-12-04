@@ -56,7 +56,7 @@ func TestReview(t *testing.T) {
 	card := r.ok(t, "koryph", "review", "k")
 	// +13 in k.md, +1 each in new\nline.md and Makefile, -1 in b.md; the branch's plan edit is left out.
 	t.Run("the card shows actual against expected size", func(t *testing.T) {
-		shows(t, card, `^size .* 16 lines \(\+15 -1\), 1\.50x of the expected 10$`)
+		shows(t, card, `^size +15 product lines added, 1\.50x of the expected 10; tests \+0, docs \+0, removed -1$`)
 	})
 	t.Run("a plan small enough for the floor shows one cycle", func(t *testing.T) {
 		shows(t, card, `^budget +fix cycles of at most 10 lines$`)

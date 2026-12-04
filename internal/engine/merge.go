@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -36,9 +37,11 @@ func merge(slug, note string) {
 	if p.size() == 0 {
 		refuse("the merge", "plans/"+slug+".md states no size", "have the owner amend the plan on "+mainBranch(), "owner")
 	}
-	if added, _ := lines(fork, orig); float64(added) > c.Refinement.SizeCap*float64(p.size())+eps && oversize == "" {
-		refuse("the merge", fmt.Sprintf("plan/%s adds %d lines, over %g times its size: %d", slug, added, c.Refinement.SizeCap, p.size()),
-			"split the plan, or merge anyway with OVERSIZE=<reason>", "owner")
+	if n := lines(c, fork, orig); float64(n.product) > c.Refinement.SizeCap*float64(p.size())+eps && oversize == "" {
+		refuse("the merge", fmt.Sprintf("plan/%s adds %d lines of product code, over %g times its size: %d",
+			slug, n.product, c.Refinement.SizeCap, p.size()),
+			"have a planning-tier scope review read every product line against the plan and the spec; "+
+				"if still over, merge with OVERSIZE=<reason> and an approver's key", "owner")
 	}
 	// Checked before anything of the branch runs, and before a rebase could drop a merge commit.
 	checkCommits(slug, p, fork+".."+orig)
@@ -49,11 +52,15 @@ func merge(slug, note string) {
 		tip = rebaseAndVerify(slug, p, base, orig)
 		checkCommits(slug, p, base+".."+tip)
 	}
-	added, body := card(c, slug, tip, base, note, level)
+	n, body := card(c, slug, tip, base, note, level)
 	if strings.TrimSpace(body) == "" {
 		refuse("the note", "'"+note+"' is empty", "pass the reviewer's note as a Markdown file", "you")
 	} else if scissors.MatchString(body) {
 		refuse("the note", "'"+note+"' holds a scissors line, which would hide the done commit's trailers", "remove that line from the note", "you")
+	} else if n.product > p.size() && !regexp.MustCompile(`(?m)^Over target:[ \t]*\S`).MatchString(body) {
+		refuse("the merge", fmt.Sprintf("plan/%s adds %d lines of product code, over its size: %d, "+
+			"and the note has no line 'Over target: <reason>'", slug, n.product, p.size()),
+			"have the reviewer add to the note a line 'Over target: ' and what the extra product lines are for", "you")
 	}
 	if c.Autonomy["merge"] == "owner" {
 		confirm("the merge", tip, "Fast-forward "+mainBranch()+" to plan/"+slug+"?")
@@ -63,7 +70,8 @@ func merge(slug, note string) {
 	}
 	// The confirmed commit, not whatever the branch points at by now.
 	must("merge", "--quiet", "--ff-only", tip)
-	message := fmt.Sprintf("docs(plans): mark %s done\n\n%s\n\nAdded: %d\nSize: %d\nBase: %s\nIndependence: %s\n", slug, body, added, p.size(), base, level)
+	message := fmt.Sprintf("docs(plans): mark %s done\n\n%s\n\nProduct: %d\nTests: %d\nDocs: %d\n"+
+		"Size: %d\nBase: %s\nIndependence: %s\n", slug, body, n.product, n.tests, n.docs, p.size(), base, level)
 	if oversize != "" {
 		message += "Oversize: " + oversize + "\n"
 	}

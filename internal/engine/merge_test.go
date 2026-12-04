@@ -71,7 +71,8 @@ func TestMerge(t *testing.T) {
 		r.ok(t, merging("c", "CONFIRM="+r.id(t, "plan/c")[:16])...)
 	})
 	t.Run("the done commit's body is the note and its trailers the measured numbers; a user with no settings file merges at the default floor and the record says session", func(t *testing.T) {
-		want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\n\nAdded: 2\nSize: 1000\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n\n"
+		want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\n\n" +
+			"Product: 2\nTests: 0\nDocs: 0\nSize: 1000\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%B", "main"); out != want {
 			t.Errorf("message:\n%q", out)
 		}
@@ -218,19 +219,23 @@ func TestMerge(t *testing.T) {
 	r.git("switch", "-q", "main")
 	refs := r.ok(t, "for-each-ref")
 	t.Run("a branch adding over twice the size is refused", func(t *testing.T) {
-		r.fails(t, `adds 5 lines, over 2 times its size: 2.*OVERSIZE=<reason>`, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12])...)
-		r.fails(t, `adds 5 lines, over 2 times its size: 2`, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE= \t")...)
+		over := `adds 5 lines of product code, over 2 times its size: 2`
+		r.fails(t, over+`.*OVERSIZE=<reason>`, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12])...)
+		r.fails(t, over, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE= \t")...)
 	})
 	t.Run("and nothing moved", func(t *testing.T) {
 		if out := r.ok(t, "for-each-ref"); out != refs {
 			t.Errorf("refs:\n%s", out)
 		}
 	})
+	r.write("note.md", note+"Over target: one file of data\n")
 	t.Run("OVERSIZE merges it", func(t *testing.T) {
 		r.ok(t, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE=one file of data")...)
 	})
 	t.Run("the reason is in the done commit", func(t *testing.T) {
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != "Added: 5\nSize: 2\nBase: "+r.id(t, "main~2")+"\nIndependence: session\nOversize: one file of data\n\n" {
+		want := "Product: 5\nTests: 0\nDocs: 0\nSize: 2\nBase: " + r.id(t, "main~2") +
+			"\nIndependence: session\nOversize: one file of data\n\n"
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
 			t.Errorf("trailers:\n%s", out)
 		}
 	})
@@ -281,7 +286,9 @@ func TestMergeDelegate(t *testing.T) {
 		r.ok(t, merging("d", delegate)...)
 	})
 	t.Run("and the done commit carries the Delegated trailer", func(t *testing.T) {
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != "Added: 1\nSize: 1000\nBase: "+r.id(t, "main~2")+"\nIndependence: session\nDelegated: merge\n\n" {
+		want := "Product: 1\nTests: 0\nDocs: 0\nSize: 1000\nBase: " + r.id(t, "main~2") +
+			"\nIndependence: session\nDelegated: merge\n\n"
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
 			t.Errorf("trailers:\n%s", out)
 		}
 	})
@@ -351,4 +358,72 @@ func TestMergeIndependence(t *testing.T) {
 	t.Run("a bad review.independence is refused naming the three", func(t *testing.T) {
 		r.fails(t, `refused to use koryph\.toml: review\.independence on main must be harness, model or session\.`, refusal, "koryph", "review", "h")
 	})
+}
+
+func TestMergeSize(t *testing.T) {
+	r := newRepo(t)
+	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
+	// a.lock matches uncounted and tests, x_test.go tests and docs: each takes the first kind.
+	r.stage("koryph.toml", "[autonomy]\nmerge = \"delegate\"\n[refinement]\n"+
+		"uncounted = [\"*.lock\"]\ntests = [\"*_test.go\", \"*.lock\"]\ndocs = [\"*.md\", \"*_test.go\"]\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: name tests, docs and uncounted files")
+	delegate := "PLAN_SIGNING_KEY=" + filepath.Join(keys, "delegate")
+	branch := func(slug, size string, product int) {
+		r.approved(t, slug, "size: "+size+"\nfiles:\n  - docs/user/*\nverify: []\n")
+		r.git("switch", "-q", "-c", "plan/"+slug)
+		r.stage("docs/user/"+slug+".go", strings.Repeat("code\n", product))
+		r.stage("docs/user/"+slug+"_test.go", strings.Repeat("test\n", 4))
+		r.stage("docs/user/"+slug+".md", strings.Repeat("doc\n", 5))
+		r.stage("docs/user/"+slug+".lock", strings.Repeat("lock\n", 6))
+		r.commit(t)
+		r.git("switch", "-q", "main")
+	}
+	r.write("note.md", "fine\n")
+	branch("w", "2", 2)
+	t.Run("the card counts test, doc and uncounted lines apart from the product lines", func(t *testing.T) {
+		shows(t, r.ok(t, "koryph", "review", "w"),
+			`^size +2 product lines added, 1\.00x of the expected 2; tests \+4, docs \+5, removed -0$`)
+	})
+	t.Run("product lines at exactly size: merge without a reason", func(t *testing.T) { r.ok(t, merging("w")...) })
+	t.Run("the done commit's trailers give the product, test and doc lines", func(t *testing.T) {
+		want := "Product: 2\nTests: 4\nDocs: 5\nSize: 2\nBase: " + r.id(t, "main~2") + "\nIndependence: session\n\n"
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
+			t.Errorf("trailers:\n%s", out)
+		}
+	})
+
+	branch("o", "2", 3)
+	t.Run("product lines over size: are refused without the note's Over target: line", func(t *testing.T) {
+		for _, note := range []string{"fine\n", "fine\nOver target:  \t\n", "fine\n Over target: indented\n"} {
+			r.write("note.md", note)
+			r.fails(t, `(?m)refused the merge: plan/o adds 3 lines of product code, over its size: 2, `+
+				`and the note has no line 'Over target: <reason>'\. Next: have the reviewer add to the note `+
+				`a line 'Over target: ' and what the extra product lines are for \(you\)$`, refusal, merging("o", delegate)...)
+		}
+	})
+	r.write("note.md", "fine\nOver target: a helper the plan missed\n")
+	t.Run("and merge with it", func(t *testing.T) { r.ok(t, merging("o", delegate)...) })
+
+	branch("c", "1", 3)
+	t.Run("over size_cap times size: the merge is refused, naming the scope review first", func(t *testing.T) {
+		r.fails(t, `(?m)refused the merge: plan/c adds 3 lines of product code, over 2 times its size: 1\. `+
+			`Next: have a planning-tier scope review read every product line against the plan and the spec; `+
+			`if still over, merge with OVERSIZE=<reason> and an approver's key \(owner\)$`, refusal, merging("c")...)
+	})
+	t.Run("a delegate's merge is refused with a reason", func(t *testing.T) {
+		r.fails(t, "not signed by a key in trust/approvers", refusal, merging("c", delegate, "OVERSIZE=scope reviewed")...)
+	})
+	t.Run("an approver's merges with a reason", func(t *testing.T) {
+		r.ok(t, merging("c", "OVERSIZE=scope reviewed")...)
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Oversize)", "main"); out != "Oversize: scope reviewed\n\n" {
+			t.Errorf("trailer:\n%q", out)
+		}
+	})
+
+	for _, key := range []string{"tests", "docs", "uncounted"} {
+		r.onMain("koryph.toml", "[refinement]\n"+key+" = \"*.go\"\n")
+		t.Run("refinement."+key+" that is not a list is refused", func(t *testing.T) {
+			r.fails(t, `refused to use koryph\.toml: .*refinement\.`+key, refusal, "koryph", "review", "c")
+		})
+	}
 }

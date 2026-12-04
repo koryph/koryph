@@ -75,6 +75,8 @@ type config struct {
 		FixDecay   float64 `toml:"fix_decay"`
 		FixFloor   int     `toml:"fix_floor"`
 		AuditShare float64 `toml:"audit_share"`
+		// Globs of paths whose lines are uncounted, tests or docs; any other path is product code.
+		Uncounted, Tests, Docs []string
 	}
 	Format []formatter
 }
