@@ -49,31 +49,35 @@ Answer each for every change; a "yes" with no reason in the plan is a finding.
 
 Every change is held to these.
 
-| Expectation                       | Checked by                    | Measured                                                                                                                                              |
-| --------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Concise                           | merge gate, reviewer, auditor | product lines against `size:`, added lines against each [budget](#refinement); nothing no step names; no second copy of logic, configuration or prose |
-| Correct                           | reviewer                      | every acceptance criterion met, shown by the verify output                                                                                            |
-| Understandable                    | reviewer                      | a casual reader follows each file; functions do one thing; names say what things are                                                                  |
-| Briefly and truthfully documented | reviewer                      | no false statement; no sentence that breaks AGENTS.md's Markdown rule or explains what the reader knows                                               |
-| Efficient                         | reviewer                      | no repeated work (re-running unchanged checks, polling where an event exists), no unbounded loops or queues                                           |
-| Secure                            | hooks, reviewer               | no secrets or bypass flags, nothing exposed beyond loopback, least privilege; a guard fails closed and stops the ordinary form of a mistake           |
-| Reusable                          | reviewer, auditor             | other components reached only through their contracts; contract changes in their own plan; no file every feature must edit                            |
-| Regression-proof                  | tests, reviewer               | a deterministic test per acceptance criterion ([testing](testing.md)); a fix adds a test only where none exists                                       |
+| Expectation                       | Checked by                    | Measured                                                                                                                                    |
+| --------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Concise                           | merge gate, reviewer, auditor | product lines against `size:`; nothing no step or the spec names; no second copy of logic, configuration or prose                           |
+| Correct                           | reviewer                      | every acceptance criterion met, shown by the verify output                                                                                  |
+| Understandable                    | reviewer                      | a casual reader follows each file; functions do one thing; names say what things are                                                        |
+| Briefly and truthfully documented | reviewer                      | no false statement; no sentence that breaks AGENTS.md's Markdown rule or explains what the reader knows                                     |
+| Efficient                         | reviewer                      | no repeated work (re-running unchanged checks, polling where an event exists), no unbounded loops or queues                                 |
+| Secure                            | hooks, reviewer               | no secrets or bypass flags, nothing exposed beyond loopback, least privilege; a guard fails closed and stops the ordinary form of a mistake |
+| Reusable                          | reviewer, auditor             | other components reached only through their contracts; contract changes in their own plan; no file every feature must edit                  |
+| Regression-proof                  | tests, reviewer               | a deterministic test per acceptance criterion ([testing](testing.md)); a fix adds a test only where none exists                             |
 
 ## Verdict
 
 Reply `PASS` (no open gating finding) or `FAIL`, then the count of open gating findings, then at
 most five numbered findings with `file:line`, most severe first; the count covers all of them.
-Only three kinds are gating and send work back:
+Only five kinds are gating and send work back:
 
 1. an acceptance criterion is not met;
 2. a guard lets through the ordinary form of a mistake (quote the command);
-3. a statement in a doc is false.
+3. a statement in a doc is false;
+4. a change no step, accepted finding or the spec requires, including a test that covers nothing
+   required or duplicates another;
+5. a removed or weakened test the plan does not name.
 
 Mark each gating finding with its kind. Every other finding is recorded and queued for at most
 one trim plan per release. Each finding gives its fix's added lines and what could be deleted
 instead. Formatting is `koryph fmt`'s job. One full review per plan; after a fix cycle, review
-only the fix and re-check each finding still open, which stays in the count.
+only the fix ([refinement](#refinement)) and re-check each finding still open, which stays in the
+count.
 
 ## Refinement
 
@@ -81,48 +85,55 @@ only the fix and re-check each finding still open, which stays in the count.
 
 ```mermaid
 flowchart LR
-  I[implement; over size_cap x size<br/>the merge needs OVERSIZE] --> R[review:<br/>count open gating findings]
+  I[implement; over size_cap x S<br/>a scope review, then OVERSIZE] --> R[review: count open<br/>gating findings]
   R -->|none| D[done: record the numbers]
-  R -->|first cycle, or fewer than last review<br/>and the budget is at least fix_floor| F[fix cycle k,<br/>within its budget below]
+  R -->|some: the first review,<br/>or fewer than last review| F[fix cycle: only what the<br/>accepted findings name]
   F --> R
-  R -->|otherwise| O[stop: the owner splits the plan,<br/>re-plans it, or accepts known limits]
+  R -->|not fewer| O[stop: the owner splits the plan,<br/>re-plans it, or accepts known limits]
+  F -.->|past fix_cycles, or after none were open| W[the note states the reason;<br/>past fix_cycles the card warns;<br/>accepted as the autonomy mode says]
 ```
 
 - The [merge gate](workflow.md) counts the product lines implementation and every fix cycle
-  together add against `main`; each cycle counts from its start commit. A path's lines are
-  uncounted, test, doc or product by the first of the `refinement.uncounted`, `tests` and `docs`
-  globs it matches; `plans/` is never counted.
+  together add against `main`. A path's lines are uncounted, test, doc or product by the first of
+  the `refinement.uncounted`, `tests` and `docs` globs it matches; `plans/` is never counted.
 - Over `S` product lines the merge requires a line `Over target: <reason>` in the note, saying what
   the extra lines are for. Over `size_cap × S` (default 2) it is refused without the owner's
   `OVERSIZE=<reason>`, and with it the done commit counts only when an approver's key signs it. The
   refusal first names the workflow's scope review, a planning-tier read of every product line
   against the plan and the spec; the engine does not check that it happened.
-- Cycle 1 adds at most `fix_floor` (default 10) or `fix_share × S` (default 0.25), whichever is
-  larger; cycle `k` > 1 at most `fix_share × S × fix_decay^(k-1)` (default 0.5). If the floor
-  raised cycle 1, it is the only cycle; otherwise all cycles together add under
-  `fix_share × S ÷ (1 − fix_decay)`, half of `S` at the defaults.
-- Cycle 1 runs when the first review has open gating findings; a later cycle only when that
-  count fell since the review before and its budget is at least `fix_floor`. At the defaults a
-  plan gets at most one cycle at 15 or 40 lines, two at 120, four at 400, five at 1,000.
+- Tests and docs have no line target and are judged on what they cover: each added test by the
+  acceptance criterion or step it covers and by failing without the code it tests.
+- Implementation holds to the plan's steps and the spec. An idea beyond them goes in the note
+  under `Proposed, not built` for the owner to read; no agent builds or accepts it. The card
+  prints the whole note and the done commit keeps it.
+- A fix cycle changes only what its accepted findings name; the reviewer checks that nothing else
+  moved. Cycle 1 runs when the first review has open gating findings; a later cycle only when
+  that count fell since the review before.
+- A plan has `fix_cycles` cycles (default 3). A further cycle, or work after no gating finding is
+  open, needs a strong reason, written in the note as a line `Past the cycles: <reason>`. Where
+  merge is the owner's step the owner accepts the reason; where it is delegated, the coordinating
+  session does once the independent reviewer agrees the reason holds.
+- The note states the cycles used in a line `Fix cycles: <n>`, a whole number. `koryph merge`
+  refuses a note without one, and, when the first such line is over `fix_cycles`, a note without
+  a `Past the cycles:` line whose reason is not the placeholder `<reason>`; the card then warns
+  with both numbers. The engine checks that the lines are there; the review, that they are true.
 - When the loop stops with findings open, the owner splits the plan, re-plans it with a new
-  `size:`, or accepts the findings as known limits. The supervisor never extends it.
+  `size:`, or accepts the findings as known limits.
 - A plan is approved only when it is next to be built.
-- The plan's review record keeps each cycle's added lines, its gating count and the stop reason.
+- The plan's review record keeps each cycle's gating count, the lines it added from its start
+  commit, and the stop reason.
 
 ### Releases
 
-The same loop runs on an independent audit of each release ([auditor](../roles/auditor.md)):
-`S`, fixed for the whole audit, is the lines added since the last audited release (all product
-lines for the first), and `audit_share` (default 0.10) replaces `fix_share` in every cycle.
-Reviews of the audit's fixes belong to the audit. A project adopts a release only when no
-gating finding is open beyond known limits the owner accepted.
+The same loop runs on an independent audit of each release ([auditor](../roles/auditor.md)): its
+gating findings start the release's fix cycles, each bound as a plan's are. Reviews of the
+audit's fixes belong to the audit. A project adopts a release only when no gating finding is open
+beyond known limits the owner accepted.
 
 ### Settings
 
-`size_cap`, `fix_share`, `fix_decay`, `fix_floor` and `audit_share` are keys of `[refinement]` in
-`koryph.toml` on `main`. The merge gate reads `size_cap` and the `uncounted`, `tests` and `docs`
-globs; the review card shows each fix cycle's budget for the plan's `size:`. A setting changes
-only through a plan that cites the recorded
-cycles, sizes and stop reasons of the plans since its last change. `size_cap` is at least 1,
-`fix_share` and `audit_share` are above 0 and at most 1, `fix_floor` is a positive whole number
-and `fix_decay` is strictly between 0 and 1.
+`size_cap` and `fix_cycles` are keys of `[refinement]` in `koryph.toml` on `main`. The merge
+gate reads them and the `uncounted`, `tests` and `docs` globs; the review card shows
+`fix_cycles`. A setting changes only through a plan that cites the recorded cycles, sizes and
+stop reasons of the plans since its last change. `size_cap` is at least 1 and `fix_cycles` a
+whole number above 0.

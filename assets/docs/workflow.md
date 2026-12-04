@@ -43,9 +43,11 @@ flowchart LR
    prints the card, asks for confirmation when the merge is the owner's, fast-forwards `main` to exactly
    the confirmed commit (never a merge commit) and commits the plan `done`, signed, with the
    note and the `Product:`, `Tests:`, `Docs:`, `Size:`, `Base:` and `Independence:` trailers.
-   It deletes `plan/<slug>` unless a worktree has it checked out or it has moved since. A branch
-   over its `size:` in product lines needs a line `Over target: <reason>` in the note; one over
-   the [merge size cap](review.md#refinement) also needs `OVERSIZE=<reason>`, which goes into the
+   It deletes `plan/<slug>` unless a worktree has it checked out or it has moved since. The note
+   needs a line `Fix cycles: <n>`, the fix cycles the plan used; over `refinement.fix_cycles` also
+   a line `Past the cycles: <reason>` ([refinement](review.md#refinement)). A branch over its
+   `size:` in product lines needs a line `Over target: <reason>` in the note; one over the
+   [merge size cap](review.md#refinement) also needs `OVERSIZE=<reason>`, which goes into the
    done commit.
 7. **Push.** `koryph push` lists the commits that would reach `origin/main` with their
    signatures, asks for confirmation when the push is the owner's, and pushes exactly the
@@ -128,6 +130,7 @@ git directory once per clone, so every worktree runs it.
 | Author identity     | `pre-commit`, `pre-applypatch`; `koryph merge` | Commits whose author email is not in `trust/authors` or `trust/approvers` (for example a global work address)                                                                                                                                                                                                                            |
 | Signed approval     | `pre-commit`, `pre-applypatch`; `koryph merge` | On a plan branch with staged changes, both hooks require the plan's current approval to bear a signature that counts ([autonomy](#autonomy)). `koryph merge` also requires that signed approval                                                                                                                                          |
 | Size gate           | `koryph merge`                                 | Product lines over `size:` without the note's `Over target:` line, or over the [merge size cap](review.md#refinement) without `OVERSIZE`                                                                                                                                                                                                 |
+| Fix cycles          | `koryph merge`                                 | A note without a `Fix cycles:` line, or over `refinement.fix_cycles` without the note's `Past the cycles:` line                                                                                                                                                                                                                          |
 | Independence        | `koryph merge`                                 | A review below `review.independence` ([review](review.md#independence))                                                                                                                                                                                                                                                                  |
 | Linear history      | `pre-push`; `koryph merge`                     | `koryph merge` rejects plan ranges containing merge commits. `pre-push` rejects, for the remote's `main`, merge commits, non-fast-forwards and deletion                                                                                                                                                                                  |
 | Merge record        | `pre-push`                                     | On pushes to existing remote main, each run of a plan's `Plan:` commits ends directly in its done commit, signed by a key that counts, changing only the plan file. `Base:` is the parent of the first commit in the run or of the done commit when empty. Outside runs and done records, only paths allowed directly on main may change |
