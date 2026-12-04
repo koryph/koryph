@@ -272,6 +272,11 @@ acceptance criteria that check the use case.
 - **Extensions:**
   - 2a. A check fails, or a code line is too wide: refused, naming it.
   - 2b. A tool's command is not on `PATH`: refused, naming the tool.
+  - 1a. `koryph fmt` is given paths: only the tools whose glob matches one of them run, and a
+    tool without a glob is left out.
+  - A file matches the glob of several tools: each gets it, in the order the entries are
+    written.
+  - An entry is malformed (F24): every command that reads the settings refuses, naming it.
   - A commit is made: the commit guard runs only the tools the project set to run there.
 
 ### UC15 Change koryph itself
@@ -433,6 +438,11 @@ acceptance criteria that check the use case.
   - The project provides each tool in its own dev shell. koryph ships only its built-in
     formatters for shell, Nix and Markdown, and refuses, naming the tool, when a command is
     not on `PATH`.
+  - A file goes to every tool whose glob matches it, in the order the entries are written.
+    The built-in formatters keep their own files and their place in the commit guard.
+  - Refused, naming the entry: no name or no check command; two entries with one name; a
+    glob with brackets; an entry set to run in the commit guard without a glob, because the
+    guard holds only the staged files.
   - `[[tool]]` replaces `[[format]]`, which becomes an unknown key that `koryph doctor`
     reports.
 
