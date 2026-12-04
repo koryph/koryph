@@ -46,11 +46,12 @@ The project commits only what it owns, and `koryph doctor` checks each:
 `koryph enter`, from the shell hook, writes `.koryph/` from the files the binary embeds
 (`AGENTS.md`, `docs/`, `roles/`, `harness/`, `koryph.mk`) and `.koryph/VERSION`, which names the
 build. It replaces `.koryph/` when that stamp is missing, unreadable or differs from this build's,
-and refuses the replacement if git tracks files there. It then adds `/.koryph/` to the clone's
-`info/exclude`. When `koryph.toml` and the user's settings load and list `claude`, it also writes
-`.claude/agents/koryph-<role>.md` ([generated roles](config.md#the-users-settings)). It always
-exits 0: a refusal is printed and ends the entry. Its last step prints
-`koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)` when they are not.
+and refuses the replacement if git tracks files there. It then ensures the clone's
+`info/exclude` contains `/.koryph/`. If project policy loads, including defaults when
+`koryph.toml` is absent, and the user's settings list `claude`, it writes missing or outdated
+[Claude role files](config.md#the-users-settings). The command exits 0. A refusal is printed and
+ends entry. If entry reaches the final hook check and that check fails, it prints
+`koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)`.
 
 ## Setup (owner, once per clone)
 

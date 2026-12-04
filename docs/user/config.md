@@ -81,15 +81,15 @@ reviewer = "<model>"              # a role's own model wins over its tier's
 reviewer = "codex"                # the harness that runs the role
 ```
 
-Each role's tier is in the front matter of its page under `.koryph/roles/`. An empty model counts
-as unset. A key koryph does not read is refused by every command that reads the file: in
-`[roles]` any key but a role, in `[claude]`, `[codex]` and `[grok]` any key but a role or a tier,
-and elsewhere any key whose first component is not a name in `harnesses`. Unknown listed
-harnesses are skipped with a warning. A role whose `[roles]` entry names a harness not listed runs
-in the first listed harness, with a warning; a role with no entry runs there too, with a warning
-when several are listed. A user who lists no known harness, or has no file, gets no
-`.claude/agents/` files and no `koryph role`, `koryph doctor` skips its harness checks, and their
-reviews reach `session`.
+Each role's tier is in the front matter of its page under `.koryph/roles/`. An empty model counts as
+unset. Undecoded keys are refused unless their first component appears in `harnesses`. In `[roles]`
+only role names are accepted as keys. In `[claude]`, `[codex]` and `[grok]` role and tier names are
+accepted as keys. Unknown listed harnesses are skipped with a warning. A role whose entry names a
+harness outside the known listed harnesses falls back to the first known listed harness with a
+warning, if one exists. A role with no entry uses the same fallback and warns when several known
+harnesses are listed. A user who lists no known harness, or has no file, gets no `.claude/agents/`
+files and no `koryph role`, `koryph doctor` skips its harness checks, and their reviews reach
+`session`.
 
 `koryph role <role>` prints the command that starts the role in its harness, with its model and
 that harness's own permissions. `reviewer` and `auditor` cannot write: their Claude sub-agents
