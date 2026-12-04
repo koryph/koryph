@@ -53,8 +53,8 @@ flowchart LR
   into the clone's git directory, where every worktree runs them, and refuses when
   `core.hooksPath` points elsewhere. Each dev-shell entry writes `.koryph/` from the binary's
   embedded files (the shared agent rules, roles and docs) when it is missing, another
-  version wrote it or a file in it differs, and says when the hooks are not enabled. The directory is ignored through
-  the clone's `.git/info/exclude`.
+  version wrote it or a file in it differs, and says when the hooks are not enabled. The
+  directory is ignored through the clone's `.git/info/exclude`.
 - **Guards.** The guard rails keep the behaviour [workflow](../assets/docs/workflow.md) lists.
   One is added. `koryph merge` ends with a signed commit that marks the plan done and carries
   its review record, and `koryph push` refuses a range in which a commit touching a file outside
@@ -105,6 +105,27 @@ flowchart LR
   `trust/` takes an approver's key in either mode. The harness
   baseline denies an agent `koryph approve`, `merge` and `push` and the make include's
   targets for them; `koryph doctor` requires each rule while its step is `owner`.
+- **Size.** A plan's `size:` is its target in added lines of product code. `koryph.toml` names
+  the globs of the project's tests, of its docs and of files that are not counted (lock and
+  generated files); every other path a change touches is product. The card and the done
+  commit give the three numbers. Tests and docs have no target: the reviewer judges each on
+  what it covers. A change over its target merges only when the review note says what the
+  extra product lines are for, which the reviewer has judged. Over `refinement.size_cap`
+  times the target (default 2) the work stops for a scope review, a planning-tier read of
+  every product line against the plan and the spec at the project's review independence;
+  what is still over after it merges only with the owner's reason and an approver's key,
+  never a delegate's. No count alone refuses a test, a doc line or a needed fix.
+- **Refinement.** A fix cycle changes only what the accepted findings name, and the open
+  findings fall with each cycle. A plan has `refinement.fix_cycles` cycles (default 3). The
+  note states the cycles used; past the allowance, or for work after the findings reached
+  none, it states the reason, the card warns, and the merge is accepted as the autonomy mode
+  says. The audit of a release follows the same rules.
+- **Scope.** A change holds what its plan's steps and the spec require and nothing else. An
+  idea beyond them is written in the note's `Proposed, not built` part, which the card shows
+  and the done commit keeps for the owner; no agent builds or accepts it. A plan that
+  removes a test names it with the reason.
+- **Width.** `koryph lint` refuses a line of product or test code wider than `lint.width`
+  characters (default 120), so a count of lines cannot be met by packing them.
 - **No rule in memory.** A session is started with a role and a plan and needs nothing else:
   no rule or constraint of the workflow lives in a harness's memory or in a hand-written brief.
 - **Self-hosting.** koryph's own repository takes its last release as a flake input, so a
@@ -113,8 +134,9 @@ flowchart LR
 
 ### Constraints
 
-- The engine's product code (tests excluded) is at most 3,500 lines of Go, make, Nix and
-  harness baselines, measured by git.
+- The engine's product code (tests excluded) is expected within `refinement.ceiling` lines
+  (3,500 here), measured by git. Each merge record and `koryph doctor` report the total, as
+  a warning past the ceiling; it refuses nothing.
 - A guarded commit stays under the two-second budget of
   [decision 0001](../docs/decisions/0001-reboot.md).
 
@@ -148,7 +170,7 @@ flowchart LR
 
 - [ ] AC9: at the cutover no shell script or hook script ships but the job script
   `koryph remote` runs on a compute host, the only make file shipped is the optional include
-  of one-line `koryph` calls, and the product code is within the size constraint.
+  of one-line `koryph` calls, and the record states the product code's total.
 
 - [ ] AC10: koryph's repository runs on its own last release through its flake input.
 
@@ -198,6 +220,24 @@ flowchart LR
 
 - [ ] AC21: a file under `.koryph/` that was edited, deleted or added by hand makes
   `koryph doctor` fail naming it, and the next dev-shell entry restores the directory.
+
+- [ ] AC22: lines a change adds to paths under the tests, docs and uncounted globs never
+  count against `size:`. A change whose product lines exceed `size:` is refused without the
+  note's reason and merges with it; over `size_cap` times `size:` a delegate's merge is
+  refused, and an approver's merges with a reason. The card and the done commit give
+  product, test and doc lines.
+
+- [ ] AC23: a note stating more fix cycles than `fix_cycles` without a reason is refused; with
+  one the card carries a warning and the merge follows the autonomy mode.
+
+- [ ] AC24: the card shows the note's `Proposed, not built` part, and a plan that removes a
+  test without naming it fails review.
+
+- [ ] AC25: `koryph lint` refuses a code line wider than `lint.width`, and no line of the
+  engine is wider.
+
+- [ ] AC26: `koryph doctor` reports the product total against `refinement.ceiling` as a
+  warning that fails nothing.
 
 ## Out of scope
 
