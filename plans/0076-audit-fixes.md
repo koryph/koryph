@@ -62,8 +62,8 @@ flowchart LR
    - `assets/roles/reviewer.md`: the scope command names the project's main branch, not
      `main`.
    - `README.md`: what is built is the engine; the Orca layer is planned.
-   - `assets/docs/compute.md`: an unreachable host is refused, and a job that itself exits
-     255 is reported the same way (Known limits). `docs/user/troubleshooting.md` links there
+   - `assets/docs/compute.md`: an unreachable host is refused, and a job over `ssh` that itself
+     exits 255 is refused the same way (Known limits). `docs/user/troubleshooting.md` links there
      for `koryph remote`'s exit status.
    - `docs/user/config.md`: the `workflow.direct_on_main` row names `trust/` with
      `koryph.toml`.
@@ -83,8 +83,8 @@ of this kind ran low.
 
 ## Risks
 
-- **`ssh` exit status 255 is also what a job could return.** A job that exits 255 is
-  reported as an unreachable host; no check koryph runs exits with it.
+- **`ssh` exit status 255 is also what a job could return.** A job over `ssh` that exits
+  255 is refused as an `ssh` failure; no check koryph runs exits with it.
 - **The merge runs `verify:` in the shell it was started from**, which is the main branch's
   until this merges, so there the third command still reaches the network; the
   implementer's run in the branch's shell is the proof.
