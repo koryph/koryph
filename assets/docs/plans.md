@@ -39,8 +39,9 @@ Where the lines are added and removed.
 ```
 
 `koryph status` lists every plan on `main` and its status. To change scope, the owner edits
-the plan on `main` and approves it again with `koryph approve`; the branch picks it up at its next
-commit. `size:` follows [refinement](review.md#refinement).
+the plan on `main`, setting `status: draft` in the same edit, and approves it again with
+`koryph approve`; the branch picks it up at its next commit. `size:` follows
+[refinement](review.md#refinement).
 
 ## Sizing plans for parallel work
 

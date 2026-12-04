@@ -64,8 +64,13 @@ func approvedPlan(slug string, c config) plan {
 		refuse("work on plan/"+slug, fmt.Sprintf("plans/%s.md on %s has status '%s', not 'approved'", slug, mainBranch(), p.Status),
 			"koryph approve "+slug, "owner")
 	}
-	// The approval is the plan's last change on main, so an unsigned edit after it fails too.
-	requireSigned("approve", slug, strings.TrimSpace(must("log", "-1", "--format=%H", mainID, "--", "plans/"+slug+".md")), p.Files, c, false)
+	// The approval is the plan's last change on main, so any edit after it fails too, signed or not.
+	id, subject, _ := strings.Cut(strings.TrimSpace(must("log", "-1", "--format=%H %s", mainID, "--", "plans/"+slug+".md")), " ")
+	if subject != "docs(plans): approve "+slug {
+		refuse("work on plan/"+slug, fmt.Sprintf("plans/%s.md was last changed by %.7s, which is not its approval", slug, id),
+			"set status: draft in plans/"+slug+".md and commit it, then koryph approve "+slug, "owner")
+	}
+	requireSigned("approve", slug, id, p.Files, c, false)
 	return p
 }
 
