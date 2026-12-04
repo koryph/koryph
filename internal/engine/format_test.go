@@ -115,8 +115,9 @@ func TestTools(t *testing.T) {
 	})
 
 	r.onMain("koryph.toml", "[[tool]]\nname = \"ok\"\nglob = \"*.ok\"\ncheck = [\"grep\", \"-qx\", \"ok\"]\n"+
-		"write = [\"true\"]\ncommit = true\n[[tool]]\nname = \"vet\"\nglob = \"*.ok\"\ncheck = [\"grep\", \"-qv\", \"bad\"]\n"+
-		"commit = true\n[[tool]]\nname = \"never\"\nglob = \"*.ok\"\ncheck = [\"false\"]\n")
+		"write = [\"true\"]\ncommit = true\n"+
+		"[[tool]]\nname = \"vet\"\nglob = \"*.ok\"\ncheck = [\"grep\", \"-qv\", \"bad\"]\ncommit = true\n"+
+		"[[tool]]\nname = \"never\"\nglob = \"*.ok\"\ncheck = [\"false\"]\n")
 	r.stage("docs/user/a.ok", "bad\n")
 	r.write("docs/user/a.ok", "ok\n")
 	t.Run("the commit guard runs each commit = true tool on the staged content", func(t *testing.T) {
