@@ -115,7 +115,7 @@ func TestWidth(t *testing.T) {
 			map[string]string{
 				"notes.txt":   x(121) + "\n",
 				"vendor/v.go": x(121) + "\n",
-				"plans/p.txt": x(121) + "\n",
+				"plans/p.go":  x(121) + "\n",
 				"src/a.go":    x(121) + "\n",
 			},
 			`src/a\.go:1 is wider than lint\.width 120`},
@@ -133,6 +133,14 @@ func TestWidth(t *testing.T) {
 	r.write("src/a.go", "package a\n"+x(10)+"\n"+x(11)+"\n")
 	t.Run("a changed lint.width moves the limit", func(t *testing.T) {
 		r.fails(t, `(?m)refused the check: src/a\.go:3 is wider than lint\.width 10\. Next`, refusal, "koryph", "lint")
+	})
+	r.onMain("koryph.toml", "")
+	r.write("notes.txt", "\n")
+	r.write("vendor/v.go", "\n")
+	r.write("README.md", x(121)+"\n")
+	r.write("src/a.go", x(121)+"\n")
+	t.Run("on default settings a Markdown file is not measured and a product file is", func(t *testing.T) {
+		r.fails(t, `(?m)refused the check: src/a\.go:1 is wider than lint\.width 120\. Next`, refusal, "koryph", "lint")
 	})
 	r.onMain("koryph.toml", "[lint]\nwidth = 0\n")
 	t.Run("a width of 0 is refused", func(t *testing.T) {

@@ -124,8 +124,8 @@ func lint() {
 	var wide []string
 	for _, p := range files {
 		b, err := os.ReadFile(p)
-		// Only a file that reads as UTF-8 text is measured; an image or a deleted tracked file is not.
-		if err != nil || !utf8.Valid(b) || strings.HasPrefix(p, "plans/") ||
+		// Markdown's line breaks are its built-in formatter's; a file that is not UTF-8 text has no lines.
+		if err != nil || !utf8.Valid(b) || path.Ext(p) == ".md" || strings.HasPrefix(p, "plans/") ||
 			matches(p, c.Refinement.Docs) || matches(p, c.Refinement.Uncounted) {
 			continue
 		}

@@ -9,8 +9,7 @@ koryph_goal := $(.DEFAULT_GOAL)
 
 approve: ## Approve plans/P.md in a signed commit; the owner's unless [autonomy] delegates it (P=slug)
 	koryph approve $(P)
-# merge is the owner's unless [autonomy] delegates it.
-merge: ## Merge plan/P with the review note (P=slug FILE=note [CONFIRM=the id the merge prints] [OVERSIZE=<reason>])
+merge: ## Merge plan/P; the owner's unless [autonomy] delegates it (P=slug FILE=note [CONFIRM=id] [OVERSIZE=<reason>])
 	koryph merge "$(P)" "$(FILE)"
 push: ## Push main as a fast-forward; the owner's unless [autonomy] delegates it ([CONFIRM=main's id])
 	koryph push
