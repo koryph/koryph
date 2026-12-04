@@ -3,6 +3,12 @@
 #
 # koryph's own settings; the rest are the defaults. Reference: docs/user/config.md
 
+# A plan's size: counts product code: the lines of paths these globs do not match.
+[refinement]
+tests = ["*_test.go"]
+docs = ["*.md"]
+uncounted = ["go.sum", "flake.lock"]
+
 # gofmt -l exits 0 when it lists files, so the check also fails on a listing.
 [[format]]
 glob = "*.go"
