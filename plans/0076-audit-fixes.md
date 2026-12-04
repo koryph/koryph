@@ -1,12 +1,13 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 25
 files:
   - internal/engine/*
   - flake.nix
   - assets/docs/workflow.md
+  - assets/docs/compute.md
   - assets/roles/reviewer.md
   - docs/decisions/0001-reboot.md
   - docs/user/config.md
@@ -61,7 +62,9 @@ flowchart LR
    - `assets/roles/reviewer.md`: the scope command names the project's main branch, not
      `main`.
    - `README.md`: what is built is the engine; the Orca layer is planned.
-   - `docs/user/troubleshooting.md`: `koryph remote` returns its job's exit status.
+   - `assets/docs/compute.md`: an unreachable host is refused, and a job that itself exits
+     255 is reported the same way (Known limits). `docs/user/troubleshooting.md` links there
+     for `koryph remote`'s exit status.
    - `docs/user/config.md`: the `workflow.direct_on_main` row names `trust/` with
      `koryph.toml`.
    - `docs/dev/security.md`, Known limits: in Grok a read-only role asks for the read-only
