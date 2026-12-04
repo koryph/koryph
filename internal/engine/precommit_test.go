@@ -142,17 +142,21 @@ func (r *repo) git(args ...string) {
 	}
 }
 
-// plan commits plans/slug.md on main; signed makes the commit an approval by our approver's key.
+// plan commits plans/slug.md on main, a status other than draft over a draft as koryph approve does;
+// signed makes that commit an approval by our approver's key.
 func (r *repo) plan(slug, status string, signed bool, files ...string) {
 	if len(files) == 0 {
 		files = []string{"docs/user/*"}
+	}
+	if status != "draft" {
+		r.plan(slug, "draft", false, files...)
 	}
 	r.stage("plans/"+slug+".md", fmt.Sprintf("---\nissue: none\nspec: none\nstatus: %s\nsize: 1000\nfiles:\n  - %s\nverify: []\n---\n\n# %s\n",
 		status, strings.Join(files, "\n  - "), slug))
 	if signed {
 		r.git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(keys, "key"), "commit", "-q", "-S", "--no-verify", "-m", "docs(plans): approve "+slug)
 	} else {
-		r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add "+slug)
+		r.git("commit", "-q", "--no-verify", "-m", "docs(plans): "+map[bool]string{true: "add ", false: "approve "}[status == "draft"]+slug)
 	}
 }
 
@@ -201,7 +205,6 @@ func (r *repo) fails(t *testing.T, why string, form *regexp.Regexp, args ...stri
 func TestScopeGuard(t *testing.T) {
 	r := newRepo(t)
 	r.plan("n", "approved", false)
-	r.git("commit", "-q", "--amend", "--no-verify", "-m", "docs(plans): approve n")
 	r.startBranch("n")
 	t.Run("scope guard refuses work under an unsigned approval", func(t *testing.T) { r.refused(t, "not signed", refusal) })
 	r.git("switch", "-q", "-c", "plan/ghost")
@@ -215,6 +218,13 @@ func TestScopeGuard(t *testing.T) {
 	t.Run("scope guard accepts work under a signed approval", func(t *testing.T) { r.commit(t) })
 	r.stage("Makefile", "all:\n#\n")
 	t.Run("scope guard still refuses files outside the plan", func(t *testing.T) { r.refused(t, "Makefile is outside", refusal) })
+	r.git("reset", "-q", "--hard")
+	r.git("switch", "-q", "main")
+	r.write("plans/t.md", strings.Replace(r.read("plans/t.md"), "issue: none", "issue: other", 1))
+	r.git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(keys, "key"), "commit", "-q", "-S", "--no-verify", "--amend", "--no-edit", "-a")
+	r.git("switch", "-q", "plan/t")
+	r.stage("docs/user/t2.md", "t2\n")
+	t.Run("a signed edit amended into the approval does not carry it", func(t *testing.T) { r.refused(t, "which is not its approval", refusal) })
 	r.git("reset", "-q", "--hard")
 	r.git("switch", "-q", "main")
 	r.write("plans/t.md", strings.Replace(r.read("plans/t.md"), "size: 1000", "size: 2000", 1))

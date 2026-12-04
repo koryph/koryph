@@ -44,10 +44,10 @@ func TestRelease(t *testing.T) {
 	t.Run("release refuses a version not in the form", func(t *testing.T) {
 		r.fails(t, `'1\.2' is not a version MAJOR\.MINOR\.PATCH`, refusal, release("1.2", "key")...)
 	})
-	t.Run("release refuses a version that is not VERSION", func(t *testing.T) {
-		r.fails(t, `'1\.2\.4' is not VERSION \(1\.2\.3\)`, refusal, release("1.2.4", "key")...)
+	t.Run("release refuses a version that is not VERSION and leaves no tag here or on origin", func(t *testing.T) {
+		r.fails(t, `'1\.2\.4' is not VERSION \(1\.2\.3\)`, refusal, release("1.2.4", "key", token())...)
+		untagged("v1.2.4")(t)
 	})
-	t.Run("and leaves no tag here or on origin", untagged("v1.2.4"))
 	t.Run("a wrong CONFIRM is refused", func(t *testing.T) {
 		r.fails(t, "does not match", refusal, release("1.2.3", "key", "CONFIRM=000000000000")...)
 	})

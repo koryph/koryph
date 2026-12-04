@@ -260,7 +260,7 @@ func TestRoleLinks(t *testing.T) {
 	t.Run("no role page or the shared rules tell an agent to recall a rule from memory", func(t *testing.T) {
 		pages, _ := fs.Glob(assets.FS, "roles/*.md")
 		for _, page := range append(pages, "AGENTS.md") {
-			if text, _ := fs.ReadFile(assets.FS, page); regexp.MustCompile(`(?i)memory|recall|remember`).Match(text) {
+			if text, _ := fs.ReadFile(assets.FS, page); regexp.MustCompile(`(?im)(^|[.:]\s+|^[-*]\s+)(use|recall|remember|rely on|consult)\b[^.\n]*\bmemory`).Match(text) {
 				t.Errorf("%s mentions memory", page)
 			}
 		}

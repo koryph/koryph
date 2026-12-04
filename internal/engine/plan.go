@@ -65,8 +65,12 @@ func approvedPlan(slug string, c config) plan {
 			"koryph approve "+slug, "owner")
 	}
 	// The approval is the plan's last change on main, so any edit after it fails too, signed or not.
-	id, subject, _ := strings.Cut(strings.TrimSpace(must("log", "-1", "--format=%H %s", mainID, "--", "plans/"+slug+".md")), " ")
-	if subject != "docs(plans): approve "+slug {
+	file := "plans/" + slug + ".md"
+	id, subject, _ := strings.Cut(strings.TrimSpace(must("log", "-1", "--first-parent", "--format=%H %s", mainID, "--", file)), " ")
+	// It changes the status line alone: an amended approval keeps the subject and may carry an edit.
+	statusOnly := must("diff", "--numstat", "--no-renames", id+"^", id) == "1\t1\t"+file+"\n" &&
+		strings.Contains(must("diff", "-U0", id+"^", id), "\n+status: approved\n")
+	if subject != "docs(plans): approve "+slug || !statusOnly {
 		refuse("work on plan/"+slug, fmt.Sprintf("plans/%s.md was last changed by %.7s, which is not its approval", slug, id),
 			"set status: draft in plans/"+slug+".md and commit it, then koryph approve "+slug, "owner")
 	}

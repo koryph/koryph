@@ -254,9 +254,9 @@ func TestMakeInclude(t *testing.T) {
 		}
 	})
 	t.Run("a project's own fmt:: step runs beside the engine's", func(t *testing.T) {
-		format := c.ok(t, "koryph", "fmt")
-		if out := c.ok(t, "make", "-s", "fmt"); out != format+"project fmt\n" {
-			t.Errorf("make fmt:\n%s\nkoryph fmt:\n%s", out, format)
+		c.write("u.md", "*  item\n")
+		if out := c.ok(t, "make", "-s", "fmt"); out != "project fmt\n" || c.read("u.md") != "- item\n" {
+			t.Errorf("make fmt:\n%s\nu.md:\n%s", out, c.read("u.md"))
 		}
 	})
 }

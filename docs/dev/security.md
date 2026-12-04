@@ -95,5 +95,7 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
   settings may change them; `koryph merge` then refuses a commit without its `Plan:` trailer.
 - **A link inside an HTML comment** counts as a `docs/` index entry for `koryph lint`.
 - **`koryph diff` returns the pager's status**, so a `git diff` that fails (a shallow clone
-  without the merge base) still exits 0.
+  without the merge base) reports success whenever the pager exits 0.
+- **An empty `core.hooksPath` reads as unset**: setup, enter, doctor and push see the hooks as
+  installed while git runs none. `git config --unset core.hooksPath` is the remedy.
 - **A first push of `main` to an empty remote is not checked for merge records**; its secrets are.
