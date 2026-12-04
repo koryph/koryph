@@ -250,7 +250,10 @@ func TestDoctorSize(t *testing.T) {
 		}
 	})
 	c.onMain("koryph.toml", "[refinement]\nceiling = -1\n")
-	t.Run("a ceiling below 0 is refused, naming the key", func(t *testing.T) {
-		c.broken(t, `config: refused to use koryph\.toml: refinement\.ceiling on main must be at least 0\.`)
+	t.Run("a ceiling below 0 is refused, naming the key, and the size check is skipped", func(t *testing.T) {
+		out := c.broken(t, `config: refused to use koryph\.toml: refinement\.ceiling on main must be at least 0\.`)
+		if !strings.Contains(out, "\nskip  size: koryph.toml did not load, so no total is counted\n") {
+			t.Errorf("doctor:\n%s", out)
+		}
 	})
 }

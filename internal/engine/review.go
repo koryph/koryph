@@ -55,9 +55,10 @@ func diff(slug string) int {
 }
 
 // card prints what merging tip into main brings for plan slug. note is the path of the reviewer's
-// note, or empty; level states the review's independence. It returns the lines counted, the claims
-// as printed, and the count on the note's one Fix cycles: line, or -1 without exactly one valid count.
-func card(c config, slug, tip, main, note, level string) (count, string, int) {
+// note, or empty; level states the review's independence. It returns the lines counted, tip's
+// product total, the claims as printed, and the count on the note's one Fix cycles: line, or -1
+// without exactly one valid count.
+func card(c config, slug, tip, main, note, level string) (count, int, string, int) {
 	var claims []byte
 	if note != "" {
 		var err error
@@ -71,7 +72,8 @@ func card(c config, slug, tip, main, note, level string) (count, string, int) {
 		fail("plan/%s shares no history with %s", slug, mainBranch())
 	}
 	base := strings.TrimSpace(out)
-	n, all := lines(c, base, tip), total(c, tip)
+	n := lines(c, base, tip)
+	all := total(c, tip)
 	ratio := "plans/" + slug + ".md states no size"
 	if size := p.size(); size > 0 {
 		ratio = fmt.Sprintf("%.2fx of the expected %d", float64(n.product)/float64(size), size)
@@ -124,7 +126,7 @@ func card(c config, slug, tip, main, note, level string) (count, string, int) {
 	} else {
 		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s <NOTE>; in owner mode the rebase gives a new id to confirm\n", slug, tip, slug)
 	}
-	return n, text, used
+	return n, all, text, used
 }
 
 // count is the lines a range adds to product code, tests and docs, and removes from all three.
@@ -156,10 +158,10 @@ func lines(c config, base, tip string) (n count) {
 	return n
 }
 
-// total is the product lines of the files in commit tip, as lines counts them against the empty tree.
 func total(c config, tip string) int {
-	// The empty tree's id depends on the repository's hash format.
-	return lines(c, strings.TrimSpace(must("hash-object", "-t", "tree", "/dev/null")), tip).product
+	// Asked of git, not written out: the empty tree's id depends on the repository's hash format.
+	empty := strings.TrimSpace(must("hash-object", "-t", "tree", "/dev/null"))
+	return lines(c, empty, tip).product
 }
 
 // printable drops control characters but keep's: one could redraw or forge a row of the card.

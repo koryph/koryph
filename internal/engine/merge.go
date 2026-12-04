@@ -52,7 +52,7 @@ func merge(slug, note string) {
 		tip = rebaseAndVerify(slug, p, base, orig)
 		checkCommits(slug, p, base+".."+tip)
 	}
-	n, body, used := card(c, slug, tip, base, note, level)
+	n, all, body, used := card(c, slug, tip, base, note, level)
 	if strings.TrimSpace(body) == "" {
 		refuse("the note", "'"+note+"' is empty", "pass the reviewer's note as a Markdown file", "you")
 	} else if scissors.MatchString(body) {
@@ -80,7 +80,7 @@ func merge(slug, note string) {
 	must("merge", "--quiet", "--ff-only", tip)
 	message := fmt.Sprintf("docs(plans): mark %s done\n\n%s\n\nProduct: %d\nTests: %d\nDocs: %d\n"+
 		"Size: %d\nTotal: %d\nBase: %s\nIndependence: %s\n", slug, body, n.product, n.tests, n.docs, p.size(),
-		total(c, tip), base, level)
+		all, base, level)
 	if oversize != "" {
 		message += "Oversize: " + oversize + "\n"
 	}

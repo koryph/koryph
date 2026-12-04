@@ -497,15 +497,19 @@ func TestMergeCeiling(t *testing.T) {
 		}
 	})
 	r.onMain("koryph.toml", globs+"ceiling = 3\n")
-	t.Run("past the ceiling the card warns with both numbers and the merge still lands", func(t *testing.T) {
-		shows(t, r.ok(t, merging("g", "CONFIRM="+r.rebased(t, "g"))...),
-			`^warning +the tip holds 4 product lines, over refinement\.ceiling: 3$`)
-		if !strings.Contains(r.ok(t, "show", "main:plans/g.md"), "\nstatus: done\n") {
-			t.Errorf("main:\n%s", r.ok(t, "log", "-3", "--stat", "main"))
-		}
-	})
+	// A counted line on main, so the rebased tip holds 5 product lines where the branch's own tip holds 4.
+	r.onMain("docs/user/m.go", "main\n")
+	t.Run("past the ceiling the card gives the rebased tip's total, warns with both numbers, and the merge still lands",
+		func(t *testing.T) {
+			shows(t, r.ok(t, merging("g", "CONFIRM="+r.rebased(t, "g"))...),
+				`^size +3 product lines added, .*, removed -0; the tip holds 5 product lines$`,
+				`^warning +the tip holds 5 product lines, over refinement\.ceiling: 3$`)
+			if !strings.Contains(r.ok(t, "show", "main:plans/g.md"), "\nstatus: done\n") {
+				t.Errorf("main:\n%s", r.ok(t, "log", "-3", "--stat", "main"))
+			}
+		})
 	t.Run("the done commit's Total: trailer gives the total the merge leaves", func(t *testing.T) {
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Total)", "main"); out != "Total: 4\n\n" {
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Total)", "main"); out != "Total: 5\n\n" {
 			t.Errorf("trailer:\n%q", out)
 		}
 	})

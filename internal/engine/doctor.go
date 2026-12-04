@@ -110,6 +110,9 @@ func doctor() int {
 			return fmt.Sprintf("autonomy approve=%s merge=%s push=%s", c.Autonomy["approve"], c.Autonomy["merge"], c.Autonomy["push"])
 		}},
 		{"size", func() string {
+			if loadErr != nil {
+				panic(skipped("koryph.toml did not load, so no total is counted"))
+			}
 			n := total(c, "HEAD")
 			if c.Refinement.Ceiling > 0 && n > c.Refinement.Ceiling {
 				panic(warned(fmt.Sprintf("HEAD holds %d product lines, over refinement.ceiling: %d", n, c.Refinement.Ceiling)))
