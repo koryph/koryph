@@ -14,7 +14,7 @@ and takes the note into the done commit.
 
 ```text
 plan/<slug> against main
-size     <n> lines (+<added> -<removed>), <ratio>x of the expected <size>
+size     <product> product lines added, <ratio>x of the expected <size>; tests +<tests>, docs +<docs>, removed -<removed>
 budget   fix cycles of at most <b1>, <b2>, ... lines
 files    in: inside the files: of plans/<slug>.md on main; OUT: outside
   in   <path>
@@ -27,7 +27,8 @@ claims   the reviewer's note, not checked by koryph:
 approve  plans/<slug>.md at <id>: koryph merge <slug> <NOTE>, or in owner mode with CONFIRM=<id>
 ```
 
-`budget` appears when the plan states a `size:`
+`size` sorts each path by the `refinement` [globs](config.md#koryphtoml); removed lines are those of
+product code, tests and docs. `budget` appears when the plan states a `size:`
 ([refinement](../../assets/docs/review.md#refinement)). For the rebase and confirmation rules, see
 [the merge step](../../assets/docs/workflow.md#development-workflow). Without a note, `claims` is
 `none: no note was given`. Every line except `claims` comes from git, `koryph.toml` and the

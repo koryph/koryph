@@ -51,7 +51,7 @@ Every change is held to these.
 
 | Expectation                       | Checked by                    | Measured                                                                                                                                              |
 | --------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Concise                           | merge gate, reviewer, auditor | added lines, measured with git, against `size:` and the [budget](#refinement); nothing no step names; no second copy of logic, configuration or prose |
+| Concise                           | merge gate, reviewer, auditor | product lines against `size:`, added lines against each [budget](#refinement); nothing no step names; no second copy of logic, configuration or prose |
 | Correct                           | reviewer                      | every acceptance criterion met, shown by the verify output                                                                                            |
 | Understandable                    | reviewer                      | a casual reader follows each file; functions do one thing; names say what things are                                                                  |
 | Briefly and truthfully documented | reviewer                      | no false statement; no sentence that breaks AGENTS.md's Markdown rule or explains what the reader knows                                               |
@@ -88,8 +88,14 @@ flowchart LR
   R -->|otherwise| O[stop: the owner splits the plan,<br/>re-plans it, or accepts known limits]
 ```
 
-- Implementation and every fix cycle together add at most `size_cap × S` (default 2) lines
-  against `main`, the [merge gate](workflow.md)'s measure; each cycle counts from its start commit.
+- Implementation and every fix cycle together add at most `size_cap × S` (default 2) lines of
+  product code against `main`, the [merge gate](workflow.md)'s measure; each cycle counts from
+  its start commit. A path's lines are uncounted, test, doc or product by the first of the
+  `refinement.uncounted`, `tests` and `docs` globs it matches; `plans/` is never counted.
+- Over `S` product lines the merge takes a line `Over target: <reason>` in the note, saying what
+  the extra lines are for. Over `size_cap × S` it is refused, naming first a scope review: a
+  planning-tier read of every product line against the plan and the spec. What is still over
+  merges only with the owner's `OVERSIZE=<reason>` and an approver's key.
 - Cycle 1 adds at most `fix_floor` (default 10) or `fix_share × S` (default 0.25), whichever is
   larger; cycle `k` > 1 at most `fix_share × S × fix_decay^(k-1)` (default 0.5). If the floor
   raised cycle 1, it is the only cycle; otherwise all cycles together add under

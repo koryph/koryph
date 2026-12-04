@@ -14,7 +14,7 @@ File: `plans/<slug>.md`, branch `plan/<slug>`.
 issue: none               # tracker id, used for coordination only
 spec: specs/<slug>.md
 status: draft             # draft -> approved (koryph approve, signed) -> done (koryph merge)
-size: 300                 # required added-line target; see Refinement below
+size: 300                 # required target in added lines of product code; see Refinement below
 files:                    # globs; * matches across directories
   - plugin/src/*
   - docs/dev/session.md

@@ -38,7 +38,8 @@ Every session has one role and follows its page in [roles/](roles/); every revie
   configuration key, fallback or test beyond them. If one is needed, stop and say so
   ([concise](docs/review.md#expectations)).
 - No compatibility, migration or fallback path for anything no release has shipped.
-- A plan's `size:` is its target in added lines. Every change is held to the
+- A plan's `size:` is its target in added lines of product code; tests and docs are counted
+  apart ([refinement](docs/review.md#refinement)). Every change is held to the
   [expectations](docs/review.md#expectations); fix cycles follow the
   [budget](docs/review.md#refinement).
 - Guards stop an honest agent's mistake in a default setup. Unusual configuration, odd paths or
