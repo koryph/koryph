@@ -14,7 +14,7 @@ and takes the note into the done commit.
 
 ```text
 plan/<slug> against main
-size     <product> product lines added, <ratio>x of the expected <size>; tests +<tests>, docs +<docs>, removed -<removed>
+size     <product> product lines added, <ratio>x of the expected <size>; tests +<tests>, docs +<docs>, removed -<removed>; the tip holds <total> product lines
 cycles   <fix_cycles> allowed by refinement.fix_cycles; more need a 'Past the cycles:' line in the note
 files    in: inside the files: of plans/<slug>.md on main; OUT: outside
   in   <path>
@@ -25,17 +25,20 @@ independence <level> (implementer <harness> <model>, reviewer <harness> <model>)
 claims   the reviewer's note; koryph does not check that its claims are true:
   <note>
 warning  the note states <n> fix cycles, over refinement.fix_cycles: <fix_cycles>
+warning  the tip holds <total> product lines, over refinement.ceiling: <ceiling>
 approve  plans/<slug>.md at <id>: koryph merge <slug> <NOTE>, or in owner mode with CONFIRM=<id>
 ```
 
 `size` sorts each path by the `refinement` [globs](config.md#koryphtoml); removed lines are those of
-product code, tests and docs. `cycles` gives `refinement.fix_cycles`; `warning` gives both
-numbers when the note's `Fix cycles:` count is over it, and otherwise appears when the note holds
-a `Past the cycles:` reason ([refinement](../../assets/docs/review.md#refinement)).
-For the rebase and confirmation rules, see
-[the merge step](../../assets/docs/workflow.md#development-workflow). Without a note, `claims` is
-`none: no note was given`. `claims` and `warning` read the note; every other line comes from git,
-`koryph.toml` and the user's settings.
+product code, tests and docs. `<total>` is the product lines of the files in the commit the card
+is for: the branch's tip, or its rebased copy when `koryph merge` rebases; `plans/` is left out.
+Over a nonzero `refinement.ceiling`, a `warning` gives both numbers and refuses nothing.
+`cycles` gives `refinement.fix_cycles`; its `warning` gives both numbers when the note's
+`Fix cycles:` count is over it, and otherwise appears when the note holds a `Past the cycles:`
+reason ([refinement](../../assets/docs/review.md#refinement)). For the rebase and confirmation
+rules, see [the merge step](../../assets/docs/workflow.md#development-workflow). Without a note,
+`claims` is `none: no note was given`. `claims` and the fix cycles' `warning` read the note; every
+other line comes from git, `koryph.toml` and the user's settings.
 
 ## Seeing the change
 

@@ -147,4 +147,5 @@ beyond known limits the owner accepted.
 gate reads them and the `uncounted`, `tests` and `docs` globs; the review card shows
 `fix_cycles`. A setting changes only through a plan that cites the recorded cycles, sizes and
 stop reasons of the plans since its last change. `size_cap` is at least 1 and `fix_cycles` a
-whole number above 0.
+whole number above 0. `ceiling`, also a key of `[refinement]`, is a whole number, 0 for none: past
+it `koryph doctor` and the review card warn with the product total, and nothing is refused.
