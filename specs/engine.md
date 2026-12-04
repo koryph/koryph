@@ -233,7 +233,7 @@ acceptance criteria that check the use case.
 - **Criteria:** AC20.
 - **Main flow:**
   1. The project's `Makefile` includes the generated `.koryph/koryph.mk` (F6).
-  2. Each engine action is a make target, and the project extends `fmt` and `lint` with
+  2. Each workflow step is a make target, and the project extends `fmt` and `lint` with
      its own steps.
 - **Extensions:**
   - 1a. The project does not include it: it has none of the targets, and every `koryph`
@@ -330,8 +330,9 @@ acceptance criteria that check the use case.
   `origin/HEAD` names in the clone, else `main`. Settings are read from it, and every guard,
   message and remote ref uses its name.
 - **F6 Make include** (UC12; AC20). The generated `.koryph/koryph.mk` has one target for
-  each engine action, each a one-line call to `koryph`. It is optional and holds no build
-  target of any project.
+  each command a person runs as a workflow step, each a one-line call to `koryph`; `enter`,
+  `role` and `hook`, which the dev shell, a harness and git run, have none. It is optional
+  and holds no build target of any project.
 - **F7 Self-hosting** (UC15; AC10). koryph's own repository takes its last release as a
   flake input. Its own `Makefile` has only the build targets the engine does not provide,
   beside the make include.
@@ -535,7 +536,7 @@ says so.
   reads its settings there; a name given to `koryph setup` wins; with neither, `main` is used;
   `koryph doctor` shows the name and where it came from.
 
-- [ ] AC20: a project whose `Makefile` includes `.koryph/koryph.mk` runs each engine action
+- [ ] AC20: a project whose `Makefile` includes `.koryph/koryph.mk` runs each workflow step
   as a make target and extends `fmt` and `lint` with its own steps; a project that does not
   include it has none of the targets and every `koryph` command still works; the harness
   baseline denies an agent the include's `approve`, `merge`, `push`, `release` and `setup`
@@ -567,18 +568,20 @@ says so.
 Each tested behaviour of v0.3.0's shell that the engine does not have, so no Go test repeats
 it.
 
-| What v0.3.0 tested                                                                      | Assertions | Why the engine has none                                                    |
-| --------------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------- |
-| The review note stored as a git note that follows the rebase                            | 2          | The note is the done commit's body                                         |
-| The card's row of lines a change adds under a Known limits heading                      | 1          | Limits are stated in the review note                                       |
-| `make review OPEN=worktree`: a checkout with the merge's change staged, and its removal | 4          | `koryph diff` shows the change; no checkout is made                        |
-| `make setup` pointing `core.hooksPath` at `.koryph/hooks`                               | 1          | The hooks are installed in the git directory                               |
-| The shell helper that read path lists                                                   | 2          | The helper is gone                                                         |
-| `make merge` refusing outside the dev shell                                             | 2          | The binary needs no tool whose options differ by platform                  |
-| The installed scripts working without the CLI                                           | 5          | Every action is the binary                                                 |
-| `make repair` restoring the committed copy of `.koryph/`                                | 5          | `.koryph/` is generated and never committed                                |
-| The notice of a newer release, in doctor and at dev-shell entry                         | 4          | The engine makes no network call; the version is the flake pin             |
-| Doctor failing when `Makefile` or `flake.nix` no longer pulls in `.koryph/`             | 2          | The make include is optional and the flake imports nothing from `.koryph/` |
+| What v0.3.0 tested                                                                      | Assertions | Why the engine has none                                                                |
+| --------------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------- |
+| The review note stored as a git note that follows the rebase                            | 2          | The note is the done commit's body                                                     |
+| The card's row of lines a change adds under a Known limits heading                      | 1          | Limits are stated in the review note                                                   |
+| `make review OPEN=worktree`: a checkout with the merge's change staged, and its removal | 4          | `koryph diff` shows the change; no checkout is made                                    |
+| `make setup` pointing `core.hooksPath` at `.koryph/hooks`                               | 1          | The hooks are installed in the git directory                                           |
+| The shell helper that read path lists                                                   | 2          | The helper is gone                                                                     |
+| `make merge` refusing outside the dev shell                                             | 2          | The binary needs no tool whose options differ by platform                              |
+| The installed scripts working without the CLI                                           | 5          | Every action is the binary                                                             |
+| `make repair` restoring the committed copy of `.koryph/`                                | 5          | `.koryph/` is generated and never committed                                            |
+| The notice of a newer release, in doctor and at dev-shell entry                         | 4          | The engine makes no network call; the version is the flake pin                         |
+| Doctor failing when `Makefile` or `flake.nix` no longer pulls in `.koryph/`             | 2          | The make include is optional and the flake imports nothing from `.koryph/`             |
+| `make merge` refusing a plan that edits an installed file, with no ref moved            | 2          | A file under `.koryph/` cannot be committed, and `koryph doctor` reports a changed one |
+| Doctor failing when `flock` is not on `PATH`, and the skip of that check                | 2          | The engine locks a slot itself and runs no `flock`                                     |
 
 - [ ] AC27: a `[[tool]]` entry's check runs on `koryph lint` and its write on `koryph fmt`,
   on the files its glob matches or once without a glob; the commit guard runs only a tool set
