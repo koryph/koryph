@@ -24,7 +24,7 @@ rebase   none needed: plan/<slug> is on top of main
 independence <level> (implementer <harness> <model>, reviewer <harness> <model>)
 claims   the reviewer's note, not checked by koryph:
   <note>
-approve  plans/<slug>.md at <id>: koryph merge <slug>, or with CONFIRM=<id>
+approve  plans/<slug>.md at <id>: koryph merge <slug> <NOTE>, or in owner mode with CONFIRM=<id>
 ```
 
 `budget` appears when the plan states a `size:`
