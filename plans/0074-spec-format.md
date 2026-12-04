@@ -48,7 +48,8 @@ flowchart TB
 ```
 
 1. **`assets/docs/specs.md`**: the spec's form becomes Problem, Actors, Use cases (each with
-   actor, goal, preconditions, main flow and extensions), Functional requirements (grouped,
+   actor, goal, preconditions, the criteria that check it, main flow and extensions),
+   Functional requirements (grouped,
    each naming its use case), Non-functional requirements, Acceptance criteria, Open
    questions and Out of scope, with the template and one short worked example of a use case.
    The page states these rules, each once:
@@ -67,8 +68,8 @@ flowchart TB
      owner has neither given nor confirmed; nothing unconfirmed counts as approved intent;
    - a functional requirement's acceptance criteria are checked by the plan's tests; a
      non-functional requirement is a target that is measured and reported, and gates a merge
-     or a release only when the owner marked it `gate` in the spec: the author asks whether
-     any should, and the default is none;
+     or a release only when the owner marked it a gate in the spec's Gate column: the author
+     asks whether any should, and the default is none;
    - a target nobody can know before a test exists, such as a scale limit, is written as to
      be measured, naming the test that will measure it, never guessed;
    - a use case's extensions name each refusal, failure and edge case known when the spec is
@@ -81,8 +82,9 @@ flowchart TB
    a use case it does not know, and reports the spec as ready only when they are answered
    or listed as open; marks no gate the owner did not ask for. Planner: cites the requirement ids a plan meets and
    restates none; leaves out what does not apply to the plan. Reviewer and auditor: an
-   unmet non-functional target that is not marked `gate` is reported and is no gating
-   finding.
+   unmet non-functional target that is not marked a gate is reported and is no gating
+   finding. Auditor: the release's trim plan is bound as any plan is, by its scope and the
+   reviewer's judgment, and by no line count of its own.
 3. **`assets/docs/review.md`**: the gating kinds and the Correct row say the same about
    targets, and the Concise row says that a clear form is kept over a shorter one that is
    harder to read. `assets/docs/plans.md`, `assets/docs/testing.md`,

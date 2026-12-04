@@ -263,7 +263,7 @@ acceptance criteria that check the use case.
 - **Goal:** files are formatted and checked by the project's own tools, and no code line is
   too wide.
 - **Preconditions:** `koryph.toml` names the project's tools (F24).
-- **Criteria:** AC25.
+- **Criteria:** AC25, AC27.
 - **Main flow:**
   1. `koryph fmt` runs the write command of each tool that has one, on the files its glob
      matches.
@@ -420,15 +420,21 @@ acceptance criteria that check the use case.
 
 ### Project tools
 
-- **F24 Pluggable tools** (UC14). A project plugs in its own formatters, linters and other
-  tools for its languages and SDKs, each as one `[[tool]]` entry in `koryph.toml`: a name,
-  the glob of files it covers, a check command, an optional write command, and where it
-  runs. `koryph fmt` runs the write commands. `koryph lint` runs every check command. The
-  commit guard runs a tool only when its entry says so; by default a tool runs on
-  `koryph lint` alone. The project provides each tool in its own dev shell: koryph ships
-  only its built-in formatters for shell, Nix and Markdown, and refuses, naming the tool,
-  when a command is not on `PATH`. **Status:** planned; today a formatter is a `[[format]]`
-  entry (a glob, a check command and a write command) that also runs in the commit guard.
+- **F24 Pluggable tools** (UC14; AC27). A project plugs in its own formatters, linters and
+  other tools for its languages and SDKs, each as one `[[tool]]` entry in `koryph.toml`: a
+  name, a check command, and optionally a glob, a write command and whether it runs in the
+  commit guard.
+  - With a glob, koryph appends the matching files to the command and skips the tool when
+    none match. Without one, it runs the command once, as written, at the top of the
+    project.
+  - `koryph fmt` runs the write commands. `koryph lint` runs every check command. The
+    commit guard runs a tool only when its entry says so; by default a tool runs on
+    `koryph lint` alone.
+  - The project provides each tool in its own dev shell. koryph ships only its built-in
+    formatters for shell, Nix and Markdown, and refuses, naming the tool, when a command is
+    not on `PATH`.
+  - `[[tool]]` replaces `[[format]]`, which becomes an unknown key that `koryph doctor`
+    reports.
 
 ## Non-functional requirements
 
@@ -444,10 +450,7 @@ says so.
 
 ## Open questions
 
-- F24: whether a `[[format]]` entry, which the last release reads, keeps working beside
-  `[[tool]]`; what a tool with no glob covers; and whether F24 is part of the engine's first
-  release.
-- UC16 and F24 have no acceptance criterion yet.
+- UC16 has no acceptance criterion: nothing in the engine takes part in an audit.
 
 ## Acceptance criteria
 
@@ -566,6 +569,11 @@ it.
 | `make repair` restoring the committed copy of `.koryph/`                                | 5          | `.koryph/` is generated and never committed                                |
 | The notice of a newer release, in doctor and at dev-shell entry                         | 4          | The engine makes no network call; the version is the flake pin             |
 | Doctor failing when `Makefile` or `flake.nix` no longer pulls in `.koryph/`             | 2          | The make include is optional and the flake imports nothing from `.koryph/` |
+
+- [ ] AC27: a `[[tool]]` entry's check runs on `koryph lint` and its write on `koryph fmt`,
+  on the files its glob matches or once without a glob; the commit guard runs only a tool set
+  to run there; a failing check and a command not on `PATH` are each refused, naming the
+  tool; and `koryph doctor` reports a `[[format]]` entry as an unknown key.
 
 ## Out of scope
 
