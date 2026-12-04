@@ -69,8 +69,9 @@ Only five kinds are gating and send work back:
 1. an acceptance criterion is not met;
 2. a guard lets through the ordinary form of a mistake (quote the command);
 3. a statement in a doc is false;
-4. a change no step, accepted finding or the spec requires, including a test that covers nothing
-   required or duplicates another;
+4. a change no step or the spec requires, or beyond the fix an accepted finding names, including
+   a test that covers nothing required or duplicates another; building an advisory suggestion or
+   a `Proposed, not built` item is such a change;
 5. a removed or weakened test the plan does not name.
 
 Mark each gating finding with its kind. Every other finding is recorded and queued for at most
@@ -85,38 +86,47 @@ count.
 
 ```mermaid
 flowchart LR
-  I[implement; over size_cap x S<br/>a scope review, then OVERSIZE] --> R[review: count open<br/>gating findings]
+  I[implement] -.->|over size_cap x S| SR[stop for the scope review;<br/>what is still over goes to the owner]
+  I --> R[review: count open<br/>gating findings]
   R -->|none| D[done: record the numbers]
   R -->|some: the first review,<br/>or fewer than last review| F[fix cycle: only what the<br/>accepted findings name]
   F --> R
   R -->|not fewer| O[stop: the owner splits the plan,<br/>re-plans it, or accepts known limits]
-  F -.->|past fix_cycles, or after none were open| W[the note states the reason;<br/>past fix_cycles the card warns;<br/>accepted as the autonomy mode says]
+  R -.->|more work past fix_cycles,<br/>or after none were open| W[Past the cycles: reason in the note;<br/>the card warns; accepted as<br/>the autonomy mode says]
+  W -.-> F
 ```
 
 - The [merge gate](workflow.md) counts the product lines implementation and every fix cycle
   together add against `main`. A path's lines are uncounted, test, doc or product by the first of
   the `refinement.uncounted`, `tests` and `docs` globs it matches; `plans/` is never counted.
 - Over `S` product lines the merge requires a line `Over target: <reason>` in the note, saying what
-  the extra lines are for. Over `size_cap × S` (default 2) it is refused without the owner's
-  `OVERSIZE=<reason>`, and with it the done commit counts only when an approver's key signs it. The
-  refusal first names the workflow's scope review, a planning-tier read of every product line
-  against the plan and the spec; the engine does not check that it happened.
+  the extra lines are for.
+- Over `size_cap × S` product lines (default 2) the work stops for a scope review: a
+  planning-tier read of every product line against the plan and the spec, at the project's
+  review [independence](#independence). What is still over goes to the owner: `koryph merge`
+  refuses it without the owner's `OVERSIZE=<reason>`, and with it the done commit counts only when
+  an approver's key signs it. The refusal names the scope review; the engine does not check that
+  it happened.
 - Tests and docs have no line target and are judged on what they cover: each added test by the
   acceptance criterion or step it covers and by failing without the code it tests.
 - Implementation holds to the plan's steps and the spec. An idea beyond them goes in the note
   under `Proposed, not built` for the owner to read; no agent builds or accepts it. The card
-  prints the whole note and the done commit keeps it.
+  prints the note under `claims`, control characters other than tab and newline dropped, and the
+  done commit keeps that text.
 - A fix cycle changes only what its accepted findings name; the reviewer checks that nothing else
   moved. Cycle 1 runs when the first review has open gating findings; a later cycle only when
   that count fell since the review before.
 - A plan has `fix_cycles` cycles (default 3). A further cycle, or work after no gating finding is
-  open, needs a strong reason, written in the note as a line `Past the cycles: <reason>`. Where
-  merge is the owner's step the owner accepts the reason; where it is delegated, the coordinating
-  session does once the independent reviewer agrees the reason holds.
-- The note states the cycles used in a line `Fix cycles: <n>`, a whole number. `koryph merge`
-  refuses a note without one, and, when the first such line is over `fix_cycles`, a note without
-  a `Past the cycles:` line whose reason is not the placeholder `<reason>`; the card then warns
-  with both numbers. The engine checks that the lines are there; the review, that they are true.
+  open, needs a strong reason. The engine has no finding history, so the reviewer declares either
+  case with a line `Past the cycles: <reason>` in the note. Where merge is the owner's step the
+  owner accepts the reason; where it is delegated, the coordinating session does once the
+  independent reviewer agrees the reason holds.
+- The note states the cycles used in exactly one line `Fix cycles: <n>`, a whole number.
+  `koryph merge` refuses a note without exactly one such count, and one whose `<n>` is over
+  `fix_cycles` without a `Past the cycles:` line whose reason is not the placeholder `<reason>`.
+  The card warns with both numbers when `<n>` is over `fix_cycles`, and otherwise whenever the note
+  holds such a reason. The engine checks that the lines are there; the review, that they are
+  true.
 - When the loop stops with findings open, the owner splits the plan, re-plans it with a new
   `size:`, or accepts the findings as known limits.
 - A plan is approved only when it is next to be built.

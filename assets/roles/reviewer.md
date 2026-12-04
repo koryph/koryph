@@ -19,5 +19,6 @@ format, naming each gating finding's kind. Judge each added test by the criterio
 covers and whether it fails without the code it tests; a removed or weakened test the plan does
 not name fails. In a fix cycle, check that it changed only what its accepted findings name. Your
 note states `Fix cycles: <n>`; past `fix_cycles`, or after no finding was open, it gives the
-stated reason as `Past the cycles: <reason>` and whether it holds. Whether a fix cycle follows is
+stated reason as `Past the cycles: <reason>` and whether it holds. Carry the implementer's
+`Proposed, not built` list into the note. Whether a fix cycle follows is
 [refinement](../docs/review.md#refinement)'s rule, not yours.

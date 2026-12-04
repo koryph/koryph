@@ -14,8 +14,7 @@ Follow AGENTS.md. You review the whole project on a different harness from the o
 it, read-only: no edits, no commits, no builds.
 
 Each release gets one audit ([releases](../docs/review.md#releases)). Reply in the
-[verdict](../docs/review.md#verdict) format; its gating findings start the release's fix cycles,
-which follow a plan's loop.
+[verdict](../docs/review.md#verdict) format; its gating findings start the release's fix cycles.
 
 Find what to delete or merge. Return the release's trim plan, under 300 added lines, its items
 ranked by lines saved, each with the files it touches and the lines it saves. List the items you

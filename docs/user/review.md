@@ -22,15 +22,16 @@ commits
   <id> <subject>
 rebase   none needed: plan/<slug> is on top of main
 independence <level> (implementer <harness> <model>, reviewer <harness> <model>)
-claims   the reviewer's note, not checked by koryph:
+claims   the reviewer's note; koryph does not check that its claims are true:
   <note>
 warning  the note states <n> fix cycles, over refinement.fix_cycles: <fix_cycles>
 approve  plans/<slug>.md at <id>: koryph merge <slug> <NOTE>, or in owner mode with CONFIRM=<id>
 ```
 
 `size` sorts each path by the `refinement` [globs](config.md#koryphtoml); removed lines are those of
-product code, tests and docs. `cycles` gives `refinement.fix_cycles`; `warning` appears when the
-note's first `Fix cycles:` line states more ([refinement](../../assets/docs/review.md#refinement)).
+product code, tests and docs. `cycles` gives `refinement.fix_cycles`; `warning` gives both
+numbers when the note's `Fix cycles:` count is over it, and otherwise appears when the note holds
+a `Past the cycles:` reason ([refinement](../../assets/docs/review.md#refinement)).
 For the rebase and confirmation rules, see
 [the merge step](../../assets/docs/workflow.md#development-workflow). Without a note, `claims` is
 `none: no note was given`. `claims` and `warning` read the note; every other line comes from git,
