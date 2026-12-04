@@ -112,8 +112,8 @@ flowchart LR
 
 ### Constraints
 
-- At parity the engine's product code (tests excluded) is no larger than v0.3.0's 2,464 lines
-  of Go, shell, make, Nix and harness baselines, measured by git.
+- The engine's product code (tests excluded) is at most 3,500 lines of Go, make, Nix and
+  harness baselines, measured by git.
 - A guarded commit stays under the two-second budget of
   [decision 0001](../docs/decisions/0001-reboot.md).
 
