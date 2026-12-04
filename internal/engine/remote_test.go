@@ -162,21 +162,28 @@ func TestNoTransportOrSSH(t *testing.T) {
 	c.commit(t)
 	c.git("switch", "-q", "main")
 	c.git("worktree", "add", "-q", filepath.Join(tmp, "wt"), "plan/p") // so merge keeps plan/p for diff
+	w := &repo{t, filepath.Join(tmp, "wt")}
+	w.stage("docs/user/w.md", "docs(user): change\n")
+	c.write(".git/worktrees/wt/rebase-apply/author-script", "GIT_AUTHOR_EMAIL='test@example.com'\n")
+	_ = os.Remove(filepath.Join(c.dir, ".git/hooks/pre-push"))
+	c.write(".koryph/VERSION", "stale\n")
 	c.onMain("plans/q.md", "---\nstatus: draft\n"+plain+"---\n")
-	env = append(env, "PROBE="+tmp, "PATH="+tmp+":"+os.Getenv("PATH"), "PLAN_SIGNING_KEY="+filepath.Join(keys, "key"), "GIT_TRACE2_EVENT="+filepath.Join(tmp, "trace"))
+	env = append(env, "PROBE="+tmp, "PATH="+tmp+":"+os.Getenv("PATH"), "PLAN_SIGNING_KEY="+filepath.Join(keys, "key"), "GIT_TRACE2_EVENT="+filepath.Join(tmp, "trace"), "XDG_CACHE_HOME="+tmp)
 	args := map[string][]string{"approve": {"q"}, "review": {"p"}, "merge": {"p", "../note.md"}, "diff": {"p"}, "role": {"reviewer"}, "host": {"box-x", "off"}}
-	runs := [][]string{{"hook", "pre-commit"}, {"hook", "commit-msg", "../note.md"}, {"hook", "pre-applypatch"}, {"hook", "applypatch-msg", "../note.md"}}
+	runs := [][]string{{"hook", "pre-commit"}, {"hook", "commit-msg", "docs/user/w.md"}, {"hook", "pre-applypatch"}, {"hook", "applypatch-msg", "docs/user/w.md"}}
 	for _, line := range Usage {
 		if name := strings.Fields(line)[0]; !slices.Contains([]string{"push", "release", "remote"}, name) {
 			runs = append(runs, append([]string{name}, args[name]...))
 		}
 	}
+	runs = append(runs, []string{"doctor"}) // again, after setup and enter have repaired the clone
 	for _, run := range runs {
 		run = append([]string{"koryph"}, run...)
 		if run[1] == "merge" { // main has moved since plan/p branched, so merge confirms the rebased tip
 			run = append([]string{"CONFIRM=" + c.rebased(t, "p")[:12]}, run...)
 		}
-		out, _ := c.try(append(env, run...)...)
+		r := map[bool]*repo{false: c, true: w}[run[1] == "hook"] // hooks run in plan/p's checkout, a change staged
+		out, _ := r.try(append(env, run...)...)
 		trace, _ := os.ReadFile(filepath.Join(tmp, "trace"))
 		if _, ssh := os.Stat(filepath.Join(tmp, "ssh-host")); transport.Match(trace) || ssh == nil {
 			t.Errorf("%v ran a git transport or ssh: %s\n%s", run, transport.FindAll(trace, -1), out)
