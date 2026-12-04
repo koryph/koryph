@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -57,8 +58,12 @@ func preCommit(author func() string) func() {
 			}
 			defer os.RemoveAll(index)
 			must(append([]string{"checkout-index", "--prefix=" + index + "/", "--"}, paths...)...)
-			if !format(index, paths, false, c.Format) {
-				refuse("the commit", "staged files are not formatted", "run koryph fmt and stage the result", "you")
+			commit := slices.DeleteFunc(slices.Clone(c.Tool), func(k projectTool) bool { return !k.Commit })
+			if why, next := format(index, paths, false, commit); why != nil {
+				for i := range why {
+					why[i] = "staged " + why[i]
+				}
+				refuse("the commit", strings.Join(why, "; "), strings.Join(next, ", then ")+" and stage the result", "you")
 			}
 		}
 	}

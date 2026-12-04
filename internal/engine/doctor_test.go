@@ -178,6 +178,11 @@ func TestDoctor(t *testing.T) {
 		c.broken(t, `config: refused to use koryph\.toml: unknown key refinement\.audit_share, unknown key `+
 			`refinement\.fix_decay, unknown key refinement\.fix_floor, unknown key refinement\.fix_share\. Next: ask the owner`)
 	})
+	c.onMain("koryph.toml", "[[format]]\nglob = \"*.x\"\ncheck = [\"true\"]\nwrite = [\"true\"]\n")
+	t.Run("a [[format]] entry, which [[tool]] replaced, is an unknown key", func(t *testing.T) {
+		c.broken(t, `config: refused to use koryph\.toml: unknown key format, unknown key format\.check, `+
+			`unknown key format\.glob, unknown key format\.write\. Next: ask the owner`)
+	})
 	c.onMain(
 		"koryph.toml",
 		"[[doctor.skip]]\ncheck = \"tool:gitleaks\"\nreason = \"no scans\\nhere\"\n[[doctor.skip]]\ncheck = \"pointer\"\n",

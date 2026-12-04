@@ -23,7 +23,15 @@ type formatter struct {
 	Check, Write []string
 }
 
-// kinds come before the [[format]] entries; the first also takes an extensionless shell script.
+// projectTool is a [[tool]] entry of koryph.toml; without a glob it runs once, with no files appended.
+type projectTool struct {
+	Name string
+	formatter
+	Commit bool
+}
+
+// kinds are the built-in formatters, each file going to the first that matches; the first also
+// takes an extensionless shell script.
 var kinds = []formatter{
 	{"*.sh", []string{"shfmt", "-i", "2", "-ci", "-d"}, []string{"shfmt", "-i", "2", "-ci", "-w"}},
 	{"*.nix", []string{"nixfmt", "--check"}, []string{"nixfmt"}},
@@ -36,18 +44,20 @@ var kinds = []formatter{
 
 var shebang = regexp.MustCompile(`^#!.*[/ ](ba)?sh(\s|$)`)
 
-// format checks, or with write rewrites, the regular files at the paths rel under dir, one
-// command per kind, and reports whether every file checked is formatted. Files under .koryph/
-// keep their release's format, which the project's formatter versions may not match.
-func format(dir string, rel []string, write bool, entries []formatter) bool {
-	all := slices.Concat(kinds, entries)
-	files := make([][]string, len(all))
+// format checks, or with write rewrites, the regular files at the paths rel under dir: one
+// command per built-in kind, then each tool in order on the files its glob matches. It returns
+// why the checks that failed did and what to do next. Files under .koryph/ keep their release's
+// format, which the project's tools may not match.
+func format(dir string, rel []string, write bool, tools []projectTool) (why, next []string) {
+	var project []string
+	files := make([][]string, len(kinds))
 	for _, p := range rel {
 		f := filepath.Join(dir, p)
 		if info, err := os.Lstat(f); err != nil || !info.Mode().IsRegular() || strings.HasPrefix(p, ".koryph/") {
 			continue
 		}
-		i := slices.IndexFunc(all, func(k formatter) bool { return matches(p, []string{k.Glob}) })
+		project = append(project, p)
+		i := slices.IndexFunc(kinds, func(k formatter) bool { return matches(p, []string{k.Glob}) })
 		if path.Ext(p) == "" {
 			// A file that does not open is a nil *os.File, which reads nothing.
 			h, _ := os.Open(f)
@@ -62,28 +72,59 @@ func format(dir string, rel []string, write bool, entries []formatter) bool {
 			files[i] = append(files[i], p)
 		}
 	}
-	formatted := true
-	for i, k := range all {
-		if files[i] == nil {
-			continue
-		}
-		args := k.Check
-		if write {
-			args = k.Write
-		}
-		cmd := exec.Command(args[0], slices.Concat(args[1:], files[i])...)
-		if cmd.Err != nil {
-			refuse("to format", args[0]+" is not on PATH", "enter the dev shell", "you")
-		}
-		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, os.Stdout, os.Stderr
-		// In a check a formatter's own exit status means unformatted files; anything else is a failure.
-		if err := cmd.Run(); err != nil && (write || !errors.As(err, new(*exec.ExitError))) {
-			fail("%s failed: %v", strings.Join(args, " "), err)
-		} else if err != nil {
-			formatted = false
+	unformatted := false
+	for i, k := range kinds {
+		if files[i] != nil && !runFormatter("to format", dir, k, files[i], write) {
+			unformatted = true
 		}
 	}
-	return formatted
+	if unformatted {
+		why = append(why, "files are not formatted")
+	}
+	for _, k := range tools {
+		var mine []string
+		for _, p := range project {
+			if matches(p, []string{k.Glob}) {
+				mine = append(mine, p)
+			}
+		}
+		if write && len(k.Write) == 0 || k.Glob != "" && mine == nil {
+			continue
+		}
+		if runFormatter("to run "+k.Name, dir, k.formatter, mine, write) {
+			continue
+		}
+		if len(k.Write) > 0 {
+			unformatted = true
+			why = append(why, "files are not formatted by "+k.Name)
+		} else {
+			why, next = append(why, "files fail "+k.Name), append(next, "fix what "+k.Name+" reports")
+		}
+	}
+	if unformatted {
+		next = append([]string{"run koryph fmt"}, next...)
+	}
+	return why, next
+}
+
+// runFormatter runs k's check, or with write its write, from dir with files appended, and reports
+// whether it passed.
+func runFormatter(what, dir string, k formatter, files []string, write bool) bool {
+	args := k.Check
+	if write {
+		args = k.Write
+	}
+	cmd := exec.Command(args[0], slices.Concat(args[1:], files)...)
+	if cmd.Err != nil {
+		refuse(what, args[0]+" is not on PATH", "enter the dev shell", "you")
+	}
+	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, os.Stdout, os.Stderr
+	// In a check a command's own exit status means a finding; anything else is a failure.
+	err := cmd.Run()
+	if err != nil && (write || !errors.As(err, new(*exec.ExitError))) {
+		fail("%s failed: %v", strings.Join(args, " "), err)
+	}
+	return err == nil
 }
 
 func projectFiles() []string {
@@ -105,19 +146,20 @@ func fmtFiles(args []string) {
 		rel, _ := filepath.Rel(top, a)
 		files = append(files, rel)
 	}
+	tools := c.Tool
 	if files == nil {
 		files = projectFiles()
+	} else {
+		// Paths given limit each tool to them, so a tool that takes no files is left out.
+		tools = slices.DeleteFunc(slices.Clone(tools), func(k projectTool) bool { return k.Glob == "" })
 	}
-	format(".", files, true, c.Format)
+	format(".", files, true, tools)
 }
 
 func lint() {
 	c := loadConfig()
-	var why, next []string
 	files := projectFiles()
-	if !format(".", files, false, c.Format) {
-		why, next = append(why, "files are not formatted"), append(next, "run koryph fmt")
-	}
+	why, next := format(".", files, false, c.Tool)
 	if gaps := docsIndex(); gaps != nil {
 		why, next = append(why, gaps...), append(next, "add the links")
 	}

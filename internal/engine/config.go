@@ -4,10 +4,12 @@
 package engine
 
 import (
+	"cmp"
 	"errors"
 	"os"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -81,7 +83,7 @@ type config struct {
 	Lint struct {
 		Width int
 	}
-	Format []formatter
+	Tool []projectTool
 }
 
 type skip struct{ Check, Reason string }
@@ -158,12 +160,21 @@ func loadConfig() config {
 	if !slices.Contains(levels, c.Review.Independence) {
 		configRefuse("review.independence on " + mainBranch() + " must be harness, model or session")
 	}
-	for _, f := range c.Format {
-		if f.Glob == "" || len(f.Check) == 0 || len(f.Write) == 0 {
-			configRefuse("every [[format]] entry in koryph.toml on " + mainBranch() + " needs glob, check and write")
-		}
-		if strings.ContainsAny(f.Glob, "[]") {
-			configRefuse("a [[format]] glob in koryph.toml on " + mainBranch() + " takes only * and ?, not brackets")
+	for i, k := range c.Tool {
+		// An entry without a name is named by its place among the entries.
+		entry := "the [[tool]] entry " + cmp.Or(k.Name, strconv.Itoa(i+1)) + " in koryph.toml on " + mainBranch()
+		switch {
+		case k.Name == "":
+			configRefuse(entry + " needs a name")
+		case len(k.Check) == 0:
+			configRefuse(entry + " needs a check")
+		case slices.ContainsFunc(c.Tool[:i], func(o projectTool) bool { return o.Name == k.Name }):
+			configRefuse(entry + " has the name of an earlier entry")
+		case strings.ContainsAny(k.Glob, "[]"):
+			configRefuse(entry + " has a glob, which takes only * and ?, not brackets")
+		case k.Commit && k.Glob == "":
+			// The commit guard holds only the staged files, so a tool that takes none cannot run there.
+			configRefuse(entry + " runs in the commit guard only with a glob")
 		}
 	}
 	// The float ranges are negated so NaN, which TOML allows, is refused too.

@@ -4,6 +4,9 @@
 package engine
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -24,7 +27,8 @@ func TestFormat(t *testing.T) {
 	r = newRepo(t)
 	r.write(
 		"koryph.toml",
-		"[commit]\ntypes = [\"oops\"]\n[[format]]\nglob = \"*.bash\"\ncheck = [\"false\"]\nwrite = [\"false\"]\n",
+		"[commit]\ntypes = [\"oops\"]\n[[tool]]\nname = \"f\"\nglob = \"*.bash\"\ncheck = [\"false\"]\nwrite = [\"false\"]\n"+
+			"commit = true\n",
 	)
 	r.stage("docs/user/w.bash", "echo ok\n")
 	t.Run("nor change the commit rules or formatters", func(t *testing.T) { r.commit(t) })
@@ -36,26 +40,106 @@ func TestFormat(t *testing.T) {
 	t.Run("a koryph.toml committed on a plan branch is ignored too", func(t *testing.T) { r.commit(t) })
 
 	r = newRepo(t)
-	r.stage("koryph.toml", "[[format]]\nglob = \"*.bash\"\ncheck = [\"grep\", \"-qx\", \"ok\"]\nwrite = [\"true\"]\n")
+	r.stage(
+		"koryph.toml",
+		"[[tool]]\nname = \"u\"\nglob = \"*.bash\"\ncheck = [\"grep\", \"-qx\", \"ok\"]\nwrite = [\"true\"]\ncommit = true\n",
+	)
 	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
 	r.stage("docs/user/u.bash", "nok\n")
-	t.Run("a [[format]] entry makes the hook refuse an unformatted file of its glob", func(t *testing.T) {
+	t.Run("a [[tool]] entry with commit = true makes the hook refuse an unformatted file of its glob", func(t *testing.T) {
 		r.refused(t, "staged files are not formatted", refusal)
 		r.stage("docs/user/u.bash", "ok\n")
 		r.commit(t)
 	})
 	for _, c := range [][3]string{
-		{"a [[format]] entry without write is refused", "glob = \"*.bash\"\ncheck = [\"true\"]",
-			"needs glob, check and write"},
-		{"a [[format]] glob with brackets is refused", "glob = \"*.[ch]\"\ncheck = [\"true\"]\nwrite = [\"true\"]",
+		{"a [[tool]] entry without check is refused", "glob = \"*.bash\"\nwrite = [\"true\"]",
+			"the \\[\\[tool\\]\\] entry v in koryph.toml on main needs a check"},
+		{"a [[tool]] glob with brackets is refused", "glob = \"*.[ch]\"\ncheck = [\"true\"]\nwrite = [\"true\"]",
 			"not brackets"},
-		{"a [[format]] command is a list, not a shell line", "glob = \"*.bash\"\ncheck = \"true\"\nwrite = [\"true\"]",
-			`"format.check".*incompatible types`},
+		{"a [[tool]] command is a list, not a shell line", "glob = \"*.bash\"\ncheck = \"true\"\nwrite = [\"true\"]",
+			`"tool.check".*incompatible types`},
 	} {
-		r.stage("koryph.toml", "[[format]]\n"+c[1]+"\n")
+		r.stage("koryph.toml", "[[tool]]\nname = \"v\"\n"+c[1]+"\n")
 		r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml", "--", "koryph.toml")
 		r.stage("docs/user/v.c", "v\n")
 		t.Run(c[0], func(t *testing.T) { r.refused(t, c[2], refusal) })
+	}
+}
+
+func TestTools(t *testing.T) {
+	r := newRepo(t)
+	log := filepath.Join(t.TempDir(), "log")
+	// say is a command that appends what, then the files it was given, to log.
+	say := func(what string) string {
+		return fmt.Sprintf(`["sh", "-c", 'echo "%s [$*]" >> %s', "sh"]`, what, log)
+	}
+	r.onMain("koryph.toml", "[[tool]]\nname = \"x\"\nglob = \"*.x\"\ncheck = "+say("check x")+"\nwrite = "+say("write x")+
+		"\n[[tool]]\nname = \"y\"\nglob = \"*.x\"\ncheck = "+say("check y")+
+		"\n[[tool]]\nname = \"none\"\nglob = \"*.none\"\ncheck = [\"false\"]\nwrite = [\"false\"]"+
+		"\n[[tool]]\nname = \"top\"\ncheck = "+say("check top")+"\nwrite = "+say("write top")+"\n")
+	r.write("a.x", "a\n")
+	r.write("sub/b.x", "b\n")
+	r.write("c.y", "c\n")
+	r.write(".koryph/d.x", "d\n")
+	for _, c := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"lint runs every check in order: two tools take one file, a tool without a glob takes none and one " +
+			"whose glob matches nothing is skipped",
+			[]string{"lint"}, "check x [a.x sub/b.x]\ncheck y [a.x sub/b.x]\ncheck top []\n"},
+		{"fmt runs each write and not a check-only tool", []string{"fmt"}, "write x [a.x sub/b.x]\nwrite top []\n"},
+		{"fmt with paths runs a tool only on those its glob matches and leaves out a tool without a glob",
+			[]string{"fmt", "a.x", "c.y"}, "write x [a.x]\n"},
+	} {
+		os.Remove(log)
+		t.Run(c.name, func(t *testing.T) {
+			r.ok(t, append([]string{"koryph"}, c.args...)...)
+			if got, _ := os.ReadFile(log); string(got) != c.want {
+				t.Errorf("ran:\n%s\nwant:\n%s", got, c.want)
+			}
+		})
+	}
+
+	r.onMain("koryph.toml", "[[tool]]\nname = \"w\"\nglob = \"*.x\"\ncheck = [\"false\"]\nwrite = [\"true\"]\n"+
+		"[[tool]]\nname = \"v\"\ncheck = [\"false\"]\n")
+	t.Run("a failing check is refused naming the tool, with koryph fmt next only when it has a write", func(t *testing.T) {
+		r.fails(t, `(?m)refused the check: files are not formatted by w; files fail v\. `+
+			`Next: run koryph fmt, then fix what v reports \(you\)$`, refusal, "koryph", "lint")
+	})
+	r.onMain("koryph.toml", "[[tool]]\nname = \"gone\"\ncheck = [\"koryph-no-such-tool\"]\n")
+	t.Run("a command not on PATH is refused naming the tool", func(t *testing.T) {
+		r.fails(t, `(?m)refused to run gone: koryph-no-such-tool is not on PATH\. Next: enter the dev shell \(you\)$`,
+			refusal, "koryph", "lint")
+	})
+
+	r.onMain("koryph.toml", "[[tool]]\nname = \"ok\"\nglob = \"*.ok\"\ncheck = [\"grep\", \"-qx\", \"ok\"]\n"+
+		"write = [\"true\"]\ncommit = true\n[[tool]]\nname = \"vet\"\nglob = \"*.ok\"\ncheck = [\"grep\", \"-qv\", \"bad\"]\n"+
+		"commit = true\n[[tool]]\nname = \"never\"\nglob = \"*.ok\"\ncheck = [\"false\"]\n")
+	r.stage("docs/user/a.ok", "bad\n")
+	r.write("docs/user/a.ok", "ok\n")
+	t.Run("the commit guard runs each commit = true tool on the staged content", func(t *testing.T) {
+		r.refused(t, `(?m)refused the commit: staged files are not formatted by ok; staged files fail vet\. `+
+			`Next: run koryph fmt, then fix what vet reports and stage the result \(you\)$`, refusal)
+	})
+	r.stage("docs/user/a.ok", "ok\n")
+	r.write("docs/user/a.ok", "bad\n")
+	t.Run("and not a tool without commit = true", func(t *testing.T) { r.commit(t) })
+
+	for _, c := range [][3]string{
+		{"an entry without a name is refused, naming its place", "[[tool]]\nname = \"a\"\ncheck = [\"true\"]\n" +
+			"[[tool]]\ncheck = [\"true\"]\n", `the \[\[tool\]\] entry 2 in koryph\.toml on main needs a name`},
+		{"two entries with one name are refused", "[[tool]]\nname = \"a\"\ncheck = [\"true\"]\n" +
+			"[[tool]]\nname = \"a\"\ncheck = [\"false\"]\n",
+			`the \[\[tool\]\] entry a in koryph\.toml on main has the name of an earlier entry`},
+		{"commit = true without a glob is refused", "[[tool]]\nname = \"a\"\ncheck = [\"true\"]\ncommit = true\n",
+			`the \[\[tool\]\] entry a in koryph\.toml on main runs in the commit guard only with a glob`},
+	} {
+		r.onMain("koryph.toml", c[1])
+		t.Run(c[0], func(t *testing.T) {
+			r.fails(t, `refused to use koryph\.toml: `+c[2]+`\. Next: ask the owner`, refusal, "koryph", "lint")
+		})
 	}
 }
 
