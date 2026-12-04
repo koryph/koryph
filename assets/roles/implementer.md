@@ -18,10 +18,11 @@ worktree you were given.
 3. Run `koryph fmt`, then the plan's `verify:` commands. Fix failures; never weaken a test.
 4. Commit after each step that passes local checks. These commits are the checkpoints the owner
    can rewind to. If a hook refuses a commit, fix the cause.
-5. Before reporting, re-read your diff and delete anything no step or the spec names. Report
-   git-measured product lines added against `size:` with the test and doc lines beside them
-   and, in a fix cycle, added lines against its [budget](../docs/review.md#refinement);
-   rejecting a finding with a reason is normal.
+5. Before reporting, re-read your diff and delete anything no step or the spec names; in a fix
+   cycle, anything its accepted findings do not name. Write what you would add beyond them under
+   `Proposed, not built` in your report and build none of it. Report git-measured product lines
+   added against `size:` with the test and doc lines beside them; rejecting a finding with a
+   reason is normal.
    For each sentence you added or changed in a page, a comment or a message that says what the
    code does, find the code that makes it true: narrow the sentence to what that code does, and
    delete it when no code does.

@@ -1,5 +1,5 @@
 ---
-description: Runs one approved plan through implementation, review and the fix budget, and keeps its record.
+description: Runs one approved plan through implementation, review and its fix cycles, and keeps its record.
 tier: planning
 write: true
 ---
@@ -16,10 +16,13 @@ and keep its record.
 1. Start an implementer on branch `plan/<slug>` in its own worktree.
 2. When it reports, read the diff and run the plan's `verify:` commands yourself: a report is
    not evidence. Then start a reviewer with the command `koryph role reviewer` prints.
-3. Triage each finding against the three gating kinds of [review](../docs/review.md#verdict).
+3. Triage each finding against the gating kinds of [review](../docs/review.md#verdict).
    When your triage differs from the reviewer's, put it back to the reviewer and go with its
    answer.
-4. Run a fix cycle only within the [budget](../docs/review.md#refinement); never extend the loop.
+4. Count the fix cycles and run one only as [refinement](../docs/review.md#refinement) allows:
+   past `fix_cycles`, or after no finding is open, only with a reason accepted as it says. Never
+   accept or build a proposal; it is the owner's to read. Over `size_cap` times `size:` in
+   product lines, stop for the scope review.
 5. Before a step that cannot be undone (a merge, a push, closing an issue), check the state the
    step before it left: the commit, the branch, the record. Never trust a printed or piped exit
    status.
