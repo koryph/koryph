@@ -54,12 +54,14 @@ flowchart LR
 
 1. **Delete every tracked file under `.koryph/`.**
 2. **`flake.nix`**: the dev shell no longer imports `.koryph/nix/` or sources its shell hook;
-   its shell hook runs `koryph enter`. It lists Go, make and the tracker beside the package.
-3. **The Makefile** keeps only what the engine does not provide (`test`, `package`, and
-   `go vet` as its own `lint::` step) and includes the generated `.koryph/koryph.mk`
-   ([0062](0062-make-include.md)) for every engine action. `push` is the engine's from
-   then on: it merged every commit since the cutover's was pushed, so each carries its
-   record.
+   its shell hook runs `koryph enter`. It lists Go, `golines`, make and the tracker beside the
+   package, and keeps `GOPROXY`.
+3. **The Makefile** keeps only what the engine does not provide (`test` and `package`) and
+   includes the generated `.koryph/koryph.mk` ([0062](0062-make-include.md)) for every
+   workflow step; `go vet` and `golines` already run as `[[tool]]` entries. `push` is the
+   engine's from then on: it merged every commit since the cutover's was pushed, so each
+   carries its record. From this merge the commit guard is the engine's, so `golines`
+   checks staged Go files again.
 4. **`koryph.toml`** sets `review.independence = "harness"`: koryph's own changes are
    reviewed in another harness than the one that wrote them. It also sets `[autonomy]`
    `approve`, `merge` and `push` to `"delegate"`, the owner's choice for the engine work that
