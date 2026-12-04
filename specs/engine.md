@@ -52,8 +52,8 @@ flowchart LR
 - **Setup.** The owner runs `koryph setup` once per clone; it writes the one-line hook calls
   into the clone's git directory, where every worktree runs them, and refuses when
   `core.hooksPath` points elsewhere. Each dev-shell entry writes `.koryph/` from the binary's
-  embedded files (the shared agent rules, roles and docs) when it is missing or another
-  version wrote it, and says when the hooks are not enabled. The directory is ignored through
+  embedded files (the shared agent rules, roles and docs) when it is missing, another
+  version wrote it or a file in it differs, and says when the hooks are not enabled. The directory is ignored through
   the clone's `.git/info/exclude`.
 - **Guards.** The guard rails keep the behaviour [workflow](../assets/docs/workflow.md) lists.
   One is added. `koryph merge` ends with a signed commit that marks the plan done and carries
@@ -195,6 +195,9 @@ flowchart LR
   include it has none of the targets and every `koryph` command still works; the harness
   baseline denies an agent the include's `approve`, `merge`, `push`, `release` and `setup`
   targets as it denies the commands.
+
+- [ ] AC21: a file under `.koryph/` that was edited, deleted or added by hand makes
+  `koryph doctor` fail naming it, and the next dev-shell entry restores the directory.
 
 ## Out of scope
 
