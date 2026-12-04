@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 20
 files:
   - internal/engine/*
@@ -68,4 +68,8 @@ count.
 ## Risks
 
 - **A project that names no globs** counts every tracked file but `plans/` as product.
-- **The total is of tracked files**, so generated and ignored files never count.
+- **The total is of the files in the commit**: an untracked file never counts, and a
+  tracked generated file counts unless a glob names it.
+- **The record's total is by the settings on `main` when the merge starts**, so a plan that
+  changes the globs or the ceiling shows the new measure from `koryph doctor` and the next
+  record.
