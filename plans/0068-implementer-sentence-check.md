@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 3
 files:
   - assets/roles/implementer.md
@@ -25,15 +25,16 @@ the implementer's page has no step that looks for it, so each plan pays a fix cy
 
 ```mermaid
 flowchart LR
-  D[implementer re-reads the diff] --> S[each added or changed sentence:<br/>which code makes it true?]
+  D[implementer re-reads the diff] --> S[each added or changed sentence<br/>that says what the code does:<br/>which code makes it true?]
   S -->|none, or less than it says| N[narrow the sentence]
   S -->|found| R[report]
   N --> R
 ```
 
 1. **`assets/roles/implementer.md`, step 5**: before reporting, the implementer finds, for
-   each sentence added or changed in a page, a comment or a message, the code that makes it
-   true, and narrows the sentence to that.
+   each sentence added or changed in a page, a comment or a message that says what the code
+   does, the code that makes it true, narrows the sentence to that, and deletes it when no
+   code does. A sentence about anything else (a process step, a reason) is not in scope.
 
 ## Expected size
 
