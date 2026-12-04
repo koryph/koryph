@@ -32,8 +32,8 @@ matured; Orca (stablyai/orca) covers much of what koryph was building.
 - Utilisation became the goal. Work starts only from a signed plan; idle capacity is fine.
 - Machinery grew to manage its own consequences. Reuse Orca; every new mechanism needs a plan and
   a decision record.
-- Validation dominated every change, and reruns stood in for fixes. Hooks stay under two seconds,
-  each plan names its checks, tests are deterministic.
+- Validation dominated every change, and reruns stood in for fixes. Each plan names its checks,
+  and tests are deterministic.
 - Parallel lanes had no file ownership, and scope grew before the basics worked. Plans list
   files and overlapping plans never run together; panels live inside Orca, not a separate console.
 - Compatibility and parity layers were built before anything shipped. None before the first

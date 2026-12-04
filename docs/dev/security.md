@@ -99,6 +99,9 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
 - **An empty `core.hooksPath` reads as unset**: setup, enter, doctor and push see the hooks as
   installed while git runs none. `git config --unset core.hooksPath` is the remedy.
 - **A first push of `main` to an empty remote is not checked for merge records**; its secrets are.
+- **Grok may run a read-only role without its sandbox.** koryph asks Grok for the read-only
+  sandbox for the reviewer and auditor; Grok goes on with a warning when it cannot apply it, so
+  read-only is requested there, not guaranteed.
 - **A read-only role's Claude sandbox is in the command `koryph role` prints.** As a sub-agent of
   another session it runs under that session's settings, still without Edit and Write. The
   sandbox's temporary directory stays writable; a command that writes to a denied path fails.

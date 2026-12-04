@@ -151,8 +151,7 @@ platform cannot protect branches, these local checks are the enforcement.
 - Add a check only to prevent a failure that has happened or would be costly or irreversible,
   and only when the cause cannot be removed instead (delete the duplicate, change the design).
 - A check runs where its trigger is: in the `verify:` of plans whose `files:` touch what it
-  guards. Only checks that any commit can trip (secrets, scope, identity) run in hooks, within
-  the 2-second budget.
+  guards. Only checks that any commit can trip (secrets, scope, identity) run in hooks.
 - The plan is the selector: the planner lists the relevant checks, the owner reviews them when
   signing. No automatic selection layer.
 - A check names the paths it guards in a comment, so planners know when to list it.

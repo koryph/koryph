@@ -10,14 +10,15 @@ A project's settings live in `koryph.toml`; a user's in their own settings file.
 
 Commands that load project policy read the file as committed on the
 [main branch](#the-main-branch): an uncommitted edit or one on a plan branch changes nothing, and
-changing a setting takes an approved plan, whatever `workflow.direct_on_main` says. A missing file
-or key means the default. A missing main branch in a repository with commits, an unparseable file
-or a value of the wrong type or outside its range stops the command. Commands ignore an unknown
-key; `koryph doctor`'s `config` check fails, naming each.
+changing a setting, like any change under `trust/`, takes an approved plan, whatever
+`workflow.direct_on_main` says. A missing file or key means the default. A missing main branch in
+a repository with commits, an unparseable file or a value of the wrong type or outside its range
+stops the command. Commands ignore an unknown key; `koryph doctor`'s `config` check fails, naming
+each.
 
 | Key                                                   | Default                                                        | Effect                                                                                                                                                     |
 | ----------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workflow.direct_on_main`                             | `["specs/*", "plans/*", "docs/*"]`                             | Globs that may be committed directly on `main`; `*` matches across directories; never `koryph.toml`                                                        |
+| `workflow.direct_on_main`                             | `["specs/*", "plans/*", "docs/*"]`                             | Globs that may be committed directly on `main`; `*` matches across directories; never `koryph.toml` or a path under `trust/`                               |
 | `commit.types`                                        | `feat fix docs style refactor perf test build ci chore revert` | Allowed Conventional Commits types (lowercase words)                                                                                                       |
 | `commit.scopes`                                       | `[]`                                                           | Allowed scopes; empty allows any. A scope stays optional                                                                                                   |
 | `commit.subject_max`                                  | `72`                                                           | Longest subject, in characters                                                                                                                             |
