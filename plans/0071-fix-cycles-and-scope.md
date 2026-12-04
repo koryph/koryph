@@ -1,16 +1,18 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 25
 files:
   - internal/engine/*
+  - assets/AGENTS.md
   - assets/docs/review.md
   - assets/docs/plans.md
   - assets/docs/workflow.md
   - assets/roles/*
   - docs/user/config.md
   - docs/user/review.md
+  - docs/decisions/0004-engine.md
 verify:
   - make lint
   - make test
@@ -41,11 +43,12 @@ flowchart LR
 
 1. **Settings.** `refinement.fix_cycles` (default 3, a whole number above 0) replaces
    `fix_share`, `fix_decay`, `fix_floor` and `audit_share`, which become unknown keys.
-2. **The note states the cycles.** A merge is refused unless the note holds a line
-   `Fix cycles: <n>`. When `<n>` is over `fix_cycles` the note must also hold a line
-   `Past the cycles: <reason>` (the placeholder is no reason), and the card then carries a
-   warning line with both numbers. The card's `budget` row gives the allowance instead of
-   line budgets.
+2. **The note states the cycles.** A merge is refused unless the note holds exactly one
+   line `Fix cycles: <n>`, a whole number. When `<n>` is over `fix_cycles` the note must
+   also hold a line `Past the cycles: <reason>` (the placeholder is no reason). The card
+   carries a warning line whenever the note holds that reason, which is also how a reviewer
+   declares work done after no finding was open, and gives both numbers when `<n>` is over.
+   A `cycles` row with the allowance replaces the card's `budget` row.
 3. **Proposals.** A test shows the card prints the note's `Proposed, not built` part; the
    card prints the whole note now.
 4. **The shared pages.** `assets/docs/review.md`: the Refinement section and its diagram
@@ -55,7 +58,8 @@ flowchart LR
    mode; a release audit follows the same loop); the gating kinds gain a change no step or
    the spec requires and a removed test the plan does not name; tests and docs are judged on
    what they cover, with no count. `assets/docs/plans.md`: a plan that removes a test names
-   it with the reason. `assets/docs/workflow.md`: the note's lines.
+   it with the reason. `assets/docs/workflow.md`: the note's lines. `assets/AGENTS.md` and
+   the refinement row of `docs/decisions/0004-engine.md` stop citing a line budget.
 5. **The role pages**: the reviewer checks each cycle's scope, judges each added test by the
    criterion or step it covers and whether it fails without the code, and fails a removed
    test the plan does not name; the implementer writes what it would add beyond the steps
@@ -66,8 +70,15 @@ flowchart LR
    `docs/user/review.md`.
 7. **Tests**: a note without `Fix cycles:` is refused; at `fix_cycles` it merges without a
    reason; over it the merge is refused without `Past the cycles:` and with the placeholder,
-   and merges with a reason, the card carrying the warning; each removed key is refused as
-   unknown; the card shows the `Proposed, not built` part.
+   and merges with a reason, the card carrying the warning with both numbers; a note with
+   two `Fix cycles:` lines is refused; a reason within the allowance puts the warning on the
+   card; `koryph doctor` reports each removed key as unknown; the card shows the
+   `Proposed, not built` part.
+8. **Tests removed**, each because the line budget it tested is gone: `TestReview`'s "a plan
+   small enough for the floor shows one cycle", "the card shows each fix cycle's budget" and
+   "a changed fix_share changes the budgets", replaced by the `cycles` row at the default
+   and at a changed `fix_cycles`; `TestDoctor`'s "a fix_decay of 1 is refused, naming the
+   key", replaced by the refusal of `fix_cycles = 0`.
 
 ## Expected size
 
