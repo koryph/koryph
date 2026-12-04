@@ -34,7 +34,8 @@ harness and person.
 
 - **Claude Code:** the project's `.claude/settings.json` holds the baseline
   `.koryph/harness/claude/settings.json`, which `koryph doctor` checks. It denies
-  `koryph approve`, `merge`, `push`, `release` and `setup`, raw git pushes, merges, rebases,
+  `koryph approve`, `merge`, `push`, `release` and `setup`, as commands and as the make include's
+  targets, raw git pushes, merges, rebases,
   tags and config, hook bypasses, `pass-cli` and reading `~/.ssh` and `~/.config/koryph/`, and
   asks before editing `AGENTS.md` or harness settings. A project may drop the rules of a step
   `[autonomy]` delegates, or waive a rule with a reason in `koryph.toml`.
@@ -88,6 +89,7 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
   a branch that contains one.
 - **Harness deny rules match command text.** They cannot list every spelling of a hook bypass or
   a piped shell; a bypassed commit is still checked at `koryph merge` and push. The rules guide
-  agents; they are not a boundary.
+  agents; they are not a boundary. `make -s approve` or a variable before the target is not
+  matched either; signatures and confirmations still guard approve, merge, push and release.
 - **The trailer hook rewrites messages with `git interpret-trailers`.** A clone's `trailer.*`
   settings may change them; `koryph merge` then refuses a commit without its `Plan:` trailer.

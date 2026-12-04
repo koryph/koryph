@@ -101,7 +101,7 @@ func TestPrePush(t *testing.T) {
 	r.git("switch", "-q", "main")
 	r.git("merge", "-q", "--no-ff", "--no-verify", "-m", "chore: merge side", "side")
 	t.Run("pre-push refuses merge commits on a raw push", func(t *testing.T) {
-		r.fails(t, "merge commits", refusal, "push", "-q", "origin", "main")
+		r.fails(t, `merge commits, and main stays linear\. Next: rebase onto main \(koryph merge does\)`, refusal, "push", "-q", "origin", "main")
 	})
 	r.git("reset", "-q", "--hard", "HEAD~1")
 	r.git("commit", "-q", "--allow-empty", "--no-verify", "-m", "chore: diverge")

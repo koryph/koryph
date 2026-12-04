@@ -196,10 +196,10 @@ func doctor() int {
 					rules, present = base.Permissions.Ask, slices.Concat(have.Permissions.Ask, present)
 				}
 				for _, rule := range rules {
-					// A step delegated in [autonomy] may run its koryph command, so its rules are not required.
+					// A step delegated in [autonomy] may run its koryph command and make target, so their rules are not required.
 					// Only the known steps: an unknown key such as autonomy.release lifts nothing.
-					step, mine := strings.CutPrefix(rule, "Bash(koryph ")
-					step = strings.TrimSuffix(strings.TrimSuffix(step, ")"), " *")
+					cmd, step, _ := strings.Cut(strings.TrimSuffix(strings.TrimSuffix(rule, ")"), " *"), " ")
+					mine := cmd == "Bash(koryph" || cmd == "Bash(make"
 					if slices.Contains(present, rule) || mine && slices.Contains([]string{"approve", "merge", "push"}, step) && c.Autonomy[step] == "delegate" {
 						continue
 					}

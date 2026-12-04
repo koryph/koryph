@@ -177,20 +177,19 @@ func TestHarness(t *testing.T) {
 	c.onMain("koryph.toml", "[[harness.waive]]\nharness = \"claude\"\nrule = \"Bash(git push)\"\nreason = \"\"\n")
 	t.Run("a waiver without a reason", func(t *testing.T) { c.broken(t, `harness:claude: .*has no reason`, env...) })
 	c.onMain("koryph.toml", "")
-	settings(base.Permissions.Ask, without(base.Permissions.Deny, "Bash(koryph push)", "Bash(koryph push *)"))
-	t.Run("with push set to owner a project without the deny rule for koryph push fails", func(t *testing.T) {
-		c.broken(t, `harness:claude: missing from deny in \.claude/settings\.json: Bash\(koryph push\);missing from deny in \.claude/settings\.json: Bash\(koryph push \*\)\. Next: add the rules`, env...)
+	m := `missing from deny in \.claude/settings\.json: Bash\(`
+	settings(base.Permissions.Ask, without(base.Permissions.Deny, "Bash(koryph push)", "Bash(koryph push *)", "Bash(make push)", "Bash(make push *)", "Bash(make release)", "Bash(make setup *)"))
+	t.Run("with push set to owner a project without the deny rules for koryph push and make push fails and names them", func(t *testing.T) {
+		c.broken(t, `harness:claude: `+m+`make setup \*\);`+m+`koryph push\);`+m+`koryph push \*\);`+m+`make push\);`+m+`make push \*\);`+m+`make release\)\. Next: add the rules`, env...)
 	})
 	c.onMain("koryph.toml", "[autonomy]\npush = \"delegate\"\n")
-	t.Run("set to delegate it passes", func(t *testing.T) {
-		if out := c.healthy(t, env...); !strings.Contains(out, "\nok    harness:claude\n") {
-			t.Errorf("doctor:\n%s", out)
-		}
+	t.Run("set to delegate it no longer requires the push rules, but still the make release and make setup rules", func(t *testing.T) {
+		c.broken(t, `harness:claude: `+m+`make setup \*\);`+m+`make release\)\. Next`, env...)
 	})
 	c.onMain("koryph.toml", "[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\npush = \"delegate\"\nrelease = \"delegate\"\n")
-	settings(base.Permissions.Ask, without(base.Permissions.Deny, "Bash(koryph release)", "Bash(koryph release *)"))
-	t.Run("doctor fails a project whose settings lack the release deny rules even with every step delegated", func(t *testing.T) {
-		out := c.broken(t, `harness:claude: missing from deny in \.claude/settings\.json: Bash\(koryph release\);missing from deny in \.claude/settings\.json: Bash\(koryph release \*\)\. Next`, env...)
+	settings(base.Permissions.Ask, without(base.Permissions.Deny, "Bash(koryph release)", "Bash(koryph release *)", "Bash(make release)", "Bash(make release *)", "Bash(make setup)", "Bash(make setup *)"))
+	t.Run("doctor fails a project whose settings lack the release and setup deny rules even with every step delegated", func(t *testing.T) {
+		out := c.broken(t, `harness:claude: `+m+`make setup\);`+m+`make setup \*\);`+m+`koryph release\);`+m+`koryph release \*\);`+m+`make release\);`+m+`make release \*\)\. Next`, env...)
 		if !strings.Contains(out, "unknown key autonomy.release") {
 			t.Errorf("doctor:\n%s", out)
 		}

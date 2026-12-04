@@ -108,7 +108,7 @@ A delegated step changes three things:
   `koryph.toml` or a path under `trust/`, and for a merge with `OVERSIZE`. Push signs nothing.
 - **Confirmation.** A delegated merge or push asks for none.
 - **Harness rules.** `koryph doctor` stops requiring the deny rules for that step's `koryph`
-  command ([guard rails](#guard-rails)).
+  command and make target ([guard rails](#guard-rails)).
 
 Each check reads `[autonomy]` and the trust lists as `main` has them when it runs.
 

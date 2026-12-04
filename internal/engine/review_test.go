@@ -68,7 +68,7 @@ func TestReview(t *testing.T) {
 	t.Run("that the merge will rebase", func(t *testing.T) { shows(t, card, `^rebase .*koryph merge rebases`) })
 	t.Run("that there is no note", func(t *testing.T) { shows(t, card, `^claims +none: no note`) })
 	t.Run("the approval line with the tip's short id", func(t *testing.T) {
-		shows(t, card, "^approve .*plans/k.md at "+tip+": koryph merge k")
+		shows(t, card, "^approve .*plans/k.md at "+tip+": koryph merge k <NOTE>; the rebase gives a new id to confirm$")
 	})
 	t.Run("and changes nothing", func(t *testing.T) {
 		if after := state(); after != before {
@@ -103,7 +103,7 @@ func TestReview(t *testing.T) {
 	r.git("branch", "-f", "plan/k", "main")
 	t.Run("a branch on top of main needs no rebase and names the id to confirm", func(t *testing.T) {
 		id := strings.TrimSpace(r.ok(t, "rev-parse", "--short=12", "main"))
-		shows(t, r.ok(t, "koryph", "review", "k"), `^rebase +none needed`, "^approve .*plans/k.md at "+id+": koryph merge k, or with CONFIRM="+id+"$")
+		shows(t, r.ok(t, "koryph", "review", "k"), `^rebase +none needed`, "^approve .*plans/k.md at "+id+": koryph merge k <NOTE>, or with CONFIRM="+id+"$")
 	})
 	r.stage("plans/k.md", strings.Replace(plan, "size: 10", "size: 280", 1))
 	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): resize k") // setup only
