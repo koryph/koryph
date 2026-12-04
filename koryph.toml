@@ -8,10 +8,15 @@
 tests = ["*_test.go"]
 docs = ["*.md"]
 uncounted = ["go.sum", "flake.lock", ".koryph/*", ".claude/*", "LICENSE", "trust/*"]
-ceiling = 3500
+ceiling = 10000
 
-# gofmt -l exits 0 when it lists files, so the check also fails on a listing.
+# golines -l exits 0 when it lists files, so the check also fails on a listing.
 [[format]]
 glob = "*.go"
-check = ["bash", "-c", 'out=$(gofmt -l "$@") || exit; [[ -z $out ]] || { echo "$out"; exit 1; }', "gofmt"]
-write = ["gofmt", "-w"]
+check = [
+  "bash",
+  "-c",
+  'out=$(golines -m 120 -t 1 --base-formatter gofmt -l "$@") || exit; [[ -z $out ]] || { echo "$out"; exit 1; }',
+  "golines",
+]
+write = ["golines", "-m", "120", "-t", "1", "--base-formatter", "gofmt", "-w"]
