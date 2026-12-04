@@ -12,10 +12,10 @@
 | `make lint`    | `koryph lint`, `go vet ./...` included            |
 | `make package` | `nix build .#koryph`: the package a project takes |
 
-This repository's tools are `[[tool]]` entries in `koryph.toml`: `go vet ./...`, and `golines`,
-which formats Go over `gofmt` at 120 characters, a tab counting as one, and also checks each
-commit. A line the formatter breaks is not broken by hand. A line it leaves over 120, such as a
-long string or comment, is split by hand.
+This repository's tools are `[[tool]]` entries in `koryph.toml`: `make fmt` formats Go with
+`golines` over `gofmt` at 120 characters, a tab counting as one, and `make lint` checks that format
+and runs `go vet ./...`. A line the formatter breaks is not broken by hand. A line it leaves over
+120, such as a long string or comment, is split by hand.
 
 The engine test setup builds one shared `koryph` binary for the tests that exercise hooks and
 commands in throwaway repositories, with throwaway SSH keys, a local bare origin, fixed commit dates

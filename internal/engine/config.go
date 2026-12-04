@@ -166,7 +166,7 @@ func loadConfig() config {
 		switch {
 		case k.Name == "":
 			configRefuse(entry + " needs a name")
-		case len(k.Check) == 0:
+		case len(k.Check) == 0 || k.Check[0] == "":
 			configRefuse(entry + " needs a check")
 		case slices.ContainsFunc(c.Tool[:i], func(o projectTool) bool { return o.Name == k.Name }):
 			configRefuse(entry + " has the name of an earlier entry")

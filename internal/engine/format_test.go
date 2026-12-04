@@ -54,8 +54,10 @@ func TestFormat(t *testing.T) {
 	for _, c := range [][3]string{
 		{"a [[tool]] entry without check is refused", "glob = \"*.bash\"\nwrite = [\"true\"]",
 			"the \\[\\[tool\\]\\] entry v in koryph.toml on main needs a check"},
+		{"a [[tool]] check that names no command is refused", "glob = \"*.bash\"\ncheck = [\"\"]",
+			"the \\[\\[tool\\]\\] entry v in koryph.toml on main needs a check"},
 		{"a [[tool]] glob with brackets is refused", "glob = \"*.[ch]\"\ncheck = [\"true\"]\nwrite = [\"true\"]",
-			"not brackets"},
+			"the \\[\\[tool\\]\\] entry v in koryph.toml on main has a glob, which takes only \\* and \\?, not brackets"},
 		{"a [[tool]] command is a list, not a shell line", "glob = \"*.bash\"\ncheck = \"true\"\nwrite = [\"true\"]",
 			`"tool.check".*incompatible types`},
 	} {

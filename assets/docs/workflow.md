@@ -142,9 +142,9 @@ git directory once per clone, so every worktree runs it.
 
 What may change directly on `main`, the commit rules and the project's tools are project settings
 in `koryph.toml`, read from `main`.
-Hooks never run tests. Tests run where the plan's `verify:` says, so a commit stays fast. Every
-refusal names its next step. Where the platform cannot protect branches, these local checks are
-the enforcement.
+Hooks run no tests of their own; a project's `commit = true` tools run there. Tests run where the
+plan's `verify:` says, so a commit stays fast. Every refusal names its next step. Where the
+platform cannot protect branches, these local checks are the enforcement.
 
 ## Adding a check
 
