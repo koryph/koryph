@@ -4,8 +4,10 @@
 package engine
 
 import (
+	"errors"
 	"math/rand/v2"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -21,8 +23,8 @@ const hostsPool = "# alias platform state slots\n" +
 	"box-a aarch64-linux off 1\n" +
 	"box-b x86_64-linux on two\n"
 
-// sshStub records the host it was asked to reach in $PROBE/ssh-host.
-const sshStub = "#!/bin/sh\necho \"$1\" >\"$PROBE/ssh-host\"\n[ -z \"$SSH_FAIL\" ] || exit 1\ncat >/dev/null\n"
+// sshStub records the host it was asked to reach in $PROBE/ssh-host, and exits $SSH_FAIL when that is set.
+const sshStub = "#!/bin/sh\necho \"$1\" >\"$PROBE/ssh-host\"\n[ -z \"$SSH_FAIL\" ] || exit \"$SSH_FAIL\"\ncat >/dev/null\n"
 
 func TestRemote(t *testing.T) {
 	r := newRepo(t)
@@ -162,6 +164,17 @@ func TestRemote(t *testing.T) {
 	r.git("commit", "-q", "--no-verify", "-m", "test: a bundle larger than a pipe") // setup only
 	t.Run("a host that stops before reading the bundle fails the job instead of hanging", func(t *testing.T) {
 		r.fails(t, "remote: job on box-x", nil, append(env, "SSH_FAIL=1", "koryph", "remote", "probe", "box-x")...)
+	})
+	t.Run("a host ssh cannot reach is refused, naming it", func(t *testing.T) {
+		r.fails(t, "ssh could not run it on box-x .*Next: check that box-x is up, or turn it off \\(koryph host box-x off\\)",
+			refusal, append(env, "SSH_FAIL=255", "koryph", "remote", "probe", "box-x")...)
+	})
+	t.Run("a job's own exit status is returned unchanged", func(t *testing.T) {
+		var exit *exec.ExitError
+		if out, err := r.try(append(env, "SSH_FAIL=7", "koryph", "remote", "probe", "box-x")...); !errors.As(err, &exit) ||
+			exit.ExitCode() != 7 {
+			t.Errorf("koryph remote (%v):\n%s", err, out)
+		}
 	})
 	r.git("branch", "-M", "trunk")
 	r.git("config", "koryph.main", "trunk")
