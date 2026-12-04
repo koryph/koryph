@@ -41,9 +41,8 @@ flowchart TD
 1. **An approval is its own commit.** A plan counts as approved only when the last commit
    that changed it on `main` is the one `koryph approve` wrote (its subject), signed by a key
    that counts: a signed edit of an approved plan no longer carries the approval.
-   `koryph approve` approves a plan whose status already reads `approved` when that last
-   commit is not its approval, so the documented way to change scope works.
-   `assets/docs/plans.md` says so.
+   `assets/docs/plans.md` says a change of scope sets `status: draft` in the same edit, and
+   the refusal of work on such a plan names that step and `koryph approve`.
 2. **`koryph push` refuses without the hooks**: the merge-record guard runs in the pre-push
    hook, so in a clone where `koryph setup` has not run the push is refused with that next
    step.
