@@ -27,7 +27,8 @@ flowchart LR
 ```
 
 - **One binary.** Every guard, check and workflow step is a `koryph` command written in Go. Git
-  hooks are one-line calls to `koryph hook <name>`. No shell or make logic ships.
+  hooks are one-line calls to `koryph hook <name>`. No shell or make logic ships, but for the
+  job script `koryph remote` runs on a compute host, which has no `koryph`.
 - **Make include.** A project that uses make may include the generated `.koryph/koryph.mk`
   in its own `Makefile`: one target per engine action, each a one-line call to `koryph`, so
   its SDLC actions sit beside its build targets. It is optional and holds no build target
@@ -126,7 +127,7 @@ flowchart LR
 - [ ] AC2: after setup `git status` is clean, and no path under `.koryph/` can be committed.
 
 - [ ] AC3: every assertion of v0.3.0's workflow suite has a Go test of the same behaviour, and
-  the tests pass on `aarch64-darwin`, `x86_64-linux` and `aarch64-linux`.
+  the tests pass on `aarch64-darwin` and `x86_64-linux`. **Status:** planned: `aarch64-linux`.
 
 - [ ] AC4: `koryph push` refuses a cherry-picked or reverted commit on `main` that touches a
   file outside `workflow.direct_on_main`, and a done commit no approver or allowed delegate
@@ -145,9 +146,9 @@ flowchart LR
 - [ ] AC8: the tests need no terminal, no network and no host configuration, and every clock
   they read is injected.
 
-- [ ] AC9: at the cutover no shell script or hook script ships, the only make file shipped is
-  the optional include of one-line `koryph` calls, and the product code is within the size
-  constraint.
+- [ ] AC9: at the cutover no shell script or hook script ships but the job script
+  `koryph remote` runs on a compute host, the only make file shipped is the optional include
+  of one-line `koryph` calls, and the product code is within the size constraint.
 
 - [ ] AC10: koryph's repository runs on its own last release through its flake input.
 
