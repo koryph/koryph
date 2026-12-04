@@ -70,11 +70,8 @@ type config struct {
 		Independence string
 	}
 	Refinement struct {
-		SizeCap    float64 `toml:"size_cap"`
-		FixShare   float64 `toml:"fix_share"`
-		FixDecay   float64 `toml:"fix_decay"`
-		FixFloor   int     `toml:"fix_floor"`
-		AuditShare float64 `toml:"audit_share"`
+		SizeCap   float64 `toml:"size_cap"`
+		FixCycles int     `toml:"fix_cycles"`
 		// Globs of paths whose lines are uncounted, tests or docs; any other path is product code.
 		Uncounted, Tests, Docs []string
 	}
@@ -99,7 +96,7 @@ func loadConfig() config {
 	c.Autonomy = map[string]string{"approve": "owner", "merge": "owner", "push": "owner"}
 	c.Review.Independence = "session"
 	r := &c.Refinement
-	r.SizeCap, r.FixShare, r.FixDecay, r.FixFloor, r.AuditShare = 2, 0.25, 0.5, 10, 0.10
+	r.SizeCap, r.FixCycles = 2, 3
 	// git reads paths from where it runs, so every command runs from the top (a NOTE is made absolute first).
 	if top, code := git("rev-parse", "--show-toplevel"); code == 0 {
 		if err := os.Chdir(strings.TrimSpace(top)); err != nil {
@@ -164,10 +161,7 @@ func loadConfig() config {
 		out      bool
 	}{
 		{"size_cap", "at least 1", !(r.SizeCap >= 1)},
-		{"fix_share", "above 0 and at most 1", !(r.FixShare > 0 && r.FixShare <= 1)},
-		{"fix_decay", "above 0 and below 1", !(r.FixDecay > 0 && r.FixDecay < 1)},
-		{"fix_floor", "above 0", r.FixFloor <= 0},
-		{"audit_share", "above 0 and at most 1", !(r.AuditShare > 0 && r.AuditShare <= 1)},
+		{"fix_cycles", "above 0", r.FixCycles <= 0},
 	} {
 		if bad.out {
 			configRefuse("refinement." + bad.key + " on " + mainBranch() + " must be " + bad.rng)

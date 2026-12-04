@@ -58,8 +58,8 @@ func TestReview(t *testing.T) {
 	t.Run("the card shows actual against expected size", func(t *testing.T) {
 		shows(t, card, `^size +15 product lines added, 1\.50x of the expected 10; tests \+0, docs \+0, removed -1$`)
 	})
-	t.Run("a plan small enough for the floor shows one cycle", func(t *testing.T) {
-		shows(t, card, `^budget +fix cycles of at most 10 lines$`)
+	t.Run("the card shows the fix cycles allowed", func(t *testing.T) {
+		shows(t, card, `^cycles +3 allowed by refinement\.fix_cycles; more need a 'Past the cycles:' line in the note$`)
 	})
 	t.Run("every changed file, marked against files:", func(t *testing.T) {
 		shows(t, card, `^  in +docs/user/k.md$`, `^  in +docs/user/b.md$`, `^  OUT +Makefile$`, `^  OUT +plans/k.md$`)
@@ -105,16 +105,23 @@ func TestReview(t *testing.T) {
 		id := strings.TrimSpace(r.ok(t, "rev-parse", "--short=12", "main"))
 		shows(t, r.ok(t, "koryph", "review", "k"), `^rebase +none needed`, "^approve .*plans/k.md at "+id+": koryph merge k <NOTE>, or in owner mode with CONFIRM="+id+"$")
 	})
-	r.stage("plans/k.md", strings.Replace(plan, "size: 10", "size: 280", 1))
-	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): resize k") // setup only
-	t.Run("the card shows each fix cycle's budget", func(t *testing.T) {
-		shows(t, r.ok(t, "koryph", "review", "k"), `^budget +fix cycles of at most 70, 35, 17 lines$`)
+	r.stage("koryph.toml", "[refinement]\nfix_cycles = 1\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: allow one fix cycle") // setup only
+	t.Run("a changed fix_cycles changes the allowance", func(t *testing.T) {
+		shows(t, r.ok(t, "koryph", "review", "k"), `^cycles +1 allowed by refinement\.fix_cycles;`)
 	})
-	r.stage("plans/k.md", strings.Replace(plan, "size: 10", "size: 100", 1))
-	r.stage("koryph.toml", "[refinement]\nfix_share = 0.58\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: raise the fix share") // setup only
-	// 0.58 x 100 is 57.99999999999999 in floats.
-	t.Run("a changed fix_share changes the budgets", func(t *testing.T) {
-		shows(t, r.ok(t, "koryph", "review", "k"), `^budget +fix cycles of at most 58, 29, 14 lines$`)
+	r.write("note.md", "Fix cycles: 1\n")
+	t.Run("a note at fix_cycles puts no warning on the card", func(t *testing.T) {
+		if card := r.ok(t, "koryph", "review", "k", "note.md"); strings.Contains(card, "warning") {
+			t.Errorf("a warning:\n%s", card)
+		}
+	})
+	r.write("note.md", "Fix cycles: 2\nPast the cycles: a second race\n\nProposed, not built\n- a --dry-run option\n")
+	card = r.ok(t, "koryph", "review", "k", "note.md")
+	t.Run("a note over fix_cycles puts a warning with both numbers on the card", func(t *testing.T) {
+		shows(t, card, `^warning +the note states 2 fix cycles, over refinement\.fix_cycles: 1$`)
+	})
+	t.Run("the card shows the note's Proposed, not built part", func(t *testing.T) {
+		shows(t, card, `^  Proposed, not built$`, `^  - a --dry-run option$`)
 	})
 }

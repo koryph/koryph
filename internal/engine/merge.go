@@ -52,17 +52,22 @@ func merge(slug, note string) {
 		tip = rebaseAndVerify(slug, p, base, orig)
 		checkCommits(slug, p, base+".."+tip)
 	}
-	n, body := card(c, slug, tip, base, note, level)
-	// The refusal's own placeholder, pasted as it is, is not a reason.
-	reasons := regexp.MustCompile(`(?m)^Over target:[ \t]*(.*\S)`).FindAllStringSubmatch(body, -1)
+	n, body, used := card(c, slug, tip, base, note, level)
 	if strings.TrimSpace(body) == "" {
 		refuse("the note", "'"+note+"' is empty", "pass the reviewer's note as a Markdown file", "you")
 	} else if scissors.MatchString(body) {
 		refuse("the note", "'"+note+"' holds a scissors line, which would hide the done commit's trailers", "remove that line from the note", "you")
-	} else if n.product > p.size() && !slices.ContainsFunc(reasons, func(m []string) bool { return m[1] != "<reason>" }) {
+	} else if n.product > p.size() && !stated(body, "Over target:") {
 		refuse("the merge", fmt.Sprintf("plan/%s adds %d lines of product code, over its size: %d, "+
 			"and no line of the note starts 'Over target: ' with a reason", slug, n.product, p.size()),
 			"have the reviewer add to the note a line 'Over target: ' and what the extra product lines are for", "you")
+	} else if used < 0 {
+		refuse("the merge", "no line of the note starts 'Fix cycles: ' with a whole number",
+			"have the reviewer add to the note a line 'Fix cycles: ' and the fix cycles the plan used", "you")
+	} else if used > c.Refinement.FixCycles && !stated(body, "Past the cycles:") {
+		refuse("the merge", fmt.Sprintf("the note states %d fix cycles, over refinement.fix_cycles: %d, "+
+			"and no line of the note starts 'Past the cycles: ' with a reason", used, c.Refinement.FixCycles),
+			"have the reviewer add to the note a line 'Past the cycles: ' and why the plan needed them", "you")
 	}
 	if c.Autonomy["merge"] == "owner" {
 		confirm("the merge", tip, "Fast-forward "+mainBranch()+" to plan/"+slug+"?")
@@ -89,6 +94,13 @@ func merge(slug, note string) {
 		fmt.Printf("plan/%s is checked out or has moved; remove it when done: git branch -D plan/%s\n", slug, slug)
 	}
 	fmt.Println("merged. Push when ready: koryph push")
+}
+
+// stated tells whether a line of note starts with key and a reason; the placeholder <reason>,
+// pasted as it is, is not one.
+func stated(note, key string) bool {
+	reasons := regexp.MustCompile(`(?m)^`+key+`[ \t]*(.*\S)`).FindAllStringSubmatch(note, -1)
+	return slices.ContainsFunc(reasons, func(m []string) bool { return m[1] != "<reason>" })
 }
 
 // Every commit lands on main, not only the net diff; git am runs no pre-commit, so authors too.

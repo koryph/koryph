@@ -156,7 +156,7 @@ func TestNoTransportOrSSH(t *testing.T) {
 	tmp := t.TempDir()
 	_ = os.WriteFile(filepath.Join(tmp, "ssh"), []byte(sshStub), 0o755)
 	c.write("../config/koryph/hosts", hostsPool)
-	c.write("../note.md", "docs(user): change\n")
+	c.write("../note.md", "docs(user): change\nFix cycles: 0\n")
 	c.approved(t, "p", plain)
 	c.startBranch("p")
 	c.commit(t)

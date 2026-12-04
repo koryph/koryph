@@ -302,7 +302,7 @@ func TestMainBranch(t *testing.T) {
 	t.Run("a clone with neither setting nor origin/HEAD uses main", func(t *testing.T) {
 		doctorSays(t, newRepo(t), "main (the default)")
 	})
-	c.write("note.md", "fine\n")
+	c.write("note.md", "fine\nFix cycles: 0\n")
 	t.Run("in a project whose origin's default branch is trunk, approve, a guarded commit, merge and push work on trunk", func(t *testing.T) {
 		c.approved(t, "p", plain)
 		c.startBranch("p")

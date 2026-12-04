@@ -49,7 +49,7 @@ const plain = "size: 1000\nfiles:\n  - docs/user/*\nverify: []\n"
 
 func TestMerge(t *testing.T) {
 	r := newRepo(t)
-	note := "round 1: fine\n\tindented\x1b[2J\n"
+	note := "round 1: fine\n\tindented\x1b[2J\nFix cycles: 0\n"
 	r.write("note.md", note)
 	r.approved(t, "c", plain)
 	r.startBranch("c")
@@ -71,7 +71,7 @@ func TestMerge(t *testing.T) {
 		r.ok(t, merging("c", "CONFIRM="+r.id(t, "plan/c")[:16])...)
 	})
 	t.Run("the done commit's body is the note and its trailers the measured numbers; a user with no settings file merges at the default floor and the record says session", func(t *testing.T) {
-		want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\n\n" +
+		want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\nFix cycles: 0\n\n" +
 			"Product: 2\nTests: 0\nDocs: 0\nSize: 1000\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%B", "main"); out != want {
 			t.Errorf("message:\n%q", out)
@@ -268,7 +268,7 @@ func TestMerge(t *testing.T) {
 
 func TestMergeDelegate(t *testing.T) {
 	r := newRepo(t)
-	r.write("note.md", "fine\n")
+	r.write("note.md", "fine\nFix cycles: 0\n")
 	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
 	r.stage("koryph.toml", "[autonomy]\nmerge = \"delegate\"\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: delegate merges")
@@ -312,7 +312,7 @@ func TestMergeDelegate(t *testing.T) {
 
 func TestMergeIndependence(t *testing.T) {
 	r := newRepo(t)
-	r.write("note.md", "fine\n")
+	r.write("note.md", "fine\nFix cycles: 0\n")
 	file := filepath.Join(r.dir, "../config/koryph/tiers.toml")
 	env := "XDG_CONFIG_HOME=" + filepath.Join(r.dir, "../config")
 	settings := func(text string) { r.write("../config/koryph/tiers.toml", text) }
@@ -378,7 +378,7 @@ func TestMergeSize(t *testing.T) {
 		r.commit(t)
 		r.git("switch", "-q", "main")
 	}
-	r.write("note.md", "fine\n")
+	r.write("note.md", "fine\nFix cycles: 0\n")
 	branch("w", "2", 2)
 	t.Run("the card counts test, doc and uncounted lines apart from the product lines", func(t *testing.T) {
 		shows(t, r.ok(t, "koryph", "review", "w"),
@@ -405,7 +405,7 @@ func TestMergeSize(t *testing.T) {
 				`a line 'Over target: ' and what the extra product lines are for \(you\)$`, refusal, merging("o", delegate)...)
 		}
 	})
-	r.write("note.md", "fine\nOver target: a helper the plan missed\n")
+	r.write("note.md", "fine\nFix cycles: 0\nOver target: a helper the plan missed\n")
 	t.Run("and merge with it", func(t *testing.T) { r.ok(t, merging("o", delegate)...) })
 
 	branch("c", "1", 3)
@@ -422,6 +422,36 @@ func TestMergeSize(t *testing.T) {
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Oversize)", "main"); out != "Oversize: scope reviewed\n\n" {
 			t.Errorf("trailer:\n%q", out)
 		}
+	})
+
+	branch("f", "10", 1)
+	t.Run("a note without a Fix cycles: line with a whole number is refused", func(t *testing.T) {
+		for _, note := range []string{"fine\n", "Fix cycles: two\n", "Fix cycles: -1\n", " Fix cycles: 1\n", "Fix cycles:\n"} {
+			r.write("note.md", note)
+			r.fails(t, `(?m)refused the merge: no line of the note starts 'Fix cycles: ' with a whole number\. `+
+				`Next: have the reviewer add to the note a line 'Fix cycles: ' and the fix cycles the plan used \(you\)$`,
+				refusal, merging("f", delegate)...)
+		}
+	})
+	r.write("note.md", "fine\nFix cycles: 3 \n")
+	t.Run("a note at exactly fix_cycles merges without a reason or a warning", func(t *testing.T) {
+		if out := r.ok(t, merging("f", delegate)...); strings.Contains(out, "warning") {
+			t.Errorf("a warning:\n%s", out)
+		}
+	})
+
+	branch("p", "10", 1)
+	t.Run("a note over fix_cycles is refused without a Past the cycles: line with a reason", func(t *testing.T) {
+		for _, past := range []string{"", "Past the cycles: <reason>\n", "Past the cycles: \t\n", " Past the cycles: indented\n"} {
+			r.write("note.md", "fine\nFix cycles: 4\n"+past)
+			r.fails(t, `(?m)refused the merge: the note states 4 fix cycles, over refinement\.fix_cycles: 3, and no line `+
+				`of the note starts 'Past the cycles: ' with a reason\. Next: have the reviewer add to the note `+
+				`a line 'Past the cycles: ' and why the plan needed them \(you\)$`, refusal, merging("p", delegate)...)
+		}
+	})
+	r.write("note.md", "fine\nFix cycles: 4\nPast the cycles: the third cycle found a race\n")
+	t.Run("and merges with a reason, the card carrying the warning with both numbers", func(t *testing.T) {
+		shows(t, r.ok(t, merging("p", delegate)...), `^warning +the note states 4 fix cycles, over refinement\.fix_cycles: 3$`)
 	})
 
 	for _, key := range []string{"tests", "docs", "uncounted"} {

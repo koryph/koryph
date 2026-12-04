@@ -345,7 +345,7 @@ func TestAuthors(t *testing.T) {
 
 	r.git("reset", "-q", "--hard")
 	r.git("switch", "-q", "main")
-	r.write("note.md", "fine\n")
+	r.write("note.md", "fine\nFix cycles: 0\n")
 	r.ok(t, merging("j", "CONFIRM="+r.id(t, "plan/j")[:12])...)
 	r.stage("docs/user/j.md", "j\n")
 	t.Run("a contributor a plan adds can commit once it has merged", func(t *testing.T) { r.commit(t, "GIT_AUTHOR_EMAIL=new@example.com") })

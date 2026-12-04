@@ -139,9 +139,14 @@ func TestDoctor(t *testing.T) {
 	t.Run("an unknown key in koryph.toml on main", func(t *testing.T) {
 		c.broken(t, `config: refused to use koryph\.toml: unknown key autonomy\.rebase, unknown key commit\.typo\. Next: ask the owner`)
 	})
-	c.onMain("koryph.toml", "[refinement]\nfix_decay = 1\n")
-	t.Run("a fix_decay of 1 is refused, naming the key", func(t *testing.T) {
-		c.broken(t, `config: refused to use koryph\.toml: refinement\.fix_decay on main must be above 0 and below 1\.`)
+	c.onMain("koryph.toml", "[refinement]\nfix_cycles = 0\n")
+	t.Run("a fix_cycles of 0 is refused, naming the key", func(t *testing.T) {
+		c.broken(t, `config: refused to use koryph\.toml: refinement\.fix_cycles on main must be above 0\.`)
+	})
+	c.onMain("koryph.toml", "[refinement]\nfix_share = 0.25\nfix_decay = 0.5\nfix_floor = 10\naudit_share = 0.1\n")
+	t.Run("the removed line budget keys are unknown keys", func(t *testing.T) {
+		c.broken(t, `config: refused to use koryph\.toml: unknown key refinement\.audit_share, unknown key `+
+			`refinement\.fix_decay, unknown key refinement\.fix_floor, unknown key refinement\.fix_share\. Next: ask the owner`)
 	})
 	c.onMain("koryph.toml", "[[doctor.skip]]\ncheck = \"tool:gitleaks\"\nreason = \"no scans\\nhere\"\n[[doctor.skip]]\ncheck = \"pointer\"\n")
 	t.Run("a skip with a reason turns the check into skip", func(t *testing.T) {

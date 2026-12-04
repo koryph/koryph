@@ -34,7 +34,7 @@ func (r *repo) building(t *testing.T, slug string) {
 func TestPush(t *testing.T) {
 	r := newRepo(t)
 	r.remote(t, "origin")
-	r.write("note.md", "fine\n")
+	r.write("note.md", "fine\nFix cycles: 0\n")
 	t.Run("koryph push without the hooks is refused before it lists anything", func(t *testing.T) {
 		r.fails(t, `^koryph push: refused the push: the hooks are not enabled in this clone[^\n]*Next: koryph setup \(owner\)\n$`, refusal, r.pushing(t)...)
 	})
@@ -130,7 +130,7 @@ func TestPushDelegate(t *testing.T) {
 	r.remote(t, "origin")
 	r.git("config", "--unset", "core.hooksPath")
 	r.git("koryph", "setup")
-	r.write("note.md", "fine\n")
+	r.write("note.md", "fine\nFix cycles: 0\n")
 	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
 	r.stage("koryph.toml", "[autonomy]\nmerge = \"delegate\"\npush = \"delegate\"\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: delegate merges and pushes")

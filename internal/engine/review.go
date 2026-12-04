@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -54,8 +55,9 @@ func diff(slug string) int {
 }
 
 // card prints what merging tip into main brings for plan slug. note is the path of the reviewer's
-// note, or empty; level states the review's independence. It returns the lines counted and the claims as printed.
-func card(c config, slug, tip, main, note, level string) (count, string) {
+// note, or empty; level states the review's independence. It returns the lines counted, the claims
+// as printed, and the number on the note's first Fix cycles: line, or -1 without one.
+func card(c config, slug, tip, main, note, level string) (count, string, int) {
 	var claims []byte
 	if note != "" {
 		var err error
@@ -77,9 +79,8 @@ func card(c config, slug, tip, main, note, level string) (count, string) {
 	fmt.Printf("plan/%s against %s\n", slug, mainBranch())
 	fmt.Printf("size     %d product lines added, %s; tests +%d, docs +%d, removed -%d\n",
 		n.product, ratio, n.tests, n.docs, n.removed)
-	if size := p.size(); size > 0 {
-		fmt.Printf("budget   fix cycles of at most %s lines\n", strings.Trim(strings.ReplaceAll(fmt.Sprint(budgets(c, size)), " ", ", "), "[]"))
-	}
+	fmt.Printf("cycles   %d allowed by refinement.fix_cycles; more need a 'Past the cycles:' line in the note\n",
+		c.Refinement.FixCycles)
 	fmt.Printf("files    in: inside the files: of plans/%s.md on %s; OUT: outside\n", slug, mainBranch())
 	for _, path := range strings.FieldsFunc(must("diff", "--name-only", "-z", "--no-renames", base, tip), func(r rune) bool { return r == 0 }) {
 		mark := "OUT"
@@ -102,28 +103,19 @@ func card(c config, slug, tip, main, note, level string) (count, string) {
 		fmt.Println("claims   the reviewer's note, not checked by koryph:")
 		fmt.Println("  " + strings.ReplaceAll(text, "\n", "\n  "))
 	}
+	used := -1
+	if m := regexp.MustCompile(`(?m)^Fix cycles:[ \t]*(\d+)[ \t]*$`).FindStringSubmatch(text); m != nil {
+		used, _ = strconv.Atoi(m[1]) // too many digits gives the largest int, still over
+	}
+	if used > c.Refinement.FixCycles {
+		fmt.Printf("warning  the note states %d fix cycles, over refinement.fix_cycles: %d\n", used, c.Refinement.FixCycles)
+	}
 	if base == main {
 		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s <NOTE>, or in owner mode with CONFIRM=%.12s\n", slug, tip, slug, tip)
 	} else {
 		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s <NOTE>; in owner mode the rebase gives a new id to confirm\n", slug, tip, slug)
 	}
-	return n, text
-}
-
-// budgets are the added lines each fix cycle may add for a plan of size, as assets/docs/review.md
-// states them, rounded down.
-func budgets(c config, size int) []int {
-	r := c.Refinement
-	first := r.FixShare * float64(size)
-	if first+eps < float64(r.FixFloor) {
-		return []int{r.FixFloor}
-	}
-	var b []int
-	// Ends: a fix_decay below 1 shrinks each budget toward 0, so below a fix_floor above 0.
-	for x := first; x+eps >= float64(r.FixFloor); x *= r.FixDecay {
-		b = append(b, int(x+eps))
-	}
-	return b
+	return n, text, used
 }
 
 // count is the lines a range adds to product code, tests and docs, and removes from all three.
