@@ -134,7 +134,7 @@ flowchart LR
 
 ### Constraints
 
-- A project's product code is expected within `refinement.ceiling` lines (3,500 here),
+- A project's product code is expected within `refinement.ceiling` lines (10,000 here),
   measured by git: the tracked files that no `refinement` glob names as tests, docs or
   uncounted, `plans/` left out. Each merge record and `koryph doctor` report the total, as
   a warning past the ceiling; it refuses nothing.
@@ -149,8 +149,9 @@ flowchart LR
 
 - [ ] AC2: after setup `git status` is clean, and no path under `.koryph/` can be committed.
 
-- [ ] AC3: every assertion of v0.3.0's workflow suite has a Go test of the same behaviour, and
-  the tests pass on `aarch64-darwin` and `x86_64-linux`. **Status:** planned: `aarch64-linux`.
+- [ ] AC3: every assertion of v0.3.0's workflow suite has a Go test of the same behaviour,
+  but for the [assertions the engine drops](#assertions-the-engine-drops), and the tests pass
+  on `aarch64-darwin` and `x86_64-linux`. **Status:** planned: `aarch64-linux`.
 
 - [ ] AC4: `koryph push` refuses a cherry-picked or reverted commit on `main` that touches a
   file outside `workflow.direct_on_main`, and a done commit no approver or allowed delegate
@@ -239,6 +240,24 @@ flowchart LR
 
 - [ ] AC26: `koryph doctor` reports the product total against `refinement.ceiling` as a
   warning that fails nothing.
+
+### Assertions the engine drops
+
+Each tested behaviour of v0.3.0's shell that the engine does not have, so no Go test repeats
+it.
+
+| What v0.3.0 tested                                                                      | Assertions | Why the engine has none                                                    |
+| --------------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------- |
+| The review note stored as a git note that follows the rebase                            | 2          | The note is the done commit's body                                         |
+| The card's row of lines a change adds under a Known limits heading                      | 1          | Limits are stated in the review note                                       |
+| `make review OPEN=worktree`: a checkout with the merge's change staged, and its removal | 4          | `koryph diff` shows the change; no checkout is made                        |
+| `make setup` pointing `core.hooksPath` at `.koryph/hooks`                               | 1          | The hooks are installed in the git directory                               |
+| The shell helper that read path lists                                                   | 2          | The helper is gone                                                         |
+| `make merge` refusing outside the dev shell                                             | 2          | The binary needs no tool whose options differ by platform                  |
+| The installed scripts working without the CLI                                           | 5          | Every action is the binary                                                 |
+| `make repair` restoring the committed copy of `.koryph/`                                | 5          | `.koryph/` is generated and never committed                                |
+| The notice of a newer release, in doctor and at dev-shell entry                         | 4          | The engine makes no network call; the version is the flake pin             |
+| Doctor failing when `Makefile` or `flake.nix` no longer pulls in `.koryph/`             | 2          | The make include is optional and the flake imports nothing from `.koryph/` |
 
 ## Out of scope
 
