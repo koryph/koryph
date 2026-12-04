@@ -37,7 +37,7 @@ Any other stop ends with `Next: koryph doctor` (exit status 4).
 | `tool:gitleaks`   | `gitleaks` is on `PATH`                                                                                                                                   |
 | `tool:ssh-keygen` | `ssh-keygen` is on `PATH`                                                                                                                                 |
 | `config`          | `koryph.toml` on `main` loads and has no unknown keys; shows the `[autonomy]` settings                                                                    |
-| `size`            | `HEAD` is a commit; shows the product lines of the files in it; `warn` past a nonzero `refinement.ceiling`                                                |
+| `size`            | `HEAD` is a commit; shows the product lines of the files in it; `warn` past a nonzero `refinement.ceiling`; `skip` when `koryph.toml` does not load       |
 | `trust`           | `trust/approvers` and `trust/authors` are on `main`, each entry of those and `trust/delegates` reads as OpenSSH reads it, and your author email is listed |
 | `plan`            | On `plan/<slug>`: the plan is on `main`, approved, and its approval is signed by a key that counts                                                        |
 | `primary`         | The primary checkout is on `main` and has no uncommitted or untracked changes                                                                             |

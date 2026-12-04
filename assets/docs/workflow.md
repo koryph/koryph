@@ -43,7 +43,8 @@ flowchart LR
    prints the card, asks for confirmation when the merge is the owner's, fast-forwards `main` to exactly
    the confirmed commit (never a merge commit) and commits the plan `done`, signed, with the
    note and the `Product:`, `Tests:`, `Docs:`, `Size:`, `Total:` (the product total of the
-   confirmed commit), `Base:` and `Independence:` trailers.
+   confirmed commit, by the settings on `main` when the merge starts), `Base:` and
+   `Independence:` trailers.
    It deletes `plan/<slug>` unless a worktree has it checked out or it has moved since. The note
    needs exactly one line `Fix cycles: <n>`, the fix cycles the plan used; over
    `refinement.fix_cycles` also a line `Past the cycles: <reason>`

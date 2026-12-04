@@ -31,7 +31,8 @@ approve  plans/<slug>.md at <id>: koryph merge <slug> <NOTE>, or in owner mode w
 
 `size` sorts each path by the `refinement` [globs](config.md#koryphtoml); removed lines are those of
 product code, tests and docs. `<total>` is the product lines of the files in the commit the card
-is for: the branch's tip, or its rebased copy when `koryph merge` rebases; `plans/` is left out.
+is for: the branch's tip, or its rebased copy when `koryph merge` rebases; `plans/` is left out,
+and the `refinement` settings are those on `main` when the review or merge starts.
 Over a nonzero `refinement.ceiling`, a `warning` gives both numbers and refuses nothing.
 `cycles` gives `refinement.fix_cycles`; its `warning` gives both numbers when the note's
 `Fix cycles:` count is over it, and otherwise appears when the note holds a `Past the cycles:`
