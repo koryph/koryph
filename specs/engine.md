@@ -7,6 +7,8 @@
 **Status:** planned. Why each choice was made: [decision 0004](../docs/decisions/0004-engine.md).
 [Project assets](project-assets.md) describes v0.3.x until this spec's cutover plan merges.
 
+Inherits: the actors, P1 to P3 and N1 to N5 of [project](project.md).
+
 ## Problem
 
 v0.3.0 copies its hooks, scripts and rules into every project and then needs a lock, checksums
@@ -14,132 +16,409 @@ and five commands to keep the copies honest. Its guards are shell, its CLI is Go
 exists in both. A project can edit what governs it, and a review found the copy machinery held
 most of the defects.
 
-## Behaviour
+## Actors
+
+| Actor       | What they want from the engine                                                  |
+| ----------- | ------------------------------------------------------------------------------- |
+| Owner       | To decide what is built, merged and released, and to delegate steps safely      |
+| Delegate    | To complete the steps the owner delegated, and no others                        |
+| Contributor | To work in a clone with their own harnesses, guarded with no setup of their own |
+| Agent       | To start in one role with everything it must know                               |
+| Maintainer  | To change the engine without affecting a project until a release                |
 
 ```mermaid
 flowchart LR
   K[koryph repository<br/>Go engine, signed release tag] -->|flake input,<br/>pinned by flake.lock| D[project dev shell<br/>koryph on PATH]
-  D -->|koryph setup| G[.koryph/ generated, git-ignored<br/>rules, roles, docs, hook calls]
-  D -->|git hooks call koryph hook| C[commit guards]
+  D -->|each shell entry| G[.koryph/ generated, git-ignored<br/>rules, roles, docs]
+  D -->|koryph setup, once| H[hook calls in the<br/>clone's git directory]
+  H -->|git hooks call koryph hook| C[commit guards]
   D -->|koryph approve, merge,<br/>push, review, doctor| W[the workflow]
   P[project, tracked:<br/>koryph.toml, trust/, plans/,<br/>specs/, AGENTS.md pointer] --> C & W
   E[enhancement request<br/>in koryph's tracker] --> K
 ```
 
-- **One binary.** Every guard, check and workflow step is a `koryph` command written in Go. Git
-  hooks are one-line calls to `koryph hook <name>`. No shell or make logic ships, but for the
-  job script `koryph remote` runs on a compute host, which has no `koryph`.
-- **Make include.** A project that uses make may include the generated `.koryph/koryph.mk`
-  in its own `Makefile`: one target per engine action, each a one-line call to `koryph`, so
-  its SDLC actions sit beside its build targets. It is optional and holds no build target
-  of any project.
-- **Consumed, never changed.** A project tracks only what it owns: `koryph.toml`, `trust/`, its
-  plans and specs, its `AGENTS.md` (which points at the shared rules) and its harness settings.
-  Nothing of koryph's is committed in a project.
-- **Distribution.** koryph is public. A project's flake takes it at a release tag
-  (`github:koryph/koryph/<tag>`) and puts the package in its
-  dev shell; `flake.lock` pins it. Updating koryph is updating that input, through a plan like
-  any other change. Homebrew, apt and other package managers: **Status:** planned, for
-  bootstrapping a project that has no flake yet.
-- **Provenance.** `koryph version` says where the binary came from: the version, the commit
-  and its date, the hash of the source it was built from, the Go version, the system and the
-  pinned nixpkgs revision. A build of uncommitted or unreleased source says so. It names no
-  branch and no wall-clock time: a flake build sees neither, and the same commit always
-  builds the same binary.
-- **The main branch** is the name the owner gave `koryph setup`, else the one `origin/HEAD`
-  names in the clone, else `main`. Settings are read from it, and
-  every guard, message and remote ref uses its name.
-- **Setup.** The owner runs `koryph setup` once per clone; it writes the one-line hook calls
-  into the clone's git directory, where every worktree runs them, and refuses when
-  `core.hooksPath` points elsewhere. Each dev-shell entry writes `.koryph/` from the binary's
-  embedded files (the shared agent rules, roles and docs) when it is missing, another
-  version wrote it or a file in it differs, and says when the hooks are not enabled. The
-  directory is ignored through the clone's `.git/info/exclude`.
-- **Guards.** The guard rails keep the behaviour [workflow](../assets/docs/workflow.md) lists.
-  One is added. `koryph merge` ends with a signed commit that marks the plan done and carries
-  its review record, and `koryph push` refuses a range in which a commit touching a file outside
-  `workflow.direct_on_main` is not followed by the signed done commit of the plan its `Plan:`
-  trailer names. That closes `git cherry-pick` and `git revert`.
-- **Review in the terminal.** `koryph review <slug>` prints the review card and
-  `koryph diff [<slug>]` shows the plan's change against `main` side by side; without a slug it
-  takes the plan of the branch checked out.
-- **Doctor.** `koryph doctor` changes nothing. It reports the version in use, the hooks,
-  the trust lists, `koryph.toml`, the project's pointer to the shared rules and the harness
-  baseline rules, and its verdict and exit status agree.
-- **Network.** The binary holds no network client. Only `koryph push`, `koryph release` and
-  `koryph remote` run `git` or `ssh` against another machine.
-- **Release.** `koryph release <version>` works in any project koryph manages: it signs the
-  tag `v<version>` on `main` and pushes it. Only the project's owner releases: the tag's
-  signature must count for `trust/approvers` on `main`, `[autonomy]` has no key for it, and
-  the harness baseline denies the command to agents.
-- **Platform permissions.** Where an action ends on the project's remote (`push`, `release`),
-  the remote's own permissions decide with koryph's: a branch or tag the platform protects is
-  written only by a user it allows, and its refusal is koryph's refusal, leaving nothing
+## Use cases
+
+An extension that cites a requirement is stated there, once. **Criteria** names the
+acceptance criteria that check the use case.
+
+### UC1 Take koryph into a project
+
+- **Actor:** each contributor; the owner for setup.
+- **Goal:** `koryph` guards the clone, and nothing of koryph's is committed.
+- **Preconditions:** the project's flake takes koryph at a release tag (F2).
+- **Criteria:** AC1, AC2, AC21.
+- **Main flow:**
+  1. The contributor enters the dev shell, which has `koryph` on `PATH`. Entry writes
+     `.koryph/` from the binary's embedded files and ignores it through the clone's
+     `.git/info/exclude`.
+  2. The owner runs `koryph setup` once in the clone. It writes the one-line hook calls
+     into the clone's git directory, where every worktree runs them.
+  3. `git status` is clean.
+- **Extensions:**
+  - 1a. `.koryph/` is missing, another version wrote it or a file in it differs: entry
+    rewrites it.
+  - 1b. The hooks are not enabled: entry says so.
+  - 2a. `core.hooksPath` points elsewhere: setup refuses.
+  - 2b. The owner names the main branch to setup: F5.
+  - 2c. Entry or setup runs a second time: nothing changes.
+  - A harness must load a file: F12.
+
+### UC2 Update koryph in a project
+
+- **Actor:** contributor, through a plan.
+- **Goal:** the project runs a newer release.
+- **Preconditions:** UC1.
+- **Criteria:** AC5.
+- **Main flow:**
+  1. A plan moves the flake input to the newer tag (F2).
+  2. The next dev-shell entry rewrites `.koryph/`.
+  3. `koryph doctor` reports the new version. Nothing else is needed.
+- **Extensions:** none known.
+
+### UC3 Commit under the guards
+
+- **Actor:** contributor or agent.
+- **Goal:** only a change the workflow allows becomes a commit.
+- **Preconditions:** the hooks are enabled (UC1).
+- **Criteria:** AC2, AC3.
+- **Main flow:**
+  1. Git runs a hook (F1).
+  2. The engine applies the guard rails (F8).
+  3. The commit is made.
+- **Extensions:**
+  - 2a. A guard refuses: no commit is made, and the refusal has the form of N5.
+  - 2b. The change adds or edits a file under `.koryph/`: refused.
+
+### UC4 Approve a plan
+
+- **Actor:** owner, or a delegate where `autonomy.approve` is `delegate`.
+- **Goal:** the plan may be built.
+- **Preconditions:** the plan is on the main branch.
+- **Criteria:** AC14.
+- **Main flow:**
+  1. `koryph approve <slug>` makes a signed commit on the main branch that marks the plan
+     approved (F14).
+- **Extensions:**
+  - 1a. The key that signs is a delegate's and the step is `owner`: refused (F15).
+  - 1b. The plan changes `koryph.toml` or `trust/`: an approver's key in either mode (F15).
+  - 1c. The step fails or is interrupted: N9.
+
+### UC5 Read a change before it merges
+
+- **Actor:** anyone working in the clone.
+- **Goal:** to see what a plan's branch would land, and its record so far.
+- **Preconditions:** the branch `plan/<slug>` exists.
+- **Criteria:** AC16, AC22, AC24.
+- **Main flow:**
+  1. `koryph review <slug>` prints the review card: the product, test and doc lines
+     against the plan's size (F16), the product total (F23), the review's independence
+     level (F13) and the note when one is given (F19).
+  2. `koryph diff <slug>` shows the plan's change against the main branch side by side.
+- **Extensions:**
+  - 2a. No slug, on `plan/<slug>`: that plan's change and nothing else.
+  - 2b. No slug, on the main branch: refused, naming the argument.
+
+### UC6 Merge a plan
+
+- **Actor:** owner, or a delegate where `autonomy.merge` is `delegate`.
+- **Goal:** the reviewed change is on the main branch with its record.
+- **Preconditions:** the plan is approved, its branch holds the change, and a review note is
+  written by a reviewer of at least the project's independence level (F13).
+- **Criteria:** AC14, AC17, AC22, AC23, AC24.
+- **Main flow:**
+  1. `koryph merge <slug> <note>` prints the review card (UC5).
+  2. In owner mode the owner confirms.
+  3. The main branch fast-forwards to the change, and a signed commit marks the plan done
+     and carries the review record (F8, F14).
+- **Extensions:**
+  - 1a. The product lines are over the plan's size: F16.
+  - 1b. The product lines are over `refinement.size_cap` times the size: F17.
+  - 1c. The note states no count of fix cycles, or more than `refinement.fix_cycles`: F18.
+  - 1d. The review's independence is below the project's: refused (F13).
+  - 1e. The note has a `Proposed, not built` part: F19.
+  - 1f. The product total is over `refinement.ceiling`: F23.
+  - 3a. The step fails or is interrupted: N9.
+
+### UC7 Push the main branch
+
+- **Actor:** owner, or a delegate where `autonomy.push` is `delegate`.
+- **Goal:** `origin` holds the main branch.
+- **Preconditions:** the hooks are enabled.
+- **Criteria:** AC4, AC14.
+- **Main flow:**
+  1. `koryph push` checks the range to be pushed (F8).
+  2. It pushes the main branch.
+- **Extensions:**
+  - 1a. A commit in the range touches a file outside `workflow.direct_on_main` and is not
+    followed by the signed done commit of the plan its `Plan:` trailer names: refused. That
+    closes `git cherry-pick` and `git revert`.
+  - 1b. A done commit in the range is signed by no approver or allowed delegate: refused.
+  - 2a. The remote refuses: F21.
+  - 2b. The step fails or is interrupted: N9.
+
+### UC8 Release a project
+
+- **Actor:** owner only.
+- **Goal:** a signed tag for the version is on the remote.
+- **Preconditions:** none.
+- **Criteria:** AC15.
+- **Main flow:**
+  1. `koryph release <version>` signs the tag `v<version>` on the main branch.
+  2. It pushes the tag.
+- **Extensions:**
+  - 1a. The signing key is not in `trust/approvers`, a delegate's included: refused (F20).
+  - 1b. The project has a `VERSION` file and the version disagrees with it: refused.
+  - 2a. The remote refuses the tag: F21, with no tag left here.
+  - 2b. The step fails or is interrupted: N9.
+  - An agent runs it: the harness baseline denies the command.
+
+### UC9 Check an installation
+
+- **Actor:** anyone working in the clone.
+- **Goal:** to know whether the clone is set up correctly, and which koryph it runs.
+- **Preconditions:** none.
+- **Criteria:** AC6, AC11, AC14, AC17, AC18, AC19, AC21, AC26.
+- **Main flow:**
+  1. `koryph doctor` prints one line for each check: the version in use, the hooks, the
+     main branch and where its name came from (F5), the trust lists, `koryph.toml`, the
+     project's pointer to the shared rules, the harness baseline rules (F15), the review
+     level the user reaches (F13) and the product total (F23).
+  2. Its verdict and exit status agree. It changes nothing.
+  3. `koryph version` says where the binary came from (F4).
+- **Extensions:**
+  - 1a. A check crashes: its line is `FAIL` and the others still run.
+  - 1b. A file under `.koryph/` was edited, deleted or added by hand: `FAIL`, naming it;
+    the next dev-shell entry restores the directory.
+  - 1c. The product total is over `refinement.ceiling`: F23.
+  - 1d. A harness lacks a file it must load (F12), or a baseline rule a step set to `owner`
+    needs (F15): `FAIL`.
+
+### UC10 Start a role in a harness
+
+- **Actor:** contributor or agent.
+- **Goal:** a session in the right harness and model, with that role's permissions.
+- **Preconditions:** the user's settings list a harness (F11).
+- **Criteria:** AC11, AC12.
+- **Main flow:**
+  1. `koryph role <role>` prints the command that starts the role in the harness the
+     settings give it, with the model and that harness's own permission mechanism.
+- **Extensions:**
+  - 1a. The user lacks the role's harness: the first harness they list, with a warning.
+  - 1b. The user lists no harness: refused.
+  - 1c. The role is reviewer or auditor: its command cannot write to the project.
+
+### UC11 Delegate steps
+
+- **Actor:** owner.
+- **Goal:** a delegate completes `approve`, `merge` or `push` without the owner at each one.
+- **Preconditions:** none.
+- **Criteria:** AC14.
+- **Main flow:**
+  1. The step is set to `delegate` under `[autonomy]` in `koryph.toml`, and the delegate's
+     key is listed in `trust/delegates`, each through a plan an approver's key approves
+     and merges (F15).
+  2. From then on the delegate completes that step; an approval or a merge is signed with
+     the delegate's key, and its commit says it was delegated (F14).
+- **Extensions:**
+  - 1a. The setting is not on the main branch: it changes nothing.
+  - 2a. The step is still `owner`: `koryph doctor` requires the harness baseline's deny
+    rule for it (F15).
+
+### UC12 Run the engine's actions from make
+
+- **Actor:** contributor.
+- **Goal:** the project's SDLC actions sit beside its build targets.
+- **Preconditions:** the project uses make.
+- **Criteria:** AC20.
+- **Main flow:**
+  1. The project's `Makefile` includes the generated `.koryph/koryph.mk` (F6).
+  2. Each engine action is a make target, and the project extends `fmt` and `lint` with
+     its own steps.
+- **Extensions:**
+  - 1a. The project does not include it: it has none of the targets, and every `koryph`
+    command still works.
+  - An agent runs the include's `approve`, `merge`, `push`, `release` or `setup` target:
+    the harness baseline denies it as it denies the command (F15).
+
+### UC13 Run a check on a compute host
+
+- **Actor:** contributor or agent.
+- **Goal:** a plan's check runs on one of the user's own hosts, for a platform they name.
+- **Preconditions:** the user's settings name their hosts.
+- **Criteria:** AC9.
+- **Main flow:**
+  1. `koryph remote` sends the committed work to a host and runs the named check there
+     through its job script (F1).
+  2. It returns the check's output and exit status.
+- **Extensions:**
+  - 1a. The host cannot be reached: refused, and nothing changes here.
+  - Nothing on a host is relied on between runs: a run works on a fresh host and leaves
+    nothing a later run needs.
+  - No harness, model call or secret goes to a host.
+
+### UC14 Keep code formatted and within the width
+
+- **Actor:** contributor or agent.
+- **Goal:** files are formatted by the project's tools, and no code line is too wide.
+- **Preconditions:** `koryph.toml` names the project's formatters.
+- **Criteria:** AC25.
+- **Main flow:**
+  1. `koryph fmt` runs each formatter on the files its glob matches.
+  2. `koryph lint` checks the same without writing, and the width of each code line (F22).
+- **Extensions:**
+  - 2a. A file is not formatted, or a code line is too wide: refused, naming it.
+
+### UC15 Change koryph itself
+
+- **Actor:** maintainer.
+- **Goal:** a change to the engine guards nothing until it is released.
+- **Preconditions:** koryph's repository takes its own last release as a flake input (F7).
+- **Criteria:** AC10.
+- **Main flow:**
+  1. The change is planned, built, reviewed and merged under the last release's guards.
+  2. The maintainer releases (UC8), and a plan moves the flake input to the new tag (UC2).
+- **Extensions:** none known.
+
+## Functional requirements
+
+### Distribution
+
+- **F1 One binary** (UC3, UC13; AC9). Every guard, check and workflow step is a `koryph` command
+  written in Go. Git hooks are one-line calls to `koryph hook <name>`. No shell or make logic
+  ships, but for the job script `koryph remote` runs on a compute host, which has no
+  `koryph`.
+- **F2 Distribution** (UC1, UC2; AC1, AC5). koryph is public. A project's flake takes it at a release
+  tag (`github:koryph/koryph/<tag>`) and puts the package in its dev shell; `flake.lock`
+  pins it. Updating koryph is updating that input, through a plan like any other change.
+  Homebrew, apt and other package managers: **Status:** planned, for bootstrapping a project
+  that has no flake yet.
+- **F3 What a project tracks** (UC1; AC2). Only what it owns: `koryph.toml`, `trust/`, its plans
+  and specs, its `AGENTS.md` (which points at the shared rules) and its harness settings.
+- **F4 Provenance** (UC9; AC18). `koryph version` gives the version, the commit and its date, the
+  hash of the source it was built from, the Go version, the system and the pinned nixpkgs
+  revision. A build of uncommitted or unreleased source says so. It names no branch and no
+  wall-clock time: a flake build sees neither.
+- **F5 The main branch** (UC1, UC9; AC19) is the name the owner gave `koryph setup`, else the one
+  `origin/HEAD` names in the clone, else `main`. Settings are read from it, and every guard,
+  message and remote ref uses its name.
+- **F6 Make include** (UC12; AC20). The generated `.koryph/koryph.mk` has one target for
+  each engine action, each a one-line call to `koryph`. It is optional and holds no build
+  target of any project.
+- **F7 Self-hosting** (UC15; AC10). koryph's own repository takes its last release as a
+  flake input. Its own `Makefile` has only the build targets the engine does not provide,
+  beside the make include.
+
+### Guards and the workflow
+
+- **F8 Guard rails** (UC3, UC6, UC7; AC3, AC4). The guard rails keep the behaviour
+  [workflow](../assets/docs/workflow.md) lists. One is added: `koryph merge` ends with a
+  signed commit that marks the plan done and carries its review record (the note, the
+  product, test and doc lines, the product total and the independence level), and
+  `koryph push` checks each range for it.
+- **F9 Network** (UC7, UC8, UC13; AC7). Only `koryph push`, `koryph release` and
+  `koryph remote` run `git` or `ssh` against another machine (N6).
+
+### Roles and harnesses
+
+- **F10 Agents** (UC10; AC12). Each SDLC role is defined once in koryph: designer, planner,
+  implementer, reviewer, auditor and supervisor, with more added by plan. A definition
+  gives the role's purpose, capability tier, permissions, inputs, steps and output format,
+  and links only to the shared rules and docs.
+- **F11 Harnesses are the user's** (UC10; AC11). Which harnesses a user has (`claude`, `codex`,
+  `grok`), the model each tier means in each, and which harness runs each role are that
+  user's settings; a project lists none, so two contributors with different harnesses work
+  on the same project.
+- **F12 Harness files** (UC1, UC9, UC10; AC11). What a harness must load from a file is written at
+  dev-shell entry inside the clone and ignored through its `.git/info/exclude`: a sub-agent
+  file for Claude Code. koryph writes nothing in a harness's home.
+- **F13 Review independence** (UC5, UC6, UC9; AC17). A review has one of three levels, strongest
+  first: `harness` (the reviewer runs in another harness than the implementer), `model`
+  (the same harness, another model) and `session` (the same model, in a session that did
+  not see the implementation). koryph derives the level from the user's settings.
+  `review.independence` in `koryph.toml` on the main branch is the least a project accepts
+  (default `session`): `koryph doctor` and the review card state the level a user reaches,
+  the done commit records it, and `koryph merge` refuses a level below the project's.
+
+### Trust and autonomy
+
+- **F14 Signed steps** (UC4, UC6, UC11; AC14). An approval and a merge are signed commits. A key in
+  `trust/approvers` always signs them; a key in `trust/delegates` only when the step is set
+  to `delegate`, and the commit then says it was delegated.
+- **F15 Autonomy** (UC4, UC6, UC7, UC9, UC11, UC12; AC14, AC20). `[autonomy]` in `koryph.toml` on the main branch sets
+  `approve`, `merge` and `push` to `owner` (the default) or `delegate`. A plan that changes
+  `koryph.toml` or `trust/` takes an approver's key in either mode. The harness baseline
+  denies an agent `koryph approve`, `merge` and `push` and the make include's targets for
+  them; `koryph doctor` requires each rule while its step is `owner`.
+
+### Size, refinement and scope
+
+- **F16 Size** (UC5, UC6; AC22). A plan's `size:` is its target in added lines of product code.
+  `koryph.toml` names the globs of the project's tests, of its docs and of files that are
+  not counted (lock and generated files); every other path a change touches is product.
+  The card and the done commit give the three numbers. Tests and docs have no target: the
+  reviewer judges each on what it covers. A change over its target merges only when the
+  review note says what the extra product lines are for, which the reviewer has judged. No
+  count alone refuses a test, a doc line or a needed fix.
+- **F17 Scope review** (UC6; AC22). Over `refinement.size_cap` times the target (default 2) the
+  work stops for a scope review, a planning-tier read of every product line against the
+  plan and the spec at the project's review independence. What is still over after it
+  merges only with the owner's reason and an approver's key, never a delegate's.
+- **F18 Refinement** (UC6; AC23). A fix cycle changes only what the accepted findings name, and
+  the open findings fall with each cycle. A plan has `refinement.fix_cycles` cycles
+  (default 3). The note states the cycles used; past the allowance, or for work after the
+  findings reached none, it states the reason, the card warns, and the merge is accepted as
+  the autonomy mode says. The audit of a release follows the same rules.
+- **F19 Scope** (UC5, UC6; AC24). A change holds what its plan's steps and the spec require and
+  nothing else. An idea beyond them is written in the note's `Proposed, not built` part,
+  which the card shows and the done commit keeps for the owner; no agent builds or accepts
+  it. A plan that removes a test names it with the reason.
+
+### Release and the remote
+
+- **F20 Release** (UC8; AC15). `koryph release <version>` works in any project koryph
+  manages. Only the project's owner releases: the tag's signature must count for
+  `trust/approvers` on the main branch, and `[autonomy]` has no key for it.
+- **F21 Platform permissions** (UC7, UC8; AC15). Where an action ends on the project's remote,
+  the remote's own permissions decide with koryph's: a branch or tag the platform protects
+  is written only by a user it allows, and its refusal is koryph's refusal, leaving nothing
   half-done here. koryph asks the platform nothing itself. **Status:** planned: reading a
   user's platform role to decide an action that does not end on the remote.
-- **Agents.** Each SDLC role is defined once in koryph: designer, planner, implementer,
-  reviewer, auditor and supervisor, with more added by plan. A definition gives the role's
-  purpose, capability tier, permissions, inputs, steps and output format, and links only to the
-  shared rules and docs.
-- **Harnesses are the user's.** Which harnesses a user has (`claude`, `codex`, `grok`), the
-  model each tier means in each, and which harness runs each role are that user's settings
-  in `~/.config/koryph/`; a project lists none, so two contributors with different harnesses
-  work on the same project. `koryph role <role>` prints the command that starts the role in
-  the harness the user's settings give it, with the model and that harness's own permission
-  mechanism. A role whose harness the user lacks runs in the first harness they list, with
-  a warning: koryph refuses a role only for a user who lists none. What a harness must load
-  from a file is written at dev-shell entry inside the clone and ignored through its
-  `.git/info/exclude`: a sub-agent file for Claude Code. koryph writes nothing in a
-  harness's home.
-- **Review independence.** A review has one of three levels, strongest first: `harness` (the
-  reviewer runs in another harness than the implementer), `model` (the same harness, another
-  model) and `session` (the same model, in a session that did not see the implementation).
-  koryph derives the level from the user's settings. `review.independence` in `koryph.toml` on
-  `main` is the least a project accepts (default `session`): `koryph doctor` and the review
-  card state the level a user reaches, the done commit records it, and `koryph merge` refuses
-  a level below the project's.
-- **Autonomy.** `[autonomy]` in `koryph.toml` on `main` sets `approve`, `merge` and `push` to
-  `owner` (the default) or `delegate`. An approval and a merge are signed commits: a key in
-  `trust/approvers` always signs them; a key in `trust/delegates` only when the step is set to
-  `delegate`, and the commit then says it was delegated. A plan that changes `koryph.toml` or
-  `trust/` takes an approver's key in either mode. The harness
-  baseline denies an agent `koryph approve`, `merge` and `push` and the make include's
-  targets for them; `koryph doctor` requires each rule while its step is `owner`.
-- **Size.** A plan's `size:` is its target in added lines of product code. `koryph.toml` names
-  the globs of the project's tests, of its docs and of files that are not counted (lock and
-  generated files); every other path a change touches is product. The card and the done
-  commit give the three numbers. Tests and docs have no target: the reviewer judges each on
-  what it covers. A change over its target merges only when the review note says what the
-  extra product lines are for, which the reviewer has judged. Over `refinement.size_cap`
-  times the target (default 2) the work stops for a scope review, a planning-tier read of
-  every product line against the plan and the spec at the project's review independence;
-  what is still over after it merges only with the owner's reason and an approver's key,
-  never a delegate's. No count alone refuses a test, a doc line or a needed fix.
-- **Refinement.** A fix cycle changes only what the accepted findings name, and the open
-  findings fall with each cycle. A plan has `refinement.fix_cycles` cycles (default 3). The
-  note states the cycles used; past the allowance, or for work after the findings reached
-  none, it states the reason, the card warns, and the merge is accepted as the autonomy mode
-  says. The audit of a release follows the same rules.
-- **Scope.** A change holds what its plan's steps and the spec require and nothing else. An
-  idea beyond them is written in the note's `Proposed, not built` part, which the card shows
-  and the done commit keeps for the owner; no agent builds or accepts it. A plan that
-  removes a test names it with the reason.
-- **Width.** `koryph lint` refuses a line of product or test code wider than `lint.width`
-  characters (default 120), so a count of lines cannot be met by packing them.
-- **No rule in memory.** A session is started with a role and a plan and needs nothing else:
-  no rule or constraint of the workflow lives in a harness's memory or in a hand-written brief.
-- **Self-hosting.** koryph's own repository takes its last release as a flake input, so a
-  change to the engine guards nothing until it is released. Its own `Makefile` has only the
-  build targets the engine does not provide, beside the make include.
 
-### Constraints
+### Width and the product total
 
-- A project's product code is expected within `refinement.ceiling` lines (10,000 here),
-  measured by git: the tracked files that no `refinement` glob names as tests, docs or
-  uncounted, `plans/` left out. Each merge record and `koryph doctor` report the total, as
-  a warning past the ceiling; it refuses nothing.
-- A guarded commit stays under the two-second budget of
-  [decision 0001](../docs/decisions/0001-reboot.md).
+- **F22 Width** (UC14; AC25). `koryph lint` refuses a line of product or test code wider
+  than `lint.width` characters (default 120), so a count of lines cannot be met by packing
+  them.
+- **F23 Product total** (UC5, UC6, UC9; AC9, AC26). A project's product code is expected
+  within `refinement.ceiling` lines, measured by git: the tracked files that no `refinement`
+  glob names as tests, docs or uncounted, `plans/` left out. The review card, each merge
+  record and `koryph doctor` report the total, as a warning past the ceiling; it refuses
+  nothing.
+
+## Non-functional requirements
+
+Beyond those of [project](project.md). Each is a target; none is marked as a gate.
+
+| Id  | Category        | Requirement                                                                                                                                                                         | Observed by                                                               |
+| --- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| N6  | Security        | The binary holds no network client                                                                                                                                                  | AC7, at the release audit                                                 |
+| N7  | Reproducibility | Two builds of one commit are identical                                                                                                                                              | AC18, at the release audit                                                |
+| N8  | Observability   | The record of who approved, merged and released is git history alone: the signed approval commit, the signed done commit with its review record, and the signed tag. No log is kept | not yet measured                                                          |
+| N9  | Reliability     | A step that changes the main branch, a tag or the remote either completes or leaves them as they were, and running it again is safe                                                 | tests of the cases found so far; not yet measured for an interrupted step |
+
+## Open questions
+
+To confirm with the owner; each is written from how the engine behaves today, not from a
+decision.
+
+- UC4's precondition and UC14 as a whole (`koryph fmt` and the format check of
+  `koryph lint`).
+- The actor named in each use case, and the "what they want" column of Actors.
+- AC7, AC8, AC18 and AC25 check requirements this spec and [project](project.md) list as
+  non-functional and not gating, while the review rules treat an unmet criterion as gating.
+- F18 says a release's audit follows the same rules, and no use case here describes the
+  audit.
 
 ## Acceptance criteria
 
