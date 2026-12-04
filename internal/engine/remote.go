@@ -166,7 +166,7 @@ func job(host, target string, slot *os.File) int {
 	if failed := bundle.Wait(); cmd.ProcessState == nil || failed != nil && err == nil {
 		fail("the job on %s failed: %v", host, cmp.Or(err, failed))
 	}
-	// ssh exits 255 when it fails itself, so the job never ran.
+	// ssh exits 255 for its own errors, such as a host it cannot reach.
 	if host != "local" && cmd.ProcessState.ExitCode() == 255 {
 		refuse("the job", "ssh could not run it on "+host+" (exit status 255)",
 			"check that "+host+" is up, or turn it off (koryph host "+host+" off)", "you")
