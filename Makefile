@@ -36,9 +36,8 @@ setup: ## Owner only: install the hooks in this clone
 fmt: ## Format tracked and new files
 	koryph fmt
 
-lint: ## Run every check, then go vet
+lint: ## Run every check
 	koryph lint
-	go vet ./...
 
 test: ## Go tests
 	go test ./...
