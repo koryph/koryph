@@ -69,6 +69,25 @@ flowchart LR
 - runs `koryph release 0.4.0`;
 - publishes the repository with a history that names no consuming project (AC13).
 
+### Publication order
+
+Measured on `main` on 2026-12-04: 16 of 589 commits name a consuming project (4 in their
+message, 15 in their diff), the newest from 2026-12-03, and no file of the tree does. The
+older tags are part of that history.
+
+```mermaid
+flowchart LR
+  T[release tree on main] --> R[a new root commit of that tree,<br/>signed by the owner]
+  R --> P[origin's main replaced by it:<br/>a first push, which the guard allows]
+  P --> G[koryph release 0.4.0<br/>tags the new root]
+```
+
+Suggested, for the owner to decide: publish from a new root commit and tag that.
+Rewriting the 16 commits in place would change the id of every later commit, so their
+signatures and the `Base:` ids in the done records would no longer hold. With a new root the
+approvals and review records before the release stay in the private history, and the public
+record (N8) starts at the release.
+
 The plan after the tag sets the flake input to it, removes the planned mark from the install
 page and checks AC10.
 
