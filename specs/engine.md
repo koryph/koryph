@@ -462,6 +462,8 @@ says so.
 ## Open questions
 
 - UC16 has no acceptance criterion: nothing in the engine takes part in an audit.
+- UC13, 1a: whether "nothing changes here" covers the slot's lock file in the user's cache,
+  which every run leaves. Suggested default: no; it means nothing in the clone changes.
 
 ## Acceptance criteria
 
