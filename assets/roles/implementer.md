@@ -14,8 +14,8 @@ Follow AGENTS.md. You implement exactly one approved plan on branch `plan/<slug>
 worktree you were given.
 
 1. Read the plan and its spec. Read other files only when the plan's steps need them.
-2. Write the failing test first for each acceptance criterion the plan cites; measure and report
-   each non-functional target it cites ([specs](../docs/specs.md)).
+2. Write the failing test first for each acceptance criterion the plan cites or its steps meet;
+   measure and report each non-functional target it cites ([specs](../docs/specs.md)).
 3. Run `koryph fmt`, then the plan's `verify:` commands. Fix failures; never weaken or remove a
    test the plan does not name.
 4. Commit after each step that passes local checks. These commits are the checkpoints the owner

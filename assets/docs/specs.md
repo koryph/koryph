@@ -34,13 +34,14 @@ Who needs this and why.
 
 ## Actors
 | Actor | What they want from this feature |
+| ----- | -------------------------------- |
 
 ## Use cases
 ### UC1 <the goal in a few words>
 - **Actor:** who starts it.
 - **Goal:** what is true when it succeeds.
 - **Preconditions:** what must hold before it starts, citing use cases or requirements.
-- **Criteria:** the acceptance criteria that check it, e.g. AC1, AC2.
+- **Criteria:** the acceptance criteria that check it, e.g. AC1.
 - **Main flow:**
   1. One step the actor or the system takes.
 - **Extensions:**
@@ -51,7 +52,8 @@ Who needs this and why.
 - **F1 <Name>** (UC1; AC1). What the feature does.
 
 ## Non-functional requirements
-| Id | Category | Target | Observed by | Gate |
+| Id | Category | Requirement | Observed by | Gate |
+| -- | -------- | ----------- | ----------- | ---- |
 
 ## Acceptance criteria
 - [ ] AC1: a checkable statement, e.g. "a poll with 0 options is rejected with error X".
@@ -62,8 +64,6 @@ Who needs this and why.
 ## Out of scope
 What this spec deliberately does not cover.
 ```
-
-N ids continue those of `specs/project.md`, so every id is unique in the project.
 
 ## Rules
 
@@ -109,10 +109,20 @@ flowchart LR
 
 ## Example
 
-One use case of a room-booking feature, with a requirement, a target, its criteria and an open
-question:
+A room-booking feature, cut to one use case. Everything in it but the marked extension is taken
+as given or confirmed by the owner.
 
 ```markdown
+# Room booking
+
+Inherits: the actors and P2 (members sign in) of [project](project.md).
+
+## Actors
+| Actor  | What they want from this feature |
+| ------ | -------------------------------- |
+| Member | To hold a room for a time slot   |
+
+## Use cases
 ### UC1 Book a room
 
 - **Actor:** member.
@@ -128,21 +138,28 @@ question:
   - 2a. Two members book the same slot at once: one booking is held; the other gets 1a.
     (unconfirmed)
 
+## Functional requirements
+### Booking
 - **F1 One holder per slot** (UC1; AC2). A room has at most one booking for a slot.
 
-| Id  | Category | Target                                               | Observed by           | Gate |
-| --- | -------- | ---------------------------------------------------- | --------------------- | ---- |
-| N4  | Scale    | Bookings per second one server holds: to be measured | the booking load test | no   |
+## Non-functional requirements
+| Id | Category | Requirement                                          | Observed by           | Gate |
+| -- | -------- | ---------------------------------------------------- | --------------------- | ---- |
+| N1 | Scale    | Bookings per second one server holds: to be measured | the booking load test | no   |
 
+## Acceptance criteria
 - [ ] AC1: booking a free slot holds it and shows the booking.
 - [ ] AC2: booking a taken slot is refused, names the next free slot and leaves one booking.
 
+## Open questions
 - How far ahead may a member book? Suggested default: 30 days.
 ```
 
 ## Status
 
-A spec is the approved intent for the plans that implement it, not documentation. While those
-plans are in flight it is frozen: behaviour that changes during implementation is changed in the
-docs page that owns it. When the last plan merges, each fact a docs page now owns is replaced by
-a link to that page. A spec written before this form need not be converted to be valid.
+What the owner gave or confirmed in a spec ([propose, then confirm](#rules)) is the approved
+intent for the plans that implement it, not documentation. While those plans are in flight it is
+frozen: behaviour that changes during implementation is changed in the docs page that owns it.
+When the last plan merges, the Use cases, Functional requirements and Non-functional requirements
+are replaced by links to the docs pages that now own each fact; Problem, Acceptance criteria and
+Out of scope stay. A spec written before this form need not be converted to be valid.

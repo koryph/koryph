@@ -5,8 +5,10 @@
 # Plans
 
 A plan says **how** a spec is implemented: exactly which files change, in what order, and which
-commands prove the requirements it cites are met. It cites the spec's requirement and criterion
-ids and restates none. How a plan is approved and enforced: [workflow](workflow.md).
+commands prove the acceptance criteria it meets and any target the spec marks a gate. It cites
+the spec's requirement and criterion ids and restates none. A target not marked a gate is
+measured and reported; its miss fails no `verify:` command. How a plan is approved and enforced:
+[workflow](workflow.md).
 
 File: `plans/<slug>.md`, branch `plan/<slug>`.
 
