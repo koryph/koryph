@@ -106,7 +106,7 @@ func doctor() int {
 			for _, f := range []string{"trust/approvers", "trust/authors", "trust/delegates"} {
 				text, ok := onMain(f)
 				if !ok && f != "trust/delegates" {
-					finding("there is no "+f+" on "+mainBranch()+", so no approval or author can be verified", "the owner commits "+f+" on "+mainBranch(), "owner")
+					finding("there is no "+f+" on "+mainBranch(), "the owner commits "+f+" on "+mainBranch(), "owner")
 				}
 				for n, line := range strings.Split(text, "\n") {
 					fields := strings.Fields(line)
@@ -259,7 +259,7 @@ func runCheck(ch check) (passed bool) {
 			say("skip  ", ch.name, string(skip))
 			passed = true
 		case s.status == refused && ch.name == "signing-key":
-			say("owner ", ch.name, why+"; only the owner needs it, to approve and merge")
+			say("owner ", ch.name, why+"; whoever approves, merges or releases needs one")
 			passed = true
 		case isStop:
 			say("FAIL  ", ch.name, why)

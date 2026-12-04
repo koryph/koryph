@@ -58,7 +58,9 @@ func installHooks(args []string) {
 		if _, code := git("show-ref", "--verify", "--quiet", "refs/heads/"+args[0]); code != 0 {
 			refuse("the setup", "there is no branch '"+args[0]+"' here", "name a local branch, or create it first", "owner")
 		}
-		must("config", "--local", "koryph.main", args[0])
+		if out, _ := git("config", "--local", "--get", "koryph.main"); strings.TrimSpace(out) != args[0] {
+			must("config", "--local", "koryph.main", args[0])
+		}
 	}
 	dir := commonDir("hooks")
 	if hooksInstalled(dir) {

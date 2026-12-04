@@ -139,7 +139,7 @@ func prePush() {
 			}
 		}
 		if remoteRef == mainRef() && must("rev-list", "--merges", scan) != "" {
-			refuse("the push", "the range contains merge commits, and "+mainBranch()+" stays linear", "rebase onto "+mainBranch()+" (koryph merge does)", "you")
+			refuse("the push", "the range contains merge commits, and "+mainBranch()+" stays linear", "make the branch linear (git rebase "+mainBranch()+") before merging it", "you")
 		}
 		// A first push of main is not walked: history from before koryph has no record.
 		if remoteRef == mainRef() && remote != "" {

@@ -93,3 +93,7 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
   is not matched either; the recipes still run each command's normal checks.
 - **The trailer hook rewrites messages with `git interpret-trailers`.** A clone's `trailer.*`
   settings may change them; `koryph merge` then refuses a commit without its `Plan:` trailer.
+- **A link inside an HTML comment** counts as a `docs/` index entry for `koryph lint`.
+- **`koryph diff` returns the pager's status**, so a `git diff` that fails (a shallow clone
+  without the merge base) still exits 0.
+- **A first push of `main` to an empty remote is not checked for merge records**; its secrets are.

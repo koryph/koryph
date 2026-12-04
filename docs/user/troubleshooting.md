@@ -24,7 +24,7 @@ Any other stop ends with `Next: koryph doctor` (exit status 4).
 | ------- | ----------------------------------------------------------------------------------------------------------- |
 | `ok`    | The check passed                                                                                            |
 | `FAIL`  | A failed or crashed check. A `Next:` action appears when the check supplies one                             |
-| `owner` | Only the owner needs this (a signing key); never a failure                                                  |
+| `owner` | Needed by whoever approves, merges or releases (a signing key); never a failure                             |
 | `skip`  | Skipped by a `[[doctor.skip]]` entry with a reason ([configuration](config.md)), waiver or no known harness |
 
 | Check             | Passes when                                                                                                                                               |

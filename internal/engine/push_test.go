@@ -35,6 +35,11 @@ func TestPush(t *testing.T) {
 	r := newRepo(t)
 	r.remote(t, "origin")
 	r.write("note.md", "fine\n")
+	t.Run("koryph push without the hooks is refused before it lists anything", func(t *testing.T) {
+		r.fails(t, `^koryph push: refused the push: the hooks are not enabled in this clone[^\n]*Next: koryph setup \(owner\)\n$`, refusal, r.pushing(t)...)
+	})
+	r.git("config", "--unset", "core.hooksPath")
+	r.git("koryph", "setup")
 	t.Run("make push with a wrong CONFIRM refuses", func(t *testing.T) {
 		r.fails(t, "does not match", refusal, "CONFIRM=0000000", "koryph", "push")
 	})
@@ -123,6 +128,8 @@ func TestPush(t *testing.T) {
 func TestPushDelegate(t *testing.T) {
 	r := newRepo(t)
 	r.remote(t, "origin")
+	r.git("config", "--unset", "core.hooksPath")
+	r.git("koryph", "setup")
 	r.write("note.md", "fine\n")
 	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
 	r.stage("koryph.toml", "[autonomy]\nmerge = \"delegate\"\npush = \"delegate\"\n")

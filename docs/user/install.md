@@ -135,7 +135,8 @@ After the plan that sets `VERSION` is merged and pushed:
 koryph release <version>
 ```
 
-It refuses unless `main` is clean, checked out and equal to `origin`'s, `<version>` matches the
+It refuses unless `main` is checked out with no staged or unstaged change to tracked files
+(untracked files do not count) and equal to `origin`'s, `<version>` matches the
 `VERSION` file when there is one, and the tag `v<version>` does not exist. It signs the tag on
 `main`, verifies it by the [release signing rules](../../assets/docs/workflow.md#autonomy), shows
 the tag, asks for confirmation and pushes it; whatever stops it removes the tag here. Protect

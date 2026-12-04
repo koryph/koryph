@@ -97,7 +97,7 @@ func checkCommits(slug string, p plan, rng string) {
 	for _, id := range strings.Fields(must("rev-list", rng)) {
 		if planOf(id) != slug {
 			refuse("the merge", fmt.Sprintf("commit %.12s does not carry the trailer Plan: plans/%s.md", id, slug),
-				"reword it on the branch (git commit --amend or a rebase adds it through the hook)", "you")
+				"amend it on plan/"+slug+" (git commit --amend), where the commit-msg hook adds the trailer", "you")
 		}
 	}
 }

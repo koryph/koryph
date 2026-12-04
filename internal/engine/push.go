@@ -16,6 +16,9 @@ import (
 func push() {
 	c := loadConfig()
 	requireCleanMain("the push")
+	if !hooksInstalled(commonDir("hooks")) {
+		refuse("the push", "the hooks are not enabled in this clone, so the pre-push hook would not check the merge records", "koryph setup", "owner")
+	}
 	if _, code := git("fetch", "--quiet", "origin"); code != 0 {
 		refuse("the push", "origin cannot be reached", "check the network and origin's URL, then koryph push again", "owner")
 	}
