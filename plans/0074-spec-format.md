@@ -62,7 +62,11 @@ flowchart TB
    - a functional requirement's acceptance criteria are checked by the plan's tests; a
      non-functional requirement is a target that is measured and reported, and gates a merge
      or a release only when the owner marked it `gate` in the spec;
-   - requirements are tuned from what end-to-end and other tests show; a spec is short.
+   - a use case's extensions name each refusal, failure and edge case known when the spec is
+     written, so the implementation is designed for them and they are not found one by one
+     in review;
+   - requirements are tuned from what end-to-end and other tests show; a spec is complete in
+     its cases and short in its words.
 2. **Roles.** Designer: identifies the actors, writes the use cases and groups the
    requirements; asks the owner, with a suggested default, where it does not know; marks
    no gate the owner did not ask for. Planner: cites the requirement ids a plan meets and
