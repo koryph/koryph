@@ -59,11 +59,12 @@ Contributor changes: [development workflow](../../assets/docs/workflow.md).
 ## Signing
 
 Approval and done commits require `trust/approvers` on `main` and an SSH signature accepted by the
-[autonomy rules](../../assets/docs/workflow.md#autonomy). Release tags: [release
-signing](../../assets/docs/workflow.md#autonomy). `koryph approve`, `merge` and `release` use the
-key file `PLAN_SIGNING_KEY` names or, when it is unset, git's effective `user.signingkey`, and
-refuse when that file is unreadable. A valid signature identifies the signing key; any local process
-with access to that key can sign.
+[autonomy rules](../../assets/docs/workflow.md#autonomy). Release tags:
+[release signing](../../assets/docs/workflow.md#autonomy). `koryph approve`, `merge` and
+`release` take the key path from a nonempty `PLAN_SIGNING_KEY` or fall back to git's effective
+`user.signingkey`. They expand a leading `~` to `$HOME` and refuse if the resulting file cannot
+be read. A valid signature identifies the signing key; any local process with access to that key
+can sign.
 
 ## Commit identity
 

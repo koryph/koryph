@@ -46,11 +46,11 @@ The project commits only what it owns, and `koryph doctor` checks each:
 `koryph enter`, from the shell hook, writes `.koryph/` from the files the binary embeds
 (`AGENTS.md`, `docs/`, `roles/`, `harness/`, `koryph.mk`) and `.koryph/VERSION`, which names the
 build. It replaces `.koryph/` when that stamp is missing, unreadable or differs from this build's,
-and refuses the replacement if git tracks files there. A successful entry adds `/.koryph/` to the
-clone's `info/exclude`. For a user with `claude`, it also writes `.claude/agents/koryph-<role>.md`
-([generated roles](config.md#the-users-settings)). It never fails the shell;
-when the hooks are not enabled it prints
-`koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)`.
+and refuses the replacement if git tracks files there. It then adds `/.koryph/` to the clone's
+`info/exclude`. When `koryph.toml` and the user's settings load and list `claude`, it also writes
+`.claude/agents/koryph-<role>.md` ([generated roles](config.md#the-users-settings)). It always
+exits 0: a refusal is printed and ends the entry. Its last step prints
+`koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)` when they are not.
 
 ## Setup (owner, once per clone)
 
@@ -61,8 +61,9 @@ koryph setup [<branch>]
 It writes a hook calling `koryph hook <name>` for `pre-commit`, `commit-msg`, `pre-push`,
 `pre-applypatch` and `applypatch-msg` into the clone's git directory, where every worktree runs
 them. `koryph setup <branch>` requires an existing local branch and stores its name as the clone's
-[main branch](config.md#the-main-branch) before checking the hooks. Setup refuses a different
-`core.hooksPath` or a foreign hook and repairs a missing execute bit on its own hooks.
+[main branch](config.md#the-main-branch) before checking the hooks. Setup refuses a nonempty
+`core.hooksPath` that differs from the clone's hooks directory, or a foreign hook. It repairs a
+missing owner execute bit on its own hooks.
 
 ## Update
 
@@ -136,6 +137,5 @@ koryph release <version>
 It refuses unless `main` is clean, checked out and equal to `origin`'s, `<version>` matches the
 `VERSION` file when there is one, and the tag `v<version>` does not exist. It signs the tag on
 `main`, verifies it by the [release signing rules](../../assets/docs/workflow.md#autonomy), shows
-the tag, asks for
-confirmation and pushes it; whatever stops it removes the tag here. Protect `main` and `v*`
-tags on the platform, so only the users it allows write them.
+the tag, asks for confirmation and pushes it; whatever stops it removes the tag here. Protect
+`main` and `v*` tags on the platform, so only the users it allows write them.
