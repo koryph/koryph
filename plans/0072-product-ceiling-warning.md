@@ -50,8 +50,8 @@ flowchart LR
    total the merge leaves on `main`; over the ceiling the card adds a warning line with both
    numbers.
 5. **This repository's `koryph.toml`**: `ceiling = 3500`, and `uncounted` gains the files
-   that are no product of this project: `.koryph/*`, `.claude/*`, `LICENSE`, `go.mod`,
-   `trust/*` and the dot files at the top.
+   this project does not write as product: `.koryph/*`, `.claude/*`, `LICENSE` and
+   `trust/*`.
 6. **Pages**: the key in `docs/user/config.md`; the check in
    `docs/user/troubleshooting.md`; the card's row in `docs/user/review.md`; the trailer in
    `assets/docs/workflow.md`; one sentence in `assets/docs/review.md`'s Refinement.
