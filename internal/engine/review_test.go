@@ -120,7 +120,7 @@ func TestReview(t *testing.T) {
 	r.write("note.md", "Fix cycles: 1\nPast the cycles: work after no finding was open\n")
 	t.Run("a reason within fix_cycles puts a warning on the card", func(t *testing.T) {
 		shows(t, r.ok(t, "koryph", "review", "k", "note.md"),
-			`^warning +the note holds a 'Past the cycles:' line: a reason for work past the cycles$`)
+			`^warning +the note holds a 'Past the cycles:' reason$`)
 	})
 	r.write("note.md", "Fix cycles: 2\nPast the cycles: a second race\n\nProposed, not built\n- a --dry-run option\n")
 	card = r.ok(t, "koryph", "review", "k", "note.md")

@@ -436,8 +436,9 @@ func TestMergeSize(t *testing.T) {
 			"Fix cycles: 99999999999999999999\n",
 		} {
 			r.write("note.md", note)
-			r.fails(t, `(?m)refused the merge: the note does not hold exactly one line 'Fix cycles: <n>', `+
-				`<n> a whole number\. Next: have the reviewer write in the note one line 'Fix cycles: ' `+
+			r.fails(t, `(?m)refused the merge: the note does not hold exactly one line 'Fix cycles: <n>' `+
+				`whose <n> koryph reads as a whole number\. `+
+				`Next: have the reviewer write in the note one line 'Fix cycles: ' `+
 				`and the fix cycles the plan used \(you\)$`,
 				refusal, merging("f", delegate)...)
 		}

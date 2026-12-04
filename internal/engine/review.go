@@ -114,7 +114,7 @@ func card(c config, slug, tip, main, note, level string) (count, string, int) {
 	if used > c.Refinement.FixCycles {
 		fmt.Printf("warning  the note states %d fix cycles, over refinement.fix_cycles: %d\n", used, c.Refinement.FixCycles)
 	} else if stated(text, "Past the cycles:") {
-		fmt.Println("warning  the note holds a 'Past the cycles:' line: a reason for work past the cycles")
+		fmt.Println("warning  the note holds a 'Past the cycles:' reason")
 	}
 	if base == main {
 		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s <NOTE>, or in owner mode with CONFIRM=%.12s\n", slug, tip, slug, tip)

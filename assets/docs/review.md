@@ -111,8 +111,9 @@ flowchart LR
   acceptance criterion or step it covers and by failing without the code it tests.
 - Implementation holds to the plan's steps and the spec. An idea beyond them goes in the note
   under `Proposed, not built` for the owner to read; no agent builds or accepts it. The card
-  prints the note under `claims`, control characters other than tab and newline dropped, and the
-  done commit keeps that text.
+  prints the note under `claims`, control characters other than tab and newline dropped and
+  trailing newlines trimmed, and the done commit's message holds that text after git's whitespace
+  cleanup.
 - A fix cycle changes only what its accepted findings name; the reviewer checks that nothing else
   moved. Cycle 1 runs when the first review has open gating findings; a later cycle only when
   that count fell since the review before.
