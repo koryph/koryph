@@ -56,7 +56,7 @@ func diff(slug string) int {
 
 // card prints what merging tip into main brings for plan slug. note is the path of the reviewer's
 // note, or empty; level states the review's independence. It returns the lines counted, the claims
-// as printed, and the number on the note's first Fix cycles: line, or -1 without one.
+// as printed, and the count on the note's one Fix cycles: line, or -1 without exactly one valid count.
 func card(c config, slug, tip, main, note, level string) (count, string, int) {
 	var claims []byte
 	if note != "" {
@@ -100,15 +100,21 @@ func card(c config, slug, tip, main, note, level string) (count, string, int) {
 	if note == "" {
 		fmt.Println("claims   none: no note was given")
 	} else {
-		fmt.Println("claims   the reviewer's note, not checked by koryph:")
+		fmt.Println("claims   the reviewer's note; koryph does not check that its claims are true:")
 		fmt.Println("  " + strings.ReplaceAll(text, "\n", "\n  "))
 	}
 	used := -1
-	if m := regexp.MustCompile(`(?m)^Fix cycles:[ \t]*(\d+)[ \t]*$`).FindStringSubmatch(text); m != nil {
-		used, _ = strconv.Atoi(m[1]) // too many digits gives the largest int, still over
+	// Exactly one line: an earlier round's count must not hide the final one.
+	counts := regexp.MustCompile(`(?m)^Fix cycles:(.*)$`).FindAllStringSubmatch(text, -1)
+	if len(counts) == 1 && regexp.MustCompile(`^[ \t]*\d+[ \t]*$`).MatchString(counts[0][1]) {
+		if n, err := strconv.Atoi(strings.Trim(counts[0][1], " \t")); err == nil {
+			used = n
+		}
 	}
 	if used > c.Refinement.FixCycles {
 		fmt.Printf("warning  the note states %d fix cycles, over refinement.fix_cycles: %d\n", used, c.Refinement.FixCycles)
+	} else if stated(text, "Past the cycles:") {
+		fmt.Println("warning  the note holds a 'Past the cycles:' line: a reason for work past the cycles")
 	}
 	if base == main {
 		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s <NOTE>, or in owner mode with CONFIRM=%.12s\n", slug, tip, slug, tip)

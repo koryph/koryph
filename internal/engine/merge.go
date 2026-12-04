@@ -62,8 +62,8 @@ func merge(slug, note string) {
 			"and no line of the note starts 'Over target: ' with a reason", slug, n.product, p.size()),
 			"have the reviewer add to the note a line 'Over target: ' and what the extra product lines are for", "you")
 	} else if used < 0 {
-		refuse("the merge", "no line of the note starts 'Fix cycles: ' with a whole number",
-			"have the reviewer add to the note a line 'Fix cycles: ' and the fix cycles the plan used", "you")
+		refuse("the merge", "the note does not hold exactly one line 'Fix cycles: <n>', <n> a whole number",
+			"have the reviewer write in the note one line 'Fix cycles: ' and the fix cycles the plan used", "you")
 	} else if used > c.Refinement.FixCycles && !stated(body, "Past the cycles:") {
 		refuse("the merge", fmt.Sprintf("the note states %d fix cycles, over refinement.fix_cycles: %d, "+
 			"and no line of the note starts 'Past the cycles: ' with a reason", used, c.Refinement.FixCycles),

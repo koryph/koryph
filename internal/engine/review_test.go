@@ -78,7 +78,8 @@ func TestReview(t *testing.T) {
 
 	r.write("note.md", "round 2\n")
 	t.Run("the card shows the latest note under claims", func(t *testing.T) {
-		shows(t, r.ok(t, "koryph", "review", "k", "note.md"), `^claims .*not checked`, `^  round 2$`)
+		shows(t, r.ok(t, "koryph", "review", "k", "note.md"),
+			`^claims .*koryph does not check that its claims are true:$`, `^  round 2$`)
 	})
 	t.Run("review run from a subdirectory prints the same card", func(t *testing.T) {
 		cmd := exec.Command("koryph", "review", "k", "../../note.md")
@@ -115,6 +116,11 @@ func TestReview(t *testing.T) {
 		if card := r.ok(t, "koryph", "review", "k", "note.md"); strings.Contains(card, "warning") {
 			t.Errorf("a warning:\n%s", card)
 		}
+	})
+	r.write("note.md", "Fix cycles: 1\nPast the cycles: work after no finding was open\n")
+	t.Run("a reason within fix_cycles puts a warning on the card", func(t *testing.T) {
+		shows(t, r.ok(t, "koryph", "review", "k", "note.md"),
+			`^warning +the note holds a 'Past the cycles:' line: a reason for work past the cycles$`)
 	})
 	r.write("note.md", "Fix cycles: 2\nPast the cycles: a second race\n\nProposed, not built\n- a --dry-run option\n")
 	card = r.ok(t, "koryph", "review", "k", "note.md")

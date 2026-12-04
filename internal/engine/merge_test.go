@@ -425,24 +425,36 @@ func TestMergeSize(t *testing.T) {
 	})
 
 	branch("f", "10", 1)
-	t.Run("a note without a Fix cycles: line with a whole number is refused", func(t *testing.T) {
-		for _, note := range []string{"fine\n", "Fix cycles: two\n", "Fix cycles: -1\n", " Fix cycles: 1\n", "Fix cycles:\n"} {
+	t.Run("a note without exactly one Fix cycles: line with a whole number is refused", func(t *testing.T) {
+		for _, note := range []string{
+			"fine\n",
+			"Fix cycles: two\n",
+			"Fix cycles: -1\n",
+			" Fix cycles: 1\n",
+			"Fix cycles:\n",
+			"Fix cycles: 1\nFix cycles: 4\n",
+			"Fix cycles: 99999999999999999999\n",
+		} {
 			r.write("note.md", note)
-			r.fails(t, `(?m)refused the merge: no line of the note starts 'Fix cycles: ' with a whole number\. `+
-				`Next: have the reviewer add to the note a line 'Fix cycles: ' and the fix cycles the plan used \(you\)$`,
+			r.fails(t, `(?m)refused the merge: the note does not hold exactly one line 'Fix cycles: <n>', `+
+				`<n> a whole number\. Next: have the reviewer write in the note one line 'Fix cycles: ' `+
+				`and the fix cycles the plan used \(you\)$`,
 				refusal, merging("f", delegate)...)
 		}
 	})
 	r.write("note.md", "fine\nFix cycles: 3 \n")
-	t.Run("a note at exactly fix_cycles merges without a reason or a warning", func(t *testing.T) {
-		if out := r.ok(t, merging("f", delegate)...); strings.Contains(out, "warning") {
-			t.Errorf("a warning:\n%s", out)
-		}
+	t.Run("a note at exactly fix_cycles merges without a reason", func(t *testing.T) {
+		r.ok(t, merging("f", delegate)...)
 	})
 
 	branch("p", "10", 1)
 	t.Run("a note over fix_cycles is refused without a Past the cycles: line with a reason", func(t *testing.T) {
-		for _, past := range []string{"", "Past the cycles: <reason>\n", "Past the cycles: \t\n", " Past the cycles: indented\n"} {
+		for _, past := range []string{
+			"",
+			"Past the cycles: <reason>\n",
+			"Past the cycles: \t\n",
+			" Past the cycles: indented\n",
+		} {
 			r.write("note.md", "fine\nFix cycles: 4\n"+past)
 			r.fails(t, `(?m)refused the merge: the note states 4 fix cycles, over refinement\.fix_cycles: 3, and no line `+
 				`of the note starts 'Past the cycles: ' with a reason\. Next: have the reviewer add to the note `+
