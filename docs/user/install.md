@@ -89,7 +89,7 @@ A development build, such as the one in koryph's own dev shell, is linked withou
 its date and nixpkgs:
 
 ```text
-koryph 0.3.0
+koryph 0.1.0
 commit   development build
 source   6jcma7p402rw
 go       go1.27.4
