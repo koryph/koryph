@@ -24,26 +24,44 @@ func TestRemote(t *testing.T) {
 	r := newRepo(t)
 	tmp, _ := filepath.EvalSymlinks(t.TempDir())
 	home, probe, stub := filepath.Join(tmp, "home"), filepath.Join(tmp, "probe"), filepath.Join(tmp, "stub")
-	env := []string{"HOME=" + home, "XDG_CONFIG_HOME=", "XDG_CACHE_HOME=", "PROBE=" + probe, "PATH=" + stub + ":" + os.Getenv("PATH")}
+	env := []string{
+		"HOME=" + home,
+		"XDG_CONFIG_HOME=",
+		"XDG_CACHE_HOME=",
+		"PROBE=" + probe,
+		"PATH=" + stub + ":" + os.Getenv("PATH"),
+	}
 	for _, d := range []string{probe, stub, filepath.Join(home, ".config/koryph")} {
 		_ = os.MkdirAll(d, 0o755)
 	}
-	_ = os.WriteFile(filepath.Join(stub, "nix"), []byte("#!/bin/sh\n[ \"$1 $2\" = 'develop --command' ] || exit 64\nshift 2\nexec \"$@\"\n"), 0o755)
+	_ = os.WriteFile(
+		filepath.Join(stub, "nix"),
+		[]byte("#!/bin/sh\n[ \"$1 $2\" = 'develop --command' ] || exit 64\nshift 2\nexec \"$@\"\n"),
+		0o755,
+	)
 	_ = os.WriteFile(filepath.Join(stub, "ssh"), []byte(sshStub), 0o755)
 	pool := filepath.Join(home, ".config/koryph/hosts")
 	_ = os.WriteFile(pool, []byte(hostsPool), 0o600)
 	_ = os.Chmod(pool, 0o640)
-	r.stage("Makefile", "probe:\n\tgit rev-parse HEAD >$$PROBE/head; git status --porcelain >$$PROBE/status; pwd >$$PROBE/dir\n"+
-		"broken:\n\tpwd >$$PROBE/dir; exit 3\ntrunk:\n\tgit config koryph.main >$$PROBE/main; git rev-parse trunk >$$PROBE/trunk\n")
+	r.stage(
+		"Makefile",
+		"probe:\n\tgit rev-parse HEAD >$$PROBE/head; git status --porcelain >$$PROBE/status; pwd >$$PROBE/dir\n"+
+			"broken:\n\tpwd >$$PROBE/dir; exit 3\ntrunk:\n\tgit config koryph.main >$$PROBE/main; git rev-parse trunk >$$PROBE/trunk\n",
+	)
 	r.git("commit", "-q", "--no-verify", "-m", "test: probe targets") // setup only
 	read := func(name string) string {
 		b, _ := os.ReadFile(filepath.Join(probe, name))
 		return strings.TrimSpace(string(b))
 	}
 	removed := func(t *testing.T) {
-		if d := read("dir"); !regexp.MustCompile(`^` + regexp.QuoteMeta(home) + `/koryph-jobs/job\.[^/]+/src$`).MatchString(d) {
+		if d := read(
+			"dir",
+		); !regexp.MustCompile(`^` + regexp.QuoteMeta(home) + `/koryph-jobs/job\.[^/]+/src$`).
+			MatchString(d) {
 			t.Errorf("ran in %q", d)
-		} else if _, err := os.Stat(filepath.Dir(d)); err == nil {
+		} else if _, err := os.Stat(
+			filepath.Dir(d),
+		); err == nil {
 			t.Errorf("%s is left", filepath.Dir(d))
 		}
 	}
@@ -66,7 +84,12 @@ func TestRemote(t *testing.T) {
 
 	r.write("docs/user/.gitkeep", "uncommitted\n")
 	t.Run("a job on local runs the target", func(t *testing.T) {
-		shows(t, r.ok(t, append(env, "koryph", "remote", "probe", "local")...), `^remote: job on local$`, `^remote: make probe at [0-9a-f]+$`)
+		shows(
+			t,
+			r.ok(t, append(env, "koryph", "remote", "probe", "local")...),
+			`^remote: job on local$`,
+			`^remote: make probe at [0-9a-f]+$`,
+		)
 	})
 	t.Run("it receives exactly the committed HEAD", func(t *testing.T) {
 		if read("head") != r.id(t, "HEAD") || read("status") != "" {
@@ -146,7 +169,9 @@ func TestRemote(t *testing.T) {
 }
 
 // transport matches, in git's trace2 events, a transport command or a child git started to reach a repository.
-var transport = regexp.MustCompile(`"name":"(fetch|push|pull|clone|ls-remote|fetch-pack|send-pack|upload-pack|receive-pack)"|"child_class":"transport/`)
+var transport = regexp.MustCompile(
+	`"name":"(fetch|push|pull|clone|ls-remote|fetch-pack|send-pack|upload-pack|receive-pack)"|"child_class":"transport/`,
+)
 
 // Each command Usage lists but push, release and remote, and each hook named here, runs in a clone with an
 // origin without a git transport or ssh.
@@ -168,9 +193,28 @@ func TestNoTransportOrSSH(t *testing.T) {
 	_ = os.Remove(filepath.Join(c.dir, ".git/hooks/pre-push"))
 	c.write(".koryph/VERSION", "stale\n")
 	c.onMain("plans/q.md", "---\nstatus: draft\n"+plain+"---\n")
-	env = append(env, "PROBE="+tmp, "PATH="+tmp+":"+os.Getenv("PATH"), "PLAN_SIGNING_KEY="+filepath.Join(keys, "key"), "GIT_TRACE2_EVENT="+filepath.Join(tmp, "trace"), "XDG_CACHE_HOME="+tmp)
-	args := map[string][]string{"approve": {"q"}, "review": {"p"}, "merge": {"p", "../note.md"}, "diff": {"p"}, "role": {"reviewer"}, "host": {"box-x", "off"}}
-	runs := [][]string{{"hook", "pre-commit"}, {"hook", "commit-msg", "docs/user/w.md"}, {"hook", "pre-applypatch"}, {"hook", "applypatch-msg", "docs/user/w.md"}}
+	env = append(
+		env,
+		"PROBE="+tmp,
+		"PATH="+tmp+":"+os.Getenv("PATH"),
+		"PLAN_SIGNING_KEY="+filepath.Join(keys, "key"),
+		"GIT_TRACE2_EVENT="+filepath.Join(tmp, "trace"),
+		"XDG_CACHE_HOME="+tmp,
+	)
+	args := map[string][]string{
+		"approve": {"q"},
+		"review":  {"p"},
+		"merge":   {"p", "../note.md"},
+		"diff":    {"p"},
+		"role":    {"reviewer"},
+		"host":    {"box-x", "off"},
+	}
+	runs := [][]string{
+		{"hook", "pre-commit"},
+		{"hook", "commit-msg", "docs/user/w.md"},
+		{"hook", "pre-applypatch"},
+		{"hook", "applypatch-msg", "docs/user/w.md"},
+	}
 	for _, line := range Usage {
 		if name := strings.Fields(line)[0]; !slices.Contains([]string{"push", "release", "remote"}, name) {
 			runs = append(runs, append([]string{name}, args[name]...))

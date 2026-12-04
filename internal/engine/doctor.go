@@ -88,7 +88,11 @@ func doctor() int {
 		tool("git"), tool("gitleaks"), tool("ssh-keygen"),
 		{"config", func() string {
 			if s, ok := loadErr.(stop); ok && s.status == failed {
-				finding(strings.TrimSuffix(s.msg, ". Next: koryph doctor"), "ask the owner to correct koryph.toml on "+mainBranch(), "owner")
+				finding(
+					strings.TrimSuffix(s.msg, ". Next: koryph doctor"),
+					"ask the owner to correct koryph.toml on "+mainBranch(),
+					"owner",
+				)
 			} else if loadErr != nil {
 				panic(loadErr)
 			}
@@ -107,7 +111,12 @@ func doctor() int {
 			if slices.Sort(unknown); unknown != nil {
 				configRefuse(strings.Join(unknown, ", "))
 			}
-			return fmt.Sprintf("autonomy approve=%s merge=%s push=%s", c.Autonomy["approve"], c.Autonomy["merge"], c.Autonomy["push"])
+			return fmt.Sprintf(
+				"autonomy approve=%s merge=%s push=%s",
+				c.Autonomy["approve"],
+				c.Autonomy["merge"],
+				c.Autonomy["push"],
+			)
 		}},
 		{"size", func() string {
 			if loadErr != nil {
@@ -140,7 +149,11 @@ func doctor() int {
 				}
 			}
 			if bad != nil {
-				finding("unreadable entries on "+mainBranch()+": "+strings.Join(bad, ", "), "ask the owner to correct them", "owner")
+				finding(
+					"unreadable entries on "+mainBranch()+": "+strings.Join(bad, ", "),
+					"ask the owner to correct them",
+					"owner",
+				)
 			}
 			requireAuthor(identAuthor())
 			return ""
@@ -161,10 +174,17 @@ func doctor() int {
 				b = m[1]
 			}
 			if b != mainBranch() {
-				finding("the primary checkout "+path+" is on '"+b+"', not "+mainBranch(), "switch it back (git -C "+path+" switch "+mainBranch()+")", "you")
+				finding(
+					"the primary checkout "+path+" is on '"+b+"', not "+mainBranch(),
+					"switch it back (git -C "+path+" switch "+mainBranch()+")",
+					"you",
+				)
 			}
 			// --no-optional-locks: status must not refresh the index, since doctor only reads.
-			if changed := strings.TrimRight(must("-C", path, "--no-optional-locks", "status", "--porcelain"), "\n"); changed != "" {
+			if changed := strings.TrimRight(
+				must("-C", path, "--no-optional-locks", "status", "--porcelain"),
+				"\n",
+			); changed != "" {
 				finding("the primary checkout "+path+" has uncommitted changes in "+
 					strings.ReplaceAll(regexp.MustCompile(`(?m)^.. `).ReplaceAllString(changed, ""), "\n", ", "),
 					"commit, stash or remove them there", "you")
@@ -218,10 +238,14 @@ func doctor() int {
 					// Only the known steps: an unknown key such as autonomy.release lifts nothing.
 					cmd, step, _ := strings.Cut(strings.TrimSuffix(strings.TrimSuffix(rule, ")"), " *"), " ")
 					mine := cmd == "Bash(koryph" || cmd == "Bash(make"
-					if slices.Contains(present, rule) || mine && slices.Contains([]string{"approve", "merge", "push"}, step) && c.Autonomy[step] == "delegate" {
+					if slices.Contains(present, rule) ||
+						mine && slices.Contains([]string{"approve", "merge", "push"}, step) && c.Autonomy[step] == "delegate" {
 						continue
 					}
-					if i := slices.IndexFunc(c.Harness.Waive, func(w waiver) bool { return w.Harness == "claude" && w.Rule == rule && w.Reason != "" }); i >= 0 {
+					if i := slices.IndexFunc(
+						c.Harness.Waive,
+						func(w waiver) bool { return w.Harness == "claude" && w.Rule == rule && w.Reason != "" },
+					); i >= 0 {
 						waived = append(waived, rule+": "+c.Harness.Waive[i].Reason)
 					} else {
 						unwaived = append(unwaived, "missing from "+kind+" in .claude/settings.json: "+rule)
@@ -229,7 +253,11 @@ func doctor() int {
 				}
 			}
 			if unwaived != nil {
-				finding(strings.Join(unwaived, ";"), "add the rules to .claude/settings.json, or ask the owner to waive them in koryph.toml with a reason", "you")
+				finding(
+					strings.Join(unwaived, ";"),
+					"add the rules to .claude/settings.json, or ask the owner to waive them in koryph.toml with a reason",
+					"you",
+				)
 			}
 			if waived != nil {
 				panic(skipped(strings.Join(waived, ";")))

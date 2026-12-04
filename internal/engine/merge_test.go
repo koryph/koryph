@@ -14,7 +14,13 @@ import (
 // merging is the arguments that run koryph merge slug with note.md, signing with our approver's
 // key unless env sets PLAN_SIGNING_KEY.
 func merging(slug string, env ...string) []string {
-	return append(append([]string{"PLAN_SIGNING_KEY=" + filepath.Join(keys, "key")}, env...), "koryph", "merge", slug, "note.md")
+	return append(
+		append([]string{"PLAN_SIGNING_KEY=" + filepath.Join(keys, "key")}, env...),
+		"koryph",
+		"merge",
+		slug,
+		"note.md",
+	)
 }
 
 func (r *repo) approved(t *testing.T, slug, front string) {
@@ -70,13 +76,16 @@ func TestMerge(t *testing.T) {
 	t.Run("make merge fast-forwards (CONFIRM may be longer than 12)", func(t *testing.T) {
 		r.ok(t, merging("c", "CONFIRM="+r.id(t, "plan/c")[:16])...)
 	})
-	t.Run("the done commit's body is the note and its trailers the measured numbers; a user with no settings file merges at the default floor and the record says session", func(t *testing.T) {
-		want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\nFix cycles: 0\n\n" +
-			"Product: 2\nTests: 0\nDocs: 0\nSize: 1000\nTotal: 9\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n\n"
-		if out := r.ok(t, "log", "-1", "--format=%B", "main"); out != want {
-			t.Errorf("message:\n%q", out)
-		}
-	})
+	t.Run(
+		"the done commit's body is the note and its trailers the measured numbers; a user with no settings file merges at the default floor and the record says session",
+		func(t *testing.T) {
+			want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\nFix cycles: 0\n\n" +
+				"Product: 2\nTests: 0\nDocs: 0\nSize: 1000\nTotal: 9\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n\n"
+			if out := r.ok(t, "log", "-1", "--format=%B", "main"); out != want {
+				t.Errorf("message:\n%q", out)
+			}
+		},
+	)
 	t.Run("a merge without a note is refused", func(t *testing.T) {
 		r.fails(t, "no note was given", refusal, "koryph", "merge", "c")
 	})
@@ -87,7 +96,20 @@ func TestMerge(t *testing.T) {
 	r.behind(t, "u")
 	want, mark := r.rebased(t, "u"), t.TempDir()
 	t.Run("a behind branch whose verify commands pass merges in one run", func(t *testing.T) {
-		r.ok(t, merging("u", "CONFIRM="+want[:12], "OVERSIZE=x", "P=u", "FILE=x", "MAKEFLAGS=x", "MFLAGS=x", "MAKEOVERRIDES=x", "MAKELEVEL=1", "MARK="+mark)...)
+		r.ok(
+			t,
+			merging(
+				"u",
+				"CONFIRM="+want[:12],
+				"OVERSIZE=x",
+				"P=u",
+				"FILE=x",
+				"MAKEFLAGS=x",
+				"MFLAGS=x",
+				"MAKEOVERRIDES=x",
+				"MAKELEVEL=1",
+				"MARK="+mark,
+			)...)
 		if _, err := os.Stat(filepath.Join(mark, "verified")); err != nil {
 			t.Errorf("the verify commands did not run: %v", err)
 		}
@@ -100,12 +122,20 @@ func TestMerge(t *testing.T) {
 		r.fails(t, "", nil, "rev-parse", "-q", "--verify", "plan/u")
 	})
 
-	r.approved(t, "f", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - test -n ok\n  - echo the failure; false\n  - echo third\n")
+	r.approved(
+		t,
+		"f",
+		"size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - test -n ok\n  - echo the failure; false\n  - echo third\n",
+	)
 	r.behind(t, "f")
 	main, tip := r.id(t, "main"), r.id(t, "plan/f")
 	out, _ := r.try(merging("f", "CONFIRM=x")...)
 	t.Run("a failing verify command stops the merge, naming it", func(t *testing.T) {
-		r.fails(t, "verify command 'echo the failure; false' failed with exit status 1", refusal, merging("f", "CONFIRM=x")...)
+		r.fails(
+			t,
+			"verify command 'echo the failure; false' failed with exit status 1",
+			refusal,
+			merging("f", "CONFIRM=x")...)
 	})
 	t.Run("with its output, and runs no later command", func(t *testing.T) {
 		if !regexp.MustCompile(`(?m)^the failure$`).MatchString(out) || strings.Contains(out, "verify: echo third") {
@@ -147,7 +177,8 @@ func TestMerge(t *testing.T) {
 	r.git("switch", "-q", "main")
 	main = r.id(t, "main")
 	r.write("../bad-key", "not a key\n")
-	out, _ = r.try(merging("d", "CONFIRM="+r.id(t, "plan/d")[:12], "PLAN_SIGNING_KEY="+filepath.Join(r.dir, "..", "bad-key"))...)
+	out, _ = r.try(
+		merging("d", "CONFIRM="+r.id(t, "plan/d")[:12], "PLAN_SIGNING_KEY="+filepath.Join(r.dir, "..", "bad-key"))...)
 	t.Run("a failed done step leaves main where it was", func(t *testing.T) {
 		if r.id(t, "main") != main || r.ok(t, "status", "--porcelain", "--untracked-files=no") != "" ||
 			!strings.Contains(r.ok(t, "show", "main:plans/d.md"), "\nstatus: approved\n") {
@@ -155,7 +186,8 @@ func TestMerge(t *testing.T) {
 		}
 	})
 	t.Run("and says the done step failed", func(t *testing.T) {
-		if !regexp.MustCompile(`(?m)^koryph merge: the signed commit setting plans/d.md to done failed .*so main is unchanged\. Next: koryph doctor$`).MatchString(out) {
+		if !regexp.MustCompile(`(?m)^koryph merge: the signed commit setting plans/d.md to done failed .*so main is unchanged\. Next: koryph doctor$`).
+			MatchString(out) {
 			t.Errorf("output:\n%s", out)
 		}
 	})
@@ -177,11 +209,24 @@ func TestMerge(t *testing.T) {
 	r.git("commit", "-q", "--no-verify", "-m", "docs(user): add n")
 	r.git("switch", "-q", "main")
 	t.Run("make merge refuses a branch commit without the plan's trailer", func(t *testing.T) {
-		r.fails(t, "commit "+r.id(t, "plan/n")[:12]+" does not carry the trailer Plan: plans/n.md", refusal, merging("n", "CONFIRM=x")...)
+		r.fails(
+			t,
+			"commit "+r.id(t, "plan/n")[:12]+" does not carry the trailer Plan: plans/n.md",
+			refusal,
+			merging("n", "CONFIRM=x")...)
 	})
-	r.git("branch", "-f", "plan/n", strings.TrimSpace(r.ok(t, "commit-tree", "-p", "plan/n", "-m", "docs(plans): mark n done", "plan/n^{tree}")))
+	r.git(
+		"branch",
+		"-f",
+		"plan/n",
+		strings.TrimSpace(r.ok(t, "commit-tree", "-p", "plan/n", "-m", "docs(plans): mark n done", "plan/n^{tree}")),
+	)
 	t.Run("make merge refuses a branch commit with a done record's subject", func(t *testing.T) {
-		r.fails(t, "commit "+r.id(t, "plan/n")[:12]+" has the subject of a done record", refusal, merging("n", "CONFIRM=x")...)
+		r.fails(
+			t,
+			"commit "+r.id(t, "plan/n")[:12]+" has the subject of a done record",
+			refusal,
+			merging("n", "CONFIRM=x")...)
 	})
 	r.approved(t, "a", plain)
 	r.startBranch("a")
@@ -295,7 +340,8 @@ func TestMergeDelegate(t *testing.T) {
 	refused := func(t *testing.T, slug string, env ...string) {
 		main, tip := r.id(t, "main"), r.id(t, "plan/"+slug)
 		r.fails(t, "not signed by a key in trust/approvers", refusal, merging(slug, append(env, delegate)...)...)
-		if r.id(t, "main") != main || r.id(t, "plan/"+slug) != tip || r.ok(t, "status", "--porcelain", "--untracked-files=no") != "" {
+		if r.id(t, "main") != main || r.id(t, "plan/"+slug) != tip ||
+			r.ok(t, "status", "--porcelain", "--untracked-files=no") != "" {
 			t.Errorf("main %s (was %s), plan/%s %s (was %s)", r.id(t, "main"), main, slug, r.id(t, "plan/"+slug), tip)
 		}
 	}
@@ -323,20 +369,40 @@ func TestMergeIndependence(t *testing.T) {
 	r.commit(t)
 	r.git("switch", "-q", "main")
 	main := r.id(t, "main")
-	t.Run("with the floor at harness and one harness the merge is refused and doctor fails, naming another harness", func(t *testing.T) {
-		next := `, below review\.independence harness on main\. Next: set another harness for the reviewer in ` + regexp.QuoteMeta(file) + ` \(you\)$`
-		r.fails(t, `(?m)^koryph merge: refused the merge: the settings reach session \(implementer claude, reviewer claude\)`+next, refusal, merging("h", env, "CONFIRM="+r.id(t, "plan/h"))...)
-		r.broken(t, `review: refused the review: the settings reach session \(implementer claude, reviewer claude\)`+next, env)
-		if r.id(t, "main") != main {
-			t.Errorf("main moved:\n%s", r.ok(t, "log", "--format=%h %s", "main"))
-		}
-	})
+	t.Run(
+		"with the floor at harness and one harness the merge is refused and doctor fails, naming another harness",
+		func(t *testing.T) {
+			next := `, below review\.independence harness on main\. Next: set another harness for the reviewer in ` + regexp.QuoteMeta(
+				file,
+			) + ` \(you\)$`
+			r.fails(
+				t,
+				`(?m)^koryph merge: refused the merge: the settings reach session \(implementer claude, reviewer claude\)`+next,
+				refusal,
+				merging("h", env, "CONFIRM="+r.id(t, "plan/h"))...)
+			r.broken(
+				t,
+				`review: refused the review: the settings reach session \(implementer claude, reviewer claude\)`+next,
+				env,
+			)
+			if r.id(t, "main") != main {
+				t.Errorf("main moved:\n%s", r.ok(t, "log", "--format=%h %s", "main"))
+			}
+		},
+	)
 	// gork is left out, so codex is the first harness listed, and the implementer's entry names one not listed.
 	settings("harnesses = [\"gork\", \"codex\", \"claude\"]\n[roles]\nimplementer = \"grok\"\nreviewer = \"claude\"\n")
 	t.Run("the card and the done commit state the level the fallback gives", func(t *testing.T) {
 		shows(t, r.ok(t, env, "koryph", "review", "h"), `^independence harness \(implementer codex, reviewer claude\)$`)
 		r.ok(t, merging("h", env, "CONFIRM="+r.id(t, "plan/h"))...)
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Independence)", "main"); out != "Independence: harness (implementer codex, reviewer claude)\n\n" || r.id(t, "main") == main {
+		if out := r.ok(
+			t,
+			"log",
+			"-1",
+			"--format=%(trailers:key=Independence)",
+			"main",
+		); out != "Independence: harness (implementer codex, reviewer claude)\n\n" ||
+			r.id(t, "main") == main {
 			t.Errorf("trailer:\n%q", out)
 		}
 	})
@@ -356,7 +422,14 @@ func TestMergeIndependence(t *testing.T) {
 	})
 	r.onMain("koryph.toml", "[review]\nindependence = \"strong\"\n")
 	t.Run("a bad review.independence is refused naming the three", func(t *testing.T) {
-		r.fails(t, `refused to use koryph\.toml: review\.independence on main must be harness, model or session\.`, refusal, "koryph", "review", "h")
+		r.fails(
+			t,
+			`refused to use koryph\.toml: review\.independence on main must be harness, model or session\.`,
+			refusal,
+			"koryph",
+			"review",
+			"h",
+		)
 	})
 }
 
@@ -381,14 +454,20 @@ func TestMergeSize(t *testing.T) {
 	r.write("note.md", "fine\nFix cycles: 0\n")
 	branch("w", "2", 2)
 	t.Run("the card counts test, doc and uncounted lines apart from the product lines", func(t *testing.T) {
-		shows(t, r.ok(t, "koryph", "review", "w"),
-			`^size +2 product lines added, 1\.00x of the expected 2; tests \+4, docs \+5, removed -0; the tip holds 16 product lines$`)
+		shows(
+			t,
+			r.ok(t, "koryph", "review", "w"),
+			`^size +2 product lines added, 1\.00x of the expected 2; tests \+4, docs \+5, removed -0; the tip holds 16 product lines$`,
+		)
 	})
 	t.Run("product lines at exactly size: merge without a reason", func(t *testing.T) {
 		r.ok(t, merging("w")...)
 	})
 	t.Run("the done commit's trailers give the product, test and doc lines", func(t *testing.T) {
-		want := "Product: 2\nTests: 4\nDocs: 5\nSize: 2\nTotal: 16\nBase: " + r.id(t, "main~2") + "\nIndependence: session\n\n"
+		want := "Product: 2\nTests: 4\nDocs: 5\nSize: 2\nTotal: 16\nBase: " + r.id(
+			t,
+			"main~2",
+		) + "\nIndependence: session\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
 			t.Errorf("trailers:\n%s", out)
 		}
@@ -464,7 +543,11 @@ func TestMergeSize(t *testing.T) {
 	})
 	r.write("note.md", "fine\nFix cycles: 4\nPast the cycles: the third cycle found a race\n")
 	t.Run("and merges with a reason, the card carrying the warning with both numbers", func(t *testing.T) {
-		shows(t, r.ok(t, merging("p", delegate)...), `^warning +the note states 4 fix cycles, over refinement\.fix_cycles: 3$`)
+		shows(
+			t,
+			r.ok(t, merging("p", delegate)...),
+			`^warning +the note states 4 fix cycles, over refinement\.fix_cycles: 3$`,
+		)
 	})
 
 	for _, key := range []string{"tests", "docs", "uncounted"} {

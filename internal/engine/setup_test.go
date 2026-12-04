@@ -73,26 +73,29 @@ func TestSetup(t *testing.T) {
 		}
 	})
 	samples, _ := os.ReadDir(filepath.Join(c.dir, ".git/hooks"))
-	t.Run("setup installs the hooks, git status is clean directly after it, and a commit then meets the guards", func(t *testing.T) {
-		if out := c.ok(t, "koryph", "setup"); !strings.HasPrefix(out, "hooks installed: ") {
-			t.Errorf("setup:\n%s", out)
-		}
-		if out := c.ok(t, "status", "--porcelain", "--untracked-files=all"); out != "" {
-			t.Errorf("git status:\n%s", out)
-		}
-		for _, h := range strings.Fields("pre-commit commit-msg pre-push pre-applypatch applypatch-msg") {
-			info, err := os.Stat(filepath.Join(c.dir, ".git/hooks", h))
-			if err != nil || info.Mode()&0o100 == 0 || c.read(".git/hooks/"+h) != "#!/bin/sh\nexec koryph hook "+h+" \"$@\"\n" {
-				t.Errorf("%s is not an executable hook call", h)
+	t.Run(
+		"setup installs the hooks, git status is clean directly after it, and a commit then meets the guards",
+		func(t *testing.T) {
+			if out := c.ok(t, "koryph", "setup"); !strings.HasPrefix(out, "hooks installed: ") {
+				t.Errorf("setup:\n%s", out)
 			}
-		}
-		if all, _ := os.ReadDir(filepath.Join(c.dir, ".git/hooks")); len(all) != len(samples)+5 {
-			t.Errorf("%d files in .git/hooks, %d of them samples", len(all), len(samples))
-		}
-		c.stage("docs/user/a.md", "a\n")
-		c.fails(t, "Conventional Commits", refusal, "commit", "-q", "-m", "added a file")
-		c.ok(t, "commit", "-q", "-m", "docs(user): add a")
-	})
+			if out := c.ok(t, "status", "--porcelain", "--untracked-files=all"); out != "" {
+				t.Errorf("git status:\n%s", out)
+			}
+			for _, h := range strings.Fields("pre-commit commit-msg pre-push pre-applypatch applypatch-msg") {
+				info, err := os.Stat(filepath.Join(c.dir, ".git/hooks", h))
+				if err != nil || info.Mode()&0o100 == 0 || c.read(".git/hooks/"+h) != "#!/bin/sh\nexec koryph hook "+h+" \"$@\"\n" {
+					t.Errorf("%s is not an executable hook call", h)
+				}
+			}
+			if all, _ := os.ReadDir(filepath.Join(c.dir, ".git/hooks")); len(all) != len(samples)+5 {
+				t.Errorf("%d files in .git/hooks, %d of them samples", len(all), len(samples))
+			}
+			c.stage("docs/user/a.md", "a\n")
+			c.fails(t, "Conventional Commits", refusal, "commit", "-q", "-m", "added a file")
+			c.ok(t, "commit", "-q", "-m", "docs(user): add a")
+		},
+	)
 	t.Run("the dev shell is silent when the hooks are enabled", func(t *testing.T) {
 		if out := c.ok(t, "koryph", "enter"); out != "" {
 			t.Errorf("enter:\n%s", out)
@@ -121,7 +124,16 @@ func TestSetup(t *testing.T) {
 		if out := c.ok(t, "koryph", "enter"); out != notEnabled {
 			t.Errorf("enter:\n%s", out)
 		}
-		if out := c.ok(t, "koryph", "setup") + c.ok(t, "koryph", "enter"); !strings.HasPrefix(out, "hooks installed: ") || strings.Count(out, "\n") != 1 {
+		if out := c.ok(
+			t,
+			"koryph",
+			"setup",
+		) + c.ok(
+			t,
+			"koryph",
+			"enter",
+		); !strings.HasPrefix(out, "hooks installed: ") ||
+			strings.Count(out, "\n") != 1 {
 			t.Errorf("setup, then enter:\n%s", out)
 		}
 	})
@@ -141,7 +153,8 @@ func TestSetup(t *testing.T) {
 		c.write(".koryph/VERSION", "0.3.0 0123abc\n")
 		c.write(".koryph/stale.md", "x")
 		c.ok(t, "koryph", "enter")
-		if c.read(".koryph/VERSION") != stamp || c.read(".koryph/stale.md") != "" || c.read(".koryph/roles/implementer.md") == "" {
+		if c.read(".koryph/VERSION") != stamp || c.read(".koryph/stale.md") != "" ||
+			c.read(".koryph/roles/implementer.md") == "" {
 			t.Errorf(".koryph/:\n%s", c.state(".koryph"))
 		}
 	})
@@ -153,17 +166,25 @@ func TestSetup(t *testing.T) {
 	})
 	c.git("commit", "-q", "--no-verify", "-m", "chore: commit a generated file")
 	c.write(".koryph/roles/implementer.md", "changed\n")
-	t.Run("enter refuses to replace a .koryph/ that holds tracked files when a file in it differs, changing nothing", func(t *testing.T) {
-		before := c.state(".koryph")
-		out := c.ok(t, "koryph", "enter")
-		if !refusal.MatchString(out) || !strings.Contains(out, "files tracked") || c.state(".koryph") != before {
-			t.Errorf("enter:\n%s\n%s", out, c.state(".koryph"))
-		}
-	})
+	t.Run(
+		"enter refuses to replace a .koryph/ that holds tracked files when a file in it differs, changing nothing",
+		func(t *testing.T) {
+			before := c.state(".koryph")
+			out := c.ok(t, "koryph", "enter")
+			if !refusal.MatchString(out) || !strings.Contains(out, "files tracked") || c.state(".koryph") != before {
+				t.Errorf("enter:\n%s\n%s", out, c.state(".koryph"))
+			}
+		},
+	)
 	c.write(".koryph/VERSION", "0.3.0 0123abc\n")
 	t.Run("enter refuses to replace a .koryph/ that holds tracked files, changing nothing", func(t *testing.T) {
 		before := c.state(".koryph")
-		if out := c.ok(t, "koryph", "enter"); !refusal.MatchString(out) || !strings.Contains(out, "files tracked") || c.state(".koryph") != before {
+		if out := c.ok(
+			t,
+			"koryph",
+			"enter",
+		); !refusal.MatchString(out) || !strings.Contains(out, "files tracked") ||
+			c.state(".koryph") != before {
 			t.Errorf("enter:\n%s\n%s", out, c.state(".koryph"))
 		}
 	})
@@ -183,7 +204,13 @@ func TestSetup(t *testing.T) {
 	c.git("config", "core.hooksPath", ".koryph/hooks")
 	t.Run("setup refuses while core.hooksPath points elsewhere", func(t *testing.T) {
 		before := c.state(".git/hooks")
-		c.fails(t, `core.hooksPath is set to \.koryph/hooks \(file:.git/config\).*git config --unset core.hooksPath`, refusal, "koryph", "setup")
+		c.fails(
+			t,
+			`core.hooksPath is set to \.koryph/hooks \(file:.git/config\).*git config --unset core.hooksPath`,
+			refusal,
+			"koryph",
+			"setup",
+		)
 		if after := c.state(".git/hooks"); after != before {
 			t.Errorf("before:\n%s\nafter:\n%s", before, after)
 		}
@@ -203,31 +230,37 @@ func TestMakeInclude(t *testing.T) {
 	for _, m := range rule.FindAllStringSubmatch(string(b), -1) {
 		targets = append(targets, m[1])
 	}
-	t.Run("every recipe of the include is one call to a command koryph lists, and every listed command a person runs has a target", func(t *testing.T) {
-		unlisted := map[string]bool{}
-		for _, u := range Usage {
-			unlisted[strings.Fields(u)[0]] = !slices.Contains([]string{"enter", "role"}, strings.Fields(u)[0])
-		}
-		for i, l := range lines {
-			if m := rule.FindStringSubmatch(l); m != nil {
-				f := append(strings.Fields(lines[i+1]), "", "")
-				if _, ok := unlisted[f[1]]; !strings.HasPrefix(lines[i+1], "\tkoryph ") || !ok || strings.HasPrefix(lines[i+2], "\t") || strings.ContainsAny(lines[i+1], ";&|<>`") || strings.Contains(lines[i+1], "$$") {
-					t.Errorf("%s's recipe is not one call to a command koryph lists:\n%s", m[1], strings.Join(lines[i+1:i+3], "\n"))
+	t.Run(
+		"every recipe of the include is one call to a command koryph lists, and every listed command a person runs has a target",
+		func(t *testing.T) {
+			unlisted := map[string]bool{}
+			for _, u := range Usage {
+				unlisted[strings.Fields(u)[0]] = !slices.Contains([]string{"enter", "role"}, strings.Fields(u)[0])
+			}
+			for i, l := range lines {
+				if m := rule.FindStringSubmatch(l); m != nil {
+					f := append(strings.Fields(lines[i+1]), "", "")
+					if _, ok := unlisted[f[1]]; !strings.HasPrefix(lines[i+1], "\tkoryph ") || !ok ||
+						strings.HasPrefix(lines[i+2], "\t") ||
+						strings.ContainsAny(lines[i+1], ";&|<>`") ||
+						strings.Contains(lines[i+1], "$$") {
+						t.Errorf("%s's recipe is not one call to a command koryph lists:\n%s", m[1], strings.Join(lines[i+1:i+3], "\n"))
+					}
+					delete(unlisted, f[1])
+				} else if strings.HasPrefix(l, "\t") && !rule.MatchString(lines[i-1]) {
+					t.Errorf("line %d is a recipe line of no target: %s", i+1, l)
 				}
-				delete(unlisted, f[1])
-			} else if strings.HasPrefix(l, "\t") && !rule.MatchString(lines[i-1]) {
-				t.Errorf("line %d is a recipe line of no target: %s", i+1, l)
 			}
-		}
-		for u, run := range unlisted {
-			if run {
-				t.Errorf("koryph %s has no target", u)
+			for u, run := range unlisted {
+				if run {
+					t.Errorf("koryph %s has no target", u)
+				}
 			}
-		}
-		if !slices.Contains(lines, ".PHONY: "+strings.Join(targets, " ")) {
-			t.Errorf(".PHONY does not list exactly %v", targets)
-		}
-	})
+			if !slices.Contains(lines, ".PHONY: "+strings.Join(targets, " ")) {
+				t.Errorf(".PHONY does not list exactly %v", targets)
+			}
+		},
+	)
 	c := clone(t, "main")
 	c.ok(t, "koryph", "enter")
 	t.Run("a project whose Makefile does not include the file has none of the targets", func(t *testing.T) {
@@ -235,7 +268,10 @@ func TestMakeInclude(t *testing.T) {
 			c.fails(t, "No rule to make target '"+target+"'", nil, "make", "-n", target)
 		}
 	})
-	c.write("Makefile", "include .koryph/koryph.mk\nbuild:\n\t@echo built\nlint::\n\t@echo project lint\nfmt::\n\t@echo project fmt\n")
+	c.write(
+		"Makefile",
+		"include .koryph/koryph.mk\nbuild:\n\t@echo built\nlint::\n\t@echo project lint\nfmt::\n\t@echo project fmt\n",
+	)
 	t.Run("the include does not become the default goal", func(t *testing.T) {
 		if out := c.ok(t, "make", "-s"); out != "built\n" {
 			t.Errorf("make:\n%s", out)
@@ -247,8 +283,16 @@ func TestMakeInclude(t *testing.T) {
 		if out := c.ok(t, "make", "-s", "plan-status"); out != status {
 			t.Errorf("make plan-status:\n%s\nkoryph status:\n%s", out, status)
 		}
-		made := regexp.MustCompile(`^` + regexp.QuoteMeta(review) + `make: \*\*\* \[\.koryph/koryph\.mk:\d+: review\] Error \d+\n$`)
-		if out, err := c.try("make", "-s", "review", "P=nosuch"); err == nil || !strings.Contains(review, "plan/nosuch") || !made.MatchString(out) {
+		made := regexp.MustCompile(
+			`^` + regexp.QuoteMeta(review) + `make: \*\*\* \[\.koryph/koryph\.mk:\d+: review\] Error \d+\n$`,
+		)
+		if out, err := c.try(
+			"make",
+			"-s",
+			"review",
+			"P=nosuch",
+		); err == nil || !strings.Contains(review, "plan/nosuch") ||
+			!made.MatchString(out) {
 			t.Errorf("make review P=nosuch:\n%s\nkoryph review nosuch:\n%s", out, review)
 		}
 		if out, _ := c.try("make", "-s", "review", "FILE=note"); !strings.Contains(out, "'' is not a plan name") {
@@ -280,7 +324,8 @@ func TestVersion(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			bin := filepath.Join(t.TempDir(), "koryph")
-			if out, err := exec.Command("go", "build", "-ldflags", c.flags, "-o", bin, "../../cmd/koryph").CombinedOutput(); err != nil {
+			if out, err := exec.Command("go", "build", "-ldflags", c.flags, "-o", bin, "../../cmd/koryph").
+				CombinedOutput(); err != nil {
 				t.Fatalf("%v: %s", err, out)
 			}
 			if out, err := exec.Command(bin, "version").CombinedOutput(); err != nil || string(out) != c.want {
@@ -303,33 +348,42 @@ func TestMainBranch(t *testing.T) {
 		doctorSays(t, newRepo(t), "main (the default)")
 	})
 	c.write("note.md", "fine\nFix cycles: 0\n")
-	t.Run("in a project whose origin's default branch is trunk, approve, a guarded commit, merge and push work on trunk", func(t *testing.T) {
-		c.approved(t, "p", plain)
-		c.startBranch("p")
-		c.commit(t)
-		t.Run("a refusal names trunk, not main", func(t *testing.T) {
-			out, err := c.try(approveAs("key", "q")...)
-			if err == nil || !strings.Contains(out, "not trunk. Next: git switch trunk (owner)") || strings.Contains(out, "main") {
-				t.Errorf("approve: %v\n%s", err, out)
+	t.Run(
+		"in a project whose origin's default branch is trunk, approve, a guarded commit, merge and push work on trunk",
+		func(t *testing.T) {
+			c.approved(t, "p", plain)
+			c.startBranch("p")
+			c.commit(t)
+			t.Run("a refusal names trunk, not main", func(t *testing.T) {
+				out, err := c.try(approveAs("key", "q")...)
+				if err == nil || !strings.Contains(out, "not trunk. Next: git switch trunk (owner)") ||
+					strings.Contains(out, "main") {
+					t.Errorf("approve: %v\n%s", err, out)
+				}
+			})
+			c.git("switch", "-q", "trunk")
+			c.ok(t, merging("p", "CONFIRM="+c.id(t, "plan/p")[:12])...)
+			c.ok(t, "CONFIRM="+c.id(t, "trunk")[:12], "koryph", "push")
+			if c.ok(t, "log", "-1", "--format=%s", "origin/trunk") != "docs(plans): mark p done\n" ||
+				c.id(t, "origin/trunk") != c.id(t, "trunk") {
+				t.Errorf("origin/trunk is not the done commit:\n%s", c.ok(t, "log", "--oneline", "-3", "trunk", "origin/trunk"))
 			}
-		})
-		c.git("switch", "-q", "trunk")
-		c.ok(t, merging("p", "CONFIRM="+c.id(t, "plan/p")[:12])...)
-		c.ok(t, "CONFIRM="+c.id(t, "trunk")[:12], "koryph", "push")
-		if c.ok(t, "log", "-1", "--format=%s", "origin/trunk") != "docs(plans): mark p done\n" || c.id(t, "origin/trunk") != c.id(t, "trunk") {
-			t.Errorf("origin/trunk is not the done commit:\n%s", c.ok(t, "log", "--oneline", "-3", "trunk", "origin/trunk"))
-		}
-		if refs := c.ok(t, "for-each-ref") + c.ok(t, "ls-remote", "origin"); strings.Contains(refs, "/main\n") {
-			t.Errorf("a branch main exists:\n%s", refs)
-		}
-	})
+			if refs := c.ok(t, "for-each-ref") + c.ok(t, "ls-remote", "origin"); strings.Contains(refs, "/main\n") {
+				t.Errorf("a branch main exists:\n%s", refs)
+			}
+		},
+	)
 	c.onMain("koryph.toml", "[workflow]\ndirect_on_main = [\"docs/*\"]\n")
 	c.git("switch", "-q", "-c", "main")
 	c.onMain("koryph.toml", "[workflow]\ndirect_on_main = [\"*\"]\n")
 	c.git("switch", "-q", "trunk")
 	c.stage("Makefile", "all:\n# direct\n")
 	t.Run("a direct commit of code on trunk is refused, naming trunk, by trunk's settings", func(t *testing.T) {
-		c.refused(t, `Makefile cannot be committed directly on trunk\n.*refused the commit: on trunk only docs/\* change directly`, refusal)
+		c.refused(
+			t,
+			`Makefile cannot be committed directly on trunk\n.*refused the commit: on trunk only docs/\* change directly`,
+			refusal,
+		)
 	})
 	c.git("reset", "-q", "--hard")
 	c.git("branch", "other")

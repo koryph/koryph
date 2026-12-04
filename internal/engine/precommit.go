@@ -16,8 +16,16 @@ func preCommit(author func() string) func() {
 	return func() {
 		c := loadConfig()
 		// koryph enter writes .koryph/; a commit may only delete what an earlier release had committed there.
-		if p, _, _ := strings.Cut(must("diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=d", "--", ".koryph/"), "\x00"); p != "" {
-			refuse("the commit", p+" is under .koryph/, which koryph writes and no project commits", "git restore --staged "+p, "you")
+		if p, _, _ := strings.Cut(
+			must("diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=d", "--", ".koryph/"),
+			"\x00",
+		); p != "" {
+			refuse(
+				"the commit",
+				p+" is under .koryph/, which koryph writes and no project commits",
+				"git restore --staged "+p,
+				"you",
+			)
 		}
 		b := branch()
 		slug, onPlan := strings.CutPrefix(b, "plan/")

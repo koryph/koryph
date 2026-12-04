@@ -36,7 +36,11 @@ func TestPush(t *testing.T) {
 	r.remote(t, "origin")
 	r.write("note.md", "fine\nFix cycles: 0\n")
 	t.Run("koryph push without the hooks is refused before it lists anything", func(t *testing.T) {
-		r.fails(t, `^koryph push: refused the push: the hooks are not enabled in this clone[^\n]*Next: koryph setup \(owner\)\n$`, refusal, r.pushing(t)...)
+		r.fails(
+			t,
+			`^koryph push: refused the push: the hooks are not enabled in this clone[^\n]*Next: koryph setup \(owner\)\n$`,
+			refusal,
+			r.pushing(t)...)
 	})
 	r.git("config", "--unset", "core.hooksPath")
 	r.git("koryph", "setup")
@@ -67,7 +71,11 @@ func TestPush(t *testing.T) {
 	r.git("switch", "-q", "main")
 	r.git("cherry-pick", "side")
 	t.Run("a cherry-picked commit on main is refused at push, naming it", func(t *testing.T) {
-		r.fails(t, "(?m)^koryph pre-push: refused the push: commit "+r.id(t, "main")[:12]+" changes files outside", refusal, r.pushing(t)...)
+		r.fails(
+			t,
+			"(?m)^koryph pre-push: refused the push: commit "+r.id(t, "main")[:12]+" changes files outside",
+			refusal,
+			r.pushing(t)...)
 	})
 	t.Run("a first push to an empty remote is not walked", func(t *testing.T) {
 		r.remote(t, "other")
@@ -78,32 +86,77 @@ func TestPush(t *testing.T) {
 	r.git("revert", "--no-commit", strings.TrimSpace(r.ok(t, "log", "-1", "--format=%H", "--", "Makefile")))
 	r.git("commit", "-q", "--no-verify", "-m", "revert: p")
 	t.Run("a reverted commit on main is refused at push", func(t *testing.T) {
-		r.fails(t, "(?m)^koryph pre-push: refused the push: commit "+r.id(t, "main")[:12]+" changes files outside", refusal, "push", "-q", "origin", "main")
+		r.fails(
+			t,
+			"(?m)^koryph pre-push: refused the push: commit "+r.id(t, "main")[:12]+" changes files outside",
+			refusal,
+			"push",
+			"-q",
+			"origin",
+			"main",
+		)
 	})
 
 	r.git("reset", "-q", "--hard", "origin/main")
 	r.building(t, "q")
 	r.git("merge", "-q", "--ff-only", "plan/q")
 	t.Run("a plan's commits without their done commit are refused", func(t *testing.T) {
-		r.fails(t, "(?m)^koryph pre-push: refused the push: the commits of plans/q.md are not followed by its signed done commit \\(at "+
-			r.id(t, "main")[:12]+"\\)", refusal, r.pushing(t)...)
+		r.fails(
+			t,
+			"(?m)^koryph pre-push: refused the push: the commits of plans/q.md are not followed by its signed done commit \\(at "+
+				r.id(t, "main")[:12]+"\\)",
+			refusal,
+			r.pushing(t)...)
 	})
 	r.stage("plans/b.md", "b\n")
 	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): mark b done\n\nPlan: plans/q.md")
 	r.stage("plans/q.md", "q\n")
-	r.git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(keys, "key"), "commit", "-q", "-S", "--no-verify", "-m", "docs(plans): mark q done", "--trailer", "Base: "+r.id(t, "main~2"))
+	r.git(
+		"-c",
+		"gpg.format=ssh",
+		"-c",
+		"user.signingkey="+filepath.Join(keys, "key"),
+		"commit",
+		"-q",
+		"-S",
+		"--no-verify",
+		"-m",
+		"docs(plans): mark q done",
+		"--trailer",
+		"Base: "+r.id(t, "main~2"),
+	)
 	t.Run("a done record for another plan inside a run is refused", func(t *testing.T) {
-		r.fails(t, "(?m)^koryph pre-push: refused the push: commit "+r.id(t, "main~1")[:12]+" has the subject of a done record", refusal, r.pushing(t)...)
+		r.fails(
+			t,
+			"(?m)^koryph pre-push: refused the push: commit "+r.id(t, "main~1")[:12]+" has the subject of a done record",
+			refusal,
+			r.pushing(t)...)
 	})
 
 	r.git("reset", "-q", "--hard", "origin/main")
 	r.building(t, "s")
 	r.git("merge", "-q", "--ff-only", "plan/s")
 	r.write("plans/s.md", strings.Replace(r.ok(t, "show", "main:plans/s.md"), "status: approved", "status: done", 1))
-	r.git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(keys, "stranger"), "commit", "-q", "-S", "--no-verify", "-am", "docs(plans): mark s done",
-		"--trailer", "Base: "+r.id(t, "main~1"))
+	r.git(
+		"-c",
+		"gpg.format=ssh",
+		"-c",
+		"user.signingkey="+filepath.Join(keys, "stranger"),
+		"commit",
+		"-q",
+		"-S",
+		"--no-verify",
+		"-am",
+		"docs(plans): mark s done",
+		"--trailer",
+		"Base: "+r.id(t, "main~1"),
+	)
 	t.Run("a done commit signed by a key in neither list is refused", func(t *testing.T) {
-		r.fails(t, "(?m)^koryph pre-push: refused plans/s.md: it was last changed by "+r.id(t, "main")[:7]+", which is not signed", refusal, r.pushing(t)...)
+		r.fails(
+			t,
+			"(?m)^koryph pre-push: refused plans/s.md: it was last changed by "+r.id(t, "main")[:7]+", which is not signed",
+			refusal,
+			r.pushing(t)...)
 	})
 	r.git("reset", "-q", "--hard", "origin/main")
 	r.approved(t, "u", plain)
@@ -114,7 +167,11 @@ func TestPush(t *testing.T) {
 	r.write("plans/u.md", strings.Replace(r.ok(t, "show", "main:plans/u.md"), "status: approved", "status: done", 1))
 	r.git("commit", "-q", "--no-verify", "-am", "docs(plans): mark u done", "--trailer", "Base: "+r.id(t, "main~1"))
 	t.Run("an unsigned done commit of a plan whose files are all direct is refused", func(t *testing.T) {
-		r.fails(t, "(?m)^koryph pre-push: refused plans/u.md: it was last changed by "+r.id(t, "main")[:7]+", which is not signed", refusal, r.pushing(t)...)
+		r.fails(
+			t,
+			"(?m)^koryph pre-push: refused plans/u.md: it was last changed by "+r.id(t, "main")[:7]+", which is not signed",
+			refusal,
+			r.pushing(t)...)
 	})
 	r.git("reset", "-q", "--hard", "origin/main")
 	r.building(t, "c")
@@ -148,7 +205,13 @@ func TestPushDelegate(t *testing.T) {
 	r.stage("koryph.toml", "[autonomy]\nmerge = \"owner\"\npush = \"delegate\"\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: owner merges")
 	t.Run("a delegate's done commit is refused once autonomy.merge on main is owner", func(t *testing.T) {
-		r.fails(t, "(?m)^koryph pre-push: refused plans/o.md: it was last changed by "+done[:7]+", which is not signed", refusal, "koryph", "push")
+		r.fails(
+			t,
+			"(?m)^koryph pre-push: refused plans/o.md: it was last changed by "+done[:7]+", which is not signed",
+			refusal,
+			"koryph",
+			"push",
+		)
 	})
 
 	r.git("reset", "-q", "--hard", "origin/main")

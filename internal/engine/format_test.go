@@ -19,7 +19,10 @@ func TestFormat(t *testing.T) {
 	})
 
 	r = newRepo(t)
-	r.write("koryph.toml", "[commit]\ntypes = [\"oops\"]\n[[format]]\nglob = \"*.bash\"\ncheck = [\"false\"]\nwrite = [\"false\"]\n")
+	r.write(
+		"koryph.toml",
+		"[commit]\ntypes = [\"oops\"]\n[[format]]\nglob = \"*.bash\"\ncheck = [\"false\"]\nwrite = [\"false\"]\n",
+	)
 	r.stage("docs/user/w.bash", "echo ok\n")
 	t.Run("nor change the commit rules or formatters", func(t *testing.T) { r.commit(t) })
 	r.plan("b", "approved", true)

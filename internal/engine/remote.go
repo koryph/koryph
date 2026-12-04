@@ -86,7 +86,12 @@ func remote(target, want, platform string) int {
 		refuse("the job", "bad target name '"+target+"'", "name a make target (letters, digits, _ . -)", "you")
 	}
 	if _, code := git("rev-parse", "-q", "--verify", mainRef()); code != 0 {
-		refuse("the job", "there is no branch "+mainBranch()+" to send with it", "create it from origin's (git branch "+mainBranch()+" origin/"+mainBranch()+")", "you")
+		refuse(
+			"the job",
+			"there is no branch "+mainBranch()+" to send with it",
+			"create it from origin's (git branch "+mainBranch()+" origin/"+mainBranch()+")",
+			"you",
+		)
 	}
 	file, slots := places()
 	for {
@@ -115,7 +120,12 @@ func remote(target, want, platform string) int {
 		l := lock(filepath.Join(slots, first+".1.lock"), syscall.LOCK_EX)
 		// The owner may have disabled the host meanwhile; then choose again.
 		for _, line := range pool(file) {
-			if f := append(strings.Fields(line), "", ""); f[0] == first && f[2] == "on" && (platform == "any" || f[1] == platform) {
+			if f := append(
+				strings.Fields(line),
+				"",
+				"",
+			); f[0] == first && f[2] == "on" &&
+				(platform == "any" || f[1] == platform) {
 				return job(first, target, l)
 			}
 		}
@@ -130,7 +140,15 @@ func job(host, target string, slot *os.File) int {
 	cmd := exec.Command("sh", "-c", jobScript, "job", target, mainBranch())
 	if host != "local" {
 		// base64 keeps the script intact whatever the remote login shell is; the target is validated.
-		cmd = exec.Command("ssh", host, `sh -c "$(echo `+base64.StdEncoding.EncodeToString([]byte(jobScript))+` | base64 -d)" job `+target+` "$(echo `+base64.StdEncoding.EncodeToString([]byte(mainBranch()))+` | base64 -d)"`)
+		cmd = exec.Command(
+			"ssh",
+			host,
+			`sh -c "$(echo `+base64.StdEncoding.EncodeToString(
+				[]byte(jobScript),
+			)+` | base64 -d)" job `+target+` "$(echo `+base64.StdEncoding.EncodeToString(
+				[]byte(mainBranch()),
+			)+` | base64 -d)"`,
+		)
 	}
 	bundle := exec.Command("git", "bundle", "create", "-", "HEAD", mainRef())
 	in, out, err := os.Pipe()
@@ -153,7 +171,12 @@ func job(host, target string, slot *os.File) int {
 
 func setHost(name, state string) {
 	if state != "on" && state != "off" {
-		refuse("the pool change", "the state must be on or off, not '"+state+"'", "use koryph host NAME on or koryph host NAME off", "you")
+		refuse(
+			"the pool change",
+			"the state must be on or off, not '"+state+"'",
+			"use koryph host NAME on or koryph host NAME off",
+			"you",
+		)
 	}
 	file, slots := places()
 	// Concurrent edits each read the pool only after the previous one renamed its copy in.
@@ -169,8 +192,11 @@ func setHost(name, state string) {
 		fail("cannot write %s: %v", file, err)
 	}
 	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(line.ReplaceAll(text, []byte("${1}"+state))); err != nil || tmp.Chmod(info.Mode().Perm()) != nil ||
-		tmp.Close() != nil || os.Rename(tmp.Name(), file) != nil {
+	if _, err := tmp.Write(
+		line.ReplaceAll(text, []byte("${1}"+state)),
+	); err != nil || tmp.Chmod(info.Mode().Perm()) != nil ||
+		tmp.Close() != nil ||
+		os.Rename(tmp.Name(), file) != nil {
 		fail("cannot write %s", file)
 	}
 	fmt.Println("remote: " + name + " is " + state)

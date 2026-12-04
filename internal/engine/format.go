@@ -25,7 +25,11 @@ type formatter struct {
 var kinds = []formatter{
 	{"*.sh", []string{"shfmt", "-i", "2", "-ci", "-d"}, []string{"shfmt", "-i", "2", "-ci", "-w"}},
 	{"*.nix", []string{"nixfmt", "--check"}, []string{"nixfmt"}},
-	{"*.md", []string{"mdformat", "--wrap", "keep", "--number", "--check"}, []string{"mdformat", "--wrap", "keep", "--number"}},
+	{
+		"*.md",
+		[]string{"mdformat", "--wrap", "keep", "--number", "--check"},
+		[]string{"mdformat", "--wrap", "keep", "--number"},
+	},
 }
 
 var shebang = regexp.MustCompile(`^#!.*[/ ](ba)?sh(\s|$)`)
@@ -81,7 +85,10 @@ func format(dir string, rel []string, write bool, entries []formatter) bool {
 }
 
 func projectFiles() []string {
-	return strings.Split(strings.TrimSuffix(must("ls-files", "-z", "--cached", "--others", "--exclude-standard"), "\x00"), "\x00")
+	return strings.Split(
+		strings.TrimSuffix(must("ls-files", "-z", "--cached", "--others", "--exclude-standard"), "\x00"),
+		"\x00",
+	)
 }
 
 func fmtFiles(args []string) {

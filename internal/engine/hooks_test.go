@@ -29,7 +29,10 @@ func TestCommitMsg(t *testing.T) {
 		r.fails(t, "Conventional Commits", refusal, "commit", "-q", "-m", "added a file")
 	})
 	t.Run("commit-msg accepts docs(user): ...", func(t *testing.T) { r.ok(t, "commit", "-q", "-m", "docs(user): add a") })
-	msg := message(t, "# a comment only\n# ------------------------ >8 ------------------------\ndocs(user): a line of the diff\n")
+	msg := message(
+		t,
+		"# a comment only\n# ------------------------ >8 ------------------------\ndocs(user): a line of the diff\n",
+	)
 	t.Run("commit-msg takes no subject from below the git commit -v cut line", func(t *testing.T) {
 		r.fails(t, "Conventional Commits", refusal, "hook", "run", "commit-msg", "--", msg)
 	})
@@ -40,7 +43,15 @@ func TestTrailers(t *testing.T) {
 	r.plan("x", "approved", true)
 	r.startBranch("x")
 	t.Run("a Plan trailer that disagrees with the branch is refused, in any spelling", func(t *testing.T) {
-		r.fails(t, "come from the branch", refusal, "commit", "-q", "-F", message(t, "docs(user): add x\n\nPlan: plans/x.md\nplan:\tplans/earlier.md\n"))
+		r.fails(
+			t,
+			"come from the branch",
+			refusal,
+			"commit",
+			"-q",
+			"-F",
+			message(t, "docs(user): add x\n\nPlan: plans/x.md\nplan:\tplans/earlier.md\n"),
+		)
 	})
 	t.Run("a missing Plan trailer is added, and no Issue trailer when the plan has none", func(t *testing.T) {
 		r.ok(t, "commit", "-q", "-F", message(t, "docs(user): add x\n\nbody\n\nReviewed-by: Alice\n"))
@@ -55,7 +66,17 @@ func TestTrailers(t *testing.T) {
 		}
 	})
 	t.Run("git commit -v: the Plan trailer lands above the cut line, where git sees it", func(t *testing.T) {
-		r.ok(t, "GIT_EDITOR=true", "commit", "-q", "--allow-empty", "-v", "-e", "-F", message(t, "docs(user): add x5\n\nbody\n"))
+		r.ok(
+			t,
+			"GIT_EDITOR=true",
+			"commit",
+			"-q",
+			"--allow-empty",
+			"-v",
+			"-e",
+			"-F",
+			message(t, "docs(user): add x5\n\nbody\n"),
+		)
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)"); out != "Plan: plans/x.md\n\n" {
 			t.Errorf("trailers:\n%s", out)
 		}
@@ -101,7 +122,15 @@ func TestPrePush(t *testing.T) {
 	r.git("switch", "-q", "main")
 	r.git("merge", "-q", "--no-ff", "--no-verify", "-m", "chore: merge side", "side")
 	t.Run("pre-push refuses merge commits on a raw push", func(t *testing.T) {
-		r.fails(t, `merge commits, and main stays linear\. Next: make the branch linear \(git rebase main\) before merging it`, refusal, "push", "-q", "origin", "main")
+		r.fails(
+			t,
+			`merge commits, and main stays linear\. Next: make the branch linear \(git rebase main\) before merging it`,
+			refusal,
+			"push",
+			"-q",
+			"origin",
+			"main",
+		)
 	})
 	r.git("reset", "-q", "--hard", "HEAD~1")
 	r.git("commit", "-q", "--allow-empty", "--no-verify", "-m", "chore: diverge")

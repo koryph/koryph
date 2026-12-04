@@ -11,7 +11,11 @@ import (
 
 func TestDiff(t *testing.T) {
 	r, stub := newRepo(t), t.TempDir()
-	_ = os.WriteFile(filepath.Join(stub, "delta"), []byte("#!/bin/sh\necho \"$@\" >"+stub+"/args\ntee "+stub+"/input\n"), 0o755)
+	_ = os.WriteFile(
+		filepath.Join(stub, "delta"),
+		[]byte("#!/bin/sh\necho \"$@\" >"+stub+"/args\ntee "+stub+"/input\n"),
+		0o755,
+	)
 	read := func(name string) string { b, _ := os.ReadFile(filepath.Join(stub, name)); return string(b) }
 	path := "PATH=" + stub + string(os.PathListSeparator) + os.Getenv("PATH")
 	r.git("config", "color.diff", "always")
@@ -29,7 +33,14 @@ func TestDiff(t *testing.T) {
 		}
 	})
 	t.Run("on main without a slug it is refused", func(t *testing.T) {
-		r.fails(t, `checkout is on 'main', not a plan branch.*Next: name the plan: koryph diff <slug>`, refusal, path, "koryph", "diff")
+		r.fails(
+			t,
+			`checkout is on 'main', not a plan branch.*Next: name the plan: koryph diff <slug>`,
+			refusal,
+			path,
+			"koryph",
+			"diff",
+		)
 	})
 	r.git("switch", "-q", "plan/k")
 	_ = os.Remove(filepath.Join(stub, "input"))

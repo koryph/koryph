@@ -132,10 +132,14 @@ func loadConfig() config {
 	}
 	// Types and scopes are spliced into a regex or matched whole, so each must be a plain word.
 	word := regexp.MustCompile(`^[a-z0-9-]+$`)
-	if len(c.Commit.Types) == 0 || slices.ContainsFunc(c.Commit.Types, func(t string) bool { return !word.MatchString(t) }) {
+	if len(c.Commit.Types) == 0 ||
+		slices.ContainsFunc(c.Commit.Types, func(t string) bool { return !word.MatchString(t) }) {
 		configRefuse("commit.types on " + mainBranch() + " must be lowercase words")
 	}
-	if slices.ContainsFunc(c.Commit.Scopes, func(s string) bool { return !regexp.MustCompile(`^` + scope + `$`).MatchString(s) }) {
+	if slices.ContainsFunc(
+		c.Commit.Scopes,
+		func(s string) bool { return !regexp.MustCompile(`^` + scope + `$`).MatchString(s) },
+	) {
 		configRefuse("commit.scopes on " + mainBranch() + " must be scope names")
 	}
 	if c.Commit.SubjectMax < 0 {

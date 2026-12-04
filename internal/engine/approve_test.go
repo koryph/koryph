@@ -105,7 +105,10 @@ func TestDelegate(t *testing.T) {
 	})
 
 	r.startBranch("d")
-	t.Run("work under a delegated approval is accepted while the setting on main is delegate", func(t *testing.T) { r.commit(t) })
+	t.Run(
+		"work under a delegated approval is accepted while the setting on main is delegate",
+		func(t *testing.T) { r.commit(t) },
+	)
 	r.git("switch", "-q", "main")
 	r.stage("koryph.toml", "[autonomy]\napprove = \"owner\"\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: owner approvals")

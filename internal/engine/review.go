@@ -94,7 +94,11 @@ func card(c config, slug, tip, main, note, level string) (count, int, string, in
 	if base == main {
 		fmt.Printf("rebase   none needed: plan/%s is on top of %s\n", slug, mainBranch())
 	} else {
-		fmt.Printf("rebase   %s has moved: koryph merge rebases plan/%s and runs the plan's verify commands first\n", mainBranch(), slug)
+		fmt.Printf(
+			"rebase   %s has moved: koryph merge rebases plan/%s and runs the plan's verify commands first\n",
+			mainBranch(),
+			slug,
+		)
 	}
 	fmt.Println("independence " + level)
 	text := strings.TrimRight(printable(string(claims), "\t\n"), "\n")
@@ -121,9 +125,20 @@ func card(c config, slug, tip, main, note, level string) (count, int, string, in
 		fmt.Printf("warning  the tip holds %d product lines, over refinement.ceiling: %d\n", all, c.Refinement.Ceiling)
 	}
 	if base == main {
-		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s <NOTE>, or in owner mode with CONFIRM=%.12s\n", slug, tip, slug, tip)
+		fmt.Printf(
+			"approve  plans/%s.md at %.12s: koryph merge %s <NOTE>, or in owner mode with CONFIRM=%.12s\n",
+			slug,
+			tip,
+			slug,
+			tip,
+		)
 	} else {
-		fmt.Printf("approve  plans/%s.md at %.12s: koryph merge %s <NOTE>; in owner mode the rebase gives a new id to confirm\n", slug, tip, slug)
+		fmt.Printf(
+			"approve  plans/%s.md at %.12s: koryph merge %s <NOTE>; in owner mode the rebase gives a new id to confirm\n",
+			slug,
+			tip,
+			slug,
+		)
 	}
 	return n, all, text, used
 }

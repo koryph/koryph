@@ -29,7 +29,10 @@ func TestRelease(t *testing.T) {
 	}
 
 	r.git("switch", "-q", "-c", "side")
-	t.Run("release refuses off main", func(t *testing.T) { r.fails(t, "'side', not main", refusal, release("1.2.3", "key")...) })
+	t.Run(
+		"release refuses off main",
+		func(t *testing.T) { r.fails(t, "'side', not main", refusal, release("1.2.3", "key")...) },
+	)
 	r.git("switch", "-q", "main")
 	r.write("Makefile", "all:\n# changed\n")
 	t.Run("release refuses a change in the working tree", func(t *testing.T) {
@@ -62,7 +65,18 @@ func TestRelease(t *testing.T) {
 		if peeled := r.ok(t, "-C", origin, "rev-parse", "v1.2.3^{commit}"); peeled != r.id(t, "main")+"\n" {
 			t.Errorf("origin's tag peels to %s", peeled)
 		}
-		if out := r.ok(t, "-C", origin, "tag", "--list", "--format=%(contents)", "v1.2.3"); !strings.HasPrefix(out, "1.2.3\n-----BEGIN SSH SIGNATURE") {
+		if out := r.ok(
+			t,
+			"-C",
+			origin,
+			"tag",
+			"--list",
+			"--format=%(contents)",
+			"v1.2.3",
+		); !strings.HasPrefix(
+			out,
+			"1.2.3\n-----BEGIN SSH SIGNATURE",
+		) {
 			t.Errorf("message:\n%s", out)
 		}
 	})
@@ -100,11 +114,18 @@ func TestRelease(t *testing.T) {
 	})
 
 	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
-	r.stage("koryph.toml", "[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\npush = \"delegate\"\nrelease = \"delegate\"\n")
+	r.stage(
+		"koryph.toml",
+		"[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\npush = \"delegate\"\nrelease = \"delegate\"\n",
+	)
 	r.git("commit", "-q", "--no-verify", "-m", "chore: delegate every step")
 	r.git("push", "-q", "--no-verify", "origin", "main")
 	t.Run("a tag signed by a delegate's key is refused", func(t *testing.T) {
-		r.fails(t, "the tag's signature does not verify against trust/approvers on main", refusal, release("2.0.1", "delegate", token())...)
+		r.fails(
+			t,
+			"the tag's signature does not verify against trust/approvers on main",
+			refusal,
+			release("2.0.1", "delegate", token())...)
 		untagged("v2.0.1")(t)
 	})
 

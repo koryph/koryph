@@ -74,6 +74,7 @@
           default = pkgs.mkShell {
             packages = (import ./.koryph/nix/tools.nix pkgs) ++ [
               pkgs.go
+              pkgs.golines
               dev
             ];
             # The tracker is the koryph-beads checkout beside the primary checkout; git's common

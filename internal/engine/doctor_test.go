@@ -62,7 +62,10 @@ func TestDoctor(t *testing.T) {
 	before := snapshot()
 	var out string
 	t.Run("a healthy clone gives the OK verdict and exit 0", func(t *testing.T) {
-		if out = c.healthy(t); !strings.HasPrefix(out, "ok    version: 1.2.3 abc1234\n") || !strings.Contains(out, "\nok    main: main (origin/HEAD)\n") {
+		if out = c.healthy(
+			t,
+		); !strings.HasPrefix(out, "ok    version: 1.2.3 abc1234\n") ||
+			!strings.Contains(out, "\nok    main: main (origin/HEAD)\n") {
 			t.Errorf("doctor:\n%s", out)
 		}
 	})
@@ -78,14 +81,20 @@ func TestDoctor(t *testing.T) {
 	})
 	hook := filepath.Join(c.dir, ".git/hooks/pre-push")
 	_ = os.Chmod(hook, 0o644)
-	t.Run("a hook that is not executable", func(t *testing.T) { c.broken(t, "hooks: the hooks are not enabled in this clone") })
+	t.Run(
+		"a hook that is not executable",
+		func(t *testing.T) { c.broken(t, "hooks: the hooks are not enabled in this clone") },
+	)
 	_ = os.Chmod(hook, 0o755)
 	bin := t.TempDir()
 	for _, p := range []string{"git", "ssh-keygen"} {
 		target, _ := exec.LookPath(p)
 		_ = os.Symlink(target, filepath.Join(bin, p))
 	}
-	t.Run("a tool missing from PATH", func(t *testing.T) { c.broken(t, "tool:gitleaks: gitleaks is not on PATH", "PATH="+bin) })
+	t.Run(
+		"a tool missing from PATH",
+		func(t *testing.T) { c.broken(t, "tool:gitleaks: gitleaks is not on PATH", "PATH="+bin) },
+	)
 	c.write("Makefile", "all:\n#\n")
 	t.Run("uncommitted changes in the primary checkout", func(t *testing.T) {
 		c.broken(t, "primary: the primary checkout .* has uncommitted changes in Makefile")
@@ -96,9 +105,17 @@ func TestDoctor(t *testing.T) {
 	})
 	crash := t.TempDir()
 	git, _ := exec.LookPath("git")
-	_ = os.WriteFile(filepath.Join(crash, "git"), []byte("#!/bin/sh\ncase \" $* \" in *\" worktree \"*) exit 139;; esac\nexec "+git+" \"$@\"\n"), 0o755)
+	_ = os.WriteFile(
+		filepath.Join(crash, "git"),
+		[]byte("#!/bin/sh\ncase \" $* \" in *\" worktree \"*) exit 139;; esac\nexec "+git+" \"$@\"\n"),
+		0o755,
+	)
 	t.Run("a check that crashes is a FAIL", func(t *testing.T) {
-		out = c.broken(t, "primary: git worktree failed with exit status 139$", "PATH="+crash+string(os.PathListSeparator)+os.Getenv("PATH"))
+		out = c.broken(
+			t,
+			"primary: git worktree failed with exit status 139$",
+			"PATH="+crash+string(os.PathListSeparator)+os.Getenv("PATH"),
+		)
 	})
 	t.Run("and the checks after it still run", func(t *testing.T) {
 		if !strings.Contains(out, "\nok    pointer\nskip  harnesses: the user lists no known harness in ") {
@@ -109,35 +126,47 @@ func TestDoctor(t *testing.T) {
 	for _, f := range []struct{ name, path string }{
 		{"edited", "AGENTS.md"}, {"deleted", "roles/implementer.md"}, {"added", "roles/stray.md"},
 	} {
-		t.Run("a file under .koryph/ "+f.name+" by hand fails the version check, and the next entry restores it", func(t *testing.T) {
-			if f.name == "deleted" {
-				_ = os.Remove(filepath.Join(c.dir, ".koryph", f.path))
-			} else {
-				c.write(".koryph/"+f.path, "changed\n")
-			}
-			c.broken(t, `version: \.koryph/`+regexp.QuoteMeta(f.path)+` differs from this koryph's embedded files\. `+
-				`Next: enter the dev shell \(koryph enter\) \(you\)$`)
-			c.ok(t, "koryph", "enter")
-			c.healthy(t)
-			if c.read(".koryph/AGENTS.md") != rules || c.read(".koryph/roles/implementer.md") == "" ||
-				c.read(".koryph/roles/stray.md") != "" {
-				t.Errorf(".koryph/:\n%s", c.state(".koryph"))
-			}
-		})
+		t.Run(
+			"a file under .koryph/ "+f.name+" by hand fails the version check, and the next entry restores it",
+			func(t *testing.T) {
+				if f.name == "deleted" {
+					_ = os.Remove(filepath.Join(c.dir, ".koryph", f.path))
+				} else {
+					c.write(".koryph/"+f.path, "changed\n")
+				}
+				c.broken(t, `version: \.koryph/`+regexp.QuoteMeta(f.path)+` differs from this koryph's embedded files\. `+
+					`Next: enter the dev shell \(koryph enter\) \(you\)$`)
+				c.ok(t, "koryph", "enter")
+				c.healthy(t)
+				if c.read(".koryph/AGENTS.md") != rules || c.read(".koryph/roles/implementer.md") == "" ||
+					c.read(".koryph/roles/stray.md") != "" {
+					t.Errorf(".koryph/:\n%s", c.state(".koryph"))
+				}
+			},
+		)
 	}
 	c.write(".koryph/VERSION", "0.3.0 0123abc\n")
 	t.Run("a .koryph/ another version wrote fails the version check", func(t *testing.T) {
-		c.broken(t, `version: \.koryph/ was written by 0\.3\.0 0123abc, not by this koryph \(1\.2\.3 abc1234\)\. Next: enter the dev shell \(koryph enter\) \(you\)$`)
+		c.broken(
+			t,
+			`version: \.koryph/ was written by 0\.3\.0 0123abc, not by this koryph \(1\.2\.3 abc1234\)\. Next: enter the dev shell \(koryph enter\) \(you\)$`,
+		)
 	})
 
 	c = doctored(t)
 	c.onMain("koryph.toml", "[commit\n")
 	t.Run("a koryph.toml that does not parse says what to do", func(t *testing.T) {
-		c.broken(t, `config: koryph\.toml on main does not parse\. Next: ask the owner to correct koryph\.toml on main \(owner\)$`)
+		c.broken(
+			t,
+			`config: koryph\.toml on main does not parse\. Next: ask the owner to correct koryph\.toml on main \(owner\)$`,
+		)
 	})
 	c.onMain("koryph.toml", "[commit]\ntypo = 1\n[autonomy]\nrebase = \"owner\"\n")
 	t.Run("an unknown key in koryph.toml on main", func(t *testing.T) {
-		c.broken(t, `config: refused to use koryph\.toml: unknown key autonomy\.rebase, unknown key commit\.typo\. Next: ask the owner`)
+		c.broken(
+			t,
+			`config: refused to use koryph\.toml: unknown key autonomy\.rebase, unknown key commit\.typo\. Next: ask the owner`,
+		)
 	})
 	c.onMain("koryph.toml", "[refinement]\nfix_cycles = 0\n")
 	t.Run("a fix_cycles of 0 is refused, naming the key", func(t *testing.T) {
@@ -148,9 +177,16 @@ func TestDoctor(t *testing.T) {
 		c.broken(t, `config: refused to use koryph\.toml: unknown key refinement\.audit_share, unknown key `+
 			`refinement\.fix_decay, unknown key refinement\.fix_floor, unknown key refinement\.fix_share\. Next: ask the owner`)
 	})
-	c.onMain("koryph.toml", "[[doctor.skip]]\ncheck = \"tool:gitleaks\"\nreason = \"no scans\\nhere\"\n[[doctor.skip]]\ncheck = \"pointer\"\n")
+	c.onMain(
+		"koryph.toml",
+		"[[doctor.skip]]\ncheck = \"tool:gitleaks\"\nreason = \"no scans\\nhere\"\n[[doctor.skip]]\ncheck = \"pointer\"\n",
+	)
 	t.Run("a skip with a reason turns the check into skip", func(t *testing.T) {
-		if out := c.healthy(t, "PATH="+bin); !strings.Contains(out, "\nskip  tool:gitleaks: no scans; here\n") || !strings.Contains(out, "\nok    pointer\n") {
+		if out := c.healthy(
+			t,
+			"PATH="+bin,
+		); !strings.Contains(out, "\nskip  tool:gitleaks: no scans; here\n") ||
+			!strings.Contains(out, "\nok    pointer\n") {
 			t.Errorf("doctor:\n%s", out)
 		}
 	})
@@ -160,12 +196,18 @@ func TestDoctor(t *testing.T) {
 	})
 	c.onMain("trust/authors", c.read("trust/authors")+"not a key\n")
 	t.Run("an unreadable trust list on main", func(t *testing.T) {
-		c.broken(t, `trust: unreadable entries on main: trust/authors line 3\. Next: ask the owner to correct them \(owner\)$`)
+		c.broken(
+			t,
+			`trust: unreadable entries on main: trust/authors line 3\. Next: ask the owner to correct them \(owner\)$`,
+		)
 	})
 	c.plan("q", "draft", false)
 	c.git("switch", "-q", "-c", "plan/q")
 	t.Run("a plan that is not approved", func(t *testing.T) {
-		c.broken(t, `plan: refused work on plan/q: plans/q\.md on main has status 'draft', not 'approved'\. Next: koryph approve q \(owner\)$`)
+		c.broken(
+			t,
+			`plan: refused work on plan/q: plans/q\.md on main has status 'draft', not 'approved'\. Next: koryph approve q \(owner\)$`,
+		)
 	})
 	t.Run("outside a repository the checks fail rather than crash", func(t *testing.T) {
 		out := &repo{t, t.TempDir()}
@@ -191,9 +233,18 @@ func TestHarness(t *testing.T) {
 		c.onMain(".claude/settings.json", string(b))
 	}
 	// An ask rule moved to deny is still in place.
-	settings(append(without(base.Permissions.Ask, "Bash(curl *)"), "Bash(git push)"), append(without(base.Permissions.Deny, "Bash(git push)"), "Bash(curl *)"))
-	t.Run("a baseline deny rule moved to ask", func(t *testing.T) { c.broken(t, `harness:claude: .*Bash\(git push\)`, env...) })
-	c.onMain("koryph.toml", "[[harness.waive]]\nharness = \"claude\"\nrule = \"Bash(git push)\"\nreason = \"pushes by hand\"\n")
+	settings(
+		append(without(base.Permissions.Ask, "Bash(curl *)"), "Bash(git push)"),
+		append(without(base.Permissions.Deny, "Bash(git push)"), "Bash(curl *)"),
+	)
+	t.Run(
+		"a baseline deny rule moved to ask",
+		func(t *testing.T) { c.broken(t, `harness:claude: .*Bash\(git push\)`, env...) },
+	)
+	c.onMain(
+		"koryph.toml",
+		"[[harness.waive]]\nharness = \"claude\"\nrule = \"Bash(git push)\"\nreason = \"pushes by hand\"\n",
+	)
 	t.Run("a waiver with a reason turns it into skip", func(t *testing.T) {
 		if out := c.healthy(t, env...); !strings.Contains(out, "\nskip  harness:claude: Bash(git push): pushes by hand\n") {
 			t.Errorf("doctor:\n%s", out)
@@ -203,22 +254,62 @@ func TestHarness(t *testing.T) {
 	t.Run("a waiver without a reason", func(t *testing.T) { c.broken(t, `harness:claude: .*has no reason`, env...) })
 	c.onMain("koryph.toml", "")
 	m := `missing from deny in \.claude/settings\.json: Bash\(`
-	settings(base.Permissions.Ask, without(base.Permissions.Deny, "Bash(koryph push)", "Bash(koryph push *)", "Bash(make push)", "Bash(make push *)", "Bash(make release)", "Bash(make setup *)"))
-	t.Run("with push set to owner a project without the deny rules for koryph push and make push fails and names them", func(t *testing.T) {
-		c.broken(t, `harness:claude: `+m+`make setup \*\);`+m+`koryph push\);`+m+`koryph push \*\);`+m+`make push\);`+m+`make push \*\);`+m+`make release\)\. Next: add the rules`, env...)
-	})
+	settings(
+		base.Permissions.Ask,
+		without(
+			base.Permissions.Deny,
+			"Bash(koryph push)",
+			"Bash(koryph push *)",
+			"Bash(make push)",
+			"Bash(make push *)",
+			"Bash(make release)",
+			"Bash(make setup *)",
+		),
+	)
+	t.Run(
+		"with push set to owner a project without the deny rules for koryph push and make push fails and names them",
+		func(t *testing.T) {
+			c.broken(
+				t,
+				`harness:claude: `+m+`make setup \*\);`+m+`koryph push\);`+m+`koryph push \*\);`+m+`make push\);`+m+`make push \*\);`+m+`make release\)\. Next: add the rules`,
+				env...)
+		},
+	)
 	c.onMain("koryph.toml", "[autonomy]\npush = \"delegate\"\n")
-	t.Run("set to delegate it no longer requires the push rules, but still the make release and make setup rules", func(t *testing.T) {
-		c.broken(t, `harness:claude: `+m+`make setup \*\);`+m+`make release\)\. Next`, env...)
-	})
-	c.onMain("koryph.toml", "[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\npush = \"delegate\"\nrelease = \"delegate\"\n")
-	settings(base.Permissions.Ask, without(base.Permissions.Deny, "Bash(koryph release)", "Bash(koryph release *)", "Bash(make release)", "Bash(make release *)", "Bash(make setup)", "Bash(make setup *)"))
-	t.Run("doctor fails a project whose settings lack the release and setup deny rules even with every step delegated", func(t *testing.T) {
-		out := c.broken(t, `harness:claude: `+m+`make setup\);`+m+`make setup \*\);`+m+`koryph release\);`+m+`koryph release \*\);`+m+`make release\);`+m+`make release \*\)\. Next`, env...)
-		if !strings.Contains(out, "unknown key autonomy.release") {
-			t.Errorf("doctor:\n%s", out)
-		}
-	})
+	t.Run(
+		"set to delegate it no longer requires the push rules, but still the make release and make setup rules",
+		func(t *testing.T) {
+			c.broken(t, `harness:claude: `+m+`make setup \*\);`+m+`make release\)\. Next`, env...)
+		},
+	)
+	c.onMain(
+		"koryph.toml",
+		"[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\npush = \"delegate\"\nrelease = \"delegate\"\n",
+	)
+	settings(
+		base.Permissions.Ask,
+		without(
+			base.Permissions.Deny,
+			"Bash(koryph release)",
+			"Bash(koryph release *)",
+			"Bash(make release)",
+			"Bash(make release *)",
+			"Bash(make setup)",
+			"Bash(make setup *)",
+		),
+	)
+	t.Run(
+		"doctor fails a project whose settings lack the release and setup deny rules even with every step delegated",
+		func(t *testing.T) {
+			out := c.broken(
+				t,
+				`harness:claude: `+m+`make setup\);`+m+`make setup \*\);`+m+`koryph release\);`+m+`koryph release \*\);`+m+`make release\);`+m+`make release \*\)\. Next`,
+				env...)
+			if !strings.Contains(out, "unknown key autonomy.release") {
+				t.Errorf("doctor:\n%s", out)
+			}
+		},
+	)
 }
 
 func TestDoctorSize(t *testing.T) {
@@ -244,11 +335,14 @@ func TestDoctorSize(t *testing.T) {
 		}
 	})
 	c.onMain("koryph.toml", globs+"ceiling = 10\n")
-	t.Run("over the ceiling the line is a warn line with both numbers, the verdict OK and the exit status 0", func(t *testing.T) {
-		if out := c.healthy(t); !strings.Contains(out, "\nwarn  "+line+", over refinement.ceiling: 10\n") {
-			t.Errorf("doctor:\n%s", out)
-		}
-	})
+	t.Run(
+		"over the ceiling the line is a warn line with both numbers, the verdict OK and the exit status 0",
+		func(t *testing.T) {
+			if out := c.healthy(t); !strings.Contains(out, "\nwarn  "+line+", over refinement.ceiling: 10\n") {
+				t.Errorf("doctor:\n%s", out)
+			}
+		},
+	)
 	c.onMain("koryph.toml", "[refinement]\nceiling = -1\n")
 	t.Run("a ceiling below 0 is refused, naming the key, and the size check is skipped", func(t *testing.T) {
 		out := c.broken(t, `config: refused to use koryph\.toml: refinement\.ceiling on main must be at least 0\.`)

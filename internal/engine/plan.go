@@ -61,12 +61,19 @@ func readPlan(slug string) plan {
 func approvedPlan(slug string, c config) plan {
 	p := readPlan(slug)
 	if p.Status != "approved" {
-		refuse("work on plan/"+slug, fmt.Sprintf("plans/%s.md on %s has status '%s', not 'approved'", slug, mainBranch(), p.Status),
-			"koryph approve "+slug, "owner")
+		refuse(
+			"work on plan/"+slug,
+			fmt.Sprintf("plans/%s.md on %s has status '%s', not 'approved'", slug, mainBranch(), p.Status),
+			"koryph approve "+slug,
+			"owner",
+		)
 	}
 	// The approval is the plan's last change on main, so any edit after it fails too, signed or not.
 	file := "plans/" + slug + ".md"
-	id, subject, _ := strings.Cut(strings.TrimSpace(must("log", "-1", "--first-parent", "--format=%H %s", mainID, "--", file)), " ")
+	id, subject, _ := strings.Cut(
+		strings.TrimSpace(must("log", "-1", "--first-parent", "--format=%H %s", mainID, "--", file)),
+		" ",
+	)
 	// It changes the status line alone: an amended approval keeps the subject and may carry an edit.
 	statusOnly := must("diff", "--numstat", "--no-renames", id+"^", id) == "1\t1\t"+file+"\n" &&
 		strings.Contains(must("diff", "-U0", id+"^", id), "\n+status: approved\n")

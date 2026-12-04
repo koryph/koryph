@@ -56,7 +56,11 @@ func TestReview(t *testing.T) {
 	card := r.ok(t, "koryph", "review", "k")
 	// +13 in k.md, +1 each in new\nline.md and Makefile, -1 in b.md; the branch's plan edit is left out.
 	t.Run("the card shows actual against expected size", func(t *testing.T) {
-		shows(t, card, `^size +15 product lines added, 1\.50x of the expected 10; tests \+0, docs \+0, removed -1; the tip holds 23 product lines$`)
+		shows(
+			t,
+			card,
+			`^size +15 product lines added, 1\.50x of the expected 10; tests \+0, docs \+0, removed -1; the tip holds 23 product lines$`,
+		)
 	})
 	t.Run("the card shows the fix cycles allowed", func(t *testing.T) {
 		shows(t, card, `^cycles +3 allowed by refinement\.fix_cycles; more need a 'Past the cycles:' line in the note$`)
@@ -64,11 +68,18 @@ func TestReview(t *testing.T) {
 	t.Run("every changed file, marked against files:", func(t *testing.T) {
 		shows(t, card, `^  in +docs/user/k.md$`, `^  in +docs/user/b.md$`, `^  OUT +Makefile$`, `^  OUT +plans/k.md$`)
 	})
-	t.Run("the commits", func(t *testing.T) { shows(t, card, `^  [0-9a-f]{12} build: outside the plan$`, `docs\(user\): add k$`) })
+	t.Run(
+		"the commits",
+		func(t *testing.T) { shows(t, card, `^  [0-9a-f]{12} build: outside the plan$`, `docs\(user\): add k$`) },
+	)
 	t.Run("that the merge will rebase", func(t *testing.T) { shows(t, card, `^rebase .*koryph merge rebases`) })
 	t.Run("that there is no note", func(t *testing.T) { shows(t, card, `^claims +none: no note`) })
 	t.Run("the approval line with the tip's short id", func(t *testing.T) {
-		shows(t, card, "^approve .*plans/k.md at "+tip+": koryph merge k <NOTE>; in owner mode the rebase gives a new id to confirm$")
+		shows(
+			t,
+			card,
+			"^approve .*plans/k.md at "+tip+": koryph merge k <NOTE>; in owner mode the rebase gives a new id to confirm$",
+		)
 	})
 	t.Run("and changes nothing", func(t *testing.T) {
 		if after := state(); after != before {
@@ -104,7 +115,12 @@ func TestReview(t *testing.T) {
 	r.git("branch", "-f", "plan/k", "main")
 	t.Run("a branch on top of main needs no rebase and names the id to confirm", func(t *testing.T) {
 		id := strings.TrimSpace(r.ok(t, "rev-parse", "--short=12", "main"))
-		shows(t, r.ok(t, "koryph", "review", "k"), `^rebase +none needed`, "^approve .*plans/k.md at "+id+": koryph merge k <NOTE>, or in owner mode with CONFIRM="+id+"$")
+		shows(
+			t,
+			r.ok(t, "koryph", "review", "k"),
+			`^rebase +none needed`,
+			"^approve .*plans/k.md at "+id+": koryph merge k <NOTE>, or in owner mode with CONFIRM="+id+"$",
+		)
 	})
 	r.stage("koryph.toml", "[refinement]\nfix_cycles = 1\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: allow one fix cycle") // setup only

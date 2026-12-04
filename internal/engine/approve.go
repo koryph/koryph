@@ -15,8 +15,24 @@ import (
 )
 
 // Usage is every engine command with its arguments, one per line; Command runs only the commands it lists.
-var Usage = []string{"approve PLAN", "review PLAN [NOTE]", "merge PLAN NOTE", "diff [PLAN]", "status", "push", "fmt [FILE...]",
-	"lint", "doctor", "setup [BRANCH]", "enter", "role ROLE", "remote TARGET [HOST] [PLATFORM]", "hosts", "host NAME on|off", "release VERSION"}
+var Usage = []string{
+	"approve PLAN",
+	"review PLAN [NOTE]",
+	"merge PLAN NOTE",
+	"diff [PLAN]",
+	"status",
+	"push",
+	"fmt [FILE...]",
+	"lint",
+	"doctor",
+	"setup [BRANCH]",
+	"enter",
+	"role ROLE",
+	"remote TARGET [HOST] [PLATFORM]",
+	"hosts",
+	"host NAME on|off",
+	"release VERSION",
+}
 
 // Command runs koryph command name and returns its exit status, or false when there is no such command.
 func Command(name string, args []string) (int, bool) {
@@ -84,9 +100,20 @@ func requireCleanMain(what string) {
 		refuse(what, "the checkout is on '"+b+"', not "+mainBranch(), "git switch "+mainBranch(), "owner")
 	}
 	// Both status columns count: a staged edit the working tree undoes is a change too.
-	if changed := strings.TrimRight(must("status", "--porcelain=v1", "--untracked-files=no", "--no-renames"), "\n"); changed != "" {
-		refuse(what, "the working tree has changes in "+strings.ReplaceAll(regexp.MustCompile(`(?m)^.. `).ReplaceAllString(changed, ""), "\n", ", "),
-			"commit or stash them", "owner")
+	if changed := strings.TrimRight(
+		must("status", "--porcelain=v1", "--untracked-files=no", "--no-renames"),
+		"\n",
+	); changed != "" {
+		refuse(
+			what,
+			"the working tree has changes in "+strings.ReplaceAll(
+				regexp.MustCompile(`(?m)^.. `).ReplaceAllString(changed, ""),
+				"\n",
+				", ",
+			),
+			"commit or stash them",
+			"owner",
+		)
 	}
 	if _, err := os.Stat(strings.TrimSpace(must("rev-parse", "--git-path", "rebase-apply/applying"))); err == nil {
 		refuse(what, "a git am is in progress", "finish it (git am --continue) or abort it (git am --abort)", "owner")
@@ -105,12 +132,22 @@ func approve(slug string) {
 	}
 	p := readPlan(slug)
 	if p.size() == 0 {
-		refuse("the approval", file+" states no size: a positive number of added lines", "add size: to its front matter", "owner")
+		refuse(
+			"the approval",
+			file+" states no size: a positive number of added lines",
+			"add size: to its front matter",
+			"owner",
+		)
 	}
 	key := signingKey("the approval")
 	front, _, _ := strings.Cut(text, "\n---\n")
 	if len(statusLine.FindAllString(front, -1)) != 1 {
-		refuse("the approval", file+" has no single status: line in its front matter", "correct the plan on "+mainBranch(), "owner")
+		refuse(
+			"the approval",
+			file+" has no single status: line in its front matter",
+			"correct the plan on "+mainBranch(),
+			"owner",
+		)
 	}
 	commitStatus("approve", slug, "approved", "docs(plans): approve "+slug, key, mainID, p.Files, c, false)
 	fmt.Println("approved: " + file + " (signed)")
@@ -119,9 +156,15 @@ func approve(slug string) {
 // signingKey is git's signing key, unless PLAN_SIGNING_KEY overrides it for this run.
 func signingKey(what string) string {
 	out, _ := git("config", "--get", "user.signingkey")
-	key := regexp.MustCompile(`^~`).ReplaceAllLiteralString(cmp.Or(os.Getenv("PLAN_SIGNING_KEY"), strings.TrimSpace(out)), os.Getenv("HOME"))
+	key := regexp.MustCompile(`^~`).
+		ReplaceAllLiteralString(cmp.Or(os.Getenv("PLAN_SIGNING_KEY"), strings.TrimSpace(out)), os.Getenv("HOME"))
 	if _, err := os.ReadFile(key); err != nil {
-		refuse(what, "there is no readable signing key", "set user.signingkey in this repository (or PLAN_SIGNING_KEY)", "owner")
+		refuse(
+			what,
+			"there is no readable signing key",
+			"set user.signingkey in this repository (or PLAN_SIGNING_KEY)",
+			"owner",
+		)
 	}
 	return key
 }
@@ -138,19 +181,29 @@ func commitStatus(step, slug, status, message, key, reset string, files []string
 			must("reset", "-q", "--hard", reset)
 			if s, isStop := r.(stop); isStop && s.status == refused {
 				fmt.Fprintln(os.Stderr, "koryph "+step+": "+s.msg)
-				refuse(file, "the signature does not verify against trust/approvers on "+mainBranch()+", so "+mainBranch()+" is unchanged",
-					"sign with a key listed there", "owner")
+				refuse(
+					file,
+					"the signature does not verify against trust/approvers on "+mainBranch()+", so "+mainBranch()+" is unchanged",
+					"sign with a key listed there",
+					"owner",
+				)
 			}
 			panic(r)
 		}
 	}()
 	text := must("show", "HEAD:"+file)
 	front, _, _ := strings.Cut(text, "\n---\n")
-	if err := os.WriteFile(file, []byte(statusLine.ReplaceAllString(front, "status: "+status)+text[len(front):]), 0o644); err != nil {
+	if err := os.WriteFile(
+		file,
+		[]byte(statusLine.ReplaceAllString(front, "status: "+status)+text[len(front):]),
+		0o644,
+	); err != nil {
 		fail("cannot write %s: %v", file, err)
 	}
 	signed := func(args ...string) {
-		cmd := exec.Command("git", append([]string{"-c", "gpg.format=ssh", "-c", "user.signingkey=" + key, "commit", "-S", "-q"}, args...)...)
+		cmd := exec.Command(
+			"git",
+			append([]string{"-c", "gpg.format=ssh", "-c", "user.signingkey=" + key, "commit", "-S", "-q"}, args...)...)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 		if err := cmd.Run(); err != nil {
 			fail("the signed commit setting %s to %s failed (%v), so %s is unchanged", file, status, err, mainBranch())

@@ -17,7 +17,12 @@ func push() {
 	c := loadConfig()
 	requireCleanMain("the push")
 	if !hooksInstalled(commonDir("hooks")) {
-		refuse("the push", "the hooks are not enabled in this clone, so the pre-push hook would not check the merge records", "koryph setup", "owner")
+		refuse(
+			"the push",
+			"the hooks are not enabled in this clone, so the pre-push hook would not check the merge records",
+			"koryph setup",
+			"owner",
+		)
 	}
 	if _, code := git("fetch", "--quiet", "origin"); code != 0 {
 		refuse("the push", "origin cannot be reached", "check the network and origin's URL, then koryph push again", "owner")
@@ -74,7 +79,8 @@ func confirm(what, id, question string) {
 func planOf(commit string) string {
 	values := strings.TrimSpace(must("log", "-1", "--format=%(trailers:key=Plan,valueonly,separator=%x20)", commit))
 	slug, _ := strings.CutSuffix(strings.TrimPrefix(strings.SplitN(values, " ", 2)[0], "plans/"), ".md")
-	if !slugPattern.MatchString(slug) || slices.ContainsFunc(strings.Fields(values), func(v string) bool { return v != "plans/"+slug+".md" }) {
+	if !slugPattern.MatchString(slug) ||
+		slices.ContainsFunc(strings.Fields(values), func(v string) bool { return v != "plans/"+slug+".md" }) {
 		return ""
 	}
 	return slug
@@ -118,7 +124,11 @@ walk:
 		}
 	}
 	if open != "" {
-		refuse("the push", fmt.Sprintf("the commits of plans/%s.md are not followed by its signed done commit (at %.12s)", open, id),
-			"drop them from "+mainBranch()+" and merge the plan with koryph merge", "owner")
+		refuse(
+			"the push",
+			fmt.Sprintf("the commits of plans/%s.md are not followed by its signed done commit (at %.12s)", open, id),
+			"drop them from "+mainBranch()+" and merge the plan with koryph merge",
+			"owner",
+		)
 	}
 }

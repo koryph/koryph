@@ -31,7 +31,13 @@ type settings struct {
 }
 
 func userSettings() settings {
-	s := settings{file: filepath.Join(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(os.Getenv("HOME"), ".config")), "koryph", "tiers.toml")}
+	s := settings{
+		file: filepath.Join(
+			cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(os.Getenv("HOME"), ".config")),
+			"koryph",
+			"tiers.toml",
+		),
+	}
 	meta, err := toml.DecodeFile(s.file, &s)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		fail("%s does not parse", s.file)
@@ -53,12 +59,23 @@ func userSettings() settings {
 		}
 	}
 	if slices.Sort(unread); unread != nil {
-		refuse("to use "+s.file, "it has keys koryph does not read: "+strings.Join(unread, ", "), "correct them in "+s.file, "you")
+		refuse(
+			"to use "+s.file,
+			"it has keys koryph does not read: "+strings.Join(unread, ", "),
+			"correct them in "+s.file,
+			"you",
+		)
 	}
 	s.Harnesses = slices.DeleteFunc(slices.Clone(listed), func(h string) bool { return !slices.Contains(known, h) })
 	for _, h := range listed {
 		if !slices.Contains(known, h) {
-			s.warnings = append(s.warnings, "harnesses in "+s.file+" names '"+h+"', which koryph does not know (claude, codex, grok); it uses "+cmp.Or(strings.Join(s.Harnesses, ", "), "none"))
+			s.warnings = append(
+				s.warnings,
+				"harnesses in "+s.file+" names '"+h+"', which koryph does not know (claude, codex, grok); it uses "+cmp.Or(
+					strings.Join(s.Harnesses, ", "),
+					"none",
+				),
+			)
 		}
 	}
 	if len(s.Harnesses) == 0 {
@@ -69,7 +86,10 @@ func userSettings() settings {
 		h, set := s.Roles[r]
 		if !slices.Contains(s.Harnesses, h) {
 			if set {
-				s.warnings = append(s.warnings, "roles."+r+" in "+s.file+" names '"+h+"', which is not among the known harnesses it lists; "+r+" runs in "+s.Harnesses[0])
+				s.warnings = append(
+					s.warnings,
+					"roles."+r+" in "+s.file+" names '"+h+"', which is not among the known harnesses it lists; "+r+" runs in "+s.Harnesses[0],
+				)
 			} else if len(s.Harnesses) > 1 {
 				unset = append(unset, "roles."+r)
 			}
@@ -78,7 +98,10 @@ func userSettings() settings {
 		resolved[r] = h
 	}
 	if len(unset) > 0 {
-		s.warnings = append(s.warnings, s.file+" lists several harnesses and sets no "+strings.Join(unset, ", ")+"; those roles run in "+s.Harnesses[0])
+		s.warnings = append(
+			s.warnings,
+			s.file+" lists several harnesses and sets no "+strings.Join(unset, ", ")+"; those roles run in "+s.Harnesses[0],
+		)
 	}
 	s.Roles = resolved
 	return s
@@ -123,7 +146,12 @@ func requireIndependence(what string, c config, s settings) string {
 	level, line, next := s.independence()
 	if floor := c.Review.Independence; level < slices.Index(levels, floor) {
 		lack := map[string]string{"harness": "another harness for the reviewer", "model": "a model of its own for the reviewer beside a named one for the implementer"}[floor]
-		refuse(what, "the settings reach "+line+", below review.independence "+floor+" on "+mainBranch(), cmp.Or(next, "set "+lack+" in "+s.file), "you")
+		refuse(
+			what,
+			"the settings reach "+line+", below review.independence "+floor+" on "+mainBranch(),
+			cmp.Or(next, "set "+lack+" in "+s.file),
+			"you",
+		)
 	}
 	return line
 }
@@ -166,7 +194,9 @@ func definitions(s settings) map[string]string {
 			a.Tools, a.Disallowed, a.Mode = "Read, Grep, Glob, Bash", "Edit, Write, NotebookEdit", "dontAsk"
 		}
 		front, _ := yaml.Marshal(a)
-		defs[".claude/agents/koryph-"+role+".md"] = "---\n" + string(front) + "---\n\nRead and follow `.koryph/roles/" + role + ".md`.\n"
+		defs[".claude/agents/koryph-"+role+".md"] = "---\n" + string(
+			front,
+		) + "---\n\nRead and follow `.koryph/roles/" + role + ".md`.\n"
 	}
 	return defs
 }
@@ -177,7 +207,12 @@ func role(args []string) {
 	name := strings.Join(args, " ")
 	r, ok := roles[name]
 	if !ok {
-		refuse("to start a role", "there is no role '"+name+"'; the roles are "+strings.Join(slices.Sorted(maps.Keys(roles)), ", "), "koryph role ROLE", "you")
+		refuse(
+			"to start a role",
+			"there is no role '"+name+"'; the roles are "+strings.Join(slices.Sorted(maps.Keys(roles)), ", "),
+			"koryph role ROLE",
+			"you",
+		)
 	}
 	s := userSettings()
 	for _, w := range s.warnings {
@@ -194,7 +229,16 @@ func role(args []string) {
 		if !r.Write {
 			// The session's sandbox keeps the shell from writing to the clone or committing; it needs absolute paths.
 			deny := map[string]any{"denyWrite": []string{strings.TrimSpace(must("rev-parse", "--show-toplevel")), commonDir("")}}
-			sandbox, _ := json.Marshal(map[string]any{"sandbox": map[string]any{"enabled": true, "failIfUnavailable": true, "allowUnsandboxedCommands": false, "filesystem": deny}})
+			sandbox, _ := json.Marshal(
+				map[string]any{
+					"sandbox": map[string]any{
+						"enabled":                  true,
+						"failIfUnavailable":        true,
+						"allowUnsandboxedCommands": false,
+						"filesystem":               deny,
+					},
+				},
+			)
 			line += " --settings " + quote(string(sandbox))
 		}
 		fmt.Println(line)

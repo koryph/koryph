@@ -60,15 +60,21 @@ func setup(tmp string) error {
 		return err
 	}
 	for _, h := range []string{"pre-commit", "commit-msg", "pre-push", "pre-applypatch", "applypatch-msg"} {
-		if err := os.WriteFile(filepath.Join(hooks, h), []byte("#!/bin/sh\nexec koryph hook "+h+" \"$@\"\n"), 0o755); err != nil {
+		if err := os.WriteFile(
+			filepath.Join(hooks, h),
+			[]byte("#!/bin/sh\nexec koryph hook "+h+" \"$@\"\n"),
+			0o755,
+		); err != nil {
 			return err
 		}
 	}
-	if out, err := exec.Command("go", "build", "-ldflags", "-X main.version=1.2.3 -X main.commit=c0ffee -X main.source=abc1234", "-o", filepath.Join(bin, "koryph"), "../../cmd/koryph").CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", "build", "-ldflags", "-X main.version=1.2.3 -X main.commit=c0ffee -X main.source=abc1234", "-o", filepath.Join(bin, "koryph"), "../../cmd/koryph").
+		CombinedOutput(); err != nil {
 		return fmt.Errorf("%v: %s", err, out)
 	}
 	for _, k := range []string{"key", "other1", "other2", "stranger", "author", "delegate"} {
-		if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", k, "-f", filepath.Join(keys, k)).CombinedOutput(); err != nil {
+		if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", k, "-f", filepath.Join(keys, k)).
+			CombinedOutput(); err != nil {
 			return fmt.Errorf("%v: %s", err, out)
 		}
 	}
@@ -151,12 +157,32 @@ func (r *repo) plan(slug, status string, signed bool, files ...string) {
 	if status != "draft" {
 		r.plan(slug, "draft", false, files...)
 	}
-	r.stage("plans/"+slug+".md", fmt.Sprintf("---\nissue: none\nspec: none\nstatus: %s\nsize: 1000\nfiles:\n  - %s\nverify: []\n---\n\n# %s\n",
-		status, strings.Join(files, "\n  - "), slug))
+	r.stage(
+		"plans/"+slug+".md",
+		fmt.Sprintf("---\nissue: none\nspec: none\nstatus: %s\nsize: 1000\nfiles:\n  - %s\nverify: []\n---\n\n# %s\n",
+			status, strings.Join(files, "\n  - "), slug),
+	)
 	if signed {
-		r.git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(keys, "key"), "commit", "-q", "-S", "--no-verify", "-m", "docs(plans): approve "+slug)
+		r.git(
+			"-c",
+			"gpg.format=ssh",
+			"-c",
+			"user.signingkey="+filepath.Join(keys, "key"),
+			"commit",
+			"-q",
+			"-S",
+			"--no-verify",
+			"-m",
+			"docs(plans): approve "+slug,
+		)
 	} else {
-		r.git("commit", "-q", "--no-verify", "-m", "docs(plans): "+map[bool]string{true: "add ", false: "approve "}[status == "draft"]+slug)
+		r.git(
+			"commit",
+			"-q",
+			"--no-verify",
+			"-m",
+			"docs(plans): "+map[bool]string{true: "add ", false: "approve "}[status == "draft"]+slug,
+		)
 	}
 }
 
@@ -206,7 +232,10 @@ func TestScopeGuard(t *testing.T) {
 	r := newRepo(t)
 	r.plan("n", "approved", false)
 	r.startBranch("n")
-	t.Run("scope guard refuses work under an unsigned approval", func(t *testing.T) { r.refused(t, "not signed", refusal) })
+	t.Run(
+		"scope guard refuses work under an unsigned approval",
+		func(t *testing.T) { r.refused(t, "not signed", refusal) },
+	)
 	r.git("switch", "-q", "-c", "plan/ghost")
 	t.Run("scope guard refuses work without a plan on main", func(t *testing.T) {
 		r.refused(t, "no plans/ghost.md on main", refusal)
@@ -217,22 +246,55 @@ func TestScopeGuard(t *testing.T) {
 	r.startBranch("t")
 	t.Run("scope guard accepts work under a signed approval", func(t *testing.T) { r.commit(t) })
 	r.stage("Makefile", "all:\n#\n")
-	t.Run("scope guard still refuses files outside the plan", func(t *testing.T) { r.refused(t, "Makefile is outside", refusal) })
+	t.Run(
+		"scope guard still refuses files outside the plan",
+		func(t *testing.T) { r.refused(t, "Makefile is outside", refusal) },
+	)
 	r.git("reset", "-q", "--hard")
 	r.git("switch", "-q", "main")
 	r.write("plans/t.md", strings.Replace(r.read("plans/t.md"), "issue: none", "issue: other", 1))
-	r.git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(keys, "key"), "commit", "-q", "-S", "--no-verify", "--amend", "--no-edit", "-a")
+	r.git(
+		"-c",
+		"gpg.format=ssh",
+		"-c",
+		"user.signingkey="+filepath.Join(keys, "key"),
+		"commit",
+		"-q",
+		"-S",
+		"--no-verify",
+		"--amend",
+		"--no-edit",
+		"-a",
+	)
 	r.git("switch", "-q", "plan/t")
 	r.stage("docs/user/t2.md", "t2\n")
-	t.Run("a signed edit amended into the approval does not carry it", func(t *testing.T) { r.refused(t, "which is not its approval", refusal) })
+	t.Run(
+		"a signed edit amended into the approval does not carry it",
+		func(t *testing.T) { r.refused(t, "which is not its approval", refusal) },
+	)
 	r.git("reset", "-q", "--hard")
 	r.git("switch", "-q", "main")
 	r.write("plans/t.md", strings.Replace(r.read("plans/t.md"), "size: 1000", "size: 2000", 1))
-	r.git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(keys, "key"), "commit", "-q", "-S", "--no-verify", "-am", "docs(plans): widen t")
+	r.git(
+		"-c",
+		"gpg.format=ssh",
+		"-c",
+		"user.signingkey="+filepath.Join(keys, "key"),
+		"commit",
+		"-q",
+		"-S",
+		"--no-verify",
+		"-am",
+		"docs(plans): widen t",
+	)
 	r.git("switch", "-q", "plan/t")
 	r.stage("docs/user/t2.md", "t2\n")
 	t.Run("a signed edit of an approved plan does not carry its approval", func(t *testing.T) {
-		r.refused(t, `last changed by [0-9a-f]{7}, which is not its approval\. Next: set status: draft in plans/t\.md and commit it, then koryph approve t \(owner\)`, refusal)
+		r.refused(
+			t,
+			`last changed by [0-9a-f]{7}, which is not its approval\. Next: set status: draft in plans/t\.md and commit it, then koryph approve t \(owner\)`,
+			refusal,
+		)
 	})
 	r.git("reset", "-q", "--hard")
 	r.git("switch", "-q", "main")
@@ -247,14 +309,20 @@ func TestScopeGuard(t *testing.T) {
 	r.plan("r", "approved", true)
 	r.git("switch", "-q", "-c", "plan/r")
 	r.git("mv", "trust/approvers", "docs/user/moved")
-	t.Run("scope guard sees the source of a rename", func(t *testing.T) { r.refused(t, "trust/approvers is outside", refusal) })
+	t.Run(
+		"scope guard sees the source of a rename",
+		func(t *testing.T) { r.refused(t, "trust/approvers is outside", refusal) },
+	)
 
 	r = newRepo(t)
 	r.plan("m", "approved", true)
 	r.git("rm", "-q", "trust/approvers")
 	r.git("commit", "-q", "--no-verify", "-m", "test: drop approvers")
 	r.startBranch("m")
-	t.Run("no trust/approvers on main: work is refused", func(t *testing.T) { r.refused(t, "no trust/approvers on main", refusal) })
+	t.Run(
+		"no trust/approvers on main: work is refused",
+		func(t *testing.T) { r.refused(t, "no trust/approvers on main", refusal) },
+	)
 
 	r = newRepo(t)
 	r.git("switch", "-q", "-c", "feature/x")
@@ -315,7 +383,10 @@ func TestConfig(t *testing.T) {
 	r.git("switch", "-q", "-c", "plan/nomain")
 	r.git("update-ref", "-d", "refs/heads/main")
 	r.stage("docs/user/v.md", "v\n")
-	t.Run("without main, config is not taken as the defaults", func(t *testing.T) { r.refused(t, "no branch main to read", refusal) })
+	t.Run(
+		"without main, config is not taken as the defaults",
+		func(t *testing.T) { r.refused(t, "no branch main to read", refusal) },
+	)
 
 	r = newRepo(t)
 	r.stage("koryph.toml", "[commit\n")
@@ -330,7 +401,12 @@ func TestAuthors(t *testing.T) {
 	r := newRepo(t)
 	r.stage("docs/user/o.md", "o\n")
 	t.Run("an author in neither list cannot commit", func(t *testing.T) {
-		r.refused(t, "nobody@example.com is not in trust/approvers or trust/authors", refusal, "GIT_AUTHOR_EMAIL=nobody@example.com")
+		r.refused(
+			t,
+			"nobody@example.com is not in trust/approvers or trust/authors",
+			refusal,
+			"GIT_AUTHOR_EMAIL=nobody@example.com",
+		)
 	})
 	t.Run("an author only in trust/authors can", func(t *testing.T) { r.commit(t, "GIT_AUTHOR_EMAIL=dev@example.com") })
 
@@ -348,5 +424,8 @@ func TestAuthors(t *testing.T) {
 	r.write("note.md", "fine\nFix cycles: 0\n")
 	r.ok(t, merging("j", "CONFIRM="+r.id(t, "plan/j")[:12])...)
 	r.stage("docs/user/j.md", "j\n")
-	t.Run("a contributor a plan adds can commit once it has merged", func(t *testing.T) { r.commit(t, "GIT_AUTHOR_EMAIL=new@example.com") })
+	t.Run(
+		"a contributor a plan adds can commit once it has merged",
+		func(t *testing.T) { r.commit(t, "GIT_AUTHOR_EMAIL=new@example.com") },
+	)
 }

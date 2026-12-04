@@ -47,18 +47,28 @@ func TestRoles(t *testing.T) {
 	before := outside()
 	c.ok(t, append(env, "koryph", "enter")...)
 	claude := func(role string) string { return c.read(".claude/agents/koryph-" + role + ".md") }
-	t.Run("with only claude listed, entering writes the sub-agent files and nothing outside the clone", func(t *testing.T) {
-		for _, r := range roles {
-			page, _ := fs.ReadFile(assets.FS, "roles/"+r+".md")
-			if d := description(claude(r)); d == "" || d != description(string(page)) || !strings.Contains(claude(r), "name: koryph-"+r+"\n") {
-				t.Errorf("%s:\n%s", r, claude(r))
+	t.Run(
+		"with only claude listed, entering writes the sub-agent files and nothing outside the clone",
+		func(t *testing.T) {
+			for _, r := range roles {
+				page, _ := fs.ReadFile(assets.FS, "roles/"+r+".md")
+				if d := description(
+					claude(r),
+				); d == "" || d != description(string(page)) ||
+					!strings.Contains(claude(r), "name: koryph-"+r+"\n") {
+					t.Errorf("%s:\n%s", r, claude(r))
+				}
+				out := c.ok(t, append(env, "koryph", "role", r)...)
+				if command, _, sandboxed := strings.Cut(
+					out,
+					" --settings ",
+				); strings.TrimSuffix(command, "\n") != "claude --agent koryph-"+r ||
+					sandboxed != (r == "reviewer" || r == "auditor") {
+					t.Errorf("koryph role %s:\n%s", r, out)
+				}
 			}
-			out := c.ok(t, append(env, "koryph", "role", r)...)
-			if command, _, sandboxed := strings.Cut(out, " --settings "); strings.TrimSuffix(command, "\n") != "claude --agent koryph-"+r || sandboxed != (r == "reviewer" || r == "auditor") {
-				t.Errorf("koryph role %s:\n%s", r, out)
-			}
-		}
-	})
+		},
+	)
 	t.Run("the reviewer's and auditor's cannot write and the others can", func(t *testing.T) {
 		for _, r := range roles {
 			readOnly := r == "reviewer" || r == "auditor"
@@ -87,30 +97,41 @@ func TestRoles(t *testing.T) {
 		}
 	})
 	t.Run("doctor fails when a definition is removed", func(t *testing.T) {
-		if out := c.healthy(t, env...); !strings.Contains(out, "\nok    pointer\nok    harnesses: claude\nok    roles:claude\nok    harness:claude\n") || outside() != before {
+		if out := c.healthy(
+			t,
+			env...); !strings.Contains(out, "\nok    pointer\nok    harnesses: claude\nok    roles:claude\nok    harness:claude\n") ||
+			outside() != before {
 			t.Errorf("doctor:\n%s", out)
 		}
 		_ = os.Remove(filepath.Join(c.dir, ".claude/agents/koryph-planner.md"))
-		c.broken(t, `roles:claude: 1 role definitions are missing or out of date: \.claude/agents/koryph-planner\.md\. Next: enter the dev shell \(koryph enter\) \(you\)$`, env...)
+		c.broken(
+			t,
+			`roles:claude: 1 role definitions are missing or out of date: \.claude/agents/koryph-planner\.md\. Next: enter the dev shell \(koryph enter\) \(you\)$`,
+			env...)
 	})
-	t.Run("the reviewer's and auditor's sandbox denies writes to the top and the common git directory, in a worktree too", func(t *testing.T) {
-		c.git("worktree", "add", "-q", "-b", "plan/w", filepath.Join(c.dir, "../w"))
-		top, _ := filepath.EvalSymlinks(c.dir)
-		worktree, _ := filepath.EvalSymlinks(filepath.Join(c.dir, "../w"))
-		for _, at := range []*repo{{t, top}, {t, worktree}} {
-			for _, r := range []string{"reviewer", "auditor"} {
-				out := at.ok(t, append(env, "koryph", "role", r)...)
-				_, quoted, _ := strings.Cut(out, " --settings '")
-				var s struct{ Sandbox map[string]any }
-				err := json.Unmarshal([]byte(strings.TrimSuffix(quoted, "'\n")), &s)
-				b := s.Sandbox
-				deny := fmt.Sprint(map[string]any{"denyWrite": []string{at.dir, filepath.Join(top, ".git")}})
-				if err != nil || b["enabled"] != true || b["failIfUnavailable"] != true || b["allowUnsandboxedCommands"] != false || fmt.Sprint(b["filesystem"]) != deny {
-					t.Errorf("koryph role %s in %s:\n%s", r, at.dir, out)
+	t.Run(
+		"the reviewer's and auditor's sandbox denies writes to the top and the common git directory, in a worktree too",
+		func(t *testing.T) {
+			c.git("worktree", "add", "-q", "-b", "plan/w", filepath.Join(c.dir, "../w"))
+			top, _ := filepath.EvalSymlinks(c.dir)
+			worktree, _ := filepath.EvalSymlinks(filepath.Join(c.dir, "../w"))
+			for _, at := range []*repo{{t, top}, {t, worktree}} {
+				for _, r := range []string{"reviewer", "auditor"} {
+					out := at.ok(t, append(env, "koryph", "role", r)...)
+					_, quoted, _ := strings.Cut(out, " --settings '")
+					var s struct{ Sandbox map[string]any }
+					err := json.Unmarshal([]byte(strings.TrimSuffix(quoted, "'\n")), &s)
+					b := s.Sandbox
+					deny := fmt.Sprint(map[string]any{"denyWrite": []string{at.dir, filepath.Join(top, ".git")}})
+					if err != nil || b["enabled"] != true || b["failIfUnavailable"] != true ||
+						b["allowUnsandboxedCommands"] != false ||
+						fmt.Sprint(b["filesystem"]) != deny {
+						t.Errorf("koryph role %s in %s:\n%s", r, at.dir, out)
+					}
 				}
 			}
-		}
-	})
+		},
+	)
 	file := filepath.Join(c.dir, "../config/koryph/tiers.toml")
 	refused := func(t *testing.T, want string, args ...string) {
 		out, err := c.try(append(env, append([]string{"koryph"}, args...)...)...)
@@ -136,36 +157,97 @@ func TestRoles(t *testing.T) {
 		return string(out), stderr.String()
 	}
 	falls := func(t *testing.T, role, names, stdout string, warnings ...string) {
-		if out, errs := split(t, "role", role); !strings.HasPrefix(out, stdout) || errs != "koryph role: warning: "+strings.Join(warnings, "\nkoryph role: warning: ")+"\n" {
+		if out, errs := split(
+			t,
+			"role",
+			role,
+		); !strings.HasPrefix(out, stdout) ||
+			errs != "koryph role: warning: "+strings.Join(warnings, "\nkoryph role: warning: ")+"\n" {
 			t.Errorf("koryph role %s:\n%s\nstderr:\n%s", role, out, errs)
 		}
-		if out, _ := c.try(append(env, "koryph", "doctor")...); !strings.Contains(out, "\nok    harnesses: "+names+"; "+strings.Join(warnings, "; ")+"\n") {
+		if out, _ := c.try(
+			append(env, "koryph", "doctor")...); !strings.Contains(
+			out,
+			"\nok    harnesses: "+names+"; "+strings.Join(warnings, "; ")+"\n",
+		) {
 			t.Errorf("doctor:\n%s", out)
 		}
 	}
 	reviewer := c.ok(t, append(env, "koryph", "role", "reviewer")...)
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\"]\n[roles]\nreviewer = \"codex\"\n")
 	t.Run("an entry naming an unlisted harness warns and falls back", func(t *testing.T) {
-		falls(t, "reviewer", "claude", reviewer, "roles.reviewer in "+file+" names 'codex', which is not among the known harnesses it lists; reviewer runs in claude")
+		falls(
+			t,
+			"reviewer",
+			"claude",
+			reviewer,
+			"roles.reviewer in "+file+" names 'codex', which is not among the known harnesses it lists; reviewer runs in claude",
+		)
 	})
-	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"codex\"]\n[codex]\nstandard = \"o'big\"\n[roles]\nreviewer = \"codex\"\n")
-	t.Run("with both and reviewer on codex, koryph role reviewer prints a read-only codex line with its tier's model", func(t *testing.T) {
-		if out, _ := split(t, "role", "reviewer"); out != `codex exec --sandbox read-only --model 'o'\''big' 'Read and follow .koryph/roles/reviewer.md.'`+"\n" {
-			t.Errorf("koryph role reviewer:\n%s", out)
-		}
-	})
-	t.Run("with two harnesses and no entry the role runs in the first with the warning, and its command is the only line on standard output", func(t *testing.T) {
-		falls(t, "implementer", "claude, codex", "claude --agent koryph-implementer\n", file+" lists several harnesses and sets no roles.auditor, roles.designer, roles.implementer, roles.planner, roles.supervisor; those roles run in claude")
-	})
-	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"codex\"]\n[cdoex]\nstandard = \"mid\"\n[roles]\nreveiwer = \"codex\"\n")
-	t.Run("a misspelt table that names no listed harness, or a role key, fails doctor and koryph role", func(t *testing.T) {
-		refused(t, "koryph role: refused to use "+file+": it has keys koryph does not read: cdoex, cdoex.standard, roles.reveiwer. Next: correct them in "+file+" (you)\n", "role", "reviewer")
-		c.broken(t, `harnesses: refused to use .*: it has keys koryph does not read: cdoex, cdoex\.standard, roles\.reveiwer\.`, env...)
-	})
-	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"gork\"]\n[gork]\nstandard = \"mid\"\n[roles]\nreviewer = \"gork\"\n")
-	t.Run("a listed name koryph does not know warns, a role entry naming it falls back, and a table named after it is not refused", func(t *testing.T) {
-		falls(t, "reviewer", "claude", reviewer, "harnesses in "+file+" names 'gork', which koryph does not know (claude, codex, grok); it uses claude", "roles.reviewer in "+file+" names 'gork', which is not among the known harnesses it lists; reviewer runs in claude")
-	})
+	c.write(
+		"../config/koryph/tiers.toml",
+		"harnesses = [\"claude\", \"codex\"]\n[codex]\nstandard = \"o'big\"\n[roles]\nreviewer = \"codex\"\n",
+	)
+	t.Run(
+		"with both and reviewer on codex, koryph role reviewer prints a read-only codex line with its tier's model",
+		func(t *testing.T) {
+			if out, _ := split(
+				t,
+				"role",
+				"reviewer",
+			); out != `codex exec --sandbox read-only --model 'o'\''big' 'Read and follow .koryph/roles/reviewer.md.'`+"\n" {
+				t.Errorf("koryph role reviewer:\n%s", out)
+			}
+		},
+	)
+	t.Run(
+		"with two harnesses and no entry the role runs in the first with the warning, and its command is the only line on standard output",
+		func(t *testing.T) {
+			falls(
+				t,
+				"implementer",
+				"claude, codex",
+				"claude --agent koryph-implementer\n",
+				file+" lists several harnesses and sets no roles.auditor, roles.designer, roles.implementer, roles.planner, roles.supervisor; those roles run in claude",
+			)
+		},
+	)
+	c.write(
+		"../config/koryph/tiers.toml",
+		"harnesses = [\"claude\", \"codex\"]\n[cdoex]\nstandard = \"mid\"\n[roles]\nreveiwer = \"codex\"\n",
+	)
+	t.Run(
+		"a misspelt table that names no listed harness, or a role key, fails doctor and koryph role",
+		func(t *testing.T) {
+			refused(
+				t,
+				"koryph role: refused to use "+file+": it has keys koryph does not read: cdoex, cdoex.standard, roles.reveiwer. Next: correct them in "+file+" (you)\n",
+				"role",
+				"reviewer",
+			)
+			c.broken(
+				t,
+				`harnesses: refused to use .*: it has keys koryph does not read: cdoex, cdoex\.standard, roles\.reveiwer\.`,
+				env...)
+		},
+	)
+	c.write(
+		"../config/koryph/tiers.toml",
+		"harnesses = [\"claude\", \"gork\"]\n[gork]\nstandard = \"mid\"\n[roles]\nreviewer = \"gork\"\n",
+	)
+	t.Run(
+		"a listed name koryph does not know warns, a role entry naming it falls back, and a table named after it is not refused",
+		func(t *testing.T) {
+			falls(
+				t,
+				"reviewer",
+				"claude",
+				reviewer,
+				"harnesses in "+file+" names 'gork', which koryph does not know (claude, codex, grok); it uses claude",
+				"roles.reviewer in "+file+" names 'gork', which is not among the known harnesses it lists; reviewer runs in claude",
+			)
+		},
+	)
 	level := func(t *testing.T, want string) {
 		if out, _ := c.try(append(env, "koryph", "doctor")...); !strings.Contains(out, "\n"+want+"\n") {
 			t.Errorf("doctor, not %q:\n%s", want, out)
@@ -173,25 +255,55 @@ func TestRoles(t *testing.T) {
 	}
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\"]\n[claude]\nstandard = \"mid\"\nreviewer = \"big\"\n")
 	c.ok(t, append(env, "koryph", "enter")...)
-	t.Run("one harness with a model of its own for the reviewer and a named one for the implementer gives model", func(t *testing.T) {
-		level(t, "ok    review: model (implementer claude mid, reviewer claude big)")
-		if !strings.Contains(claude("reviewer"), "\nmodel: big\n") || !strings.Contains(claude("implementer"), "\nmodel: mid\n") {
-			t.Errorf("%s\n%s", claude("reviewer"), claude("implementer"))
-		}
-	})
+	t.Run(
+		"one harness with a model of its own for the reviewer and a named one for the implementer gives model",
+		func(t *testing.T) {
+			level(t, "ok    review: model (implementer claude mid, reviewer claude big)")
+			if !strings.Contains(claude("reviewer"), "\nmodel: big\n") ||
+				!strings.Contains(claude("implementer"), "\nmodel: mid\n") {
+				t.Errorf("%s\n%s", claude("reviewer"), claude("implementer"))
+			}
+		},
+	)
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\"]\n[claude]\nstandard = \"mid\"\nreviewer = \"mid\"\n")
-	t.Run("the same model gives session", func(t *testing.T) { level(t, "ok    review: session (implementer claude mid, reviewer claude mid)") })
+	t.Run(
+		"the same model gives session",
+		func(t *testing.T) { level(t, "ok    review: session (implementer claude mid, reviewer claude mid)") },
+	)
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\"]\n[claude]\nreviewer = \"big\"\n")
-	t.Run("no model named for the implementer gives session", func(t *testing.T) { level(t, "ok    review: session (implementer claude, reviewer claude big)") })
+	t.Run(
+		"no model named for the implementer gives session",
+		func(t *testing.T) { level(t, "ok    review: session (implementer claude, reviewer claude big)") },
+	)
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\"]\n[claude]\nimplementer = \"mid\"\n")
-	t.Run("no model named for the reviewer gives session", func(t *testing.T) { level(t, "ok    review: session (implementer claude mid, reviewer claude)") })
-	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"codex\"]\n[codex]\nreviewer = \"big\"\n[roles]\nimplementer = \"claude\"\nreviewer = \"codex\"\n")
-	t.Run("the reviewer in another harness gives harness", func(t *testing.T) { level(t, "ok    review: harness (implementer claude, reviewer codex big)") })
-	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"grok\"]\n[roles]\nimplementer = \"claude\"\nreviewer = \"grok\"\n")
-	t.Run("the reviewer in grok and the implementer in claude give harness", func(t *testing.T) { level(t, "ok    review: harness (implementer claude, reviewer grok)") })
+	t.Run(
+		"no model named for the reviewer gives session",
+		func(t *testing.T) { level(t, "ok    review: session (implementer claude mid, reviewer claude)") },
+	)
+	c.write(
+		"../config/koryph/tiers.toml",
+		"harnesses = [\"claude\", \"codex\"]\n[codex]\nreviewer = \"big\"\n[roles]\nimplementer = \"claude\"\nreviewer = \"codex\"\n",
+	)
+	t.Run(
+		"the reviewer in another harness gives harness",
+		func(t *testing.T) { level(t, "ok    review: harness (implementer claude, reviewer codex big)") },
+	)
+	c.write(
+		"../config/koryph/tiers.toml",
+		"harnesses = [\"claude\", \"grok\"]\n[roles]\nimplementer = \"claude\"\nreviewer = \"grok\"\n",
+	)
+	t.Run(
+		"the reviewer in grok and the implementer in claude give harness",
+		func(t *testing.T) { level(t, "ok    review: harness (implementer claude, reviewer grok)") },
+	)
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\"]\n[claude]\nstandrad = \"mid\"\n")
 	t.Run("a misspelt tier in a harness's table is refused", func(t *testing.T) {
-		refused(t, "koryph role: refused to use "+file+": it has keys koryph does not read: claude.standrad. Next: correct them in "+file+" (you)\n", "role", "reviewer")
+		refused(
+			t,
+			"koryph role: refused to use "+file+": it has keys koryph does not read: claude.standrad. Next: correct them in "+file+" (you)\n",
+			"role",
+			"reviewer",
+		)
 		c.broken(t, `harnesses: refused to use .*: it has keys koryph does not read: claude\.standrad\.`, env...)
 	})
 	c.onMain("koryph.toml", "[koryph]\nharnesses = [\"claude\"]\n")
@@ -200,47 +312,86 @@ func TestRoles(t *testing.T) {
 	})
 
 	c, env = roled(t, "harnesses = [\"codex\"]\n[codex]\nstandard = \"mid\"\nreviewer = \"big\"\n")
-	t.Run("with only codex listed, every role's command is a codex exec line and no file is written; a model of its own for the reviewer gives model", func(t *testing.T) {
-		before := outside()
-		c.ok(t, append(env, "koryph", "enter")...)
-		for _, r := range roles {
-			if out := c.ok(t, append(env, "koryph", "role", r)...); !strings.HasPrefix(out, "codex exec --sandbox ") || strings.Count(out, "\n") != 1 {
-				t.Errorf("koryph role %s:\n%s", r, out)
+	t.Run(
+		"with only codex listed, every role's command is a codex exec line and no file is written; a model of its own for the reviewer gives model",
+		func(t *testing.T) {
+			before := outside()
+			c.ok(t, append(env, "koryph", "enter")...)
+			for _, r := range roles {
+				if out := c.ok(
+					t,
+					append(env, "koryph", "role", r)...); !strings.HasPrefix(out, "codex exec --sandbox ") ||
+					strings.Count(out, "\n") != 1 {
+					t.Errorf("koryph role %s:\n%s", r, out)
+				}
 			}
-		}
-		if out := c.ok(t, append(env, "koryph", "role", "implementer")...); out != "codex exec --sandbox workspace-write --model 'mid' 'Read and follow .koryph/roles/implementer.md.'\n" {
-			t.Errorf("koryph role implementer:\n%s", out)
-		}
-		if out := c.ok(t, append(env, "koryph", "role", "reviewer")...); out != "codex exec --sandbox read-only --model 'big' 'Read and follow .koryph/roles/reviewer.md.'\n" {
-			t.Errorf("koryph role reviewer:\n%s", out)
-		}
-		if out := c.healthy(t, env...); !strings.Contains(out, "\nok    harnesses: codex\nok    review: model (implementer codex mid, reviewer codex big)\nowner signing-key") || outside() != before || c.read(".claude/agents/koryph-reviewer.md") != "" {
-			t.Errorf("doctor:\n%s", out)
-		}
-	})
+			if out := c.ok(
+				t,
+				append(
+					env,
+					"koryph",
+					"role",
+					"implementer",
+				)...); out != "codex exec --sandbox workspace-write --model 'mid' 'Read and follow .koryph/roles/implementer.md.'\n" {
+				t.Errorf("koryph role implementer:\n%s", out)
+			}
+			if out := c.ok(
+				t,
+				append(
+					env,
+					"koryph",
+					"role",
+					"reviewer",
+				)...); out != "codex exec --sandbox read-only --model 'big' 'Read and follow .koryph/roles/reviewer.md.'\n" {
+				t.Errorf("koryph role reviewer:\n%s", out)
+			}
+			if out := c.healthy(
+				t,
+				env...); !strings.Contains(out, "\nok    harnesses: codex\nok    review: model (implementer codex mid, reviewer codex big)\nowner signing-key") || outside() != before ||
+				c.read(".claude/agents/koryph-reviewer.md") != "" {
+				t.Errorf("doctor:\n%s", out)
+			}
+		},
+	)
 
 	c, env = roled(t, "harnesses = [\"grok\"]\n[grok]\nstandard = \"mid\"\nreviewer = \"o'big\"\n")
-	t.Run("with only grok listed every role's command is a grok line with the sandbox its writing allows, a role's own model reaches it, and no file is written", func(t *testing.T) {
-		before := outside()
-		c.ok(t, append(env, "koryph", "enter")...)
-		for _, r := range roles {
-			sandbox, model := map[bool]string{false: "read-only", true: "workspace"}[r != "reviewer" && r != "auditor"], map[string]string{"implementer": " --model 'mid'", "reviewer": ` --model 'o'\''big'`}[r]
-			if out := c.ok(t, append(env, "koryph", "role", r)...); out != "grok --sandbox "+sandbox+model+" --single 'Read and follow .koryph/roles/"+r+".md.'\n" {
-				t.Errorf("koryph role %s:\n%s", r, out)
+	t.Run(
+		"with only grok listed every role's command is a grok line with the sandbox its writing allows, a role's own model reaches it, and no file is written",
+		func(t *testing.T) {
+			before := outside()
+			c.ok(t, append(env, "koryph", "enter")...)
+			for _, r := range roles {
+				sandbox, model := map[bool]string{false: "read-only", true: "workspace"}[r != "reviewer" && r != "auditor"], map[string]string{"implementer": " --model 'mid'", "reviewer": ` --model 'o'\''big'`}[r]
+				if out := c.ok(
+					t,
+					append(
+						env,
+						"koryph",
+						"role",
+						r,
+					)...); out != "grok --sandbox "+sandbox+model+" --single 'Read and follow .koryph/roles/"+r+".md.'\n" {
+					t.Errorf("koryph role %s:\n%s", r, out)
+				}
 			}
-		}
-		if outside() != before || c.state(".grok") != "" || c.read(".claude/agents/koryph-reviewer.md") != "" {
-			t.Errorf("beside the clone:\n%s", outside())
-		}
-	})
+			if outside() != before || c.state(".grok") != "" || c.read(".claude/agents/koryph-reviewer.md") != "" {
+				t.Errorf("beside the clone:\n%s", outside())
+			}
+		},
+	)
 
 	c, env = roled(t, "")
 	t.Run("with no harness listed nothing is written and doctor skips the role and harness checks", func(t *testing.T) {
 		c.ok(t, append(env, "koryph", "enter")...)
-		if _, err := os.Stat(filepath.Join(c.dir, ".claude/agents")); err == nil || outside() != "" || strings.Contains(c.read(".git/info/exclude"), ".claude") {
+		if _, err := os.Stat(
+			filepath.Join(c.dir, ".claude/agents"),
+		); err == nil || outside() != "" ||
+			strings.Contains(c.read(".git/info/exclude"), ".claude") {
 			t.Errorf(".claude/agents: %v; beside the clone: %s", err, outside())
 		}
-		want := "\nskip  harnesses: the user lists no known harness in " + filepath.Join(c.dir, "../config/koryph/tiers.toml") + ", so no role or harness check runs\nok    review: session\nowner signing-key"
+		want := "\nskip  harnesses: the user lists no known harness in " + filepath.Join(
+			c.dir,
+			"../config/koryph/tiers.toml",
+		) + ", so no role or harness check runs\nok    review: session\nowner signing-key"
 		if out := c.healthy(t, env...); !strings.Contains(out, want) {
 			t.Errorf("doctor:\n%s", out)
 		}
@@ -250,8 +401,13 @@ func TestRoles(t *testing.T) {
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"gork\"]\n")
 	t.Run("a user listing only an unknown name is refused", func(t *testing.T) {
 		file := filepath.Join(c.dir, "../config/koryph/tiers.toml")
-		refused(t, "koryph role: warning: harnesses in "+file+" names 'gork', which koryph does not know (claude, codex, grok); it uses none\n"+
-			"koryph role: refused to start planner: the user lists no known harness. Next: set harnesses in "+file+" (you)\n", "role", "planner")
+		refused(
+			t,
+			"koryph role: warning: harnesses in "+file+" names 'gork', which koryph does not know (claude, codex, grok); it uses none\n"+
+				"koryph role: refused to start planner: the user lists no known harness. Next: set harnesses in "+file+" (you)\n",
+			"role",
+			"planner",
+		)
 	})
 }
 
@@ -271,9 +427,14 @@ func TestRoleLinks(t *testing.T) {
 				}
 				// A heading's anchor as GitHub makes it: lowercase, punctuation dropped, spaces as dashes.
 				anchor := func(h []string) bool {
-					return strings.ReplaceAll(regexp.MustCompile(`[^a-z0-9 _-]`).ReplaceAllString(strings.ToLower(h[1]), ""), " ", "-") == heading
+					return strings.ReplaceAll(
+						regexp.MustCompile(`[^a-z0-9 _-]`).ReplaceAllString(strings.ToLower(h[1]), ""),
+						" ",
+						"-",
+					) == heading
 				}
-				if heading != "" && !slices.ContainsFunc(regexp.MustCompile(`(?m)^#+ (.*)$`).FindAllStringSubmatch(string(linked), -1), anchor) {
+				if heading != "" &&
+					!slices.ContainsFunc(regexp.MustCompile(`(?m)^#+ (.*)$`).FindAllStringSubmatch(string(linked), -1), anchor) {
 					t.Errorf("%s: %s names no heading of %s", page, m[1], target)
 				}
 			}
@@ -282,7 +443,11 @@ func TestRoleLinks(t *testing.T) {
 	t.Run("no role page or the shared rules tell an agent to recall a rule from memory", func(t *testing.T) {
 		pages, _ := fs.Glob(assets.FS, "roles/*.md")
 		for _, page := range append(pages, "AGENTS.md") {
-			if text, _ := fs.ReadFile(assets.FS, page); regexp.MustCompile(`(?im)(^|[.:]\s+|^[-*]\s+)(use|recall|remember|rely on|consult)\b[^.\n]*\bmemory`).Match(text) {
+			if text, _ := fs.ReadFile(
+				assets.FS,
+				page,
+			); regexp.MustCompile(`(?im)(^|[.:]\s+|^[-*]\s+)(use|recall|remember|rely on|consult)\b[^.\n]*\bmemory`).
+				Match(text) {
 				t.Errorf("%s mentions memory", page)
 			}
 		}

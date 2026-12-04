@@ -37,7 +37,9 @@ func Hook(name string, args []string) int {
 
 // secretScan runs gitleaks with its findings on the terminal.
 func secretScan(args ...string) {
-	cmd := exec.Command("gitleaks", append([]string{"git", "--no-banner", "--redact", "--log-level", "warn", "--exit-code", "99"}, args...)...)
+	cmd := exec.Command(
+		"gitleaks",
+		append([]string{"git", "--no-banner", "--redact", "--log-level", "warn", "--exit-code", "99"}, args...)...)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	err := cmd.Run()
 	var exit *exec.ExitError
@@ -62,17 +64,28 @@ func commitMsg(file string) {
 	above := scissors.Split(string(text), 2)[0]
 	subject := regexp.MustCompile(`(?m)^([^#\n].*)?$`).FindString(above)
 	c := loadConfig()
-	m := regexp.MustCompile(`^(` + strings.Join(c.Commit.Types, "|") + `)(\((` + scope + `)\))?!?: [^ ]`).FindStringSubmatch(subject)
+	m := regexp.MustCompile(`^(` + strings.Join(c.Commit.Types, "|") + `)(\((` + scope + `)\))?!?: [^ ]`).
+		FindStringSubmatch(subject)
 	if m == nil {
-		refuse("the commit", fmt.Sprintf("the subject is not Conventional Commits <type>(<scope>)!: <subject> (types: %s; got: '%s')",
-			strings.Join(c.Commit.Types, ", "), subject), "reword the subject", "you")
+		refuse(
+			"the commit",
+			fmt.Sprintf("the subject is not Conventional Commits <type>(<scope>)!: <subject> (types: %s; got: '%s')",
+				strings.Join(c.Commit.Types, ", "), subject),
+			"reword the subject",
+			"you",
+		)
 	}
 	if m[3] != "" && len(c.Commit.Scopes) > 0 && !slices.Contains(c.Commit.Scopes, m[3]) {
 		refuse("the commit", fmt.Sprintf("scope '%s' is not in commit.scopes: %s", m[3], strings.Join(c.Commit.Scopes, ", ")),
 			"use one of those scopes", "you")
 	}
 	if n := utf8.RuneCountInString(subject); n > c.Commit.SubjectMax {
-		refuse("the commit", fmt.Sprintf("the subject is %d characters; keep it to %d", n, c.Commit.SubjectMax), "shorten the subject", "you")
+		refuse(
+			"the commit",
+			fmt.Sprintf("the subject is %d characters; keep it to %d", n, c.Commit.SubjectMax),
+			"shorten the subject",
+			"you",
+		)
 	}
 	slug, onPlan := strings.CutPrefix(branch(), "plan/")
 	if !onPlan {
@@ -88,8 +101,12 @@ func commitMsg(file string) {
 		key, _, _ := strings.Cut(line, ":")
 		_, value, _ := strings.Cut(line, ": ")
 		if w, ok := want[strings.ToLower(key)]; ok && value != w {
-			refuse("the commit message", fmt.Sprintf("'%s' disagrees, and Plan and Issue trailers come from the branch's plan (%s)", line, w),
-				"remove that trailer; the hook adds the right one", "you")
+			refuse(
+				"the commit message",
+				fmt.Sprintf("'%s' disagrees, and Plan and Issue trailers come from the branch's plan (%s)", line, w),
+				"remove that trailer; the hook adds the right one",
+				"you",
+			)
 		}
 		present[strings.ToLower(key)] = true
 	}
@@ -135,11 +152,21 @@ func prePush() {
 		// On main the old tip is in this clone once it is an ancestor, so the scanned range is the pushed one.
 		if remoteRef == mainRef() && remote != "" {
 			if _, code := git("merge-base", "--is-ancestor", remote, local); code != 0 {
-				refuse("the push", "it is not a fast-forward of origin/"+mainBranch(), "the owner decides how to reconcile the two", "owner")
+				refuse(
+					"the push",
+					"it is not a fast-forward of origin/"+mainBranch(),
+					"the owner decides how to reconcile the two",
+					"owner",
+				)
 			}
 		}
 		if remoteRef == mainRef() && must("rev-list", "--merges", scan) != "" {
-			refuse("the push", "the range contains merge commits, and "+mainBranch()+" stays linear", "make the branch linear (git rebase "+mainBranch()+") before merging it", "you")
+			refuse(
+				"the push",
+				"the range contains merge commits, and "+mainBranch()+" stays linear",
+				"make the branch linear (git rebase "+mainBranch()+") before merging it",
+				"you",
+			)
 		}
 		// A first push of main is not walked: history from before koryph has no record.
 		if remoteRef == mainRef() && remote != "" {

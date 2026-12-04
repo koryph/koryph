@@ -103,7 +103,12 @@ func enter() {
 	dir := filepath.Join(strings.TrimSpace(top), ".koryph")
 	if drift(dir) != "" {
 		if must("-C", strings.TrimSpace(top), "ls-files", "--", ".koryph") != "" {
-			refuse("the entry", ".koryph/ holds files tracked in this repository, which entering would replace", "remove them from the repository through a plan first", "owner")
+			refuse(
+				"the entry",
+				".koryph/ holds files tracked in this repository, which entering would replace",
+				"remove them from the repository through a plan first",
+				"owner",
+			)
 		}
 		wrote(dir, os.RemoveAll(dir))
 		wrote(dir, os.CopyFS(dir, Assets))
