@@ -77,6 +77,10 @@ type config struct {
 		// Globs of paths whose lines are uncounted, tests or docs; any other path is product code.
 		Uncounted, Tests, Docs []string
 	}
+	// The most characters koryph lint allows on a line of product or test code.
+	Lint struct {
+		Width int
+	}
 	Format []formatter
 }
 
@@ -99,6 +103,7 @@ func loadConfig() config {
 	c.Review.Independence = "session"
 	r := &c.Refinement
 	r.SizeCap, r.FixCycles = 2, 3
+	c.Lint.Width = 120
 	// git reads paths from where it runs, so every command runs from the top (a NOTE is made absolute first).
 	if top, code := git("rev-parse", "--show-toplevel"); code == 0 {
 		if err := os.Chdir(strings.TrimSpace(top)); err != nil {
@@ -173,6 +178,9 @@ func loadConfig() config {
 		if bad.out {
 			configRefuse("refinement." + bad.key + " on " + mainBranch() + " must be " + bad.rng)
 		}
+	}
+	if c.Lint.Width <= 0 {
+		configRefuse("lint.width on " + mainBranch() + " must be above 0")
 	}
 	return c
 }

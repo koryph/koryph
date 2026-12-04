@@ -5,6 +5,7 @@ package engine
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -13,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 // formatter runs check or write with the files of its glob appended; no shell parses them.
@@ -112,11 +114,29 @@ func fmtFiles(args []string) {
 func lint() {
 	c := loadConfig()
 	var why, next []string
-	if !format(".", projectFiles(), false, c.Format) {
+	files := projectFiles()
+	if !format(".", files, false, c.Format) {
 		why, next = append(why, "files are not formatted"), append(next, "run koryph fmt")
 	}
 	if gaps := docsIndex(); gaps != nil {
 		why, next = append(why, gaps...), append(next, "add the links")
+	}
+	var wide []string
+	for _, p := range files {
+		b, err := os.ReadFile(p)
+		// Only a file that reads as UTF-8 text is measured; an image or a deleted tracked file is not.
+		if err != nil || !utf8.Valid(b) || strings.HasPrefix(p, "plans/") ||
+			matches(p, c.Refinement.Docs) || matches(p, c.Refinement.Uncounted) {
+			continue
+		}
+		for i, line := range strings.Split(string(b), "\n") {
+			if utf8.RuneCountInString(line) > c.Lint.Width {
+				wide = append(wide, fmt.Sprintf("%s:%d is wider than lint.width %d", p, i+1, c.Lint.Width))
+			}
+		}
+	}
+	if wide != nil {
+		why, next = append(why, wide...), append(next, "split the wide lines")
 	}
 	if why != nil {
 		refuse("the check", strings.Join(why, "; "), strings.Join(next, ", then "), "you")

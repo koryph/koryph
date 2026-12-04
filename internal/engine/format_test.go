@@ -3,7 +3,10 @@
 
 package engine
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 const unformatted, formatted = "# Title\n\n* bullet\n", "# Title\n\n- bullet\n"
 
@@ -82,4 +85,57 @@ func TestLint(t *testing.T) {
 	})
 	r.write("docs/user/README.md", "# User\n\n- [Orphan](orphan.md)\n")
 	t.Run("a real link satisfies the index", func(t *testing.T) { r.ok(t, "koryph", "lint") })
+}
+
+func TestWidth(t *testing.T) {
+	r := newRepo(t)
+	globs := "[refinement]\ntests = [\"*_test.go\"]\ndocs = [\"*.txt\"]\n" +
+		"uncounted = [\"vendor/*\", \"trust/*\", \"koryph.toml\"]\n"
+	r.onMain("koryph.toml", globs)
+	x := func(n int) string { return strings.Repeat("x", n) }
+	// Each case writes its files over the last's; only the lines named in want may be refused.
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		want  string
+	}{
+		{"a line of 121 characters in a product file and in a test file is refused, naming file and line",
+			map[string]string{"src/a.go": "package a\n" + x(121) + "\n", "src/a_test.go": x(121) + "\n"},
+			`src/a\.go:2 is wider than lint\.width 120; src/a_test\.go:1 is wider than lint\.width 120`},
+		{"a line of 120 characters passes",
+			map[string]string{"src/a.go": x(120) + "\n" + x(121) + "\n", "src/a_test.go": x(120) + "\n"},
+			`src/a\.go:2 is wider than lint\.width 120`},
+		{"a tab counts as one character",
+			map[string]string{"src/a.go": "\t" + x(119) + "\n\t" + x(120) + "\n"},
+			`src/a\.go:2 is wider than lint\.width 120`},
+		{"a multi-byte character counts as one",
+			map[string]string{"src/a.go": strings.Repeat("é", 120) + "\n" + strings.Repeat("é", 121) + "\n"},
+			`src/a\.go:2 is wider than lint\.width 120`},
+		{"a doc file, an uncounted file and a file under plans/ are not checked",
+			map[string]string{
+				"notes.txt":   x(121) + "\n",
+				"vendor/v.go": x(121) + "\n",
+				"plans/p.txt": x(121) + "\n",
+				"src/a.go":    x(121) + "\n",
+			},
+			`src/a\.go:1 is wider than lint\.width 120`},
+	} {
+		for path, content := range c.files {
+			r.write(path, content)
+		}
+		t.Run(c.name, func(t *testing.T) {
+			r.fails(t, `(?m)refused the check: `+c.want+`\. Next: split the wide lines \(you\)$`, refusal, "koryph", "lint")
+		})
+	}
+
+	r.onMain("koryph.toml", globs+"[lint]\nwidth = 10\n")
+	r.write("src/a_test.go", "package a\n")
+	r.write("src/a.go", "package a\n"+x(10)+"\n"+x(11)+"\n")
+	t.Run("a changed lint.width moves the limit", func(t *testing.T) {
+		r.fails(t, `(?m)refused the check: src/a\.go:3 is wider than lint\.width 10\. Next`, refusal, "koryph", "lint")
+	})
+	r.onMain("koryph.toml", "[lint]\nwidth = 0\n")
+	t.Run("a width of 0 is refused", func(t *testing.T) {
+		r.fails(t, `refused to use koryph\.toml: lint\.width on main must be above 0\.`, refusal, "koryph", "lint")
+	})
 }
