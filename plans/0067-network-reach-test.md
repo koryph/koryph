@@ -1,8 +1,8 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
-size: 25
+status: draft
+size: 40
 files:
   - internal/engine/*
 verify:
@@ -40,9 +40,12 @@ flowchart LR
 
 ## Expected size
 
-About 25 lines added, all tests.
+About 40 lines added, all tests: most of it is the fixture that takes each command and
+hook down its real path.
 
 ## Risks
 
-- **A command left out of the test's list passes unseen**: the list is taken from the usage
-  line the engine prints, so a new command is in the test without an edit.
+- **A command left out of the test's list passes unseen**: the test reads the same list of
+  commands the usage is printed from, so a new command is run without an edit, though one
+  that needs arguments still needs its fixture. `version` and the hooks are not in that list:
+  the test names the hooks itself.
