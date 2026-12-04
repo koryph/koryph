@@ -73,9 +73,12 @@ func TestSetup(t *testing.T) {
 		}
 	})
 	samples, _ := os.ReadDir(filepath.Join(c.dir, ".git/hooks"))
-	t.Run("setup installs the hooks and a commit then meets the guards", func(t *testing.T) {
+	t.Run("setup installs the hooks, git status is clean directly after it, and a commit then meets the guards", func(t *testing.T) {
 		if out := c.ok(t, "koryph", "setup"); !strings.HasPrefix(out, "hooks installed: ") {
 			t.Errorf("setup:\n%s", out)
+		}
+		if out := c.ok(t, "status", "--porcelain", "--untracked-files=all"); out != "" {
+			t.Errorf("git status:\n%s", out)
 		}
 		for _, h := range strings.Fields("pre-commit commit-msg pre-push pre-applypatch applypatch-msg") {
 			info, err := os.Stat(filepath.Join(c.dir, ".git/hooks", h))
@@ -102,9 +105,10 @@ func TestSetup(t *testing.T) {
 		}
 	})
 	c.git("config", "--unset", "core.hooksPath")
-	t.Run("a second run of setup or enter changes nothing", func(t *testing.T) {
+	t.Run("a second run of setup or enter changes nothing, also with the name already stored", func(t *testing.T) {
+		c.ok(t, "koryph", "setup", "main")
 		before := c.state(".koryph", ".git/hooks", ".git/info", ".git/config")
-		if out := c.ok(t, "koryph", "setup"); !strings.HasPrefix(out, "hooks already installed: ") {
+		if out := c.ok(t, "koryph", "setup", "main"); !strings.HasPrefix(out, "hooks already installed: ") {
 			t.Errorf("setup:\n%s", out)
 		}
 		c.ok(t, "koryph", "enter")
@@ -223,7 +227,7 @@ func TestMakeInclude(t *testing.T) {
 			c.fails(t, "No rule to make target '"+target+"'", nil, "make", "-n", target)
 		}
 	})
-	c.write("Makefile", "include .koryph/koryph.mk\nbuild:\n\t@echo built\nlint::\n\t@echo project lint\n")
+	c.write("Makefile", "include .koryph/koryph.mk\nbuild:\n\t@echo built\nlint::\n\t@echo project lint\nfmt::\n\t@echo project fmt\n")
 	t.Run("the include does not become the default goal", func(t *testing.T) {
 		if out := c.ok(t, "make", "-s"); out != "built\n" {
 			t.Errorf("make:\n%s", out)
@@ -247,6 +251,12 @@ func TestMakeInclude(t *testing.T) {
 		lint := c.ok(t, "koryph", "lint")
 		if out := c.ok(t, "make", "-s", "lint"); out != lint+"project lint\n" {
 			t.Errorf("make lint:\n%s\nkoryph lint:\n%s", out, lint)
+		}
+	})
+	t.Run("a project's own fmt:: step runs beside the engine's", func(t *testing.T) {
+		format := c.ok(t, "koryph", "fmt")
+		if out := c.ok(t, "make", "-s", "fmt"); out != format+"project fmt\n" {
+			t.Errorf("make fmt:\n%s\nkoryph fmt:\n%s", out, format)
 		}
 	})
 }

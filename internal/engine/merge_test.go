@@ -271,7 +271,8 @@ func TestMergeDelegate(t *testing.T) {
 	r.approved(t, "d", plain)
 	r.approved(t, "t", "size: 1000\nfiles:\n  - docs/user/*\n  - trust/*\nverify: []\n")
 	r.approved(t, "o", plain)
-	for _, slug := range []string{"d", "t", "o"} {
+	r.approved(t, "k", "size: 1000\nfiles:\n  - docs/user/*\n  - koryph.toml\nverify: []\n")
+	for _, slug := range []string{"d", "t", "o", "k"} {
 		r.startBranch(slug)
 		r.commit(t)
 		r.git("switch", "-q", "main")
@@ -292,6 +293,7 @@ func TestMergeDelegate(t *testing.T) {
 		}
 	}
 	t.Run("a delegate cannot merge a plan that reaches trust/", func(t *testing.T) { refused(t, "t") })
+	t.Run("a delegate cannot merge a plan whose files match koryph.toml", func(t *testing.T) { refused(t, "k") })
 	t.Run("a delegate cannot merge with OVERSIZE", func(t *testing.T) { refused(t, "o", "OVERSIZE=x") })
 
 	r.stage("koryph.toml", "[autonomy]\nmerge = \"owner\"\n")
@@ -328,6 +330,20 @@ func TestMergeIndependence(t *testing.T) {
 		shows(t, r.ok(t, env, "koryph", "review", "h"), `^independence harness \(implementer codex, reviewer claude\)$`)
 		r.ok(t, merging("h", env, "CONFIRM="+r.id(t, "plan/h"))...)
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Independence)", "main"); out != "Independence: harness (implementer codex, reviewer claude)\n\n" || r.id(t, "main") == main {
+			t.Errorf("trailer:\n%q", out)
+		}
+	})
+	r.onMain("koryph.toml", "[review]\nindependence = \"model\"\n")
+	r.approved(t, "m", plain)
+	r.startBranch("m")
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	settings("harnesses = [\"claude\"]\n[claude]\nimplementer = \"mid\"\nreviewer = \"big\"\n")
+	t.Run("with one harness and two different models the card and the done commit state model", func(t *testing.T) {
+		line := "model (implementer claude mid, reviewer claude big)"
+		shows(t, r.ok(t, env, "koryph", "review", "m"), `^independence `+regexp.QuoteMeta(line)+`$`)
+		r.ok(t, merging("m", env, "CONFIRM="+r.id(t, "plan/m"))...)
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Independence)", "main"); out != "Independence: "+line+"\n\n" {
 			t.Errorf("trailer:\n%q", out)
 		}
 	})

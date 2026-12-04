@@ -31,7 +31,7 @@ func TestRemote(t *testing.T) {
 	_ = os.WriteFile(pool, []byte(hostsPool), 0o600)
 	_ = os.Chmod(pool, 0o640)
 	r.stage("Makefile", "probe:\n\tgit rev-parse HEAD >$$PROBE/head; git status --porcelain >$$PROBE/status; pwd >$$PROBE/dir\n"+
-		"broken:\n\tpwd >$$PROBE/dir; exit 3\n")
+		"broken:\n\tpwd >$$PROBE/dir; exit 3\ntrunk:\n\tgit config koryph.main >$$PROBE/main; git rev-parse trunk >$$PROBE/trunk\n")
 	r.git("commit", "-q", "--no-verify", "-m", "test: probe targets") // setup only
 	read := func(name string) string {
 		b, _ := os.ReadFile(filepath.Join(probe, name))
@@ -131,5 +131,13 @@ func TestRemote(t *testing.T) {
 	r.git("commit", "-q", "--no-verify", "-m", "test: a bundle larger than a pipe") // setup only
 	t.Run("a host that stops before reading the bundle fails the job instead of hanging", func(t *testing.T) {
 		r.fails(t, "remote: job on box-x", nil, append(env, "SSH_FAIL=1", "koryph", "remote", "probe", "box-x")...)
+	})
+	r.git("branch", "-M", "trunk")
+	r.git("config", "koryph.main", "trunk")
+	t.Run("in a clone whose main branch is trunk, the job's bundle and checkout carry trunk", func(t *testing.T) {
+		r.ok(t, append(env, "koryph", "remote", "trunk", "local")...)
+		if read("main") != "trunk" || read("trunk") != r.id(t, "trunk") {
+			t.Errorf("koryph.main %q, trunk %q", read("main"), read("trunk"))
+		}
 	})
 }

@@ -47,6 +47,7 @@ func TestRelease(t *testing.T) {
 	t.Run("release refuses a version that is not VERSION", func(t *testing.T) {
 		r.fails(t, `'1\.2\.4' is not VERSION \(1\.2\.3\)`, refusal, release("1.2.4", "key")...)
 	})
+	t.Run("and leaves no tag here or on origin", untagged("v1.2.4"))
 	t.Run("a wrong CONFIRM is refused", func(t *testing.T) {
 		r.fails(t, "does not match", refusal, release("1.2.3", "key", "CONFIRM=000000000000")...)
 	})
@@ -58,6 +59,9 @@ func TestRelease(t *testing.T) {
 			t.Fatal(err)
 		}
 		r.ok(t, "-C", origin, "-c", "gpg.ssh.allowedSignersFile="+signers, "tag", "-v", "v1.2.3")
+		if peeled := r.ok(t, "-C", origin, "rev-parse", "v1.2.3^{commit}"); peeled != r.id(t, "main")+"\n" {
+			t.Errorf("origin's tag peels to %s", peeled)
+		}
 		if out := r.ok(t, "-C", origin, "tag", "--list", "--format=%(contents)", "v1.2.3"); !strings.HasPrefix(out, "1.2.3\n-----BEGIN SSH SIGNATURE") {
 			t.Errorf("message:\n%s", out)
 		}
@@ -111,5 +115,17 @@ func TestRelease(t *testing.T) {
 	t.Run("a remote that refuses the tag is a refusal that leaves no tag here", func(t *testing.T) {
 		r.fails(t, "(?s)tags are protected here.*git push did not succeed", refusal, release("2.0.1", "key", token())...)
 		untagged("v2.0.1")(t)
+	})
+
+	_ = os.Remove(filepath.Join(origin, "hooks", "pre-receive"))
+	r.git("branch", "-M", "trunk")
+	r.git("config", "koryph.main", "trunk")
+	r.git("commit", "-q", "--no-verify", "--allow-empty", "-m", "chore: on trunk")
+	r.git("push", "-q", "--no-verify", "origin", "trunk")
+	t.Run("in a clone whose main branch is trunk, release tags trunk against origin's trunk", func(t *testing.T) {
+		r.ok(t, release("2.0.1", "key", "CONFIRM="+r.id(t, "trunk")[:12])...)
+		if out := r.ok(t, "ls-remote", "origin", "refs/tags/v2.0.1^{}"); !strings.HasPrefix(out, r.id(t, "trunk")) {
+			t.Errorf("origin's tag:\n%s", out)
+		}
 	})
 }

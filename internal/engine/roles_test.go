@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -160,6 +161,8 @@ func TestRoles(t *testing.T) {
 	t.Run("the same model gives session", func(t *testing.T) { level(t, "ok    review: session (implementer claude mid, reviewer claude mid)") })
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\"]\n[claude]\nreviewer = \"big\"\n")
 	t.Run("no model named for the implementer gives session", func(t *testing.T) { level(t, "ok    review: session (implementer claude, reviewer claude big)") })
+	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\"]\n[claude]\nimplementer = \"mid\"\n")
+	t.Run("no model named for the reviewer gives session", func(t *testing.T) { level(t, "ok    review: session (implementer claude mid, reviewer claude)") })
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"codex\"]\n[codex]\nreviewer = \"big\"\n[roles]\nimplementer = \"claude\"\nreviewer = \"codex\"\n")
 	t.Run("the reviewer in another harness gives harness", func(t *testing.T) { level(t, "ok    review: harness (implementer claude, reviewer codex big)") })
 	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\", \"grok\"]\n[roles]\nimplementer = \"claude\"\nreviewer = \"grok\"\n")
@@ -239,10 +242,26 @@ func TestRoleLinks(t *testing.T) {
 		for _, page := range pages {
 			text, _ := fs.ReadFile(assets.FS, page)
 			for _, m := range regexp.MustCompile(`\]\(([^)]*)\)`).FindAllStringSubmatch(string(text), -1) {
-				target, _, _ := strings.Cut(m[1], "#")
-				if _, err := fs.Stat(assets.FS, path.Join("roles", target)); err != nil {
+				target, heading, _ := strings.Cut(m[1], "#")
+				linked, err := fs.ReadFile(assets.FS, path.Join("roles", target))
+				if err != nil {
 					t.Errorf("%s: %s does not resolve: %v", page, m[1], err)
 				}
+				// A heading's anchor as GitHub makes it: lowercase, punctuation dropped, spaces as dashes.
+				anchor := func(h []string) bool {
+					return strings.ReplaceAll(regexp.MustCompile(`[^a-z0-9 _-]`).ReplaceAllString(strings.ToLower(h[1]), ""), " ", "-") == heading
+				}
+				if heading != "" && !slices.ContainsFunc(regexp.MustCompile(`(?m)^#+ (.*)$`).FindAllStringSubmatch(string(linked), -1), anchor) {
+					t.Errorf("%s: %s names no heading of %s", page, m[1], target)
+				}
+			}
+		}
+	})
+	t.Run("no role page or the shared rules tell an agent to recall a rule from memory", func(t *testing.T) {
+		pages, _ := fs.Glob(assets.FS, "roles/*.md")
+		for _, page := range append(pages, "AGENTS.md") {
+			if text, _ := fs.ReadFile(assets.FS, page); regexp.MustCompile(`(?i)memory|recall|remember`).Match(text) {
+				t.Errorf("%s mentions memory", page)
 			}
 		}
 	})
