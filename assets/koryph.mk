@@ -23,9 +23,9 @@ doctor: ## Check the installation; changes nothing
 	koryph doctor
 setup: ## The owner's step: install the hooks in this clone
 	koryph setup
-fmt:: ## Format project files with built-in and configured formatters
+fmt:: ## Format project files with the built-in formatters and each [[tool]] write
 	koryph fmt
-lint:: ## Check project files' formatting and the Markdown indexes under docs/
+lint:: ## Run the built-in format checks, each [[tool]] check, the width check and the Markdown indexes under docs/
 	koryph lint
 remote: ## Run make T on the committed HEAD on a compute host (T=target [PLATFORM=p] [HOST=alias])
 	koryph remote "$(T)" "$(HOST)" "$(PLATFORM)"

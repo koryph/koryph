@@ -27,19 +27,31 @@ key; `koryph doctor`'s `config` check fails, naming each.
 | `refinement.ceiling`                                  | `0`                                                            | Product total past which doctor and the card warn; `0` is none ([settings](../../assets/docs/review.md#settings))                                          |
 | `refinement.uncounted`, `tests`, `docs`               | none                                                           | Globs; a path is uncounted, test, doc or product by the first it matches ([refinement](../../assets/docs/review.md#refinement))                            |
 | `lint.width`                                          | `120`                                                          | Maximum line width in characters for the files the width guard covers; a whole number above `0` ([guard rails](../../assets/docs/workflow.md#guard-rails)) |
-| `[[format]]` `glob`, `check`, `write`                 | none                                                           | A formatter for the project's own files; see below                                                                                                         |
+| `[[tool]]` `name`, `check`, `glob`, `write`, `commit` | none                                                           | A formatter, linter or other tool of the project; see below                                                                                                |
 | `[[doctor.skip]]` `check`, `reason`                   | none                                                           | A doctor check the project skips; without a reason it runs                                                                                                 |
 | `[[harness.waive]]` `harness`, `rule`, `reason`       | none                                                           | A rule of the `claude` baseline the project does not apply; without a reason it is a finding                                                               |
 
-### Formatters
+### Tools
 
-`sh` files and extensionless shell scripts, `nix` and `md` files are built in. Each `[[format]]`
-entry covers project files matching `glob` (`*` and `?` only) that no built-in covers; the first
-matching entry wins. `check` and `write` are lists: an executable and its arguments, run
-directly without a shell, with the files appended. `koryph fmt` runs `write`; `koryph lint` and
-the pre-commit hook run `check`, which must fail on an unformatted file. The hook runs it in a
+`sh` files and extensionless shell scripts, `nix` and `md` files have built-in formatters; a file
+goes to the first that matches. Each `[[tool]]` entry adds a tool the project provides in its dev
+shell:
+
+| Key      | Effect                                                                                                                                                                                       |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`   | Required and unique; refusals name the tool by it                                                                                                                                            |
+| `check`  | Required list: an executable and its arguments, run directly without a shell. It must fail on a problem                                                                                      |
+| `glob`   | `*` and `?` only. The project files it matches are appended to `check` and `write`, and the tool is skipped when none match; without it they run once, as written, at the top of the project |
+| `write`  | Optional list, run like `check`, that fixes what `check` finds                                                                                                                               |
+| `commit` | `true` also runs `check` in the commit hooks; it needs a `glob`. Default `false`                                                                                                             |
+
+A file goes to every tool whose glob matches, in the order the entries are written; files under
+`.koryph/` go to none. `koryph lint` runs the built-in checks and every `check`. `koryph fmt` runs
+the built-in formatters and each `write`; given paths, only on those, leaving out a tool without a
+glob. The commit hooks run the built-in checks and the `check` of each `commit = true` tool in a
 scratch copy of the staged files, so pass settings as flags: repository files such as
-`.editorconfig` are not there. Files under `.koryph/` are never formatted.
+`.editorconfig` are not there. A failing `check` is refused, naming the tool, with `koryph fmt` as
+the next step when the tool has a `write`; a command not on `PATH` is refused, naming the tool.
 
 ```toml
 [commit]
@@ -50,10 +62,16 @@ subject_max = 60
 approve = "delegate"
 merge = "delegate"
 
-[[format]]
+[[tool]]
+name = "rustfmt"
 glob = "*.rs"
 check = ["rustfmt", "--edition", "2021", "--check"]
 write = ["rustfmt", "--edition", "2021"]
+commit = true
+
+[[tool]]
+name = "clippy"
+check = ["cargo", "clippy", "--", "--deny", "warnings"]
 ```
 
 ## The main branch
