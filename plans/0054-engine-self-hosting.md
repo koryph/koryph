@@ -8,6 +8,7 @@ files:
   - flake.nix
   - Makefile
   - koryph.toml
+  - .claude/settings.json
   - docs/dev/architecture.md
 verify:
   - make lint
@@ -31,11 +32,12 @@ The owner has run, in this clone, `git config --unset core.hooksPath` and `koryp
 `koryph doctor` shows `ok    hooks`. The supervisor checks that line before the merge:
 without it the clone would commit unguarded once `.koryph/hooks` is gone.
 
-The owner has also added the deny rules of `assets/harness/claude/settings.json` to this
-repository's `.claude/settings.json` (agents never edit harness settings), except those for
-`approve`, `merge` and `push` as `koryph` commands and make targets, which step 4 delegates.
-The supervisor compares the two files before the merge; `koryph doctor` reports those rules
-missing until this plan is on `main`.
+The owner has also written, in this plan's worktree, the deny rules of
+`assets/harness/claude/settings.json` that `.claude/settings.json` lacks (agents never edit
+harness settings): those for `koryph setup`, `koryph release` and `.config/koryph`. The
+rules for `approve`, `merge` and `push` are left out: step 4 delegates those steps. The
+implementer commits the file as the owner left it, and the supervisor compares it with the
+baseline before the merge.
 
 The owner's settings file lists the harnesses they have and gives the reviewer another
 harness than the implementer: `koryph doctor` shows `ok    review: harness`. Without it
