@@ -41,11 +41,12 @@ flowchart LR
 
 - **Actor:** owner.
 - **Goal:** a new version is tagged and published with its notes and its provenance.
-- **Preconditions:** the project has the release workflow (UC3); the remote is GitHub
-  (unconfirmed: the only platform for now).
+- **Preconditions:** the project has the release workflow (UC3); the remote is GitHub, the only
+  platform for now.
 - **Criteria:** AC1 to AC5.
 - **Main flow:**
-  1. The owner starts the release workflow on the remote, with a version or without one.
+  1. The owner starts the release workflow on the remote, with a version or without one. A
+     version the owner gives may be any semantic version greater than the last release.
   2. The workflow calculates the version from the Conventional Commit subjects since the last
      release tag, using semantic-release, unless the owner gave one. It shows the version and
      the release notes and changes nothing.
@@ -55,16 +56,16 @@ flowchart LR
      source archive.
   5. The workflow records provenance for the archive and the tagged commit (F3).
 - **Extensions:**
-  - 1a. A version that is not a semantic version, is not greater than the last release
-    (unconfirmed) or already has a tag: refused before step 3, and nothing changes.
+  - 1a. A version that is not a semantic version, is not greater than the last release or already
+    has a tag: refused before step 3, and nothing changes.
   - 2a. No version given and no commit since the last release would change the version: the
     workflow stops and says so.
   - 3a. The owner rejects: nothing changes. To release another version, the owner starts
     again and names it.
-  - 4a. The main branch moved after step 2: refused, and nothing is published (unconfirmed).
+  - 4a. The main branch moved after step 2: refused, and nothing is published.
   - 4b. The remote refuses the commit or the tag: the workflow fails with nothing published.
   - 4c. The workflow fails after the tag is on the remote: running it again for that version
-    finishes the release and repeats nothing already done (unconfirmed).
+    finishes the release and repeats nothing already done.
   - Someone other than the owner starts it: step 3 still waits for the owner.
 
 ### UC2 Check where a release came from
@@ -91,18 +92,19 @@ flowchart LR
 - **Preconditions:** [engine](engine.md) UC1.
 - **Criteria:** AC8, AC9.
 - **Main flow:**
-  1. On a plan's branch, the owner runs `koryph release init` (unconfirmed name).
+  1. On a plan's branch, the owner runs `koryph release init`.
   2. koryph writes the one workflow file the remote needs. It holds no release logic: it
      checks out the project, enters its dev shell and hands over to `koryph` (F5).
   3. koryph prints what only the owner can set on the remote: the protected environment and
-     its approver, and the rule that lets the workflow push the release commit (unconfirmed).
+     its approver, and the rule that lets the workflow push the release commit.
   4. The plan is merged like any change.
 - **Extensions:**
   - 1a. On the main branch: refused; the file is tracked and goes through a plan.
   - 2a. The file exists and is what koryph writes: nothing changes.
-  - 2b. The file exists and differs: koryph replaces it (unconfirmed).
+  - 2b. The file exists and differs: koryph replaces it.
   - A project without the file: nothing of this spec applies to it, and
-    `koryph release <version>` still releases it ([engine](engine.md) UC8) (unconfirmed).
+    `koryph release <version>` still releases it ([engine](engine.md) UC8). With the file,
+    that command is refused and names the workflow.
 
 ### UC4 Learn that a newer koryph exists
 
@@ -112,15 +114,15 @@ flowchart LR
 - **Preconditions:** none.
 - **Criteria:** AC10, AC11.
 - **Main flow:**
-  1. The contributor runs `koryph outdated` (unconfirmed name).
+  1. The contributor runs `koryph outdated`.
   2. koryph asks koryph's repository for its release tags, through `git`.
   3. It prints the running version, the newest release, and whether a newer one exists.
 - **Extensions:**
   - 2a. The repository cannot be reached: refused, saying so.
   - 3a. A development build: it prints the newest release and that this build has no release
     to compare.
-  - 3b. Tags that are not `v<semantic version>`, and pre-releases, are ignored (unconfirmed).
-  - It exits 0 whether or not a newer release exists (unconfirmed).
+  - 3b. Tags that are not `v<semantic version>`, and pre-releases, are ignored.
+  - It exits 0 whether or not a newer release exists.
   - Entering the dev shell and `koryph doctor` never run this check.
 
 ### UC5 Move a project to a newer koryph
@@ -131,28 +133,30 @@ flowchart LR
   tag.
 - **Criteria:** AC12 to AC14.
 - **Main flow:**
-  1. The contributor runs `koryph upgrade` (unconfirmed name), with a version or without one.
+  1. The contributor runs `koryph upgrade`, with a version or without one.
   2. koryph finds the newest release as in UC4 unless a version was given.
-  3. koryph rewrites the flake input to that tag and updates the lock for that input alone.
-  4. The contributor commits, and the plan is reviewed and merged like any change. The next
-     dev-shell entry rewrites `.koryph/` ([engine](engine.md) UC2).
+  3. koryph rewrites the flake input to that tag, updates the lock for that input alone and
+     commits the two files, with a subject naming the old and the new version.
+  4. The plan is reviewed and merged like any change. The next dev-shell entry rewrites
+     `.koryph/` ([engine](engine.md) UC2).
 - **Extensions:**
   - 1a. On the main branch: refused.
   - 2a. The repository cannot be reached, or the version has no release: refused, and no file
     changes.
   - 3a. The flake does not name koryph at a release tag: refused, saying what to edit.
   - 3b. The project is already at that release: it says so and changes nothing.
-  - 3c. `flake.nix` or `flake.lock` has uncommitted changes: refused (unconfirmed).
-  - 3d. The lock cannot be updated: `flake.nix` is put back as it was (unconfirmed).
-  - 3e. An older version, when named: allowed (unconfirmed).
+  - 3c. `flake.nix` or `flake.lock` has uncommitted changes: refused.
+  - 3d. The lock cannot be updated: `flake.nix` is put back as it was.
+  - 3e. An older version, when named: allowed.
 
 ## Functional requirements
 
 ### Releasing
 
 - **F1 Owner's decision** (UC1; AC1, AC2). A release happens only after the owner approved
-  its version on the remote. The owner may name the version; otherwise it is calculated from
-  the commit subjects.
+  its version on the remote. The owner may name any version greater than the last release;
+  otherwise semantic-release calculates it from the commit subjects. The release is made the
+  same way for either.
 - **F2 Release commit** (UC1; AC3). The release commit changes `VERSION` and `CHANGELOG.md`
   and nothing else. Those two files may change on the main branch without a plan, by the
   release workflow alone.
@@ -176,10 +180,11 @@ flowchart LR
 ### Taking a release
 
 - **F7 Release check** (UC4, UC5; AC10, AC11). `koryph outdated` and `koryph upgrade` learn
-  koryph's releases from its repository's tags, through `git`. The binary still holds no
+  koryph's releases from its repository's tags, through `git`, at the address linked into
+  the binary at build, which a fork's build can change. The binary still holds no
   network client.
-- **F8 Upgrade writes, never commits** (UC5; AC12 to AC14). `koryph upgrade` writes
-  `flake.nix` and `flake.lock` and makes no commit.
+- **F8 Upgrade writes and commits** (UC5; AC12 to AC14). `koryph upgrade` writes `flake.nix`
+  and `flake.lock` and commits them, and only them, through the project's hooks.
 
 ### What a consumer reads
 
@@ -205,7 +210,7 @@ flowchart LR
   only when its owner ran UC3.
 - [engine](engine.md) UC8 and F20: a project with the release workflow is released by UC1;
   the tag is made by the workflow after the owner's approval, not signed with the owner's
-  key. `koryph release <version>` stays for a project without it (unconfirmed).
+  key. `koryph release <version>` stays for a project without it and is refused in one with it.
 - [engine](engine.md) F9: `koryph outdated` and `koryph upgrade` also run `git` against
   another machine, and `koryph upgrade` runs `nix`, which fetches the release.
 - [engine](engine.md) UC2: step 1 is done by `koryph upgrade`.
@@ -234,24 +239,15 @@ flowchart LR
   newer one exists; with the repository unreachable it is refused.
 - [ ] AC11: `go list -deps` still shows no `net/http`.
 - [ ] AC12: `koryph upgrade` on a plan's branch rewrites the flake input to the newest
-  release and updates the lock for that input only, and makes no commit.
+  release, updates the lock for that input only and commits the two files alone.
 - [ ] AC13: `koryph upgrade <version>` takes that version; a version with no release, and a
   run on the main branch, are refused with no file changed.
 - [ ] AC14: at the release already taken, `koryph upgrade` says so and changes nothing.
 
-## Open questions
-
-- Does `koryph upgrade` also make the commit? Suggested default: no; it writes, the
-  contributor commits.
-- Where does `koryph outdated` find koryph's repository? Suggested default: the address
-  linked into the binary at build, which a fork's build can change.
-- Does a release also publish built binaries? Suggested default: no; the source archive
-  only, since a project takes koryph as a flake.
-- Should any target above gate a merge or a release? Suggested default: none.
-
 ## Out of scope
 
 - Remotes other than GitHub.
+- Built binaries in a release: it carries the source archive only.
 - Signing every commit, and signing with Sigstore outside a release.
 - Package-manager builds outside Nix.
 - Checking for a newer koryph without being asked.

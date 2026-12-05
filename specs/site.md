@@ -42,10 +42,10 @@ flowchart LR
   2. The documentation has three sections: for users, the workflow koryph enforces, and for
      developers of koryph.
   3. Diagrams are drawn, links between pages lead to the page on the site, and the reader
-     can search (unconfirmed).
+     can search.
 - **Extensions:**
   - A page links to a file the site does not hold, such as a plan or a spec: the link leads
-    to that file in the repository (unconfirmed).
+    to that file in the repository.
 
 ### UC2 Publish the site
 
@@ -58,7 +58,7 @@ flowchart LR
   2. The build publishes the site.
 - **Extensions:**
   - 2a. The build fails: the site stays as it was.
-  - 2b. A link between pages is broken: the build fails (unconfirmed).
+  - 2b. A link between pages is broken: the build fails.
 
 ### UC3 Preview the site
 
@@ -67,7 +67,7 @@ flowchart LR
 - **Preconditions:** the dev shell.
 - **Criteria:** AC7.
 - **Main flow:**
-  1. One make target builds the site and serves it locally (unconfirmed).
+  1. One make target builds the site and serves it locally.
 - **Extensions:** none known.
 
 ## Functional requirements
@@ -78,7 +78,7 @@ flowchart LR
   pages and role pages koryph ships into every project (`assets/`), and the developer pages
   (`docs/dev`). Decisions, specs and plans stay in the repository only.
 - **F2 One copy** (UC1, UC2; AC3). A documentation page is written once, where it is today,
-  and the site renders it from there. No copy of a page is tracked (unconfirmed).
+  and the site renders it from there. No copy of a page is tracked.
 - **F3 Landing page** (UC1; AC1). The landing page is the site's own: what koryph is, the
   install quick start, and how its releases are verified.
 - **F4 Trust pages** (UC1; AC2). The verification page and the page on how koryph is built
@@ -89,16 +89,16 @@ flowchart LR
 - **F5 Starlight** (UC2, UC3). The site is built with Starlight. Its tools are pinned and
   stay out of the `koryph` package and out of a project's dev shell.
 - **F6 Published from the main branch** (UC2; AC5). The site shows the main branch, which
-  may be ahead of the last release; the landing page names the last release (unconfirmed).
-- **F7 Address** (UC2). The site is served at the project's GitHub Pages address
-  (unconfirmed: no custom domain).
+  may be ahead of the last release; the landing page names the last release.
+- **F7 Address** (UC2). The site is served at `koryph.ai`, the project's canonical address.
+  The owner points the domain at the remote's Pages.
 
 ## Non-functional requirements
 
 | Id  | Category        | Requirement                                                    | Observed by            | Gate |
 | --- | --------------- | -------------------------------------------------------------- | ---------------------- | ---- |
 | N1  | Maintainability | Adding a documentation page needs no change to the site's code | the review of the plan | no   |
-| N2  | Accessibility   | Readable on a phone and with a keyboard alone (unconfirmed)    | to be measured         | no   |
+| N2  | Accessibility   | Readable on a phone and with a keyboard alone                  | to be measured         | no   |
 
 ## Acceptance criteria
 
@@ -114,14 +114,8 @@ flowchart LR
 - [ ] AC6: a broken link between pages fails the build.
 - [ ] AC7: the preview target serves the site from a checkout.
 
-## Open questions
-
-- Should the site keep the pages of each past release, or show the main branch only?
-  Suggested default: the main branch only.
-- Should any target above gate a merge? Suggested default: none.
-
 ## Out of scope
 
 - A blog, a changelog page and translated pages.
 - Rendering decisions, specs and plans.
-- A custom domain.
+- A set of pages for each past release: the site shows the main branch.
