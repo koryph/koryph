@@ -109,7 +109,23 @@
       "Bash(koryph setup *)",
       "Bash(koryph release)",
       "Bash(koryph release *)",
-      "Bash(*.config/koryph/*)"
+      "Bash(*.config/koryph/*)",
+      "Bash(koryph approve)",
+      "Bash(koryph approve *)",
+      "Bash(koryph merge)",
+      "Bash(koryph merge *)",
+      "Bash(koryph push)",
+      "Bash(koryph push *)",
+      "Bash(make approve)",
+      "Bash(make approve *)",
+      "Bash(make merge)",
+      "Bash(make merge *)",
+      "Bash(make push)",
+      "Bash(make push *)",
+      "Bash(make * approve)",
+      "Bash(make * approve *)",
+      "Bash(make * merge)",
+      "Bash(make * merge *)"
     ]
   }
 }

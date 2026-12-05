@@ -4,7 +4,7 @@
 
 # Engine: one Go tool that projects consume
 
-**Status:** planned. Why each choice was made: [decision 0004](../docs/decisions/0004-engine.md).
+Why each choice was made: [decision 0004](../docs/decisions/0004-engine.md).
 
 Inherits: the actors, P1 to P3 and N1 to N5 of [project](project.md).
 
@@ -469,62 +469,65 @@ says so.
 - [ ] AC1: a project whose flake takes koryph as an input has `koryph` in its dev shell; in a
   fresh clone the first shell entry writes `.koryph/`, `koryph setup` enables the hooks, and a
   second run of either changes nothing.
+  Missing: the audit has not recorded the run in a fresh project; the release plan's record holds it.
 
-- [ ] AC2: after setup `git status` is clean, and no path under `.koryph/` can be committed.
+- [x] AC2: after setup `git status` is clean, and no path under `.koryph/` can be committed.
 
-- [ ] AC3: every assertion of the shell version's workflow suite has a Go test of the same behaviour,
+- [x] AC3: every assertion of the shell version's workflow suite has a Go test of the same behaviour,
   but for the [assertions the engine drops](#assertions-the-engine-drops), and the tests pass
   on `aarch64-darwin` and `x86_64-linux`. **Status:** planned: `aarch64-linux`.
 
-- [ ] AC4: `koryph push` refuses a cherry-picked or reverted commit on `main` that touches a
+- [x] AC4: `koryph push` refuses a cherry-picked or reverted commit on `main` that touches a
   file outside `workflow.direct_on_main`, and a done commit no approver or allowed delegate
   signed.
 
 - [ ] AC5: with the flake input moved to a newer tag, the next dev-shell entry rewrites
   `.koryph/` and `koryph doctor` reports the new version; nothing else is needed to update.
+  Missing: a second release tag to move the pin between.
 
-- [ ] AC6: `koryph doctor` changes nothing, reports a crashing check as `FAIL`, and its verdict
+- [x] AC6: `koryph doctor` changes nothing, reports a crashing check as `FAIL`, and its verdict
   and exit status agree.
 
-- [ ] AC7: the binary links no network client (`go list -deps` shows no `net/http`), and no
+- [x] AC7: the binary links no network client (`go list -deps` shows no `net/http`), and no
   command other than `push`, `release` and `remote` runs `git` or `ssh` against another
   machine.
 
-- [ ] AC8: the tests need no terminal, no network and no host configuration, and every clock
+- [x] AC8: the tests need no terminal, no network and no host configuration, and every clock
   they read is injected.
 
-- [ ] AC9: at the cutover no shell script or hook script ships but the job script
+- [x] AC9: at the cutover no shell script or hook script ships but the job script
   `koryph remote` runs on a compute host, the only make file shipped is the optional include
   of one-line `koryph` calls, and the record states the product code's total.
 
 - [ ] AC10: koryph's repository runs on its own last release through its flake input.
+  Missing: the plan after the tag pins the dev shell to it.
 
-- [ ] AC11: for each role and each harness in the user's settings, `koryph role <role>` prints
+- [x] AC11: for each role and each harness in the user's settings, `koryph role <role>` prints
   a command that starts it; the reviewer's and auditor's cannot write to the project, by that
   harness's own permission mechanism; the dev-shell entry writes the files a harness loads inside the clone
   and nothing in a harness's home; `koryph doctor` fails when one is missing; a role whose
   harness the user does not list runs in the first they list, with a warning.
 
-- [ ] AC12: every link in a role definition resolves inside `.koryph/`, and no role or shared
+- [x] AC12: every link in a role definition resolves inside `.koryph/`, and no role or shared
   rule tells an agent to use its memory for a rule.
 
-- [ ] AC13: neither the tree nor any commit reachable from the public `main` names a consuming
+- [x] AC13: neither the tree nor any commit reachable from the public `main` names a consuming
   project.
 
-- [ ] AC14: with `approve` or `merge` set to `delegate`, a key in `trust/delegates` completes
+- [x] AC14: with `approve` or `merge` set to `delegate`, a key in `trust/delegates` completes
   the step and the commit records it; set to `owner`, that key is refused; a plan that changes
   `koryph.toml` or `trust/` takes an approver's key in either mode; a setting that is not on
   `main` changes nothing; with `push` set to `owner`, doctor fails a harness that lacks the deny
   rule.
 
-- [ ] AC15: in a project that is not koryph, `koryph release <version>` pushes a tag signed by
+- [x] AC15: in a project that is not koryph, `koryph release <version>` pushes a tag signed by
   a key in `trust/approvers`; a delegate's key, a version that disagrees with the project's
   `VERSION` file, or a remote that refuses the tag ends in a refusal with no tag left here.
 
-- [ ] AC16: on `plan/<slug>`, `koryph diff` with no argument shows that plan's change against
+- [x] AC16: on `plan/<slug>`, `koryph diff` with no argument shows that plan's change against
   `main` and nothing else; on `main` it is refused, naming the argument.
 
-- [ ] AC17: a user with one harness who names different models there for the reviewer and
+- [x] AC17: a user with one harness who names different models there for the reviewer and
   the implementer reaches `model`, with the same model or one unnamed `session`, and with
   the reviewer in another harness `harness`; the card and the done commit state it; a project whose `review.independence` is
   above the user's level refuses the merge and `koryph doctor` fails, naming what is missing.
@@ -532,36 +535,37 @@ says so.
 - [ ] AC18: `koryph version` of the released package prints the version, commit, commit date,
   source hash, Go version, system and nixpkgs revision; the dev shell's build prints the source
   hash and that it is a development build; two builds of one commit are identical.
+  Missing: the owner checks the tagged commit's package at the release.
 
-- [ ] AC19: in a clone whose `origin/HEAD` names `trunk`, every command guards `trunk` and
+- [x] AC19: in a clone whose `origin/HEAD` names `trunk`, every command guards `trunk` and
   reads its settings there; a name given to `koryph setup` wins; with neither, `main` is used;
   `koryph doctor` shows the name and where it came from.
 
-- [ ] AC20: a project whose `Makefile` includes `.koryph/koryph.mk` runs each workflow step
+- [x] AC20: a project whose `Makefile` includes `.koryph/koryph.mk` runs each workflow step
   as a make target and extends `fmt` and `lint` with its own steps; a project that does not
   include it has none of the targets and every `koryph` command still works; the harness
   baseline denies an agent the include's `approve`, `merge`, `push`, `release` and `setup`
   targets as it denies the commands.
 
-- [ ] AC21: a file under `.koryph/` that was edited, deleted or added by hand makes
+- [x] AC21: a file under `.koryph/` that was edited, deleted or added by hand makes
   `koryph doctor` fail naming it, and the next dev-shell entry restores the directory.
 
-- [ ] AC22: lines a change adds to paths under the tests, docs and uncounted globs never
+- [x] AC22: lines a change adds to paths under the tests, docs and uncounted globs never
   count against `size:`. A change whose product lines exceed `size:` is refused without the
   note's reason and merges with it; over `size_cap` times `size:` a delegate's merge is
   refused, and an approver's merges with a reason. The card and the done commit give
   product, test and doc lines.
 
-- [ ] AC23: a note stating more fix cycles than `fix_cycles` without a reason is refused; with
+- [x] AC23: a note stating more fix cycles than `fix_cycles` without a reason is refused; with
   one the card carries a warning and the merge follows the autonomy mode.
 
-- [ ] AC24: the card shows the note's `Proposed, not built` part, and a plan that removes a
+- [x] AC24: the card shows the note's `Proposed, not built` part, and a plan that removes a
   test without naming it fails review.
 
-- [ ] AC25: `koryph lint` refuses a code line wider than `lint.width`, and no line of the
+- [x] AC25: `koryph lint` refuses a code line wider than `lint.width`, and no line of the
   engine is wider.
 
-- [ ] AC26: `koryph doctor` reports the product total against `refinement.ceiling` as a
+- [x] AC26: `koryph doctor` reports the product total against `refinement.ceiling` as a
   warning that fails nothing.
 
 ### Assertions the engine drops
@@ -584,7 +588,7 @@ it.
 | `make merge` refusing a plan that edits an installed file, with no ref moved            | 2          | A file under `.koryph/` cannot be committed, and `koryph doctor` reports a changed one |
 | Doctor failing when `flock` is not on `PATH`, and the skip of that check                | 2          | The engine locks a slot itself and runs no `flock`                                     |
 
-- [ ] AC27: a `[[tool]]` entry's check runs on `koryph lint` and its write on `koryph fmt`,
+- [x] AC27: a `[[tool]]` entry's check runs on `koryph lint` and its write on `koryph fmt`,
   on the files its glob matches or once without a glob; the commit guard runs only a tool set
   to run there; a failing check and a command not on `PATH` are each refused, naming the
   tool; and `koryph doctor` reports a `[[format]]` entry as an unknown key.

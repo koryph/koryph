@@ -9,7 +9,7 @@ several projects at once, on their own subscriptions and their own machines.
 
 **Status:** built on `main` is the engine: one `koryph` binary with its guards, workflow steps and
 a [compute runner](assets/docs/compute.md). [Installation](docs/user/install.md) describes how a
-project takes the engine. No release of it exists yet; [plans/](plans/) show what comes next.
+project takes the engine. `v0.1.0` is its first release; [plans/](plans/) show what comes next.
 
 A thin layer over the [Orca](https://github.com/stablyai/orca) orchestrator: **Status:** planned.
 Nothing is built on Orca until its validation spike passes
