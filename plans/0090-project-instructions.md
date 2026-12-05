@@ -47,7 +47,8 @@ flowchart LR
    project path is the exact path of one tracked file, never a pattern.
 2. **One check of the table**, used by `brief`, `role` and `koryph doctor`: it names every
    entry that is wrong: a key that is not `all`, a role or `replace`; a project path that is
-   not a tracked file; a `replace` key that is no page koryph holds.
+   not a tracked file, or that the checkout cannot read; a `replace` key that is no page koryph
+   holds.
 3. **Composition**: the instructions of 0089 take each `all` page after the shared rules and
    each of the role's pages after its page, each in a `<page>` tag with its project path. A
    replaced page's text comes from its replacement, under the installed page's tag with a
@@ -73,8 +74,9 @@ flowchart LR
    - a replaced role page keeps its tier and tools, and its replacement's `Read first:` list
      decides the pages;
    - a replacement edited in a linked worktree is what a role started there receives;
-   - an unknown key, an untracked path, a pattern and an unknown installed page are each
-     refused, naming the entry, and no stand-in starts;
+   - an unknown key, an untracked path, a pattern, an unknown installed page and a tracked
+     page deleted from the checkout are each refused, naming the entry, and no stand-in
+     starts;
    - doctor lists and fails as step 5 says;
    - a table on the plan's branch alone changes nothing.
 8. **The spec**: tick AC28.

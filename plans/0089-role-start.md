@@ -98,7 +98,11 @@ flowchart TD
       leaves out one they run elsewhere;
     - an unknown plan, an unknown role, no harness and an oversized JSON each refuse and
       start no stand-in;
-    - `brief` prints the text the stand-in received and starts none;
+    - `brief` starts no stand-in and prints the instructions and then the task: for Codex and
+      Grok the one text the stand-in received; for Claude Code the prompt of ROLE in the JSON
+      and then the last argument;
+    - a role whose harness the user does not list starts the first harness they list, with
+      the warning; the tests of the printed line become these;
     - entry removes a sub-agent file and writes none.
 11. **The spec**: tick AC11.
 

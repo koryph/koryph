@@ -190,7 +190,7 @@ acceptance criteria that check the use case.
   - 1b. A file under `.koryph/` was edited, deleted or added by hand: `FAIL`, naming it;
     the next dev-shell entry restores the directory.
   - 1c. The product total is over `refinement.ceiling`: F23.
-  - 1d. A harness lacks a file it must load (F12), or a baseline rule a step set to `owner`
+  - 1d. A harness lacks a baseline rule a step set to `owner`
     needs (F15): `FAIL`.
 
 ### UC10 Start a role in a harness
@@ -208,16 +208,19 @@ acceptance criteria that check the use case.
 - **Extensions:**
   - 1a. The user lacks the role's harness: the first harness they list, with a warning.
   - 1b. The user lists no harness: refused.
-  - 1c. The role is reviewer or auditor: its command cannot write to the project.
-  - 1d. The plan does not exist, or a page the instructions are composed from is missing:
-    refused, and no harness starts.
+  - 1c. The role is reviewer or auditor: its harness is started so that it cannot write to the
+    project, by that harness's own mechanism ([known limits](../docs/dev/security.md#known-limits)).
+  - 1d. The plan does not exist, or a project page of F25 cannot be read: refused, and no
+    harness starts.
   - 1e. A plan is named: the text ends with the task: the plan's path, status and text as the
     main branch holds them, its spec, its branch, the worktree that holds the branch and the
     main branch.
   - 1f. `koryph brief <role> [<plan>]` prints the same text and starts nothing.
   - 2a. The harness is Claude Code: the session also gets the roles this role starts that the
     settings run in Claude Code, each with its own composed instructions, as sub-agents. A
-    role the settings run in another harness is started by its own `koryph role`.
+    role the settings run in another harness is started by its own `koryph role`. A read-only
+    role started as a sub-agent runs under its parent session's settings, without the tools
+    that edit.
   - 2b. A session started another way has no koryph role.
 
 ### UC11 Delegate steps
@@ -482,7 +485,8 @@ acceptance criteria that check the use case.
     permissions; the pages read first are those the replacement lists.
   - Each page is a tracked file of the project, read as the checkout holds it.
   - `koryph doctor` lists each addition and replacement, and fails for an entry that names no
-    tracked file or no installed page.
+    tracked file or no installed page; `koryph role` and `koryph brief` refuse while one does,
+    or while a listed page cannot be read in the checkout.
 
 ## Non-functional requirements
 
@@ -539,8 +543,8 @@ says so.
 
 - [ ] AC11: for each role and each harness in the user's settings, `koryph role <role> [<plan>]` starts that harness: a stand-in for it receives the shared rules, each page the
   role reads first and the role's page, each once, and with a plan the task of UC10 1e;
-  `koryph brief` prints that text and starts nothing; a refusal starts no harness; the reviewer's and auditor's cannot write to
-  the project, by that harness's own permission mechanism; koryph writes no file for a
+  `koryph brief` prints that text and starts nothing; a refusal starts no harness; the reviewer's and auditor's are started read-only by that harness's own permission
+  mechanism; koryph writes no file for a
   harness in the clone or in a harness's home, and dev-shell entry removes the sub-agent
   files koryph 0.1.0 wrote; a role whose harness the user does not list runs in the first
   they list, with a warning.
@@ -641,6 +645,6 @@ it.
 ## Out of scope
 
 - Package-manager builds outside Nix.
-- The Orca plugin and launching harness sessions ([decision 0001](../docs/decisions/0001-reboot.md)).
+- Running jobs under Orca, which has its own spec; queueing or scheduling harness sessions.
 - Containers and test tiers ([containers](containers.md), [test tiers](test-tiers.md)).
 - Windows.
