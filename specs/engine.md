@@ -70,7 +70,7 @@ acceptance criteria that check the use case.
 - **Preconditions:** UC1.
 - **Criteria:** AC5.
 - **Main flow:**
-  1. A plan moves the flake input to the newer tag (F2).
+  1. A plan runs `koryph upgrade`, which moves the flake input to the newer tag (F2).
   2. The next dev-shell entry rewrites `.koryph/`.
   3. `koryph doctor` reports the new version. Nothing else is needed.
 - **Extensions:** none known.
@@ -346,7 +346,8 @@ acceptance criteria that check the use case.
   product, test and doc lines, the product total and the independence level), and
   `koryph push` checks each range for it.
 - **F9 Network** (UC7, UC8, UC13; AC7). Only `koryph push`, `koryph release`,
-  `koryph remote` and `koryph outdated` run `git` or `ssh` against another machine (N6).
+  `koryph remote`, `koryph outdated` and `koryph upgrade` run `git` or `ssh` against another
+  machine (N6); `koryph upgrade` also runs `nix`, which fetches the release.
 
 ### Roles and harnesses
 
@@ -489,8 +490,8 @@ says so.
   and exit status agree.
 
 - [x] AC7: the binary links no network client (`go list -deps` shows no `net/http`), and no
-  command other than `push`, `release`, `remote` and `outdated` runs `git` or `ssh` against another
-  machine.
+  command other than `push`, `release`, `remote`, `outdated` and `upgrade` runs `git` or `ssh`
+  against another machine; `upgrade` also runs `nix`, which fetches the release.
 
 - [x] AC8: the tests need no terminal, no network and no host configuration, and every clock
   they read is injected.

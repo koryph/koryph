@@ -67,9 +67,10 @@ missing owner execute bit on its own hooks.
 
 ## Update
 
-A new version is a changed flake input: the new tag in `flake.nix` and an updated `flake.lock`,
-merged through a plan like any change. The next shell entry rewrites `.koryph/`, and
-`koryph doctor` shows the new version.
+A new version is a changed flake input. On a plan's branch, `koryph upgrade [<version>]` moves
+koryph's input in `flake.nix` to the newest release, or the one named, locks it again and commits
+`flake.nix` and `flake.lock` alone; the plan merges like any change. The next shell entry rewrites
+`.koryph/`, and `koryph doctor` shows the new version.
 
 In a release build, `koryph outdated` asks koryph's repository for its release tags and prints the
 running version, the newest release and whether a newer one exists.
@@ -114,6 +115,7 @@ include .koryph/koryph.mk
 | `plan-status` | `koryph status`                                |
 | `doctor`      | `koryph doctor`                                |
 | `outdated`    | `koryph outdated`                              |
+| `upgrade`     | `koryph upgrade $(V)`                          |
 | `setup`       | `koryph setup`                                 |
 | `fmt`         | `koryph fmt`                                   |
 | `lint`        | `koryph lint`                                  |
