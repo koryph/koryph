@@ -136,16 +136,16 @@ func TestUpgrade(t *testing.T) {
 	t.Run("a version with no release is refused", func(t *testing.T) {
 		unchanged(t, "has no release v9\\.9\\.9", "9.9.9")
 	})
-	for _, c := range []struct{ name, text string }{
-		{"no", "{ outputs = _: { }; }\n"},
+	for _, c := range []struct{ name, text, count string }{
+		{"no", "{ outputs = _: { }; }\n", "0"},
 		{"only other repositories'", "{\n  inputs.a.url = \"github:owner/koryph-tools/v1.2.3\";\n" +
-			"  inputs.b.url = \"github:notowner/koryph/v1.2.3\";\n  outputs = _: { };\n}\n"},
-		{"two", strings.Replace(flake("1.2.3"), "  outputs", "  inputs.again.url = \""+input+"1.2.3\";\n  outputs", 1)},
+			"  inputs.b.url = \"github:notowner/koryph/v1.2.3\";\n  outputs = _: { };\n}\n", "0"},
+		{"two", strings.Replace(flake("1.2.3"), "  outputs", "  inputs.again.url = \""+input+"1.2.3\";\n  outputs", 1), "2"},
 	} {
 		r.stage("flake.nix", c.text)
 		r.git("commit", "-q", "--no-verify", "-m", "build: flake")
 		t.Run("refused with "+c.name+" matching strings in flake.nix", func(t *testing.T) {
-			unchanged(t, "strings naming owner/koryph at a release tag, not one. Next: write koryph's input as one string")
+			unchanged(t, "flake.nix has "+c.count+" strings naming owner/koryph at a release tag, not one. Next: write")
 		})
 		r.git("reset", "-q", "--hard", "HEAD~")
 	}
