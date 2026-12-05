@@ -46,7 +46,8 @@ flowchart LR
 - **Criteria:** AC1 to AC5.
 - **Main flow:**
   1. The owner starts the release workflow on the remote, with a version or without one. A
-     version the owner gives may be any semantic version greater than the last release.
+     version the owner gives may be any semantic version greater than the last release,
+     a pre-release such as `0.3.0-rc.1` included.
   2. koryph calculates the version from the Conventional Commit subjects since the last
      release tag, unless the owner gave one (F1). It shows the version and the release notes
      and changes nothing.
@@ -61,7 +62,7 @@ flowchart LR
   - 2a. No version given and no commit since the last release would change the version: the
     workflow stops and says so.
   - 2b. No version given and the project has no release tag: the workflow stops and asks
-    for a version (unconfirmed).
+    for a version.
   - 3a. The owner rejects: nothing changes. To release another version, the owner starts
     again and names it.
   - 4a. The main branch moved after step 2: refused, and nothing is published.
@@ -97,7 +98,9 @@ flowchart LR
 - **Main flow:**
   1. On a plan's branch, the owner runs `koryph release init`.
   2. koryph writes the one workflow file the remote needs. It holds no release logic: it
-     checks out the project, enters its dev shell and hands over to `koryph` (F5).
+     checks out the project, enters its dev shell and hands over to `koryph release next`,
+     which shows the version and the notes, and after the approval to
+     `koryph release publish`, which makes the release (F5).
   3. koryph prints what only the owner can set on the remote: the protected environment and
      its approver, and the rule that lets the workflow push the release commit.
   4. The plan is merged like any change.
@@ -159,8 +162,9 @@ flowchart LR
 
 - **F1 Owner's decision** (UC1; AC1, AC2, AC5). A release happens only after the owner
   approved its version on the remote. The owner may name any version greater than the last
-  release. Otherwise koryph calculates it from the commit subjects since the last release
-  tag: a breaking change (`!` after the type, or a `BREAKING CHANGE:` footer) gives the next
+  release, by semantic versioning's order, in which a pre-release comes before its release.
+  Otherwise koryph calculates it from the commit subjects since the last release that is
+  not a pre-release: a breaking change (`!` after the type, or a `BREAKING CHANGE:` footer) gives the next
   major version, or the next minor one while the version is below 1.0.0; a `feat` gives the
   next minor; a `fix` the next patch; other types give no release. The release is made the
   same way for either.
