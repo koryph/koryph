@@ -474,7 +474,7 @@ func TestRoleLinks(t *testing.T) {
 			// The title, the opening sentence, "Read first:", then the list.
 			paragraphs := strings.Split(body, "\n\n")
 			entries := strings.Split(strings.TrimPrefix(paragraphs[3], "- "), "\n- ")
-			listed := paragraphs[2] == "Read first:" && len(entries) == len(want)
+			listed := paragraphs[2] == "Read first:" && strings.HasPrefix(paragraphs[3], "- ") && len(entries) == len(want)
 			for i := range min(len(entries), len(want)) {
 				listed = listed && strings.HasPrefix(entries[i], want[i])
 			}
