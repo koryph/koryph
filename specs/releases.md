@@ -250,11 +250,11 @@ flowchart LR
 - [x] AC10: `koryph outdated` prints the running version, the newest release and whether a
   newer one exists; with the repository unreachable it is refused.
 - [x] AC11: `go list -deps` still shows no `net/http`.
-- [ ] AC12: `koryph upgrade` on a plan's branch rewrites the flake input to the newest
+- [x] AC12: `koryph upgrade` on a plan's branch rewrites the flake input to the newest
   release, updates the lock for that input only and commits the two files alone.
-- [ ] AC13: `koryph upgrade <version>` takes that version; a version with no release, and a
+- [x] AC13: `koryph upgrade <version>` takes that version; a version with no release, and a
   run on the main branch, are refused with no file changed.
-- [ ] AC14: at the release already taken, `koryph upgrade` says so and changes nothing.
+- [x] AC14: at the release already taken, `koryph upgrade` says so and changes nothing.
 
 ## Out of scope
 
