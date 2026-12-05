@@ -251,7 +251,7 @@ acceptance criteria that check the use case.
      through its job script (F1).
   2. It returns the check's output and exit status.
 - **Extensions:**
-  - 1a. The host cannot be reached: refused, and nothing changes here.
+  - 1a. The host cannot be reached: refused, and nothing in the clone changes.
   - Nothing on a host is relied on between runs: a run works on a fresh host and leaves
     nothing a later run needs.
   - No harness, model call or secret goes to a host.
@@ -463,8 +463,6 @@ says so.
 ## Open questions
 
 - UC16 has no acceptance criterion: nothing in the engine takes part in an audit.
-- UC13, 1a: whether "nothing changes here" covers the slot's lock file in the user's cache,
-  which every run leaves. Suggested default: no; it means nothing in the clone changes.
 
 ## Acceptance criteria
 
