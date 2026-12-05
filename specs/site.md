@@ -90,7 +90,7 @@ flowchart LR
   stay out of the `koryph` package and out of a project's dev shell.
 - **F6 Published from the main branch** (UC2; AC5). The site shows the main branch, which
   may be ahead of the last release; the landing page names the last release.
-- **F7 Address** (UC2). The site is served at `koryph.ai`, the project's canonical address.
+- **F7 Address** (UC2). The site is served at `koryph.build`, the project's canonical address.
   The owner points the domain at the remote's Pages.
 
 ## Non-functional requirements
