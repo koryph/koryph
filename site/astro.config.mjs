@@ -9,7 +9,7 @@ import starlightLinksValidator from 'starlight-links-validator';
 import { group, pagesPlugin } from './docs.mjs';
 
 export default defineConfig({
-  site: 'https://koryph.ai',
+  site: 'https://koryph.build',
   markdown: { processor: satteri({ mdastPlugins: [pagesPlugin] }) },
   integrations: [
     // astro-mermaid must come before Starlight, which would otherwise highlight the diagrams as code.
