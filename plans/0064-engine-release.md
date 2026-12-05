@@ -34,8 +34,7 @@ which the coordinator never changes.
 ```mermaid
 flowchart LR
   A[clean audit of main] --> P[this plan: version, delegation ends]
-  H[owner: an origin that holds<br/>only the rewritten history] --> O[owner: koryph release 0.1.0<br/>signed tag, pushed]
-  P --> H
+  P --> O[owner: koryph release 0.1.0<br/>signed tag, pushed]
   O --> N[next plan: the dev shell takes<br/>koryph at the tag, AC10]
 ```
 
@@ -66,8 +65,7 @@ flowchart LR
 ## After the merge, the owner
 
 - adds the deny rules for `approve`, `merge` and `push` back to `.claude/settings.json`;
-- makes `origin` hold only the rewritten history, as below (AC13);
-- runs `koryph release 0.1.0` there: a released tag is never moved.
+- runs `koryph release 0.1.0`: a released tag is never moved.
 
 ### The published history
 
@@ -79,9 +77,9 @@ and removed the three tags of the shell version: koryph's first release is `v0.1
   again by the owner. Authors, dates and subjects are unchanged.
 - Checked afterwards: no object reachable from `origin`'s `main` names it, the same commits
   are signed by the same key, and `origin` holds `main` and nothing else.
-- **Open:** the hosting service still serves the old commits by their ids until it collects
-  them. Deleting the repository and creating it again, followed by a first `koryph push`,
-  ends that.
+- The owner deleted the repository at the hosting service and created it again, and `main`
+  went to it as a first push through the hook: the old commits are no longer served by
+  their ids.
 
 A mirror backup outside the repository keeps the old history, its review notes and every
 branch. Unmerged branches are rebuilt on the rewritten `main`.
