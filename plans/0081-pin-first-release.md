@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 4
 files:
   - flake.nix
@@ -46,11 +46,15 @@ flowchart LR
    the release runs as it was released. `go` still reads modules from the tree's module
    copy. **`flake.lock`** pins the input.
 2. **`docs/user/install.md`**: the flake section loses `**Status:** planned`, and the
-   development build's example is a build from the tree, no longer the dev shell's.
+   development build's example is a build from the tree linked with only the version and
+   the source hash, no longer the dev shell's.
 3. **`docs/dev/architecture.md`**: koryph's repository runs on its last release; a plan
    moves the input after each release.
 4. **`specs/engine.md`** ticks AC10, and AC18 with the record below, and drops their
-   `Missing:` lines.
+   `Missing:` lines. Two wordings the release made false change as the owner confirmed:
+   AC18's clause on the dev shell's build becomes "a development build linked with a source
+   hash prints that hash and that it is a development build", and the out-of-scope line on
+   package managers becomes "Package-manager builds outside Nix."
 
 ## The release's provenance (AC18)
 
