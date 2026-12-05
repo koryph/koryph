@@ -235,9 +235,9 @@ flowchart LR
   changes nothing, and on the main branch it is refused.
 - [ ] AC9: `koryph doctor` passes with the workflow file as written and with none, and
   reports a changed one.
-- [ ] AC10: `koryph outdated` prints the running version, the newest release and whether a
+- [x] AC10: `koryph outdated` prints the running version, the newest release and whether a
   newer one exists; with the repository unreachable it is refused.
-- [ ] AC11: `go list -deps` still shows no `net/http`.
+- [x] AC11: `go list -deps` still shows no `net/http`.
 - [ ] AC12: `koryph upgrade` on a plan's branch rewrites the flake input to the newest
   release, updates the lock for that input only and commits the two files alone.
 - [ ] AC13: `koryph upgrade <version>` takes that version; a version with no release, and a
