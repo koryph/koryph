@@ -6,6 +6,7 @@ size: 30
 files:
   - AGENTS.md
   - koryph.toml
+  - .claude/settings.json
   - README.md
   - specs/engine.md
 verify:
@@ -29,6 +30,13 @@ the engine's first release ([spec](../specs/engine.md), AC10, AC13, AC15, AC18).
 The owner approves and merges this plan: it removes the Delegation section of `AGENTS.md`,
 which the coordinator never changes.
 
+## Before the implementer starts, the owner
+
+writes the deny rules for `approve`, `merge` and `push` back into `.claude/settings.json` in
+this plan's worktree: the twelve of the shipped baseline, in their `koryph` and `make`
+spellings, and the project's four for `make <variables> approve` and `merge`. The implementer
+commits that file as the owner left it and never edits it.
+
 ## Steps
 
 ```mermaid
@@ -46,26 +54,32 @@ flowchart LR
    and pushing.
 
 3. **`koryph.toml`** loses its `[autonomy]` table: `approve`, `merge` and `push` are the
-   owner's again, and `koryph doctor` requires their deny rules.
+   owner's again, and `koryph doctor` requires their deny rules, which the owner's change to
+   `.claude/settings.json` holds.
 
-4. **`README.md`**'s status says the engine is released at `v0.1.0`.
+4. **`README.md`**'s status says `v0.1.0` is the engine's first release: the page ships in
+   the tag, where "no release exists" would be false.
 
 5. **`specs/engine.md`** drops `**Status:** planned` from its first line and ticks each
    criterion the audit recorded as met; a criterion it did not record as met stays open with
    one line saying what is missing.
 
-6. **Release evidence**, recorded in the review note, for the criteria only the package can
-   show: `nix build --no-link --rebuild .#koryph` rebuilds the package and compares it with
-   the first build (N7, AC18); `koryph version` of that package prints every field AC18
-   names; and in a throwaway project whose flake takes this commit as its input, the first
+6. **Release evidence**, recorded in the review note with the commit it was taken at and
+   the package's store path, for the criteria only the package can show:
+   `nix build --no-link --rebuild .#koryph` rebuilds the package and compares it with the
+   first build (N7, AC18); `koryph version` of that package prints every field AC18 names;
+   and in a throwaway project whose flake takes that commit as its input, the first
    dev-shell entry writes `.koryph/`, `koryph setup` enables the hooks, `git status` is
-   clean and a second run of either changes nothing (AC1). AC5 is checked by the plan after
-   the tag, which moves a pin.
+   clean and a second run of either changes nothing (AC1). AC5 needs a second release tag
+   and AC10 the plan after this tag.
 
 ## After the merge, the owner
 
-- adds the deny rules for `approve`, `merge` and `push` back to `.claude/settings.json`;
-- runs `koryph release 0.1.0`: a released tag is never moved.
+1. runs `koryph doctor`: with the steps the owner's again, it checks the restored rules;
+2. runs `koryph push`: a release refuses while `origin` is behind `main`;
+3. runs `koryph release 0.1.0`: a released tag is never moved;
+4. checks that the tag on `origin` is signed and names that commit, and that the package
+   taken at the tag prints the same `koryph version`.
 
 ### The published history
 
@@ -89,7 +103,7 @@ page and checks AC10.
 
 ## Expected size
 
-About 30 lines added; about 20 removed.
+About 30 lines added, 16 of them the restored rules; about 20 removed.
 
 ## Risks
 

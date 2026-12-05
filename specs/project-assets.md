@@ -5,7 +5,7 @@
 # Project assets: install, upgrade and troubleshoot the shared workflow
 
 Why each choice was made: [decision 0003](../docs/decisions/0003-project-assets.md). This spec
-describes v0.3.x; the [engine spec](engine.md) has replaced it.
+describes the shell version (commit `bf21750`); the [engine spec](engine.md) has replaced it.
 
 ## Problem
 

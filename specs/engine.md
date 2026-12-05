@@ -5,7 +5,6 @@
 # Engine: one Go tool that projects consume
 
 **Status:** planned. Why each choice was made: [decision 0004](../docs/decisions/0004-engine.md).
-[Project assets](project-assets.md) describes v0.3.x until this spec's cutover plan merges.
 
 Inherits: the actors, P1 to P3 and N1 to N5 of [project](project.md).
 

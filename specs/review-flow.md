@@ -4,6 +4,9 @@
 
 # Review and merge a plan from the editor
 
+This spec describes the shell version (commit `bf21750`); the [engine spec](engine.md) has
+replaced it.
+
 ## Problem
 
 Merging a finished plan takes a manual sequence:
