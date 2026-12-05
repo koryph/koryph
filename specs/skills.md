@@ -452,7 +452,7 @@ Four plans, each usable when it merges and drafted after the one before it merge
 rough targets in product lines; an independent review put the first two together at 305 to
 395\.
 
-1. **The place and the key** (about 80): the location and the link (F1, F2), the approver's
+1. **The place and the key** (about 120): the location and the link (F1, F2), the approver's
    key for the three paths and their refusal on the main branch (F5), the exceptions (F11),
    the baseline setting (F10), and the agents' rule with the planner's and the implementer's
    steps (F20, F21).

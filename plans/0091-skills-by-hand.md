@@ -2,7 +2,7 @@
 issue: none
 spec: specs/skills.md
 status: draft
-size: 80
+size: 120
 files:
   - internal/engine/*
   - assets/AGENTS.md
@@ -55,20 +55,25 @@ flowchart TD
 2. **The approver's key** (F5): a delegate's key does not count for a plan whose `files:` a
    step 1 glob can match, at the approval and at the merge, as for `koryph.toml` and `trust/`
    today.
-3. **Never directly on the main branch** (F5): a commit or a push on the main branch that
-   touches a path under `.agents/skills/`, `.agents/skills.lock` or `.claude/skills` is
-   refused, naming the path, whatever `workflow.direct_on_main` lists.
+3. **Never directly on the main branch** (F5): a path under `.agents/skills/`,
+   `.agents/skills.lock` or `.claude/skills` is never allowed directly, whatever
+   `workflow.direct_on_main` lists. The commit guard refuses such a commit on the main branch,
+   and the push guard refuses a commit outside a merged plan that touches one, as it refuses
+   other direct changes today; a plan's merge that an approver's key signed pushes as before.
 4. **The exceptions** (F11): `[[skill.allow]]` in `koryph.toml` on the main branch: `name`,
    `may` (any of `scripts`, `allowed-tools`, `hooks`, `shell`) and `reason`. Another value of
    `may`, or an entry without `name`, is refused by every command that reads the settings, as
-   a malformed `[[tool]]` entry is. Nothing reads the entries yet but the next plan's check.
+   a malformed `[[tool]]` entry is. `koryph doctor` reports an entry without a reason, failing nothing, as it reports a waiver
+   without one; nothing else reads the entries until the next plan's check.
 5. **The Claude Code baseline** (F10, F11) gains `"disableSkillShellExecution": true`.
    Doctor's `harness:claude` check fails when `.claude/settings.json` lacks it or sets it
    `false`, unless a `[[harness.waive]]` with a reason names it; a waiver without a reason is
    reported as today.
 6. **The agents' rule** (F20, F21), once in the shared rules: the project's skills are in
-   `.agents/skills/`; use one that fits the work; without one, go on and report the gap; never
-   fetch, copy or write a skill from outside the project except through a plan. The
+   `.agents/skills/`; use one that fits the work; without one, go on and report the gap; take a skill
+   from outside the project only through koryph's fetch, never by copying it in; place or
+   change a skill only on the branch of an approved plan; never read fetched content that is
+   waiting for approval. The
    implementer's page reports a missing skill under `Proposed, not built`; the planner's page
    says a skill change is its own plan, whose `files:` list the skill's folder as
    `.agents/skills/<name>/*`.
@@ -82,22 +87,28 @@ flowchart TD
    decisions index.
 8. **The specs**: [engine](../specs/engine.md) F3 (a project also tracks its skills, the lock
    and the link), F15, UC4 1b and AC14 (the protected paths); tick [skills](../specs/skills.md)
-   AC4 and the part of AC13 this plan meets (the link in a clone and a worktree).
+   AC4.
 9. **Tests**:
    - step 1: for each protected path a glob that can match it (`.agents/skills/x/*`,
-     `.agents/*`, `*`, `.claude/skill?`, `trust/approvers`) is caught and one that cannot
-     (`*.go`, `.agents/skills.md`, `docs/*`, `.claude/settings.json`) is not;
+     `.agents/*`, `*`, `*.md`, `*/SKILL.md`, `.claude/skill?`, `trust/approvers`) is caught,
+     since `*` crosses `/`, and one that cannot (`internal/*.go`, `.agents/skills.md`,
+     `docs/*`, `.claude/settings.json`) is not;
+
    - with `approve` and `merge` delegated, a plan listing a skill's folder, the lock or the link
      is refused a delegate's key at both steps and completed by an approver's; a plan listing
      only `internal/*` still takes a delegate's;
-   - a commit and a push on the main branch touching each of the three paths are refused with
-     `.agents/*` and `.claude/*` listed in `workflow.direct_on_main`;
+
+   - a commit on the main branch touching each of the three paths is refused with `.agents/*`
+     and `.claude/*` listed in `workflow.direct_on_main`; a push of such a commit made outside
+     a plan is refused; a skill merged by an approver-signed plan pushes;
+
    - an exception with an unknown `may` and one without `name` are refused by `koryph doctor`
-     and `koryph approve`; a valid one loads only from the main branch;
+     and `koryph approve`; one without a reason is reported and fails nothing; a valid one
+     loads only from the main branch;
+
    - `harness:claude` fails with the setting absent and with it `false`, passes with it
      `true` and with a reasoned waiver; the existing fixtures keep the setting;
-   - in a clone and in a new worktree of a project with one skill, `.claude/skills` is a
-     tracked link that resolves to `.agents/skills` and each skill file is tracked once;
+
    - the shared rule and the two role steps are present, and every link they add resolves
      inside `.koryph/`.
 
@@ -109,13 +120,16 @@ change are the project's rules, which koryph's signed steps already enforce.
 
 ## Expected size
 
-About 80 added lines of product code: the protected paths (20), the main-branch refusal (10),
-the exceptions (20), the baseline setting and its check (15), the dispatch and messages (15).
+About 120 added lines of product code: the protected paths and their glob rule (30), the
+main-branch refusal in the commit and push guards (20), the exceptions and their report (30),
+the baseline setting and its check (20), messages (20).
 The test of `koryph.toml` and `trust/` it replaces goes. The rule text in the pages is not
 counted.
 
 ## Risks
 
+- **A first push of the main branch to an empty remote** is not checked for merge records, as
+  today ([known limits](../docs/dev/security.md#known-limits)).
 - **A folder dropped into `.agents/skills/` is loaded at once** by a harness started in that
   checkout, before any commit: koryph guards the commit, not the working tree.
 - **Until the next plan, nothing checks what a skill holds**: the approver's reading at the
