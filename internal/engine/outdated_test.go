@@ -33,7 +33,8 @@ func TestOutdated(t *testing.T) {
 	t.Run("a repository with no release says so", func(t *testing.T) {
 		says(t, "running  1.2.3\nnewest   none, the repository has no release\nnewer    no\n")
 	})
-	for _, tag := range []string{"v1.3.0-rc.1", "1.4.0", "v1.4", "v1.4.0.1", "release-1.4.0", "v1.2.3x", "v01.2.3", "v0.9.0"} {
+	ignored := []string{"v1.3.0-rc.1", "1.4.0", "v1.4", "v1.4.0.1", "release-1.4.0", "v1.2.3x", "v01.2.3"}
+	for _, tag := range append(ignored, "v0.9.0") {
 		tags.git("tag", tag)
 	}
 	// An annotated tag is listed twice, the second time peeled (v1.2.3^{}).
