@@ -42,18 +42,18 @@ The binary embeds `assets/`, the shared workflow ([generated
 files](../user/install.md#entering-the-dev-shell)); the
 [engine spec](../../specs/engine.md) gives the whole design. Keep these files generic.
 
-Until the [self-hosting plan](../../plans/0054-engine-self-hosting.md), koryph's own repository
-tracks the files of its last shell release under `.koryph/`: their hooks guard koryph's commits,
-its dev shell takes their tools and shell hook beside the `koryph` built from the tree, and
-`make push` runs their `plan.sh push`. The other workflow targets call engine commands. `make help`
-uses `awk`. See [test, lint and package targets](testing.md#targets). koryph's agents read the
-released rules in `.koryph/AGENTS.md`; `assets/AGENTS.md` is the next version.
+koryph's own repository runs on the engine like any project, with the `koryph` built from its
+own tree in place of a pinned release until a release exists to pin: the dev shell's hook runs
+`koryph enter`, the clone's hooks call `koryph hook`, and the `Makefile` includes the generated
+`.koryph/koryph.mk` beside its own `help`, `test` and `package`. See
+[test, lint and package targets](testing.md#targets).
 
 ```mermaid
 flowchart LR
   A[assets/] -->|embedded| B[koryph built<br/>from the tree]
-  B -->|Makefile targets| W[review, merge, approve,<br/>lint, fmt, remote]
-  T[tracked .koryph/<br/>last shell release] -->|hooks, make push| G[guards koryph's<br/>own commits]
+  B -->|koryph enter| K[.koryph/ generated,<br/>untracked]
+  B -->|koryph hook| G[guards koryph's<br/>own commits]
+  K -->|koryph.mk| W[workflow make targets]
 ```
 
 The loop: [workflow](../../assets/docs/workflow.md).

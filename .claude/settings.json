@@ -112,7 +112,12 @@
       "Bash(make * approve)",
       "Bash(make * approve *)",
       "Bash(make * setup)",
-      "Bash(make * setup *)"
+      "Bash(make * setup *)",
+      "Bash(koryph setup)",
+      "Bash(koryph setup *)",
+      "Bash(koryph release)",
+      "Bash(koryph release *)",
+      "Bash(*.config/koryph/*)"
     ]
   }
 }

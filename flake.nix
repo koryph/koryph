@@ -24,6 +24,20 @@
       date =
         "${builtins.substring 0 4 d}-${builtins.substring 4 2 d}-${builtins.substring 6 2 d}"
         + "T${builtins.substring 8 2 d}:${builtins.substring 10 2 d}:${builtins.substring 12 2 d}Z";
+      # The tools the package's commands run; the dev shell lists them too, for the tests.
+      tools = pkgs: [
+        pkgs.git
+        pkgs.gitleaks
+        pkgs.openssh
+        pkgs.delta
+        pkgs.shfmt
+        pkgs.nixfmt
+        (pkgs.python3.withPackages (p: [
+          p.mdformat
+          p.mdformat-gfm
+          p.mdformat-frontmatter
+        ]))
+      ];
       koryph =
         pkgs: flags:
         pkgs.buildGoModule {
@@ -40,21 +54,7 @@
           ]
           ++ flags;
           nativeBuildInputs = [ pkgs.makeWrapper ];
-          postFixup = "wrapProgram $out/bin/koryph --prefix PATH : ${
-            nixpkgs.lib.makeBinPath [
-              pkgs.git
-              pkgs.gitleaks
-              pkgs.openssh
-              pkgs.delta
-              pkgs.shfmt
-              pkgs.nixfmt
-              (pkgs.python3.withPackages (p: [
-                p.mdformat
-                p.mdformat-gfm
-                p.mdformat-frontmatter
-              ]))
-            ]
-          }";
+          postFixup = "wrapProgram $out/bin/koryph --prefix PATH : ${nixpkgs.lib.makeBinPath (tools pkgs)}";
         };
     in
     {
@@ -75,9 +75,10 @@
         in
         {
           default = pkgs.mkShell {
-            packages = (import ./.koryph/nix/tools.nix pkgs) ++ [
+            packages = tools pkgs ++ [
               pkgs.go
               pkgs.golines
+              pkgs.gnumake
               dev
             ];
             # go reads modules from the package's module copy, so it never reaches the network.
@@ -85,7 +86,7 @@
             # The tracker is the koryph-beads checkout beside the primary checkout; git's common
             # directory gives the same answer from any worktree. A BEADS_DIR already set wins.
             shellHook = ''
-              . ${./.koryph/nix/shell-hook.sh} .koryph/hooks
+              koryph enter
               if common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
                 export BEADS_DIR="''${BEADS_DIR:-$(dirname "$(dirname "$common")")/koryph-beads/.beads}"
               fi

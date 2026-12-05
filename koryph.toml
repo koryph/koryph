@@ -7,8 +7,17 @@
 [refinement]
 tests = ["*_test.go"]
 docs = ["*.md"]
-uncounted = ["go.sum", "flake.lock", ".koryph/*", ".claude/*", "LICENSE", "trust/*"]
+uncounted = ["go.sum", "flake.lock", ".claude/*", "LICENSE", "trust/*"]
 ceiling = 10000
+
+[review]
+independence = "harness"
+
+# Delegated to the coordinating session for the engine work (AGENTS.md, Delegation).
+[autonomy]
+approve = "delegate"
+merge = "delegate"
+push = "delegate"
 
 # golines -l exits 0 when it lists files, so the check also fails on a listing.
 [[tool]]
