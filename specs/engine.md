@@ -332,7 +332,9 @@ acceptance criteria that check the use case.
 - **F6 Make include** (UC12; AC20). The generated `.koryph/koryph.mk` has one target for
   each command a person runs as a workflow step, each a one-line call to `koryph`; `enter`,
   `role` and `hook`, which the dev shell, a harness and git run, have none. It is optional
-  and holds no build target of any project.
+  and holds no build target of any project. When a merge runs a plan's `verify:`
+  commands in a worktree of its own, it writes `.koryph/` there first, as entry does, so a
+  command that uses the include finds it.
 - **F7 Self-hosting** (UC15; AC10). koryph's own repository takes its last release as a
   flake input. Its own `Makefile` has only the build targets the engine does not provide,
   beside the make include.
