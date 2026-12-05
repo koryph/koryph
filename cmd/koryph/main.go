@@ -8,7 +8,9 @@ import (
 	"cmp"
 	"fmt"
 	"os"
+	"path/filepath"
 	"runtime"
+	"strings"
 
 	"github.com/koryph/koryph/assets"
 	"github.com/koryph/koryph/internal/engine"
@@ -19,8 +21,10 @@ import (
 var version, commit, date, source, nixpkgs, tools string
 
 func main() {
-	if tools != "" {
-		os.Setenv("PATH", tools+string(os.PathListSeparator)+os.Getenv("PATH"))
+	// SplitList gives no entry for an unset PATH, as an empty entry would name the current directory.
+	sep, path := string(os.PathListSeparator), os.Getenv("PATH")
+	if tools != "" && !strings.HasPrefix(path+sep, tools+sep) {
+		os.Setenv("PATH", strings.Join(append([]string{tools}, filepath.SplitList(path)...), sep))
 	}
 	engine.Assets, engine.Stamp = assets.FS, version+" "+source
 	if len(os.Args) > 2 && os.Args[1] == "hook" {
