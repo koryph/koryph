@@ -459,14 +459,27 @@ func TestRoleLinks(t *testing.T) {
 			}
 		}
 	})
-	t.Run("each role page lists both AGENTS.md files to read before its first step", func(t *testing.T) {
-		for _, r := range roles {
+	t.Run("each role page lists what it reads between its opening sentence and its own instructions", func(t *testing.T) {
+		reads := map[string][]string{
+			"designer": {"specs.md"}, "planner": {"plans.md"}, "implementer": {"review.md", "testing.md"},
+			"reviewer": {"review.md", "testing.md"}, "auditor": {"review.md"}, "supervisor": {"workflow.md", "review.md"},
+		}
+		for r, docs := range reads {
+			want := []string{"The project's `AGENTS.md`", "[`.koryph/AGENTS.md`](../AGENTS.md)"}
+			for _, d := range docs {
+				want = append(want, "[`.koryph/docs/"+d+"`](../docs/"+d+")")
+			}
 			text, _ := fs.ReadFile(assets.FS, "roles/"+r+".md")
-			_, list, found := strings.Cut(string(text), "\nRead first:\n")
-			list, _, _ = strings.Cut(list, "\n1. ")
-			if !found || !strings.Contains(list, "- The project's `AGENTS.md`") ||
-				!strings.Contains(list, "- [`.koryph/AGENTS.md`](../AGENTS.md)") {
-				t.Errorf("roles/%s.md has no Read first list naming both AGENTS.md files before its first step", r)
+			_, body, _ := strings.Cut(string(text), "\n# ")
+			// The title, the opening sentence, "Read first:", then the list.
+			paragraphs := strings.Split(body, "\n\n")
+			entries := strings.Split(strings.TrimPrefix(paragraphs[3], "- "), "\n- ")
+			listed := paragraphs[2] == "Read first:" && len(entries) == len(want)
+			for i := range min(len(entries), len(want)) {
+				listed = listed && strings.HasPrefix(entries[i], want[i])
+			}
+			if !listed {
+				t.Errorf("roles/%s.md does not list %q right after its opening sentence", r, want)
 			}
 		}
 	})
@@ -477,6 +490,11 @@ func TestRoleLinks(t *testing.T) {
 			for _, m := range regexp.MustCompile("`\\.koryph/([^`]*)`").FindAllStringSubmatch(string(text), -1) {
 				if _, err := fs.Stat(assets.FS, path.Clean(m[1])); err != nil {
 					t.Errorf("%s names %s, which is not installed", page, m[0])
+				}
+			}
+			for _, m := range regexp.MustCompile("\\[`\\.koryph/([^`]*)`\\]\\(([^)#]*)").FindAllStringSubmatch(string(text), -1) {
+				if path.Clean(m[1]) != path.Join(path.Dir(page), m[2]) {
+					t.Errorf("%s: link text .koryph/%s leads to %s", page, m[1], m[2])
 				}
 			}
 			for _, m := range regexp.MustCompile(`\[([^]]*)\]\(`).FindAllStringSubmatch(string(text), -1) {

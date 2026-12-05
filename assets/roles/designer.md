@@ -16,7 +16,7 @@ Read first:
 
 - The project's `AGENTS.md`
 - [`.koryph/AGENTS.md`](../AGENTS.md)
-- [`.koryph/docs/specs.md`](../docs/specs.md)
+- [`.koryph/docs/specs.md`](../docs/specs.md): follow its Form and Rules
 
 1. Check what the project, a harness or git already does about the request, and say so.
 2. Identify the actors, write the use cases with every extension you know of, and group the
