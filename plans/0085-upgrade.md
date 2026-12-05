@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/releases.md
-status: draft
+status: approved
 size: 90
 files:
   - internal/engine/*
