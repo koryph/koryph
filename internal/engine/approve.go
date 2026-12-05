@@ -33,6 +33,7 @@ var Usage = []string{
 	"host NAME on|off",
 	"release VERSION",
 	"outdated",
+	"upgrade [VERSION]",
 }
 
 // Command runs koryph command name and returns its exit status, or false when there is no such command.
@@ -64,6 +65,9 @@ func Command(name string, args []string) (int, bool) {
 		return run(name, push), true
 	case "outdated":
 		return run(name, checkRelease), true
+	case "upgrade":
+		// Joined, an extra argument is refused as a version.
+		return run(name, func() { upgrade(strings.Join(args, " ")) }), true
 	case "release":
 		// Joined, a missing or extra argument is refused as a version.
 		return run(name, func() { release(strings.Join(args, " ")) }), true

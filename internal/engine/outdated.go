@@ -15,8 +15,11 @@ import (
 // from a commit, empty in a development build.
 var Repository, Release string
 
+// versionNumber is a release's number MAJOR.MINOR.PATCH, without leading zeros.
+const versionNumber = `(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)`
+
 // releaseTag matches a whole line of git ls-remote's output that names a release tag v<MAJOR.MINOR.PATCH>.
-var releaseTag = regexp.MustCompile(`(?m)^[0-9a-f]+\trefs/tags/v((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$`)
+var releaseTag = regexp.MustCompile(`(?m)^[0-9a-f]+\trefs/tags/v(` + versionNumber + `)$`)
 
 // compareVersions compares versions number by number; without leading zeros the longer number is larger.
 func compareVersions(a, b string) int {
@@ -25,21 +28,29 @@ func compareVersions(a, b string) int {
 	})
 }
 
-func checkRelease() {
+// releaseTags reads the release tags of koryph's repository for command, refused as what; it returns the newest
+// release, empty when there is none, and every release.
+func releaseTags(what, command string) (string, []string) {
 	if Repository == "" {
-		refuse("the release check", "this build names no repository", "use a koryph built by its flake", "you")
+		refuse(what, "this build names no repository", "use a koryph built by its flake", "you")
 	}
 	out, code := git("ls-remote", "--refs", "--tags", Repository)
 	if code != 0 {
-		refuse("the release check", "koryph's repository "+Repository+" cannot be reached",
-			"check the network, then koryph outdated again", "you")
+		refuse(what, "koryph's repository "+Repository+" cannot be reached",
+			"check the network, then koryph "+command+" again", "you")
 	}
-	newest := ""
+	newest, all := "", []string{}
 	for _, m := range releaseTag.FindAllStringSubmatch(out, -1) {
+		all = append(all, m[1])
 		if newest == "" || compareVersions(m[1], newest) > 0 {
 			newest = m[1]
 		}
 	}
+	return newest, all
+}
+
+func checkRelease() {
+	newest, _ := releaseTags("the release check", "outdated")
 	fmt.Printf("running  %s\nnewest   %s\n", cmp.Or(Release, "development build, no release to compare"),
 		cmp.Or(newest, "none, the repository has no release"))
 	if Release != "" {

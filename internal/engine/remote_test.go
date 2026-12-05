@@ -240,7 +240,10 @@ func TestNoTransportOrSSH(t *testing.T) {
 		{"hook", "applypatch-msg", "docs/user/w.md"},
 	}
 	for _, line := range Usage {
-		if name := strings.Fields(line)[0]; !slices.Contains([]string{"push", "release", "remote", "outdated"}, name) {
+		if name := strings.Fields(line)[0]; !slices.Contains(
+			[]string{"push", "release", "remote", "outdated", "upgrade"},
+			name,
+		) {
 			runs = append(runs, append([]string{name}, args[name]...))
 		}
 	}
