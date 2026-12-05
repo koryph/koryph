@@ -70,7 +70,7 @@ func setup(tmp string) error {
 		}
 	}
 	if out, err := exec.Command("go", "build",
-		"-ldflags", "-X main.version=1.2.3 -X main.commit=c0ffee -X main.source=abc1234 -X main.repository="+releases,
+		"-ldflags", "-X main.version=1.2.3 -X main.commit=c0ffee -X main.source=abc1234 -X 'main.repository="+releases+"'",
 		"-o", filepath.Join(bin, "koryph"), "../../cmd/koryph").
 		CombinedOutput(); err != nil {
 		return fmt.Errorf("%v: %s", err, out)

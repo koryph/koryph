@@ -71,8 +71,8 @@ A new version is a changed flake input: the new tag in `flake.nix` and an update
 merged through a plan like any change. The next shell entry rewrites `.koryph/`, and
 `koryph doctor` shows the new version.
 
-`koryph outdated` asks koryph's repository for its release tags and prints the running version,
-the newest release and whether a newer one exists.
+In a release build, `koryph outdated` asks koryph's repository for its release tags and prints the
+running version, the newest release and whether a newer one exists.
 
 `koryph version` says where the binary came from. A release's package prints:
 

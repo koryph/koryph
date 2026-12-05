@@ -62,7 +62,7 @@
     {
       packages = perSystem (system: {
         koryph = koryph nixpkgs.legacyPackages.${system} [
-          "-X main.commit=${self.rev or self.dirtyRev or "unknown"}"
+          "-X main.commit=${self.rev or self.dirtyRev or ""}"
           "-X main.date=${date}"
           "-X main.nixpkgs=${nixpkgs.rev}"
         ];
