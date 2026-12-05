@@ -1,8 +1,8 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
-size: 6
+status: draft
+size: 8
 files:
   - flake.nix
   - cmd/koryph/main.go
@@ -39,16 +39,20 @@ flowchart LR
    one more variable, for the package and the dev shell's build alike. `bin/` holds the one
    Go binary.
 2. **`cmd/koryph/main.go`** puts those directories in front of `PATH` when the variable is
-   set, before any command runs, as the wrapper did. A binary built without the flag, as
+   set, before any command runs, as the wrapper did. An unset or empty `PATH` becomes the
+   directories alone, with no empty entry, which would name the current directory; a `PATH`
+   that already starts with them is left alone. A binary built without the flag, as
    `go test` builds it, leaves `PATH` alone.
 
 ## Expected size
 
-About 6 lines of product code: the variable, the three lines that set `PATH`, and the
-linker flag.
+About 8 lines of product code: the variable, the lines that set `PATH`, their imports and
+the linker flag.
 
 ## Risks
 
 - **`go test` does not cover the three lines**: they run only in the flake's build. The
   sixth verify line runs the package's `koryph doctor` with the system's `PATH` alone and
   requires that it finds the secret scanner, which is in no system directory.
+- **A copy of the directories further back in `PATH`** is not moved to the front, as the
+  wrapper moved it: the directories are added in front again.
