@@ -14,11 +14,14 @@ import (
 	"github.com/koryph/koryph/internal/engine"
 )
 
-// Set by the flake's linker flags; date is the commit's, in UTC, and source a piece of the
-// filtered source's store-path hash.
-var version, commit, date, source, nixpkgs string
+// Set by the flake's linker flags; date is the commit's, in UTC, source a piece of the
+// filtered source's store-path hash, and tools the directories of the tools the commands run.
+var version, commit, date, source, nixpkgs, tools string
 
 func main() {
+	if tools != "" {
+		os.Setenv("PATH", tools+string(os.PathListSeparator)+os.Getenv("PATH"))
+	}
 	engine.Assets, engine.Stamp = assets.FS, version+" "+source
 	if len(os.Args) > 2 && os.Args[1] == "hook" {
 		os.Exit(engine.Hook(os.Args[2], os.Args[3:]))

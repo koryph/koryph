@@ -51,10 +51,9 @@
           ldflags = [
             "-X main.version=${nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION)}"
             "-X main.source=${source}"
+            "-X main.tools=${nixpkgs.lib.makeBinPath (tools pkgs)}"
           ]
           ++ flags;
-          nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
-          postFixup = "wrapProgram $out/bin/koryph --prefix PATH : ${nixpkgs.lib.makeBinPath (tools pkgs)}";
         };
     in
     {
