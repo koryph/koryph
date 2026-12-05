@@ -96,6 +96,20 @@ func wrote(path string, err error) {
 	}
 }
 
+// generate writes .koryph/ at top as entry does, refusing what, for reason why, when top tracks files there.
+func generate(top, what, why string) {
+	dir := filepath.Join(top, ".koryph")
+	if drift(dir) != "" {
+		if must("-C", top, "ls-files", "--", ".koryph") != "" {
+			refuse(what, why, "remove them from the repository through a plan first", "owner")
+		}
+		wrote(dir, os.RemoveAll(dir))
+		wrote(dir, os.CopyFS(dir, Assets))
+		// VERSION last: a write cut short is redone at the next entry.
+		wrote(dir, os.WriteFile(filepath.Join(dir, "VERSION"), []byte(Stamp+"\n"), 0o644))
+	}
+}
+
 // enter is what a dev shell runs on entry; Command ignores its status so the shell never fails.
 func enter() {
 	top, code := git("rev-parse", "--show-toplevel")
@@ -121,21 +135,6 @@ func enter() {
 	}
 	if !hooksInstalled(commonDir("hooks")) {
 		fmt.Fprintln(os.Stderr, "koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)")
-	}
-}
-
-// generate writes .koryph/ in the worktree at top unless it is current; when the worktree tracks files there,
-// what is refused, for reason why.
-func generate(top, what, why string) {
-	dir := filepath.Join(top, ".koryph")
-	if drift(dir) != "" {
-		if must("-C", top, "ls-files", "--", ".koryph") != "" {
-			refuse(what, why, "remove them from the repository through a plan first", "owner")
-		}
-		wrote(dir, os.RemoveAll(dir))
-		wrote(dir, os.CopyFS(dir, Assets))
-		// VERSION last: a write cut short is redone at the next entry.
-		wrote(dir, os.WriteFile(filepath.Join(dir, "VERSION"), []byte(Stamp+"\n"), 0o644))
 	}
 }
 
