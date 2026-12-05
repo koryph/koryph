@@ -102,17 +102,19 @@ flowchart LR
 
 ## Acceptance criteria
 
-- [ ] AC1: the built site has a landing page linking to the install page, the documentation
+- [x] AC1: the built site has a landing page linking to the install page, the documentation
   and the repository.
 - [ ] AC2: each page of `docs/user`, `docs/dev` and the shipped workflow and role pages is in
   the built site under its section, with the verification page among the user pages.
-- [ ] AC3: the repository tracks no second copy of a documentation page.
-- [ ] AC4: in the built site a Mermaid diagram is drawn, and a link from one page to another
+  Missing: the verification page, which comes with the release workflow.
+- [x] AC3: the repository tracks no second copy of a documentation page.
+- [x] AC4: in the built site a Mermaid diagram is drawn, and a link from one page to another
   leads to that page on the site.
 - [ ] AC5: a push to the main branch publishes the site; a failing build leaves the
   published site unchanged.
-- [ ] AC6: a broken link between pages fails the build.
-- [ ] AC7: the preview target serves the site from a checkout.
+  Missing: a publication, which needs the owner's Pages settings on the remote.
+- [x] AC6: a broken link between pages fails the build.
+- [x] AC7: the preview target serves the site from a checkout.
 
 ## Out of scope
 
