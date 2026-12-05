@@ -112,7 +112,7 @@ flowchart LR
   leads to that page on the site.
 - [ ] AC5: a push to the main branch publishes the site; a failing build leaves the
   published site unchanged.
-  Missing: a publication, which needs the owner's Pages settings on the remote.
+  Missing: a failing build seen to leave the site unchanged; a push has published the site.
 - [x] AC6: a broken link between pages fails the build.
 - [x] AC7: the preview target serves the site from a checkout.
 
