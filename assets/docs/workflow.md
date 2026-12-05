@@ -38,8 +38,9 @@ flowchart LR
    merges, `<note>` being the reviewer's note as a Markdown file. It checks the scope, the signed
    approval, the author and `Plan:` trailer of every commit, not only the net diff, and the
    review's independence. If `main` has moved, it rebases a detached copy in a temporary
-   worktree, re-runs `verify:` there without the merge's own variables or make's, and checks
-   the rewritten commits again; a failing command or conflict stops it with `main` unchanged. It
+   worktree, writes `.koryph/` there as entry does, re-runs `verify:` there without the
+   merge's own variables or make's, and checks the rewritten commits again; a failing
+   command or conflict stops it with `main` unchanged. It
    prints the card, asks for confirmation when the merge is the owner's, fast-forwards `main` to exactly
    the confirmed commit (never a merge commit) and commits the plan `done`, signed, with the
    note and the `Product:`, `Tests:`, `Docs:`, `Size:`, `Total:` (the product total of the

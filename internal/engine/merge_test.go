@@ -315,6 +315,32 @@ func TestMerge(t *testing.T) {
 	})
 }
 
+func TestMergeEntry(t *testing.T) {
+	r := newRepo(t)
+	r.write("note.md", "fine\nFix cycles: 0\n")
+	r.approved(t, "g", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - test -f .koryph/koryph.mk\n")
+	r.behind(t, "g")
+	t.Run("a behind branch's verify commands find .koryph/ in the temporary worktree", func(t *testing.T) {
+		r.ok(t, merging("g", "CONFIRM="+r.rebased(t, "g")[:12])...)
+	})
+
+	r.approved(t, "t", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - test -n ok\n")
+	r.behind(t, "t")
+	r.stage(".koryph/x", "tracked\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: track .koryph/x")
+	main := r.id(t, "main")
+	t.Run("a rebased commit that tracks files under .koryph/ is refused, naming the merge", func(t *testing.T) {
+		r.fails(t, `(?m)^koryph merge: refused the merge: plan/t rebased onto main tracks files under \.koryph/, `+
+			`which the merge writes before verify: runs\. Next: remove them from the repository through a plan first `+
+			`\(owner\)$`, refusal, merging("t", "CONFIRM=x")...)
+	})
+	t.Run("with main unchanged and the temporary worktree gone", func(t *testing.T) {
+		if r.id(t, "main") != main || strings.Count(r.ok(t, "worktree", "list"), "\n") != 1 {
+			t.Errorf("main %s (was %s), worktrees:\n%s", r.id(t, "main"), main, r.ok(t, "worktree", "list"))
+		}
+	})
+}
+
 func TestMergeDelegate(t *testing.T) {
 	r := newRepo(t)
 	r.write("note.md", "fine\nFix cycles: 0\n")

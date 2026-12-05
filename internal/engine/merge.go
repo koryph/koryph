@@ -176,6 +176,8 @@ func rebaseAndVerify(slug string, p plan, base, tip string) string {
 	}
 	// Read before any command runs: a commit a verify command makes is not what was verified.
 	rebased := strings.TrimSpace(must("-C", wt, "rev-parse", "HEAD"))
+	generate(wt, "the merge", "plan/"+slug+" rebased onto "+mainBranch()+
+		" tracks files under .koryph/, which the merge writes before verify: runs")
 	for _, command := range commands {
 		fmt.Println("verify: " + command.(string))
 		cmd := exec.Command("sh", "-c", command.(string))
