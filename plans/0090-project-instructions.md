@@ -2,7 +2,7 @@
 issue: none
 spec: specs/engine.md
 status: draft
-size: 50
+size: 90
 files:
   - internal/engine/*
   - docs/user/config.md
@@ -41,42 +41,60 @@ flowchart LR
 
 ## Steps
 
-1. **The settings**: `[instructions]` on the main branch: `all` and each role's name are
-   lists of project paths; `replace` maps an installed page's path under `.koryph/`
-   (`AGENTS.md`, `roles/<role>.md`, `docs/<page>.md`) to a project path. Any other key is
-   refused as unknown keys are.
-2. **Composition**: the instructions of 0089 take each `all` page after the shared rules and
-   each of the role's pages after its page, each in a `<page>` tag with its project path and
-   read as the checkout holds it. A replaced page's text comes from its replacement, under
-   the installed page's tag with a `replaced-by` attribute. A replaced role page keeps
-   koryph's front matter; its `Read first:` list is the replacement's.
-3. **Refusals**: `koryph brief`, `agents` and `role` refuse an entry whose project path is
-   not a tracked file, or whose `replace` key is not an installed page, naming the entry.
-4. **Doctor** prints one line for each addition and each replacement, and `FAIL` for an
-   entry step 3 refuses.
-5. **The user's page** (`docs/user/config.md`): the table, the order, what a replacement
+1. **The settings**, on the main branch: under `[instructions]`, `all` and each role's name
+   are lists of project paths, and `replace` maps a page koryph holds, by its path under
+   `.koryph/` (`AGENTS.md`, `roles/<role>.md`, `docs/<page>.md`), to a project path. A
+   project path is the exact path of one tracked file, never a pattern.
+2. **One check of the table**, used by `brief`, `role` and `koryph doctor`: it names every
+   entry that is wrong: a key that is not `all`, a role or `replace`; a project path that is
+   not a tracked file; a `replace` key that is no page koryph holds.
+3. **Composition**: the instructions of 0089 take each `all` page after the shared rules and
+   each of the role's pages after its page, each in a `<page>` tag with its project path. A
+   replaced page's text comes from its replacement, under the installed page's tag with a
+   `replaced-by` attribute. A page already in the text is not added again.
+   - Project pages are read as the checkout holds them, so a role started in a plan's
+     worktree gets that worktree's.
+   - A relative link in a project page becomes the path from the project's top of what it
+     points to.
+   - A replaced role page keeps koryph's front matter; its `Read first:` list is the
+     replacement's.
+4. **Refusals**: `koryph brief` and `koryph role` refuse while the check of step 2 names an
+   entry, and start nothing.
+5. **Doctor** prints one line for each addition and each replacement, and `FAIL` naming each
+   entry the check names, also for a user with no harness.
+6. **The user's page** (`docs/user/config.md`): the table, the order, what a replacement
    keeps, and that the project's `AGENTS.md` remains the place for rules every harness loads
    by itself.
-6. **Tests**: with a table on the main branch a role's instructions hold each `all` page and
-   its own pages once, in order, and no other role's; a replaced shared-rules page, role
-   page and read-first page each give the replacement's text and not the installed text; a
-   replaced role page keeps its tier and tools, and its replacement's `Read first:` list
-   decides the pages; an untracked path and an unknown installed page are refused, naming
-   the entry; doctor lists and fails as step 4 says; a table on the plan's branch alone
-   changes nothing.
-7. **The spec**: tick AC28.
+7. **Tests**, through `koryph role` with the stand-in harness of 0089 as well as `brief`:
+   - with a table on the main branch a role's text holds each `all` page and its own pages
+     once, in order, and no other role's; a page listed twice is there once;
+   - a replaced shared-rules page, role page and read-first page each give the replacement's
+     text and not the installed text;
+   - a replaced role page keeps its tier and tools, and its replacement's `Read first:` list
+     decides the pages;
+   - a replacement edited in a linked worktree is what a role started there receives;
+   - an unknown key, an untracked path, a pattern and an unknown installed page are each
+     refused, naming the entry, and no stand-in starts;
+   - doctor lists and fails as step 5 says;
+   - a table on the plan's branch alone changes nothing.
+8. **The spec**: tick AC28.
+
+## Why koryph, not Orca
+
+Orca and the harnesses know nothing of the pages a koryph role is composed from; which project
+pages join them is a setting of the project.
 
 ## Expected size
 
-About 50 lines of product code: the settings (10), composition (20), the refusals (10),
-doctor (10).
+About 90 added lines of product code: the settings and their check (35), composition (30),
+the refusals (10), doctor (15).
 
 ## Risks
 
 - **A replacement can drop a rule** of the shared rules or of a role. The guards in the hooks
   hold whatever a page says, `koryph doctor` lists every replacement, and changing
   `koryph.toml` takes an approver's key.
-- **Additions count against the 120,000-byte limit** of `koryph agents` on a role that
+- **Additions count against the 120,000-byte limit** of Claude Code's JSON on a role that
   starts others.
 - **A project page changed on a plan's branch** reaches the roles started in that worktree
   before review, as the project's `AGENTS.md` does.

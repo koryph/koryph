@@ -201,20 +201,24 @@ acceptance criteria that check the use case.
 - **Preconditions:** the user's settings list a harness (F11).
 - **Criteria:** AC11, AC12, AC28.
 - **Main flow:**
-  1. `koryph role <role> [<plan>]` prints the command that starts the role in the harness the
-     settings give it, with the model and that harness's own permission mechanism.
-  2. Run, the command has koryph compose the role's instructions at that moment (F10, F25) and
-     hands them to the harness as text the harness loads itself.
+  1. `koryph role <role> [<plan>]` composes the role's instructions at that moment (F10, F25).
+  2. It starts the role's harness in its place, as the settings give it: the model, that
+     harness's own permission mechanism, and the instructions as text the harness loads
+     itself.
 - **Extensions:**
   - 1a. The user lacks the role's harness: the first harness they list, with a warning.
   - 1b. The user lists no harness: refused.
   - 1c. The role is reviewer or auditor: its command cannot write to the project.
-  - 1d. The plan does not exist: refused.
-  - 2a. A plan is named: the text ends with the task: the plan's path, status and text, its
-    spec, its branch, the worktree that holds the branch and the main branch.
-  - 2b. The harness is Claude Code: the command also defines the roles this role starts, each
-    with its own composed instructions, so it starts them as sub-agents.
-  - 2c. A session started another way has no koryph role.
+  - 1d. The plan does not exist, or a page the instructions are composed from is missing:
+    refused, and no harness starts.
+  - 1e. A plan is named: the text ends with the task: the plan's path, status and text as the
+    main branch holds them, its spec, its branch, the worktree that holds the branch and the
+    main branch.
+  - 1f. `koryph brief <role> [<plan>]` prints the same text and starts nothing.
+  - 2a. The harness is Claude Code: the session also gets the roles this role starts that the
+    settings run in Claude Code, each with its own composed instructions, as sub-agents. A
+    role the settings run in another harness is started by its own `koryph role`.
+  - 2b. A session started another way has no koryph role.
 
 ### UC11 Delegate steps
 
@@ -367,7 +371,9 @@ acceptance criteria that check the use case.
   starts, each page by its installed path.
   - koryph composes a role's instructions when the role is started, from the pages the
     running koryph holds, in this order: the shared rules, the pages the role reads first,
-    the role's page. Each page is there once and whole.
+    the role's page. Each page is there once, whole but for its front matter and licence
+    lines, under its installed path; a relative link reads as the path from the project's
+    top of the page it points to.
   - Nothing composed is written to disk, and no file repeats a page.
 - **F11 Harnesses are the user's** (UC10; AC11). Which harnesses a user has (`claude`, `codex`,
   `grok`), the model each tier means in each, and which harness runs each role are that
@@ -375,7 +381,7 @@ acceptance criteria that check the use case.
   on the same project.
 - **F12 Harness files** (UC1, UC9, UC10; AC11). koryph writes no file for a harness, in the
   clone or in a harness's home: what a role needs in context reaches its harness in the
-  command `koryph role` prints. Dev-shell entry removes the sub-agent files koryph 0.1.0
+  arguments `koryph role` starts it with. Dev-shell entry removes the sub-agent files koryph 0.1.0
   wrote.
 - **F13 Review independence** (UC5, UC6, UC9; AC17). A review has one of three levels, strongest
   first: `harness` (the reviewer runs in another harness than the implementer), `model`
@@ -531,9 +537,9 @@ says so.
 
 - [x] AC10: koryph's repository runs on its own last release through its flake input.
 
-- [ ] AC11: for each role and each harness in the user's settings, `koryph role <role> [<plan>]` prints a command that starts it; run with a stand-in for the harness, the stand-in
-  receives the shared rules, each page the role reads first and the role's page, each once
-  and whole, and with a plan the task of UC10 2a; the reviewer's and auditor's cannot write to
+- [ ] AC11: for each role and each harness in the user's settings, `koryph role <role> [<plan>]` starts that harness: a stand-in for it receives the shared rules, each page the
+  role reads first and the role's page, each once, and with a plan the task of UC10 1e;
+  `koryph brief` prints that text and starts nothing; a refusal starts no harness; the reviewer's and auditor's cannot write to
   the project, by that harness's own permission mechanism; koryph writes no file for a
   harness in the clone or in a harness's home, and dev-shell entry removes the sub-agent
   files koryph 0.1.0 wrote; a role whose harness the user does not list runs in the first
