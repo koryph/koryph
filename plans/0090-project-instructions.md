@@ -42,17 +42,20 @@ flowchart LR
 ## Steps
 
 1. **The settings**, on the main branch: under `[instructions]`, `all` and each role's name
-   are lists of project paths, and `replace` maps a page koryph holds, by its path under
-   `.koryph/` (`AGENTS.md`, `roles/<role>.md`, `docs/<page>.md`), to a project path. A
+   are lists of project paths, and `replace` maps an installed page a role is composed from, by its path under
+   `.koryph/`, to a project path: the shared rules (`AGENTS.md`), a role's page
+   (`roles/<role>.md`) or a page some role's `Read first:` list links to. A
    project path is the exact path of one tracked file, never a pattern.
 2. **One check of the table**, used by `brief`, `role` and `koryph doctor`: it names every
    entry that is wrong: a key that is not `all`, a role or `replace`; a project path that is
-   not a tracked file, or that the checkout cannot read; a `replace` key that is no page koryph
-   holds.
+   not a tracked file, or that the checkout cannot read; a `replace` key that is no such
+   page.
 3. **Composition**: the instructions of 0089 take each `all` page after the shared rules and
    each of the role's pages after its page, each in a `<page>` tag with its project path. A
    replaced page's text comes from its replacement, under the installed page's tag with a
-   `replaced-by` attribute. A page already in the text is not added again.
+   `replaced-by` attribute. An added page that is listed twice, in `all`, in the role's list or in both, is added
+   once, at its first place; a project page that replaces two installed pages stands under
+   each.
    - Project pages are read as the checkout holds them, so a role started in a plan's
      worktree gets that worktree's.
    - A relative link in a project page becomes the path from the project's top of what it
@@ -74,8 +77,8 @@ flowchart LR
    - a replaced role page keeps its tier and tools, and its replacement's `Read first:` list
      decides the pages;
    - a replacement edited in a linked worktree is what a role started there receives;
-   - an unknown key, an untracked path, a pattern, an unknown installed page and a tracked
-     page deleted from the checkout are each refused, naming the entry, and no stand-in
+   - an unknown key, an untracked path, a pattern, a `replace` key that is no page a role is
+     composed from and a tracked page deleted from the checkout are each refused, naming the entry, and no stand-in
      starts;
    - doctor lists and fails as step 5 says;
    - a table on the plan's branch alone changes nothing.
