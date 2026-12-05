@@ -136,7 +136,7 @@ flowchart LR
   1. The contributor runs `koryph upgrade`, with a version or without one.
   2. koryph finds the newest release as in UC4 unless a version was given.
   3. koryph rewrites the flake input to that tag, updates the lock for that input alone and
-     commits the two files, with a subject naming the old and the new version.
+     commits the two files, with the subject `build(deps): koryph v<old> to v<new>`.
   4. The plan is reviewed and merged like any change. The next dev-shell entry rewrites
      `.koryph/` ([engine](engine.md) UC2).
 - **Extensions:**
@@ -146,7 +146,8 @@ flowchart LR
   - 3a. The flake does not name koryph at a release tag: refused, saying what to edit.
   - 3b. The project is already at that release: it says so and changes nothing.
   - 3c. `flake.nix` or `flake.lock` has uncommitted changes: refused.
-  - 3d. The lock cannot be updated: `flake.nix` is put back as it was.
+  - 3d. The lock cannot be updated, or the commit is refused: both files are put back as
+    they were.
   - 3e. An older version, when named: allowed.
 
 ## Functional requirements
