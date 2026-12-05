@@ -197,7 +197,7 @@ var transport = regexp.MustCompile(
 	`"name":"(fetch|push|pull|clone|ls-remote|fetch-pack|send-pack|upload-pack|receive-pack)"|"child_class":"transport/`,
 )
 
-// Each command Usage lists but push, release and remote, and each hook named here, runs in a clone with an
+// Each command Usage lists but push, release, remote and outdated, and each hook named here, runs in a clone with an
 // origin without a git transport or ssh.
 func TestNoTransportOrSSH(t *testing.T) {
 	c, env := roled(t, "harnesses = [\"claude\"]\n[claude]\nplanning = \"big\"\n")
@@ -240,7 +240,7 @@ func TestNoTransportOrSSH(t *testing.T) {
 		{"hook", "applypatch-msg", "docs/user/w.md"},
 	}
 	for _, line := range Usage {
-		if name := strings.Fields(line)[0]; !slices.Contains([]string{"push", "release", "remote"}, name) {
+		if name := strings.Fields(line)[0]; !slices.Contains([]string{"push", "release", "remote", "outdated"}, name) {
 			runs = append(runs, append([]string{name}, args[name]...))
 		}
 	}

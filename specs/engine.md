@@ -345,8 +345,8 @@ acceptance criteria that check the use case.
   signed commit that marks the plan done and carries its review record (the note, the
   product, test and doc lines, the product total and the independence level), and
   `koryph push` checks each range for it.
-- **F9 Network** (UC7, UC8, UC13; AC7). Only `koryph push`, `koryph release` and
-  `koryph remote` run `git` or `ssh` against another machine (N6).
+- **F9 Network** (UC7, UC8, UC13; AC7). Only `koryph push`, `koryph release`,
+  `koryph remote` and `koryph outdated` run `git` or `ssh` against another machine (N6).
 
 ### Roles and harnesses
 

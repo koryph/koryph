@@ -17,8 +17,9 @@ import (
 )
 
 // Set by the flake's linker flags; date is the commit's, in UTC, source a piece of the
-// filtered source's store-path hash, and tools the directories of the tools the commands run.
-var version, commit, date, source, nixpkgs, tools string
+// filtered source's store-path hash, tools the directories of the tools the commands run, and
+// repository koryph's repository address.
+var version, commit, date, source, nixpkgs, tools, repository string
 
 func main() {
 	// SplitList gives no entry for an unset PATH, as an empty entry would name the current directory.
@@ -26,7 +27,10 @@ func main() {
 	if tools != "" && !strings.HasPrefix(path+sep, tools+sep) {
 		os.Setenv("PATH", strings.Join(append([]string{tools}, filepath.SplitList(path)...), sep))
 	}
-	engine.Assets, engine.Stamp = assets.FS, version+" "+source
+	engine.Assets, engine.Stamp, engine.Repository = assets.FS, version+" "+source, repository
+	if commit != "" {
+		engine.Release = version
+	}
 	if len(os.Args) > 2 && os.Args[1] == "hook" {
 		os.Exit(engine.Hook(os.Args[2], os.Args[3:]))
 	}

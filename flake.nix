@@ -54,6 +54,7 @@
             "-X main.version=${nixpkgs.lib.removeSuffix "\n" (builtins.readFile ./VERSION)}"
             "-X main.source=${source}"
             "-X main.tools=${nixpkgs.lib.makeBinPath (tools pkgs)}"
+            "-X main.repository=https://github.com/koryph/koryph"
           ]
           ++ flags;
         };

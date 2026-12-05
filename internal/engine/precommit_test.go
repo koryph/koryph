@@ -17,8 +17,9 @@ import (
 // Every refusal says what to do next and who does it.
 var refusal = regexp.MustCompile(`(?m)^koryph [a-z-]+: refused [^:]+: .+\. Next: .+ \((owner|you)\)$`)
 
-// keys holds the throwaway SSH keys; hooks holds the one-line hooks.
-var keys, hooks string
+// keys holds the throwaway SSH keys, hooks the one-line hooks, and releases the path of the repository the
+// tests' koryph is linked to as its own.
+var keys, hooks, releases string
 
 func TestMain(m *testing.M) {
 	tmp, err := os.MkdirTemp("", "koryph-engine")
@@ -37,7 +38,7 @@ func TestMain(m *testing.M) {
 
 // setup builds koryph once, writes the hook and the keys, and isolates git from the host.
 func setup(tmp string) error {
-	keys, hooks = filepath.Join(tmp, "keys"), filepath.Join(tmp, "hooks")
+	keys, hooks, releases = filepath.Join(tmp, "keys"), filepath.Join(tmp, "hooks"), filepath.Join(tmp, "releases")
 	bin := filepath.Join(tmp, "bin")
 	for _, v := range []string{"GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
 		"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_CONFIG", "GIT_TEMPLATE_DIR",
@@ -69,7 +70,7 @@ func setup(tmp string) error {
 		}
 	}
 	if out, err := exec.Command("go", "build",
-		"-ldflags", "-X main.version=1.2.3 -X main.commit=c0ffee -X main.source=abc1234",
+		"-ldflags", "-X main.version=1.2.3 -X main.commit=c0ffee -X main.source=abc1234 -X main.repository="+releases,
 		"-o", filepath.Join(bin, "koryph"), "../../cmd/koryph").
 		CombinedOutput(); err != nil {
 		return fmt.Errorf("%v: %s", err, out)
