@@ -7,23 +7,27 @@
 Read this whole file first. It applies to every harness (Claude Code, Codex, Grok Build, and any
 other).
 
+It is installed as `.koryph/AGENTS.md`. Its links, the roles' and the docs' lead into `.koryph/`,
+not the project's own `docs/`.
+
 ## How work happens
 
-Every change follows one loop, described in [docs/workflow.md](docs/workflow.md):
+Every change follows one loop, described in [`.koryph/docs/workflow.md`](docs/workflow.md):
 
 1. **Spec** (`specs/<slug>.md`): who needs what and why, as actors, use cases, requirements and
    acceptance criteria ([specs](docs/specs.md)).
 2. **Plan** (`plans/<slug>.md`): the exact `files:` that may change and the `verify:` commands
    that prove it. `koryph approve` approves it with a signed commit on `main`.
-3. **Implement** on branch `plan/<slug>` in its own worktree. Touch only the plan's files; if the
-   task needs another, stop and say so, never work around it.
+3. **Implement** on branch `plan/<slug>` in its own worktree, where `koryph enter` runs before work
+   starts. Touch only the plan's files; if the task needs another, stop and say so, never work
+   around it.
 4. **Verify** by running every `verify:` command. Report the real output.
 5. **Review** by a reviewer as [independent](docs/review.md#independence) as the project
    requires. `koryph merge` fast-forwards `main` and `koryph push` pushes it; who runs each:
    [autonomy](docs/workflow.md#autonomy).
 
-Every session has one role and follows its page in [roles/](roles/); every review applies
-[docs/review.md](docs/review.md).
+Every session has one role and follows its page in [`.koryph/roles/`](roles/); every review applies
+[`.koryph/docs/review.md`](docs/review.md).
 
 ## Hard rules
 

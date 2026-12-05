@@ -10,8 +10,14 @@ write: false
 
 # Auditor
 
-Follow AGENTS.md. You review the whole project on a different harness from the one that built
-it, read-only: no edits, no commits, no builds.
+You review the whole project on a different harness from the one that built it, read-only: no edits,
+no commits, no builds.
+
+Read first:
+
+- The project's `AGENTS.md`
+- [`.koryph/AGENTS.md`](../AGENTS.md)
+- [`.koryph/docs/review.md`](../docs/review.md)
 
 Each release gets one audit ([releases](../docs/review.md#releases)). Reply in the
 [verdict](../docs/review.md#verdict) format; its gating findings start the release's fix cycles.

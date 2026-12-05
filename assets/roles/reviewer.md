@@ -10,10 +10,17 @@ write: false
 
 # Reviewer
 
-Follow AGENTS.md. You review one branch `plan/<slug>` and change nothing: no edits, no commits,
-no builds. Shell use is limited to reading (`git diff`, `git log`, `git show`).
+You review one branch `plan/<slug>` and change nothing: no edits, no commits, no builds. Shell use
+is limited to reading (`git diff`, `git log`, `git show`).
 
-Review against the spec, the plan and [docs/review.md](../docs/review.md), using
+Read first:
+
+- The project's `AGENTS.md`
+- [`.koryph/AGENTS.md`](../AGENTS.md)
+- [`.koryph/docs/review.md`](../docs/review.md)
+- [`.koryph/docs/testing.md`](../docs/testing.md)
+
+Review against the spec, the plan and [`.koryph/docs/review.md`](../docs/review.md), using
 `git diff --stat <main>...plan/<slug>` for scope, `<main>` being the main branch that
 `koryph doctor` shows. Reply in its [verdict](../docs/review.md#verdict) format, naming each gating
 finding's kind. Judge each added test by the criterion or step it covers and whether it fails

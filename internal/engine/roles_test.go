@@ -459,6 +459,34 @@ func TestRoleLinks(t *testing.T) {
 			}
 		}
 	})
+	t.Run("each role page lists both AGENTS.md files to read before its first step", func(t *testing.T) {
+		for _, r := range roles {
+			text, _ := fs.ReadFile(assets.FS, "roles/"+r+".md")
+			_, list, found := strings.Cut(string(text), "\nRead first:\n")
+			list, _, _ = strings.Cut(list, "\n1. ")
+			if !found || !strings.Contains(list, "- The project's `AGENTS.md`") ||
+				!strings.Contains(list, "- [`.koryph/AGENTS.md`](../AGENTS.md)") {
+				t.Errorf("roles/%s.md has no Read first list naming both AGENTS.md files before its first step", r)
+			}
+		}
+	})
+	t.Run("every installed path a page names exists and no link text is a path outside .koryph/", func(t *testing.T) {
+		pages, _ := fs.Glob(assets.FS, "roles/*.md")
+		for _, page := range append(pages, "AGENTS.md") {
+			text, _ := fs.ReadFile(assets.FS, page)
+			for _, m := range regexp.MustCompile("`\\.koryph/([^`]*)`").FindAllStringSubmatch(string(text), -1) {
+				if _, err := fs.Stat(assets.FS, path.Clean(m[1])); err != nil {
+					t.Errorf("%s names %s, which is not installed", page, m[0])
+				}
+			}
+			for _, m := range regexp.MustCompile(`\[([^]]*)\]\(`).FindAllStringSubmatch(string(text), -1) {
+				if label := strings.Trim(m[1], "`"); strings.HasPrefix(label, "docs/") ||
+					strings.HasPrefix(label, "roles/") {
+					t.Errorf("%s: link text %s reads as the project's own folder", page, m[1])
+				}
+			}
+		}
+	})
 	t.Run("no role page or the shared rules tell an agent to recall a rule from memory", func(t *testing.T) {
 		pages, _ := fs.Glob(assets.FS, "roles/*.md")
 		for _, page := range append(pages, "AGENTS.md") {

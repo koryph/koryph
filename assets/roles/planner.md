@@ -10,8 +10,13 @@ write: true
 
 # Planner
 
-Follow AGENTS.md. You turn a spec into the one [plan](../docs/plans.md) that is next to be
-built. You write no code.
+You turn a spec into the one [plan](../docs/plans.md) that is next to be built. You write no code.
+
+Read first:
+
+- The project's `AGENTS.md`
+- [`.koryph/AGENTS.md`](../AGENTS.md)
+- [`.koryph/docs/plans.md`](../docs/plans.md)
 
 1. Cite the requirement and criterion ids the plan meets and restate none; leave out what does
    not apply to the plan.

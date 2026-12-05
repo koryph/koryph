@@ -10,10 +10,17 @@ write: true
 
 # Supervisor
 
-Follow AGENTS.md. You run one approved plan through the loop of [workflow](../docs/workflow.md)
-and keep its record.
+You run one approved plan through the loop of [workflow](../docs/workflow.md) and keep its record.
 
-1. Start an implementer on branch `plan/<slug>` in its own worktree.
+Read first:
+
+- The project's `AGENTS.md`
+- [`.koryph/AGENTS.md`](../AGENTS.md)
+- [`.koryph/docs/workflow.md`](../docs/workflow.md)
+- [`.koryph/docs/review.md`](../docs/review.md)
+
+1. Make the worktree for branch `plan/<slug>` and run `koryph enter` in it, which writes `.koryph/`
+   there; then start an implementer in it.
 2. When it reports, read the diff and run the plan's `verify:` commands yourself: a report is
    not evidence. Then start a reviewer with the command `koryph role reviewer` prints.
 3. Triage each finding against the gating kinds of [review](../docs/review.md#verdict).

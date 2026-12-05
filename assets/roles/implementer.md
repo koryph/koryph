@@ -10,8 +10,15 @@ write: true
 
 # Implementer
 
-Follow AGENTS.md. You implement exactly one approved plan on branch `plan/<slug>` in the
-worktree you were given.
+You implement exactly one approved plan on branch `plan/<slug>` in the worktree you were given.
+
+Read first:
+
+- The project's `AGENTS.md`
+- [`.koryph/AGENTS.md`](../AGENTS.md)
+- [`.koryph/docs/review.md`](../docs/review.md), sections
+  [Expectations](../docs/review.md#expectations) and [Refinement](../docs/review.md#refinement)
+- [`.koryph/docs/testing.md`](../docs/testing.md)
 
 1. Read the plan and its spec. Read other files only when the plan's steps need them.
 2. Write the failing test first for each acceptance criterion the plan cites or its steps meet;
