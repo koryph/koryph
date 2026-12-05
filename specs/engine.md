@@ -532,8 +532,9 @@ says so.
   above the user's level refuses the merge and `koryph doctor` fails, naming what is missing.
 
 - [x] AC18: `koryph version` of the released package prints the version, commit, commit date,
-  source hash, Go version, system and nixpkgs revision; the dev shell's build prints the source
-  hash and that it is a development build; two builds of one commit are identical.
+  source hash, Go version, system and nixpkgs revision; a development build linked with a
+  source hash prints that hash and that it is a development build; two builds of one commit
+  are identical.
 
 - [x] AC19: in a clone whose `origin/HEAD` names `trunk`, every command guards `trunk` and
   reads its settings there; a name given to `koryph setup` wins; with neither, `main` is used;
@@ -593,7 +594,7 @@ it.
 
 ## Out of scope
 
-- Package-manager builds, until the flake path is released.
+- Package-manager builds outside Nix.
 - The Orca plugin and launching harness sessions ([decision 0001](../docs/decisions/0001-reboot.md)).
 - Containers and test tiers ([containers](containers.md), [test tiers](test-tiers.md)).
 - Windows.

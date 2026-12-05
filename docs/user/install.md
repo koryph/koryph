@@ -83,8 +83,7 @@ system   <os>/<arch>
 nixpkgs  <nixpkgs revision>
 ```
 
-A development build from koryph's tree, such as `go build ./cmd/koryph` gives, is linked without
-the commit, its date and nixpkgs:
+A development build from koryph's tree, linked with only the version and the source hash, prints:
 
 ```text
 koryph 0.1.0
