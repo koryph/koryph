@@ -1,5 +1,5 @@
 ---
-status: draft
+status: done
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -71,5 +71,8 @@ there, about a hundred lines, and loaded with `orca plugin dev`.
 
 ## Result
 
-The outcome becomes decision 0002 (Orca as the base, or not), a spec for the integration and
-its plans. The spike plugin seeds koryph's plugin if the spike passes.
+Run on Orca 1.4.291 with ten agent launches. Checks 1 and 6 failed in Orca itself and each has
+a way round that was seen working; checks 2, 7, 10 and 12 passed only with a koryph step; the
+rest passed or were findings. The owner decided to build on Orca for display and signals
+([decision 0002](../docs/decisions/0002-orca.md)); the [spec](../specs/orca.md) carries what
+was observed.
