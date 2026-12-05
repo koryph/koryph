@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 40
 files:
   - .koryph/*
@@ -35,7 +35,9 @@ without it the clone would commit unguarded once `.koryph/hooks` is gone.
 The owner has also written, in this plan's worktree, the deny rules of
 `assets/harness/claude/settings.json` that `.claude/settings.json` lacks (agents never edit
 harness settings): those for `koryph setup`, `koryph release` and `.config/koryph`. The
-rules for `approve`, `merge` and `push` are left out: step 4 delegates those steps. The
+rules for `approve`, `merge` and `push` are left out: step 4 delegates those steps. For the same
+reason the owner has removed the project's own rules for `make approve` and `make merge`;
+the release plan puts every one of these back when it ends the delegation. The
 implementer commits the file as the owner left it, and the supervisor compares it with the
 baseline before the merge.
 
@@ -60,9 +62,8 @@ flowchart LR
 3. **The Makefile** keeps only what the engine does not provide (`help`, which lists the
    targets of both files, `test` and `package`) and includes the generated
    `.koryph/koryph.mk` ([0062](0062-make-include.md)) for every workflow step; `go vet` and
-   `golines` already run as `[[tool]]` entries. `push` is the engine's from then on: every
-   commit on `main` since the first push to `origin` was merged by it, so each carries its
-   record. From this merge the commit guard is the engine's, so `golines` checks staged Go
+   `golines` already run as `[[tool]]` entries. `push` is the engine's from then
+   on: its hook checks the commits `origin` lacks. From this merge the commit guard is the engine's, so `golines` checks staged Go
    files again.
 4. **`koryph.toml`** sets `review.independence = "harness"`: koryph's own changes are
    reviewed in another harness than the one that wrote them. It also sets `[autonomy]`
@@ -79,8 +80,8 @@ About 40 lines added; about 3,000 removed.
 
 ## Risks
 
-- **Delegation is the whole clone's.** With the three steps delegated, the harness stops no
-  session here from approving, merging or pushing: the shared rule binds every agent but
+- **Delegation is the whole clone's.** With the three steps delegated and their deny rules
+  gone, the harness stops no session here from approving, merging or pushing: the shared rule binds every agent but
   the coordinator, and each approval and done commit is still signed. The plan that ships
   the first release sets the three back to `owner` when it removes the Delegation section.
 
