@@ -11,11 +11,10 @@ import (
 )
 
 // conventional matches a Conventional Commit subject: its type, scope, breaking mark and description.
-var conventional = regexp.MustCompile(`^([a-z]+)(?:\(([^()]+)\))?(!?): (.+)$`)
+var conventional = regexp.MustCompile(`^([a-z0-9-]+)(?:\(([^()]+)\))?(!?): (.+)$`)
 
 // releaseNext prints the next version, v when named, and the notes of the commits since the last release.
 func releaseNext(v string) {
-	loadConfig()
 	if v != "" && !regexp.MustCompile(`^`+versionNumber+preRelease+`$`).MatchString(v) {
 		refuse("the next release", "'"+v+"' is not a version MAJOR.MINOR.PATCH with an optional -pre.release part, "+
 			"written without a leading v", "koryph release next [<version>]", "owner")

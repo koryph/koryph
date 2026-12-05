@@ -40,7 +40,7 @@ func TestReleaseNextCalculates(t *testing.T) {
 		{"a feat beside a fix gives the next minor", "0.2.0", []string{"fix: a", "feat(x): b", "fix: c"}, "0.3.0"},
 		{"a breaking change below 1.0.0 gives the next minor", "0.2.0", []string{"refactor!: a"}, "0.3.0"},
 		{"a breaking change beside a fix below 1.0.0 gives the next minor", "0.2.0",
-			[]string{"fix: a", "feat(x)!: b"}, "0.3.0"},
+			[]string{"fix: a", "refactor(x)!: b"}, "0.3.0"},
 		{"a breaking footer below 1.0.0 gives the next minor", "0.2.0",
 			[]string{"chore: a\n\nBREAKING CHANGE: b"}, "0.3.0"},
 		{"a fix from 1.0.0 gives the next patch", "1.0.0", []string{"fix: a"}, "1.0.1"},
@@ -49,6 +49,7 @@ func TestReleaseNextCalculates(t *testing.T) {
 		{"a breaking mark from 1.2.3 gives the next major", "1.2.3", []string{"feat!: a"}, "2.0.0"},
 		{"a breaking change beside a feat and a fix gives the next major", "1.2.3",
 			[]string{"fix: a", "feat(x)!: b", "feat: c"}, "2.0.0"},
+		{"a breaking mark on a type with a digit counts", "1.2.3", []string{"build2!: a"}, "2.0.0"},
 		{"a BREAKING CHANGE footer gives the next major", "1.2.3", []string{"docs: a\n\nBREAKING CHANGE: b"}, "2.0.0"},
 		{"a BREAKING-CHANGE footer beside a feat gives the next major", "1.2.3",
 			[]string{"fix: a\n\nbody\nBREAKING-CHANGE: b", "feat: c"}, "2.0.0"},
@@ -72,6 +73,10 @@ func TestReleaseNextRefuses(t *testing.T) {
 	})
 	t.Run("no releasing commit since the release is refused, asking for a version", func(t *testing.T) {
 		history(t, "feat: a", "v1.0.0", "docs: b", "chore(x): c").fails(t,
+			`no commit since v1\.0\.0 is a feat, a fix or a breaking change`, refusal, "koryph", "release", "next")
+	})
+	t.Run("a release tag on HEAD itself, with no commit after it, is refused", func(t *testing.T) {
+		history(t, "feat: a", "v1.0.0").fails(t,
 			`no commit since v1\.0\.0 is a feat, a fix or a breaking change`, refusal, "koryph", "release", "next")
 	})
 	r := history(t, "feat: a", "v0.2.0", "fix: b")
