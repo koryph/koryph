@@ -16,12 +16,9 @@ import (
 var Repository, Release string
 
 // releaseTag matches a whole line of git ls-remote's output that names a release tag v<MAJOR.MINOR.PATCH>.
-var releaseTag = regexp.MustCompile(
-	`(?m)^[0-9a-f]+\trefs/tags/v((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$`,
-)
+var releaseTag = regexp.MustCompile(`(?m)^[0-9a-f]+\trefs/tags/v((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$`)
 
-// compareVersions compares versions a and b number by number. The numbers have no leading zeros, so the
-// longer is the larger and digit strings of one length compare as numbers, however long.
+// compareVersions compares versions number by number; without leading zeros the longer number is larger.
 func compareVersions(a, b string) int {
 	return slices.CompareFunc(strings.Split(a, "."), strings.Split(b, "."), func(x, y string) int {
 		return cmp.Or(cmp.Compare(len(x), len(y)), strings.Compare(x, y))
