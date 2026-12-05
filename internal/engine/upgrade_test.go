@@ -40,6 +40,8 @@ func TestUpgrade(t *testing.T) {
 		return "{\n  inputs.koryph = {\n    url = \"" + input + v + "\";\n    flake = false;\n  };\n" +
 			"  inputs.other = {\n    url = \"git+file://" + other + "\";\n    flake = false;\n  };\n  outputs = _: { };\n}\n"
 	}
+	// nix reads no cache or settings of the user's: its cache starts empty, and TestMain set XDG_CONFIG_HOME.
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(tmp, "cache"))
 	r := newRepo(t)
 	r.plan("u", "approved", true, "flake.nix", "flake.lock", "docs/user/*")
 	r.stage("flake.nix", flake("1.2.3"))
@@ -59,17 +61,24 @@ func TestUpgrade(t *testing.T) {
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
-	head := func() string { return strings.TrimSpace(r.ok(t, "rev-parse", "HEAD")) }
-	// unchanged runs the upgrade, which must be refused for reason why with flake.nix, flake.lock and HEAD
-	// as they were.
+	// state is flake.nix, flake.lock, the status of the working tree and the index, and HEAD.
+	state := func() string {
+		return r.read("flake.nix") + r.read("flake.lock") + r.ok(t, "status", "--porcelain") + r.ok(t, "rev-parse", "HEAD")
+	}
+	// unchanged runs the upgrade, which must be refused for reason why with state as it was.
 	unchanged := func(t *testing.T, why string, args ...string) {
-		before, lock, id := r.read("flake.nix"), r.read("flake.lock"), head()
+		before := state()
 		out, err := upgrade(args...)
 		if err == nil || !regexp.MustCompile(why).MatchString(out) || !refusal.MatchString(out) {
 			t.Errorf("upgrade %v: %v, not refused with /%s/:\n%s", args, err, why, out)
 		}
-		if r.read("flake.nix") != before || r.read("flake.lock") != lock || head() != id {
-			t.Errorf("upgrade %v changed flake.nix, flake.lock or HEAD", args)
+		if state() != before {
+			t.Errorf("upgrade %v changed flake.nix, flake.lock, the index or HEAD", args)
+		}
+	}
+	stillStaged := func(t *testing.T) {
+		if staged := r.ok(t, "diff", "--cached", "--name-only"); staged != "docs/user/s.md\n" {
+			t.Errorf("staged after the upgrade: %q", staged)
 		}
 	}
 	node := func(name string) string {
@@ -81,7 +90,7 @@ func TestUpgrade(t *testing.T) {
 	upgraded := func(t *testing.T, old, v string, args ...string) {
 		before, koryph, side := r.read("flake.nix"), node("koryph"), node("other")
 		out, err := upgrade(args...)
-		if want := "upgraded: koryph v" + old + " to v" + v + " in commit "; err != nil || !strings.Contains(out, want) {
+		if want := "upgraded: koryph v" + old + " to v" + v + "\n"; err != nil || !strings.Contains(out, want) {
 			t.Errorf("upgrade %v: %v, not %q:\n%s", args, err, want, out)
 		}
 		if after := r.read("flake.nix"); after != strings.Replace(before, input+old+`"`, input+v+`"`, 1) {
@@ -105,7 +114,14 @@ func TestUpgrade(t *testing.T) {
 		unchanged(t, "koryph's repository "+regexp.QuoteMeta(rel)+" cannot be reached")
 	})
 	r.git("switch", "-q", "main")
-	t.Run("refused on the main branch", func(t *testing.T) { unchanged(t, "the checkout is on main") })
+	t.Run(
+		"refused on the main branch",
+		func(t *testing.T) { unchanged(t, "the checkout is on 'main', not a plan's branch") },
+	)
+	r.git("switch", "-q", "-c", "feature/u", "plan/u")
+	t.Run("refused on a branch that is not a plan's", func(t *testing.T) {
+		unchanged(t, "the checkout is on 'feature/u', not a plan's branch")
+	})
 	r.git("switch", "-q", "plan/u")
 	r.write("flake.nix", flake("1.2.3")+"# edited\n")
 	t.Run("refused with a change to flake.nix", func(t *testing.T) { unchanged(t, "uncommitted changes") })
@@ -113,11 +129,17 @@ func TestUpgrade(t *testing.T) {
 	r.stage("flake.lock", r.read("flake.lock")+"\n")
 	t.Run("refused with a staged change to flake.lock", func(t *testing.T) { unchanged(t, "uncommitted changes") })
 	r.git("reset", "-q", "--hard")
+	r.git("rm", "-q", "flake.lock")
+	r.git("commit", "-q", "--no-verify", "-m", "build: no lock")
+	t.Run("refused with flake.lock not committed", func(t *testing.T) { unchanged(t, "flake.lock is not committed") })
+	r.git("reset", "-q", "--hard", "HEAD~")
 	t.Run("a version with no release is refused", func(t *testing.T) {
 		unchanged(t, "has no release v9\\.9\\.9", "9.9.9")
 	})
 	for _, c := range []struct{ name, text string }{
 		{"no", "{ outputs = _: { }; }\n"},
+		{"only other repositories'", "{\n  inputs.a.url = \"github:owner/koryph-tools/v1.2.3\";\n" +
+			"  inputs.b.url = \"github:notowner/koryph/v1.2.3\";\n  outputs = _: { };\n}\n"},
 		{"two", strings.Replace(flake("1.2.3"), "  outputs", "  inputs.again.url = \""+input+"1.2.3\";\n  outputs", 1)},
 	} {
 		r.stage("flake.nix", c.text)
@@ -131,14 +153,15 @@ func TestUpgrade(t *testing.T) {
 	r.stage("docs/user/s.md", "staged\n")
 	t.Run("a named version is taken, other staged files staying staged", func(t *testing.T) {
 		upgraded(t, "1.2.3", "1.3.0", "1.3.0")
-		if staged := r.ok(t, "diff", "--cached", "--name-only"); staged != "docs/user/s.md\n" {
-			t.Errorf("staged after the upgrade: %q", staged)
-		}
+		stillStaged(t)
 	})
-	t.Run("the newest release is taken", func(t *testing.T) { upgraded(t, "1.3.0", "1.10.0") })
-	t.Run("at that release already it says so and makes no commit", func(t *testing.T) {
-		id := head()
-		if out, err := upgrade(); err != nil || out != "at koryph v1.10.0 already: nothing changed\n" || head() != id {
+	t.Run("the newest release is taken", func(t *testing.T) {
+		upgraded(t, "1.3.0", "1.10.0")
+		stillStaged(t)
+	})
+	t.Run("at that release already it says so and changes nothing", func(t *testing.T) {
+		before := state()
+		if out, err := upgrade(); err != nil || out != "at koryph v1.10.0 already: nothing changed\n" || state() != before {
 			t.Errorf("upgrade: %v\n%s", err, out)
 		}
 	})
@@ -147,13 +170,17 @@ func TestUpgrade(t *testing.T) {
 	r.stage("flake.nix", strings.Replace(flake("1.2.3"), "outputs = _: { };", "outputs = _: { ;", 1))
 	r.git("commit", "-q", "--no-verify", "-m", "build: flake")
 	t.Run("a lock that cannot be updated leaves both files as they were", func(t *testing.T) {
-		unchanged(t, "nix flake lock failed \\(output above\\)", "1.3.0")
+		unchanged(t, "nix flake lock failed \\(exit status 1, output above\\)", "1.3.0")
 	})
 	r.git("reset", "-q", "--hard", "HEAD~")
 	r.git("switch", "-q", "main")
 	r.plan("x", "approved", true, "flake.nix")
 	r.git("switch", "-q", "-c", "plan/x", "plan/u")
 	t.Run("a commit the scope guard refuses leaves both files as they were", func(t *testing.T) {
-		unchanged(t, "(?s)flake.lock is outside plans/x.md.*the commit was refused \\(output above\\)", "1.3.0")
+		unchanged(
+			t,
+			"(?s)flake.lock is outside plans/x.md.*the commit was refused \\(exit status [0-9]+, output above\\)",
+			"1.3.0",
+		)
 	})
 }

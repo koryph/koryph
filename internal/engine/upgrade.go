@@ -18,31 +18,36 @@ import (
 // flake.nix and flake.lock alone.
 func upgrade(v string) {
 	loadConfig()
-	if b := branch(); b == mainBranch() {
-		refuse("the upgrade", "the checkout is on "+b+", which changes only through a plan",
-			"run koryph upgrade on the plan's branch", "you")
+	if b := branch(); !strings.HasPrefix(b, "plan/") {
+		refuse("the upgrade", "the checkout is on '"+b+"', not a plan's branch",
+			"run koryph upgrade on the plan/<slug> branch of an approved plan", "you")
 	}
 	if must("status", "--porcelain=v1", "--", "flake.nix", "flake.lock") != "" {
 		refuse("the upgrade", "flake.nix or flake.lock has uncommitted changes",
 			"commit or discard them, then koryph upgrade again", "you")
+	}
+	// With no uncommitted change, a file git lists is as committed, so the restore below can take it from HEAD.
+	for _, f := range []string{"flake.nix", "flake.lock"} {
+		if must("ls-files", "--", f) == "" {
+			refuse("the upgrade", f+" is not committed", "lock koryph's input and commit flake.nix and flake.lock first", "you")
+		}
 	}
 	if v != "" && !regexp.MustCompile(`^`+versionNumber+`$`).MatchString(v) {
 		refuse("the upgrade", "'"+v+"' is not a version MAJOR.MINOR.PATCH, written without a leading v",
 			"koryph upgrade [<version>]", "you")
 	}
 	newest, all := releaseTags("the upgrade", "upgrade")
-	if v == "" && newest == "" {
-		refuse("the upgrade", "koryph's repository "+Repository+" has no release", "wait for a release", "you")
-	}
 	if v = cmp.Or(v, newest); !slices.Contains(all, v) {
-		refuse("the upgrade", "koryph's repository "+Repository+" has no release v"+v,
-			"name a released version (koryph outdated shows the newest)", "you")
+		refuse("the upgrade", "koryph's repository "+Repository+" has no release"+map[bool]string{true: " v" + v}[v != ""],
+			"name a released version, or wait for one (koryph outdated shows the newest)", "you")
 	}
-	// koryph's input is the one string naming the repository's owner and name and ending in a release tag.
-	name := path.Base(path.Dir(Repository)) + "/" + path.Base(Repository)
+	// koryph's input is the one string ending in the repository's owner/name and a release tag:
+	// github:owner/name/v<version>, or a git URL's ?ref=v<version> or ?ref=refs/tags/v<version>.
+	repo := strings.TrimSuffix(strings.TrimSuffix(Repository, "/"), ".git")
+	name := path.Base(path.Dir(repo)) + "/" + path.Base(repo)
 	text, _ := os.ReadFile("flake.nix")
-	found := regexp.MustCompile(`"[^"\n]*`+regexp.QuoteMeta(name)+`[^"\n]*/v(`+versionNumber+`)"`).
-		FindAllSubmatchIndex(text, -1)
+	found := regexp.MustCompile(`"[^"\n]*[:/]`+regexp.QuoteMeta(name)+`(?:\.git)?(?:/|\?ref=(?:refs/tags/)?)v(`+
+		versionNumber+`)"`).FindAllSubmatchIndex(text, -1)
 	if len(found) != 1 {
 		refuse("the upgrade", fmt.Sprintf("flake.nix has %d strings naming %s at a release tag, not one", len(found), name),
 			"write koryph's input as one string such as \"github:"+name+"/v"+v+"\"", "you")
@@ -52,9 +57,6 @@ func upgrade(v string) {
 	if old == v {
 		fmt.Println("at koryph v" + v + " already: nothing changed")
 		return
-	}
-	if _, err := exec.LookPath("nix"); err != nil {
-		refuse("the upgrade", "nix is not on PATH", "enter a shell that has nix, then koryph upgrade again", "you")
 	}
 	// Both files were as committed, so whatever stops the upgrade from here puts them back from HEAD.
 	defer func() {
@@ -69,8 +71,8 @@ func upgrade(v string) {
 	step := func(why string, args ...string) {
 		cmd := exec.Command(args[0], args[1:]...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-		if cmd.Run() != nil {
-			refuse("the upgrade", why+" (output above), so flake.nix and flake.lock are as they were",
+		if err := cmd.Run(); err != nil {
+			refuse("the upgrade", why+" ("+err.Error()+", output above), so flake.nix and flake.lock are as they were",
 				"fix what it reports, then koryph upgrade again", "you")
 		}
 	}
@@ -78,6 +80,5 @@ func upgrade(v string) {
 	// A commit naming paths takes those alone; anything else staged stays staged.
 	step("the commit was refused", "git", "commit", "-q", "-m", "build(deps): koryph v"+old+" to v"+v,
 		"--", "flake.nix", "flake.lock")
-	id := strings.TrimSpace(must("rev-parse", "--short", "HEAD"))
-	fmt.Printf("upgraded: koryph v%s to v%s in commit %s\n", old, v, id)
+	fmt.Printf("upgraded: koryph v%s to v%s\n", old, v)
 }
