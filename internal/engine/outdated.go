@@ -34,13 +34,13 @@ func compareVersions(a, b string) int {
 	numbers := func(x, y string) int { return cmp.Or(cmp.Compare(len(x), len(y)), strings.Compare(x, y)) }
 	aNumber, aPre, _ := strings.Cut(a, "-")
 	bNumber, bPre, _ := strings.Cut(b, "-")
-	if c := slices.CompareFunc(strings.Split(aNumber, "."), strings.Split(bNumber, "."), numbers); c != 0 || aPre == bPre {
+	c := slices.CompareFunc(strings.Split(aNumber, "."), strings.Split(bNumber, "."), numbers)
+	switch {
+	case c != 0 || aPre == bPre:
 		return c
-	}
-	if aPre == "" {
+	case aPre == "":
 		return 1
-	}
-	if bPre == "" {
+	case bPre == "":
 		return -1
 	}
 	return slices.CompareFunc(strings.Split(aPre, "."), strings.Split(bPre, "."), func(x, y string) int {
