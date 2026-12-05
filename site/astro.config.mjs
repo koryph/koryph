@@ -1,0 +1,30 @@
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+import { satteri } from '@astrojs/markdown-satteri';
+import starlight from '@astrojs/starlight';
+import { defineConfig } from 'astro/config';
+import mermaid from 'astro-mermaid';
+import starlightLinksValidator from 'starlight-links-validator';
+import { group, pagesPlugin } from './docs.mjs';
+
+export default defineConfig({
+  site: 'https://koryph.ai',
+  markdown: { processor: satteri({ mdastPlugins: [pagesPlugin] }) },
+  integrations: [
+    // astro-mermaid must come before Starlight, which would otherwise highlight the diagrams as code.
+    mermaid(),
+    starlight({
+      title: 'koryph',
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/koryph/koryph' }],
+      markdown: { processedDirs: ['../docs', '../assets'] },
+      sidebar: [
+        group('User guides', 'docs/user/'),
+        group('Workflow', 'assets/AGENTS.md', 'assets/docs/'),
+        group('Roles', 'assets/roles/'),
+        group('Developer docs', 'docs/dev/'),
+      ],
+      plugins: [starlightLinksValidator()],
+    }),
+  ],
+});

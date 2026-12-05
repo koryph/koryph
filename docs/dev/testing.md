@@ -6,11 +6,13 @@
 
 ## Targets
 
-| Target         | Runs                                              |
-| -------------- | ------------------------------------------------- |
-| `make test`    | `go test ./...`: the engine's tests               |
-| `make lint`    | `koryph lint`, `go vet ./...` included            |
-| `make package` | `nix build .#koryph`: the package a project takes |
+| Target            | Runs                                                                        |
+| ----------------- | --------------------------------------------------------------------------- |
+| `make test`       | `go test ./...`: the engine's tests                                         |
+| `make lint`       | `koryph lint`, `go vet ./...` included                                      |
+| `make package`    | `nix build .#koryph`: the package a project takes                           |
+| `make site-build` | `npm ci` and the site's build into `site/dist`, links between pages checked |
+| `make site`       | `make site-build`, then serves the site on `localhost:4321`                 |
 
 This repository's tools are `[[tool]]` entries in `koryph.toml`: `make fmt` formats Go with
 `golines` over `gofmt` at 120 characters, a tab counting as one, and `make lint` checks that format

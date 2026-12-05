@@ -1,0 +1,46 @@
+---
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+import { readFileSync } from 'node:fs';
+import { Code } from '@astrojs/starlight/components';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+
+// The build runs in site/, beside the repository's VERSION.
+const version = readFileSync('../VERSION', 'utf8').trim();
+const flake = `{
+  inputs.koryph.url = "github:koryph/koryph/v${version}";
+  outputs = { nixpkgs, koryph, ... }: {
+    # one entry per system the project supports
+    devShells.<system>.default = nixpkgs.legacyPackages.<system>.mkShell {
+      packages = [ koryph.packages.<system>.koryph ];
+      shellHook = "koryph enter";
+    };
+  };
+}`;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'koryph',
+    template: 'splash',
+    hero: {
+      tagline:
+        'koryph lets one person run several AI coding harnesses (Claude Code, Codex, Grok Build) ' +
+        'across several projects at once, on their own subscriptions and their own machines.',
+      actions: [
+        { text: 'Install', link: '/user/install/', icon: 'right-arrow' },
+        { text: 'Documentation', link: '/user/', variant: 'secondary' },
+        { text: 'Repository', link: 'https://github.com/koryph/koryph', variant: 'minimal', icon: 'github' },
+      ],
+    },
+  }}
+>
+  <p>The last release is <a href={`https://github.com/koryph/koryph/releases/tag/v${version}`}>v{version}</a>.</p>
+  <h2>Quick start</h2>
+  <p>A project takes koryph as a flake input and puts it in its dev shell:</p>
+  <Code code={flake} lang="nix" />
+  <p>
+    Entering the dev shell runs <code>koryph enter</code>. The owner runs <code>koryph setup</code> once per clone to
+    enable the hooks. The full guide: <a href="/user/install/">Install koryph in a project</a>.
+  </p>
+</StarlightPage>

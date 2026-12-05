@@ -7,6 +7,9 @@
 /result
 /result-*
 .direnv/
+/site/node_modules/
+/site/dist/
+/site/.astro/
 
 # Local only, never committed
 .env
