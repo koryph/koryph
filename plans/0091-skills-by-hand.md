@@ -99,8 +99,7 @@ flowchart TD
 
    - with `approve` and `merge` delegated, a plan listing a skill's folder, the lock or the link
      is refused a delegate's key at approval; approved by an approver's key, its merge is
-     refused a delegate's signature and completed by an approver's; for a new skill, a changed
-     one and a removal; a plan listing
+     refused a delegate's signature and completed by an approver's; for a skill written by hand, a skill as a fetch places it (its folder and a lock entry), a change and a removal; a plan listing
      only `internal/*` still takes a delegate's;
 
    - a commit on the main branch touching each of the three paths is refused with `.agents/*`
