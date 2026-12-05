@@ -489,7 +489,7 @@ says so.
   and exit status agree.
 
 - [x] AC7: the binary links no network client (`go list -deps` shows no `net/http`), and no
-  command other than `push`, `release` and `remote` runs `git` or `ssh` against another
+  command other than `push`, `release`, `remote` and `outdated` runs `git` or `ssh` against another
   machine.
 
 - [x] AC8: the tests need no terminal, no network and no host configuration, and every clock

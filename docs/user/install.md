@@ -113,6 +113,7 @@ include .koryph/koryph.mk
 | `diff`        | `koryph diff $(P)`                             |
 | `plan-status` | `koryph status`                                |
 | `doctor`      | `koryph doctor`                                |
+| `outdated`    | `koryph outdated`                              |
 | `setup`       | `koryph setup`                                 |
 | `fmt`         | `koryph fmt`                                   |
 | `lint`        | `koryph lint`                                  |
