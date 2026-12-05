@@ -1,12 +1,13 @@
 ---
 issue: none
 spec: specs/releases.md
-status: approved
+status: draft
 size: 45
 files:
   - internal/engine/*
   - cmd/koryph/main.go
   - flake.nix
+  - assets/koryph.mk
   - docs/user/install.md
   - specs/engine.md
 verify:
@@ -43,14 +44,16 @@ flowchart LR
    - No address or no commit is linked, as in a build from the tree: it prints the newest
      release and that this build has no release to compare; with no address it is refused,
      saying the build names no repository.
-3. **The usage listing** names the command.
-4. **`docs/user/install.md`**'s Update section says how to check for a newer release, and
-   **`specs/engine.md`** F9 lists the command among those that reach another machine.
+3. **The usage listing** names the command, and **`assets/koryph.mk`** gains its target, as
+   every command a person runs has one.
+4. **`docs/user/install.md`**'s Update section says how to check for a newer release and its
+   table of targets gains the row; **`specs/engine.md`** F9 and AC7 list the command among
+   those that reach another machine.
 5. **Tests**, against a local repository the test binary is linked to: a newer release is
    reported; the newest release is reported as current; pre-release and other tags are
    ignored; versions compare by number, so `v0.10.0` is newer than `v0.9.0`; an unreachable
-   repository is refused; a build with no commit prints the newest release only. The
-   dependency test still finds no `net/http`.
+   repository is refused; a build with no commit prints the newest release only. A
+   test finds no `net/http` among the binary's dependencies.
 
 ## Expected size
 
