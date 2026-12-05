@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 2
 files:
   - flake.nix
@@ -9,7 +9,7 @@ verify:
   - make lint
   - make test
   - make package
-  - test "$(head -c 2 "$(nix build --no-link --print-out-paths .#koryph)/bin/koryph")" != '#!'
+  - out=$(nix build --no-link --print-out-paths .#koryph) && two=$(head -c 2 "$out/bin/koryph") && test -n "$two" && test "$two" != '#!'
   - make remote T=test PLATFORM=x86_64-linux
 ---
 
@@ -35,4 +35,4 @@ One line changed.
 ## Risks
 
 - **The verify line reads only the first two bytes** of `bin/koryph`: enough to tell a script
-  from a program.
+  from a program. It fails when the build or the read fails.
