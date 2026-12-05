@@ -492,7 +492,8 @@ func TestRoleLinks(t *testing.T) {
 					t.Errorf("%s names %s, which is not installed", page, m[0])
 				}
 			}
-			for _, m := range regexp.MustCompile("\\[`\\.koryph/([^`]*)`\\]\\(([^)#]*)").FindAllStringSubmatch(string(text), -1) {
+			installedLink := regexp.MustCompile("\\[`\\.koryph/([^`]*)`\\]\\(([^)#]*)")
+			for _, m := range installedLink.FindAllStringSubmatch(string(text), -1) {
 				if path.Clean(m[1]) != path.Join(path.Dir(page), m[2]) {
 					t.Errorf("%s: link text .koryph/%s leads to %s", page, m[1], m[2])
 				}
