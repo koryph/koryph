@@ -196,16 +196,25 @@ acceptance criteria that check the use case.
 ### UC10 Start a role in a harness
 
 - **Actor:** contributor or agent.
-- **Goal:** a session in the right harness and model, with that role's permissions.
+- **Goal:** a session in the right harness and model, with that role's permissions, that
+  starts with its instructions and its task in context.
 - **Preconditions:** the user's settings list a harness (F11).
-- **Criteria:** AC11, AC12.
+- **Criteria:** AC11, AC12, AC28.
 - **Main flow:**
-  1. `koryph role <role>` prints the command that starts the role in the harness the
+  1. `koryph role <role> [<plan>]` prints the command that starts the role in the harness the
      settings give it, with the model and that harness's own permission mechanism.
+  2. Run, the command has koryph compose the role's instructions at that moment (F10, F25) and
+     hands them to the harness as text the harness loads itself.
 - **Extensions:**
   - 1a. The user lacks the role's harness: the first harness they list, with a warning.
   - 1b. The user lists no harness: refused.
   - 1c. The role is reviewer or auditor: its command cannot write to the project.
+  - 1d. The plan does not exist: refused.
+  - 2a. A plan is named: the text ends with the task: the plan's path, status and text, its
+    spec, its branch, the worktree that holds the branch and the main branch.
+  - 2b. The harness is Claude Code: the command also defines the roles this role starts, each
+    with its own composed instructions, so it starts them as sub-agents.
+  - 2c. A session started another way has no koryph role.
 
 ### UC11 Delegate steps
 
@@ -356,13 +365,18 @@ acceptance criteria that check the use case.
   gives the role's purpose, capability tier, permissions, inputs, steps and output format,
   and links only to the shared rules and docs. It opens with what the role reads before it
   starts, each page by its installed path.
+  - koryph composes a role's instructions when the role is started, from the pages the
+    running koryph holds, in this order: the shared rules, the pages the role reads first,
+    the role's page. Each page is there once and whole.
+  - Nothing composed is written to disk, and no file repeats a page.
 - **F11 Harnesses are the user's** (UC10; AC11). Which harnesses a user has (`claude`, `codex`,
   `grok`), the model each tier means in each, and which harness runs each role are that
   user's settings; a project lists none, so two contributors with different harnesses work
   on the same project.
-- **F12 Harness files** (UC1, UC9, UC10; AC11). What a harness must load from a file is written at
-  dev-shell entry inside the clone and ignored through its `.git/info/exclude`: a sub-agent
-  file for Claude Code. koryph writes nothing in a harness's home.
+- **F12 Harness files** (UC1, UC9, UC10; AC11). koryph writes no file for a harness, in the
+  clone or in a harness's home: what a role needs in context reaches its harness in the
+  command `koryph role` prints. Dev-shell entry removes the sub-agent files koryph 0.1.0
+  wrote.
 - **F13 Review independence** (UC5, UC6, UC9; AC17). A review has one of three levels, strongest
   first: `harness` (the reviewer runs in another harness than the implementer), `model`
   (the same harness, another model) and `session` (the same model, in a session that did
@@ -450,6 +464,20 @@ acceptance criteria that check the use case.
   - `[[tool]]` replaces `[[format]]`, which becomes an unknown key that `koryph doctor`
     reports.
 
+### Project instructions
+
+- **F25 Project instructions** (UC10; AC28). A project extends or replaces what a role is
+  composed from, in `[instructions]` of `koryph.toml` on the main branch. With no table a
+  role is composed from koryph's pages alone.
+  - `all` lists project pages added for every role, after the shared rules. A role's name
+    lists pages added for that role, after its page.
+  - `replace` names a project page to use in place of an installed one: the shared rules, a
+    role's page or a page a role reads first. A replaced role page keeps koryph's tier and
+    permissions; the pages read first are those the replacement lists.
+  - Each page is a tracked file of the project, read as the checkout holds it.
+  - `koryph doctor` lists each addition and replacement, and fails for an entry that names no
+    tracked file or no installed page.
+
 ## Non-functional requirements
 
 Beyond those of [project](project.md). Each is a target. It gates only where the Gate column
@@ -503,11 +531,13 @@ says so.
 
 - [x] AC10: koryph's repository runs on its own last release through its flake input.
 
-- [x] AC11: for each role and each harness in the user's settings, `koryph role <role>` prints
-  a command that starts it; the reviewer's and auditor's cannot write to the project, by that
-  harness's own permission mechanism; the dev-shell entry writes the files a harness loads inside the clone
-  and nothing in a harness's home; `koryph doctor` fails when one is missing; a role whose
-  harness the user does not list runs in the first they list, with a warning.
+- [ ] AC11: for each role and each harness in the user's settings, `koryph role <role> [<plan>]` prints a command that starts it; run with a stand-in for the harness, the stand-in
+  receives the shared rules, each page the role reads first and the role's page, each once
+  and whole, and with a plan the task of UC10 2a; the reviewer's and auditor's cannot write to
+  the project, by that harness's own permission mechanism; koryph writes no file for a
+  harness in the clone or in a harness's home, and dev-shell entry removes the sub-agent
+  files koryph 0.1.0 wrote; a role whose harness the user does not list runs in the first
+  they list, with a warning.
 
 - [x] AC12: every link in a role definition resolves inside `.koryph/`, and no role or shared
   rule tells an agent to use its memory for a rule. Each role's page names the project's
@@ -595,6 +625,12 @@ it.
   on the files its glob matches or once without a glob; the commit guard runs only a tool set
   to run there; a failing check and a command not on `PATH` are each refused, naming the
   tool; and `koryph doctor` reports a `[[format]]` entry as an unknown key.
+
+- [ ] AC28: with `[instructions]` on the main branch, the text a role starts with holds each
+  page listed for every role and each listed for that role, once, and a replacement in the
+  place of the installed page it replaces; pages listed for another role are absent;
+  `koryph doctor` lists each addition and replacement and fails for an entry that names no
+  tracked file or no installed page; a table on a plan's branch alone changes nothing.
 
 ## Out of scope
 
