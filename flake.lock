@@ -16,9 +16,45 @@
         "type": "github"
       }
     },
+    "nixpkgs_2": {
+      "locked": {
+        "lastModified": 1795911899,
+        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "release": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_2"
+      },
+      "locked": {
+        "lastModified": 1796437890,
+        "narHash": "sha256-yVkaV+/jQwTZxA7ERtZ7AGCIu5Qe4B62ogBQQ5ku+kk=",
+        "owner": "koryph",
+        "repo": "koryph",
+        "rev": "87c27c577f11ff8a0d760134a9c8097571690fa2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "koryph",
+        "ref": "v0.1.0",
+        "repo": "koryph",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "release": "release"
       }
     }
   },

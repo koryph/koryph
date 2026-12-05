@@ -499,8 +499,7 @@ says so.
   `koryph remote` runs on a compute host, the only make file shipped is the optional include
   of one-line `koryph` calls, and the record states the product code's total.
 
-- [ ] AC10: koryph's repository runs on its own last release through its flake input.
-  Missing: the plan after the tag pins the dev shell to it.
+- [x] AC10: koryph's repository runs on its own last release through its flake input.
 
 - [x] AC11: for each role and each harness in the user's settings, `koryph role <role>` prints
   a command that starts it; the reviewer's and auditor's cannot write to the project, by that
@@ -532,10 +531,9 @@ says so.
   the reviewer in another harness `harness`; the card and the done commit state it; a project whose `review.independence` is
   above the user's level refuses the merge and `koryph doctor` fails, naming what is missing.
 
-- [ ] AC18: `koryph version` of the released package prints the version, commit, commit date,
+- [x] AC18: `koryph version` of the released package prints the version, commit, commit date,
   source hash, Go version, system and nixpkgs revision; the dev shell's build prints the source
   hash and that it is a development build; two builds of one commit are identical.
-  Missing: the owner checks the tagged commit's package at the release.
 
 - [x] AC19: in a clone whose `origin/HEAD` names `trunk`, every command guards `trunk` and
   reads its settings there; a name given to `koryph setup` wins; with neither, `main` is used;

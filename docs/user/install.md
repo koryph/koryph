@@ -16,8 +16,6 @@ flowchart LR
 
 ## The flake
 
-**Status:** planned. See [release status](../../README.md).
-
 ```nix
 {
   inputs.koryph.url = "github:koryph/koryph/<tag>";
@@ -85,8 +83,8 @@ system   <os>/<arch>
 nixpkgs  <nixpkgs revision>
 ```
 
-A development build, such as the one in koryph's own dev shell, is linked without the commit,
-its date and nixpkgs:
+A development build from koryph's tree, such as `go build ./cmd/koryph` gives, is linked without
+the commit, its date and nixpkgs:
 
 ```text
 koryph 0.1.0

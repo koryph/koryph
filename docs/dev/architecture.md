@@ -42,15 +42,15 @@ The binary embeds `assets/`, the shared workflow ([generated
 files](../user/install.md#entering-the-dev-shell)); the
 [engine spec](../../specs/engine.md) gives the whole design. Keep these files generic.
 
-koryph's own repository runs on the engine like any project, with the `koryph` built from its
-own tree in place of a pinned release until a release exists to pin: the dev shell's hook runs
-`koryph enter`, the clone's hooks call `koryph hook`, and the `Makefile` includes the generated
-`.koryph/koryph.mk` beside its own `help`, `test` and `package`. See
+koryph's own repository runs on its last release, a flake input that a plan moves after each
+release: the dev shell's hook runs `koryph enter`, the clone's hooks call `koryph hook`, and the
+`Makefile` includes the generated `.koryph/koryph.mk` beside its own `help`, `test` and
+`package`. See
 [test, lint and package targets](testing.md#targets).
 
 ```mermaid
 flowchart LR
-  A[assets/] -->|embedded| B[koryph built<br/>from the tree]
+  A[assets/] -->|embedded| B[koryph's last release,<br/>a flake input]
   B -->|koryph enter| K[.koryph/ generated,<br/>untracked]
   B -->|koryph hook| G[guards koryph's<br/>own commits]
   K -->|koryph.mk| W[workflow make targets]

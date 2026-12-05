@@ -5,6 +5,8 @@
   description = "koryph development shell";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  # The dev shell runs koryph's last release, with the nixpkgs it was released with.
+  inputs.release.url = "github:koryph/koryph/v0.1.0";
 
   outputs =
     { self, nixpkgs, ... }:
@@ -69,8 +71,6 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          # Linked without the commit and its date, which would rebuild it on every commit.
-          dev = koryph pkgs [ ];
         in
         {
           default = pkgs.mkShell {
@@ -78,10 +78,10 @@
               pkgs.go
               pkgs.golines
               pkgs.gnumake
-              dev
+              self.inputs.release.packages.${system}.koryph
             ];
             # go reads modules from the package's module copy, so it never reaches the network.
-            GOPROXY = "file://${dev.goModules}";
+            GOPROXY = "file://${self.packages.${system}.koryph.goModules}";
             # The tracker is the koryph-beads checkout beside the primary checkout; git's common
             # directory gives the same answer from any worktree. A BEADS_DIR already set wins.
             shellHook = ''
