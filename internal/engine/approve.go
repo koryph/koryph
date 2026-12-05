@@ -32,6 +32,7 @@ var Usage = []string{
 	"hosts",
 	"host NAME on|off",
 	"release VERSION",
+	"release next [VERSION]",
 	"outdated",
 	"upgrade [VERSION]",
 }
@@ -69,6 +70,9 @@ func Command(name string, args []string) (int, bool) {
 		// Joined, an extra argument is refused as a version.
 		return run(name, func() { upgrade(strings.Join(args, " ")) }), true
 	case "release":
+		if len(args) > 0 && args[0] == "next" {
+			return run(name, func() { releaseNext(strings.Join(args[1:], " ")) }), true
+		}
 		// Joined, a missing or extra argument is refused as a version.
 		return run(name, func() { release(strings.Join(args, " ")) }), true
 	case "diff":

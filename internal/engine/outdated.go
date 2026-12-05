@@ -21,10 +21,39 @@ const versionNumber = `(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)`
 // releaseTag matches a whole line of git ls-remote's output that names a release tag v<MAJOR.MINOR.PATCH>.
 var releaseTag = regexp.MustCompile(`(?m)^[0-9a-f]+\trefs/tags/v(` + versionNumber + `)$`)
 
-// compareVersions compares versions number by number; without leading zeros the longer number is larger.
+// identifier is one dot-separated part of a pre-release: a number without leading zeros, or a word.
+const identifier = `(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)`
+
+// preRelease is a version's optional pre-release part, such as -rc.1.
+const preRelease = `(?:-` + identifier + `(?:\.` + identifier + `)*)?`
+
+// compareVersions compares versions by semantic versioning's precedence: number by number, then a pre-release
+// before its release, then pre-releases part by part, numbers before words and fewer parts first.
 func compareVersions(a, b string) int {
-	return slices.CompareFunc(strings.Split(a, "."), strings.Split(b, "."), func(x, y string) int {
-		return cmp.Or(cmp.Compare(len(x), len(y)), strings.Compare(x, y))
+	// Without leading zeros the longer number is larger, so numbers of any length compare as text.
+	numbers := func(x, y string) int { return cmp.Or(cmp.Compare(len(x), len(y)), strings.Compare(x, y)) }
+	aNumber, aPre, _ := strings.Cut(a, "-")
+	bNumber, bPre, _ := strings.Cut(b, "-")
+	if c := slices.CompareFunc(strings.Split(aNumber, "."), strings.Split(bNumber, "."), numbers); c != 0 || aPre == bPre {
+		return c
+	}
+	if aPre == "" {
+		return 1
+	}
+	if bPre == "" {
+		return -1
+	}
+	return slices.CompareFunc(strings.Split(aPre, "."), strings.Split(bPre, "."), func(x, y string) int {
+		xNumber, yNumber := strings.Trim(x, "0123456789") == "", strings.Trim(y, "0123456789") == ""
+		switch {
+		case xNumber && yNumber:
+			return numbers(x, y)
+		case xNumber:
+			return -1
+		case yNumber:
+			return 1
+		}
+		return strings.Compare(x, y)
 	})
 }
 
