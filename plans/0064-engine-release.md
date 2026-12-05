@@ -64,22 +64,25 @@ flowchart LR
    criterion the audit recorded as met; a criterion it did not record as met stays open with
    one line saying what is missing.
 
-6. **Release evidence**, recorded in the review note with the commit it was taken at and
-   the package's store path, for the criteria only the package can show:
+6. **Release evidence**, recorded in the review note with the branch commit it was taken
+   at, for the criteria only the package can show:
    `nix build --no-link --rebuild .#koryph` rebuilds the package and compares it with the
-   first build (N7, AC18); `koryph version` of that package prints every field AC18 names;
-   and in a throwaway project whose flake takes that commit as its input, the first
-   dev-shell entry writes `.koryph/`, `koryph setup` enables the hooks, `git status` is
-   clean and a second run of either changes nothing (AC1). AC5 needs a second release tag
-   and AC10 the plan after this tag.
+   first build (N7); and in a throwaway project whose flake takes that commit as its input,
+   the first dev-shell entry writes `.koryph/`, `koryph setup` enables the hooks,
+   `git status` is clean and a second run of either changes nothing (AC1). The merge adds
+   the done commit, so the provenance of the released commit (AC18) is the owner's check
+   below. AC5 needs a second release tag and AC10 the plan after this tag.
 
 ## After the merge, the owner
 
 1. runs `koryph doctor`: with the steps the owner's again, it checks the restored rules;
 2. runs `koryph push`: a release refuses while `origin` is behind `main`;
-3. runs `koryph release 0.1.0`: a released tag is never moved;
-4. checks that the tag on `origin` is signed and names that commit, and that the package
-   taken at the tag prints the same `koryph version`.
+3. builds the package from `main`'s tip and keeps what its `koryph version` prints: every
+   field AC18 names, with that commit;
+4. runs `koryph release 0.1.0`: a released tag is never moved;
+5. checks that the tag on `origin` is signed and names that commit, and that the package
+   built from the tag prints the same `koryph version`. The plan after the tag records both
+   outputs.
 
 ### The published history
 
