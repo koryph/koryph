@@ -110,5 +110,8 @@ About 30 lines added, 16 of them the restored rules; about 20 removed.
 
 ## Risks
 
-- **A tag on an unaudited tree.** The audit's verdict is in the done commit of its last fix
-  plan; the owner reads it before approving this one.
+- **A tag on an unaudited tree.** The third audit, of the self-hosted `main`, found five
+  gating findings: two in this plan's steps, the package's shell launcher
+  ([0079](0079-binary-wrapper.md)), and two stale pages. Its verification passed with none
+  open at `79f34e3`; only this paragraph changed afterwards. The owner reads this before
+  approving.
