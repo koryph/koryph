@@ -354,7 +354,8 @@ acceptance criteria that check the use case.
 - **F10 Agents** (UC10; AC12). Each SDLC role is defined once in koryph: designer, planner,
   implementer, reviewer, auditor and supervisor, with more added by plan. A definition
   gives the role's purpose, capability tier, permissions, inputs, steps and output format,
-  and links only to the shared rules and docs.
+  and links only to the shared rules and docs. It opens with what the role reads before it
+  starts, each page by its installed path.
 - **F11 Harnesses are the user's** (UC10; AC11). Which harnesses a user has (`claude`, `codex`,
   `grok`), the model each tier means in each, and which harness runs each role are that
   user's settings; a project lists none, so two contributors with different harnesses work
@@ -509,7 +510,9 @@ says so.
   harness the user does not list runs in the first they list, with a warning.
 
 - [x] AC12: every link in a role definition resolves inside `.koryph/`, and no role or shared
-  rule tells an agent to use its memory for a rule.
+  rule tells an agent to use its memory for a rule. Each role's page names the project's
+  `AGENTS.md`, `.koryph/AGENTS.md` and each page it works by, by installed path, before its
+  first step; no link's text in a role or the shared rules is a path outside `.koryph/`.
 
 - [x] AC13: neither the tree nor any commit reachable from the public `main` names a consuming
   project.
