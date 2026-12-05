@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 30
 files:
   - AGENTS.md
@@ -64,14 +64,16 @@ flowchart LR
    criterion the audit recorded as met; a criterion it did not record as met stays open with
    one line saying what is missing.
 
-6. **Release evidence**, recorded in the review note with the branch commit it was taken
-   at, for the criteria only the package can show:
-   `nix build --no-link --rebuild .#koryph` rebuilds the package and compares it with the
-   first build (N7); and in a throwaway project whose flake takes that commit as its input,
-   the first dev-shell entry writes `.koryph/`, `koryph setup` enables the hooks,
-   `git status` is clean and a second run of either changes nothing (AC1). The merge adds
-   the done commit, so the provenance of the released commit (AC18) is the owner's check
-   below. AC5 needs a second release tag and AC10 the plan after this tag.
+6. **Release evidence**, recorded in the review note, for the criteria only the package
+   can show. `nix build --no-link --rebuild .#koryph` rebuilds the package and compares it
+   with the first build (N7). The owner runs the fresh-project check, since `koryph setup`
+   is the owner's: a scratch clone holds this branch rebased onto `main`, as the merge
+   rebases it; a throwaway project's flake takes that commit as its input; and in a fresh
+   clone of the project the first dev-shell entry writes `.koryph/`, `koryph setup` enables
+   the hooks, `git status` is clean and a second run of either changes nothing (AC1). The
+   note names the branch commit, `main`'s and the rebased tree. The merge adds the done
+   commit, so the provenance of the released commit (AC18) is the owner's check below. AC5
+   needs a second release tag and AC10 the plan after this tag.
 
 ## After the merge, the owner
 
@@ -111,7 +113,8 @@ About 30 lines added, 16 of them the restored rules; about 20 removed.
 ## Risks
 
 - **A tag on an unaudited tree.** The third audit, of the self-hosted `main`, found five
-  gating findings: two in this plan's steps, the package's shell launcher
-  ([0079](0079-binary-wrapper.md)), and two stale pages. Its verification passed with none
-  open at `79f34e3`; only this paragraph changed afterwards. The owner reads this before
-  approving.
+  gating findings: two in this plan's steps, the package's shell launcher, and two stale
+  pages. Its verification passed with none open at `79f34e3`. This plan's own verify then
+  found the compiled wrapper that replaced the launcher not reproducible;
+  [0080](0080-linked-tool-path.md) removed it, with its own review. The owner reads this
+  before approving.
