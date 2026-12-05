@@ -2,16 +2,19 @@
 issue: none
 spec: specs/skills.md
 status: draft
-size: 240
+size: 80
 files:
   - internal/engine/*
   - assets/AGENTS.md
   - assets/roles/planner.md
   - assets/roles/implementer.md
   - assets/harness/claude/settings.json
+  - assets/docs/workflow.md
   - docs/user/config.md
   - docs/user/skills.md
   - docs/user/README.md
+  - docs/decisions/0005-skills.md
+  - docs/decisions/README.md
   - specs/skills.md
   - specs/engine.md
 verify:
@@ -24,101 +27,100 @@ verify:
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# 0091: a project's own skills, loaded by every harness, checked and behind the owner's key
+# 0091: one place for a project's skills, behind the owner's key
 
-A project has no place for skills that every harness reads, and nothing checks what a skill
-holds or who let it in. This plan gives a project one committed directory, checks every skill
-in it and puts every change to it behind an approver's key. Fetching from a source is the next
-plan ([spec](../specs/skills.md), UC3, UC6, F1 to F3, F5, F10 to F13, F15, F20, F21).
+A project has no place for skills that every harness reads, and nothing stops a delegate's key
+from letting new instructions in. This plan gives a project one committed directory, puts every
+change to it behind an approver's key, tells every agent how to use it and turns off a skill's
+inline shell in Claude Code. Doctor's check of what a skill holds is the next plan
+([spec](../specs/skills.md), UC3, UC5, UC6, F1, F2, F5, F10, F11, F20, F21).
 
 ```mermaid
 flowchart TD
-  W[a plan lists .agents/skills/name/] --> A{approved and merged<br/>with an approver's key?}
+  W[a plan lists .agents/skills/name/*] --> A{approved and merged<br/>with an approver's key?}
   A -- a delegate's key --> X[refused, in every autonomy mode]
   A -- yes --> S[.agents/skills/name/ on the main branch]
+  M[a commit on the main branch<br/>touching the three paths] --> R[refused, whatever<br/>direct_on_main lists]
   S --> C[Codex reads .agents/skills/]
-  S --> L[.claude/skills, a tracked link] --> H[Claude Code and Grok read it]
-  S --> D{koryph doctor:<br/>contents, hidden content,<br/>format, the link}
-  D -- a finding --> F[FAIL, naming the skill]
-  D -- none --> O[ok, with the count of skills]
+  S --> L[.claude/skills, a tracked relative link] --> H[Claude Code reads it]
 ```
 
 ## Steps
 
-1. **The approver's key** (F5). A delegate's key does not count for a plan whose `files:`
-   could match `.agents/skills/`, `.agents/skills.lock` or `.claude/skills`, at the approval
-   and at the merge, as for `koryph.toml` and `trust/` today. A commit on the main branch
-   that touches one of them is refused whatever `workflow.direct_on_main` lists.
-2. **The exceptions** (F11): `[[skill.allow]]` in `koryph.toml` on the main branch: `name`,
+1. **The protected paths, defined once**: `koryph.toml`, `trust/`, `.agents/skills/`,
+   `.agents/skills.lock` and `.claude/skills`. One function says whether a `files:` glob can
+   match any path they cover, by the existing `*` and `?` rules: a glob can match a path
+   under a directory when some path under it could match the glob, and an exact path when
+   the glob matches it. It replaces today's `koryph.toml` and `trust/` test.
+2. **The approver's key** (F5): a delegate's key does not count for a plan whose `files:` a
+   step 1 glob can match, at the approval and at the merge, as for `koryph.toml` and `trust/`
+   today.
+3. **Never directly on the main branch** (F5): a commit or a push on the main branch that
+   touches a path under `.agents/skills/`, `.agents/skills.lock` or `.claude/skills` is
+   refused, naming the path, whatever `workflow.direct_on_main` lists.
+4. **The exceptions** (F11): `[[skill.allow]]` in `koryph.toml` on the main branch: `name`,
    `may` (any of `scripts`, `allowed-tools`, `hooks`, `shell`) and `reason`. Another value of
-   `may` is refused as a malformed `[[tool]]` entry is.
-3. **`koryph doctor` checks every folder of `.agents/skills/`** in one check, `skills`, with
-   no network call. `FAIL`, naming the skill and the finding, for:
-   - the contents rule (F10): `allowed-tools` or hooks in the front matter, the keys `shell`,
-     `context`, `agent` or `model`, inline shell in `SKILL.md`, a file under `scripts/`, an
-     executable file, a file whose first line starts `#!`, each unless an exception allows
-     that kind for that skill;
-   - hidden content (F12): a symbolic link or a submodule inside the folder, a tag,
-     zero-width or bidirectional-control character in any file, a control character other
-     than tab and line ends in a file git treats as text;
-   - the format (F13): a `name` that is not its folder's name or not 1 to 64 characters of
-     `a-z`, `0-9` and `-`; a `description` that is empty or over 1,024 characters;
-   - the link (F2): while a skill exists, `.claude/skills` missing, a real directory or a
-     link elsewhere, with the command that makes it; a checkout without symbolic links.
-     A warning, failing nothing: a `SKILL.md` over 500 lines; descriptions over 8,000
-     characters together; an exception without a reason, or naming a skill that is not there.
-     With no skill the check prints one line and nothing else.
-4. **The Claude Code baseline** gains the setting that turns off a skill's inline shell, and
-   doctor's `harness:claude` check asks for it as it asks for a rule, waived the same way.
-5. **The agents' rule** (F20, F21), once in the shared rules: the project's skills are in
-   `.agents/skills/`; use one that fits the work; without one, go on and report the gap;
-   never fetch, copy or write a skill from outside the project except through a plan. The
-   implementer's page reports the gap under `Proposed, not built`; the planner's page gains
-   the step that a skill change is its own plan, which lists the skill's folder.
-6. **The pages**: `docs/user/skills.md` (where skills live, the link and how to make it,
-   writing one by hand, what doctor checks, exceptions, the key rule) with its line in the
-   index; `docs/user/config.md` gains `[[skill.allow]]`.
-7. **The specs**: [engine](../specs/engine.md) F3 (a project also tracks its skills and the
-   link), F15 and AC14 (the key rule's paths) and UC9 (the doctor check); tick
-   [skills](../specs/skills.md) AC8 and AC13.
-8. **Tests**:
-   - with `approve` and `merge` delegated, a plan that lists a skill's folder, the lock or
-     the link is refused a delegate's key at both steps and completed by an approver's; a
-     commit on the main branch touching each is refused with it listed in
-     `workflow.direct_on_main`;
-   - a hand-written skill with no command run passes doctor; one fixture for each finding of
-     step 3 fails it, named, and each contents finding passes with its exception and still
-     fails with an exception of another kind; a skill with an image passes;
-   - each warning is printed and fails nothing; a project with no skill prints one line;
+   `may`, or an entry without `name`, is refused by every command that reads the settings, as
+   a malformed `[[tool]]` entry is. Nothing reads the entries yet but the next plan's check.
+5. **The Claude Code baseline** (F10, F11) gains `"disableSkillShellExecution": true`.
+   Doctor's `harness:claude` check fails when `.claude/settings.json` lacks it or sets it
+   `false`, unless a `[[harness.waive]]` with a reason names it; a waiver without a reason is
+   reported as today.
+6. **The agents' rule** (F20, F21), once in the shared rules: the project's skills are in
+   `.agents/skills/`; use one that fits the work; without one, go on and report the gap; never
+   fetch, copy or write a skill from outside the project except through a plan. The
+   implementer's page reports a missing skill under `Proposed, not built`; the planner's page
+   says a skill change is its own plan, whose `files:` list the skill's folder as
+   `.agents/skills/<name>/*`.
+7. **The pages**: `docs/user/skills.md` (where skills live; the link and the command that
+   makes it, `ln -s ../.agents/skills .claude/skills`; writing one by hand; the key rule;
+   exceptions and the shell waiver; that Grok's reading of the link is not yet measured) with
+   its line in `docs/user/README.md`; `docs/user/config.md` gains `[[skill.allow]]` and the
+   waiver; `assets/docs/workflow.md`'s signatures rule names the skills paths; decision
+   `0005-skills.md` records the design the owner chose (one committed directory, authorised
+   sources only, a person reads every skill, git holds fetched content) with its line in the
+   decisions index.
+8. **The specs**: [engine](../specs/engine.md) F3 (a project also tracks its skills, the lock
+   and the link), F15, UC4 1b and AC14 (the protected paths); tick [skills](../specs/skills.md)
+   AC4 and the part of AC13 this plan meets (the link in a clone and a worktree).
+9. **Tests**:
+   - step 1: for each protected path a glob that can match it (`.agents/skills/x/*`,
+     `.agents/*`, `*`, `.claude/skill?`, `trust/approvers`) is caught and one that cannot
+     (`*.go`, `.agents/skills.md`, `docs/*`, `.claude/settings.json`) is not;
+   - with `approve` and `merge` delegated, a plan listing a skill's folder, the lock or the link
+     is refused a delegate's key at both steps and completed by an approver's; a plan listing
+     only `internal/*` still takes a delegate's;
+   - a commit and a push on the main branch touching each of the three paths are refused with
+     `.agents/*` and `.claude/*` listed in `workflow.direct_on_main`;
+   - an exception with an unknown `may` and one without `name` are refused by `koryph doctor`
+     and `koryph approve`; a valid one loads only from the main branch;
+   - `harness:claude` fails with the setting absent and with it `false`, passes with it
+     `true` and with a reasoned waiver; the existing fixtures keep the setting;
    - in a clone and in a new worktree of a project with one skill, `.claude/skills` is a
-     tracked link that resolves to `.agents/skills` and each file is tracked once; with the
-     link missing, a real directory or pointing elsewhere doctor fails with the command; in
-     a checkout made with symbolic links off it fails and says so;
-   - the baseline setting missing fails `harness:claude`, and its waiver passes;
+     tracked link that resolves to `.agents/skills` and each skill file is tracked once;
    - the shared rule and the two role steps are present, and every link they add resolves
      inside `.koryph/`.
 
 ## Why koryph, not Orca
 
-Each harness reads skills from its own directory and none checks what a skill holds; Orca
-installs its own skills for its own use. One committed place, a check of the contents and the
-owner's key on every change are the project's rules, which koryph already holds.
+Each harness reads skills from its own directory, and none limits who may add one; Orca
+installs its own skills for its own use. One committed place and the owner's key on every
+change are the project's rules, which koryph's signed steps already enforce.
 
 ## Expected size
 
-About 240 added lines of product code: the key rule and the main-branch refusal (20), the
-exceptions (15), the doctor check: contents (60), hidden content (40), format and warnings
-(50), the link (30); the baseline setting and its check (15). The rule text in the pages is
-not counted. Nothing is removed.
+About 80 added lines of product code: the protected paths (20), the main-branch refusal (10),
+the exceptions (20), the baseline setting and its check (15), the dispatch and messages (15).
+The test of `koryph.toml` and `trust/` it replaces goes. The rule text in the pages is not
+counted.
 
 ## Risks
 
 - **A folder dropped into `.agents/skills/` is loaded at once** by a harness started in that
   checkout, before any commit: koryph guards the commit, not the working tree.
+- **Until the next plan, nothing checks what a skill holds**: the approver's reading at the
+  merge is the only control, and Claude Code's setting stops inline shell.
 - **Grok**: whether it reads the project's skills through the link is not measured; the
-  owner's one run of `grok inspect` settles it, and a second link is a later plan if it does
-  not.
-- **Inline shell is recognised by its documented forms** in `SKILL.md`; a form a harness adds
-  later is not caught until this check learns it.
-- **This repository runs the pinned release**, so the key rule and the check guard it only
-  after the next release.
+  owner's one run of `grok inspect` settles it.
+- **This repository runs the pinned release**, so the key rule guards it only after the next
+  release.

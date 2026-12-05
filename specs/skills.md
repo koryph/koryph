@@ -239,9 +239,9 @@ flowchart TB
 - **Extensions:**
   - The agent fetches, copies or writes a skill from outside the project other than by UC2:
     forbidden (F21).
-  - Proposed (unconfirmed): an implementer reports the gap under `Proposed, not built`; with
-    no fitting skill in a listed source, the agent may name a source for the owner to
-    consider.
+    - An implementer reports the gap under `Proposed, not built`.
+  - Proposed (unconfirmed): with no fitting skill in a listed source, the agent may name a
+    source for the owner to consider.
 
 ### UC6 Load the project's skills in any harness
 
@@ -288,9 +288,7 @@ flowchart TB
   autonomy mode, as a plan that changes `koryph.toml` or `trust/` is ([engine](engine.md)
   F15): a fetched skill, its update, a skill written by hand and a removal. The rule selects a
   plan whose `files:` could match any of the three paths. The watch record is not among them
-  (F18).
-  - Proposed (unconfirmed): none of the three paths can be allowed directly on the main
-    branch.
+  (F18). None of the three paths can be allowed directly on the main branch.
 - **F6 Waiting** (UC2; AC2, AC3, AC19, AC22). Fetched content waits as git objects until its
   plan is approved. `git` fetches from the source, and the skill folder's tree and files are
   kept in the clone's object store, which every worktree shares, with no ref a checkout uses
@@ -334,10 +332,9 @@ flowchart TB
   whatever koryph's check missed.
 - **F11 Exceptions** (UC1; AC5). The project's settings may name a skill as allowed what F10
   refuses: a `[[skill.allow]]` entry with `name`, `may` (any of `scripts`, `allowed-tools`,
-  `hooks`, `shell`) and `reason`. An entry allows nothing it does not name.
-  - Proposed (unconfirmed): a project that allows a skill `shell` also waives the baseline
-    setting of F10 with `[[harness.waive]]`; without that the exception has no effect in
-    Claude Code.
+  `hooks`, `shell`) and `reason`. An entry allows nothing it does not name. A project that allows a skill `shell` also
+  waives the baseline setting of F10 with a reasoned `[[harness.waive]]`; without that the
+  exception has no effect in Claude Code.
 - **F12 Hidden content** (UC2; AC6, AC19). Refused: a symbolic link or a submodule entry
   inside a skill's folder; hidden Unicode in any file, which is a tag, zero-width or
   bidirectional-control character; in a file git treats as text, any control character but
@@ -451,22 +448,21 @@ decision.
 
 ## Order of building
 
-Three plans, each usable when it merges. Plan 1 is drafted now; plans 2 and 3 are drafted
-after it merges. Sizes are rough targets in product lines, argued from the engine's commands
-today (`upgrade` 83, `outdated` 92, `doctor` 322, of 3,216 in all).
+Four plans, each usable when it merges and drafted after the one before it merges. Sizes are
+rough targets in product lines; an independent review put the first two together at 305 to
+395\.
 
-1. **Hand-written skills, in every harness and checked** (about 240): the location and the
-   link (F1 to F3); the contents rule, its exceptions, hidden content and the format, in
-   `koryph doctor` (F10 to F13, F15); the baseline setting (F10); the approver's key for the
-   three paths (F5); the agents' rule with the planner's and the implementer's steps (F20,
-   F21).
-2. **Authorised sources** (about 250): `skill.sources`, the fetch into the object store, the
+1. **The place and the key** (about 80): the location and the link (F1, F2), the approver's
+   key for the three paths and their refusal on the main branch (F5), the exceptions (F11),
+   the baseline setting (F10), and the agents' rule with the planner's and the implementer's
+   steps (F20, F21).
+2. **Doctor's check of every skill** (about 250): the contents rule, hidden content, the
+   format, the warnings and the link (F3, F10, F12, F13, F15).
+3. **Authorised sources** (about 250): `skill.sources`, the fetch into the object store, the
    pin, `apply`, the lock and doctor's checks of it (F4, F6 to F9, F14 to F16, F25), with the
-   reviewer's step. git holds the waiting content, makes the tree id, shows the diff and
-   places the tree.
-3. **The check** (about 130): the two signals, the watch record and when the check runs (F17
-   to F19), with the supervisor's step. "Changed at its source" is the fetch's tree id
-   compared with the lock's.
+   reviewer's step.
+4. **The check** (about 130): the two signals, the watch record and when the check runs (F17
+   to F19), with the supervisor's step.
 
 ## Acceptance criteria
 
