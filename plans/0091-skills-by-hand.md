@@ -60,8 +60,9 @@ flowchart TD
    `workflow.direct_on_main` lists. The commit guard refuses such a commit on the main branch,
    and the push guard refuses a commit outside a merged plan that touches one, as it refuses
    other direct changes today; a plan's merge that an approver's key signed pushes as before.
-4. **The exceptions** (F11): `[[skill.allow]]` in `koryph.toml` on the main branch: `name`,
-   `may` (any of `scripts`, `allowed-tools`, `hooks`, `shell`) and `reason`. Another value of
+4. **The exceptions** (F11): `[[skill.allow]]` in `koryph.toml` on the main branch: `name`
+   (a string), `may` (a non-empty array of strings, each one of `scripts`, `allowed-tools`,
+   `hooks`, `shell`) and `reason` (a string). Another value in `may`, an empty or missing
    `may`, or an entry without `name`, is refused by every command that reads the settings, as
    a malformed `[[tool]]` entry is. `koryph doctor` reports an entry without a reason, failing nothing, as it reports a waiver
    without one; nothing else reads the entries until the next plan's check.
@@ -76,7 +77,8 @@ flowchart TD
    waiting for approval. The
    implementer's page reports a missing skill under `Proposed, not built`; the planner's page
    says a skill change is its own plan, whose `files:` list the skill's folder as
-   `.agents/skills/<name>/*`.
+   `.agents/skills/<name>/*`, and `.claude/skills` too while the link is missing, so the
+   relative link can be committed with the first skill.
 7. **The pages**: `docs/user/skills.md` (where skills live; the link and the command that
    makes it, `ln -s ../.agents/skills .claude/skills`; writing one by hand; the key rule;
    exceptions and the shell waiver; that Grok's reading of the link is not yet measured) with
@@ -91,11 +93,14 @@ flowchart TD
 9. **Tests**:
    - step 1: for each protected path a glob that can match it (`.agents/skills/x/*`,
      `.agents/*`, `*`, `*.md`, `*/SKILL.md`, `.claude/skill?`, `trust/approvers`) is caught,
-     since `*` crosses `/`, and one that cannot (`internal/*.go`, `.agents/skills.md`,
+     since `*` crosses `/`, each asserted against each protected path on its own, and one that
+     cannot (`internal/*.go`, `.agents/skills.md`,
      `docs/*`, `.claude/settings.json`) is not;
 
    - with `approve` and `merge` delegated, a plan listing a skill's folder, the lock or the link
-     is refused a delegate's key at both steps and completed by an approver's; a plan listing
+     is refused a delegate's key at approval; approved by an approver's key, its merge is
+     refused a delegate's signature and completed by an approver's; for a new skill, a changed
+     one and a removal; a plan listing
      only `internal/*` still takes a delegate's;
 
    - a commit on the main branch touching each of the three paths is refused with `.agents/*`
@@ -128,6 +133,9 @@ counted.
 
 ## Risks
 
+- **The push guard trusts a merged plan's `files:`**: it does not compare a merged plan's
+  pushed paths with them, as for `koryph.toml` and `trust/` today; the commit guard on the
+  plan's branch is what keeps a plan's commits inside its files.
 - **A first push of the main branch to an empty remote** is not checked for merge records, as
   today ([known limits](../docs/dev/security.md#known-limits)).
 - **A folder dropped into `.agents/skills/` is loaded at once** by a harness started in that
