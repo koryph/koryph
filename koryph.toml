@@ -7,7 +7,7 @@
 [refinement]
 tests = ["*_test.go"]
 docs = ["*.md"]
-uncounted = ["go.sum", "flake.lock", ".claude/*", "LICENSE", "trust/*"]
+uncounted = ["go.sum", "flake.lock", ".claude/*", "LICENSE", "trust/*", "site/package-lock.json"]
 ceiling = 10000
 
 [review]
