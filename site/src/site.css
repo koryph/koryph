@@ -1,0 +1,12 @@
+/* SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) */
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/* astro-mermaid centres a diagram and caps it at the column's width: a wide one keeps its size instead,
+   and safe centring keeps its left edge in reach of the block's scrollbar. */
+.sl-markdown-content pre.mermaid {
+  justify-content: safe center;
+}
+.sl-markdown-content pre.mermaid svg {
+  max-width: none;
+  flex-shrink: 0;
+}

@@ -18,7 +18,7 @@ package: ## Build the koryph binary
 site-build: ## Build the site into site/dist
 	nix shell --inputs-from . nixpkgs#nodejs --command sh -c 'cd site && npm ci && npm run build'
 
-site: site-build ## Build the site and serve it on localhost:4321 until stopped
+site: site-build ## Build the site and serve it on localhost:4321
 	nix shell --inputs-from . nixpkgs#nodejs --command sh -c 'cd site && npm run preview'
 
 include .koryph/koryph.mk

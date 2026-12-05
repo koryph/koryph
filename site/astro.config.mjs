@@ -13,9 +13,11 @@ export default defineConfig({
   markdown: { processor: satteri({ mdastPlugins: [pagesPlugin] }) },
   integrations: [
     // astro-mermaid must come before Starlight, which would otherwise highlight the diagrams as code.
-    mermaid(),
+    // A wide diagram keeps its natural size and scrolls sideways (site.css) instead of shrinking.
+    mermaid({ mermaidConfig: { flowchart: { useMaxWidth: false } } }),
     starlight({
       title: 'koryph',
+      customCss: ['./src/site.css'],
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/koryph/koryph' }],
       markdown: { processedDirs: ['../docs', '../assets'] },
       sidebar: [
