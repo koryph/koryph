@@ -14,8 +14,7 @@ import (
 	"strings"
 )
 
-// upgrade moves the project's flake input for koryph to release v, the newest when v is empty, and commits
-// flake.nix and flake.lock alone.
+// upgrade moves the flake's koryph input to release v, the newest when v is empty, and commits the two flake files.
 func upgrade(v string) {
 	loadConfig()
 	if b := branch(); !strings.HasPrefix(b, "plan/") {
