@@ -54,19 +54,22 @@ flowchart LR
 
 1. **Delete every tracked file under `.koryph/`.**
 2. **`flake.nix`**: the dev shell no longer imports `.koryph/nix/` or sources its shell hook;
-   its shell hook runs `koryph enter`. It lists Go, `golines`, make and the tracker beside the
-   package, and keeps `GOPROXY`.
-3. **The Makefile** keeps only what the engine does not provide (`test` and `package`) and
-   includes the generated `.koryph/koryph.mk` ([0062](0062-make-include.md)) for every
-   workflow step; `go vet` and `golines` already run as `[[tool]]` entries. `push` is the
-   engine's from then on: it merged every commit since the cutover's was pushed, so each
-   carries its record. From this merge the commit guard is the engine's, so `golines`
-   checks staged Go files again.
+   its shell hook runs `koryph enter`. Beside the package it lists Go, `golines`, make and
+   the tools the package wraps, which the tests run directly; one list serves the wrapper
+   and the shell. It keeps `GOPROXY` and the tracker's `BEADS_DIR`.
+3. **The Makefile** keeps only what the engine does not provide (`help`, which lists the
+   targets of both files, `test` and `package`) and includes the generated
+   `.koryph/koryph.mk` ([0062](0062-make-include.md)) for every workflow step; `go vet` and
+   `golines` already run as `[[tool]]` entries. `push` is the engine's from then on: every
+   commit on `main` since the first push to `origin` was merged by it, so each carries its
+   record. From this merge the commit guard is the engine's, so `golines` checks staged Go
+   files again.
 4. **`koryph.toml`** sets `review.independence = "harness"`: koryph's own changes are
    reviewed in another harness than the one that wrote them. It also sets `[autonomy]`
    `approve`, `merge` and `push` to `"delegate"`, the owner's choice for the engine work that
    the Delegation section of `AGENTS.md` describes: `koryph doctor` then requires no deny
-   rule for those steps and a merge or push asks for no confirmation.
+   rule for those steps and a merge or push asks for no confirmation. It drops `.koryph/*` from
+   `refinement.uncounted`, which no tracked file matches any more.
 5. **`docs/dev/architecture.md`**: "The shared workflow" says koryph guards its commits with
    the engine built from its own tree until a release exists to pin.
 
