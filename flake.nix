@@ -53,7 +53,7 @@
             "-X main.source=${source}"
           ]
           ++ flags;
-          nativeBuildInputs = [ pkgs.makeWrapper ];
+          nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
           postFixup = "wrapProgram $out/bin/koryph --prefix PATH : ${nixpkgs.lib.makeBinPath (tools pkgs)}";
         };
     in
