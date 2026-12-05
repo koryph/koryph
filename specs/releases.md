@@ -29,7 +29,7 @@ flowchart LR
   C --> A{owner approves<br/>that version?}
   A -- no --> X[nothing changed]
   A -- yes --> R[release commit: VERSION, changelog<br/>tag, published release]
-  R --> P[provenance, signed keylessly,<br/>in the public transparency log]
+  R --> P[source archive signed keylessly,<br/>in the public transparency log]
   P --> V[consumer verifies]
   R --> K[koryph outdated: a newer release exists]
   K --> U[koryph upgrade on a plan branch:<br/>flake input and lock rewritten]
@@ -40,26 +40,28 @@ flowchart LR
 ### UC1 Release from the remote, with the owner's approval
 
 - **Actor:** owner.
-- **Goal:** a new version is tagged and published with its notes and its provenance.
+- **Goal:** a new version is tagged and published with its notes and its signed source archive.
 - **Preconditions:** the project has the release workflow (UC3); the remote is GitHub, the only
   platform for now.
 - **Criteria:** AC1 to AC5.
 - **Main flow:**
   1. The owner starts the release workflow on the remote, with a version or without one. A
      version the owner gives may be any semantic version greater than the last release.
-  2. The workflow calculates the version from the Conventional Commit subjects since the last
-     release tag, using semantic-release, unless the owner gave one. It shows the version and
-     the release notes and changes nothing.
+  2. koryph calculates the version from the Conventional Commit subjects since the last
+     release tag, unless the owner gave one (F1). It shows the version and the release notes
+     and changes nothing.
   3. The owner approves that version in the remote's protected environment.
   4. The workflow commits `VERSION` and `CHANGELOG.md` to the main branch in one commit, tags
      that commit `v<version>`, and publishes the release on the remote with the notes and the
      source archive.
-  5. The workflow records provenance for the archive and the tagged commit (F3).
+  5. The workflow signs the archive, and the signature is published with the release (F3).
 - **Extensions:**
   - 1a. A version that is not a semantic version, is not greater than the last release or already
     has a tag: refused before step 3, and nothing changes.
   - 2a. No version given and no commit since the last release would change the version: the
     workflow stops and says so.
+  - 2b. No version given and the project has no release tag: the workflow stops and asks
+    for a version (unconfirmed).
   - 3a. The owner rejects: nothing changes. To release another version, the owner starts
     again and names it.
   - 4a. The main branch moved after step 2: refused, and nothing is published.
@@ -77,8 +79,9 @@ flowchart LR
 - **Criteria:** AC6, AC7.
 - **Main flow:**
   1. The consumer follows the project's verification page.
-  2. One command checks the release's provenance against the public transparency log: the
-     repository, the workflow and the commit.
+  2. One command checks the archive against its signature and the public transparency log:
+     the repository and the workflow that signed it. A second prints the commit the archive
+     was made from, which is the tagged one.
   3. One command checks that each plan's approval and done commit up to the tag is signed by
      a key in `trust/approvers`.
 - **Extensions:**
@@ -154,17 +157,20 @@ flowchart LR
 
 ### Releasing
 
-- **F1 Owner's decision** (UC1; AC1, AC2). A release happens only after the owner approved
-  its version on the remote. The owner may name any version greater than the last release;
-  otherwise semantic-release calculates it from the commit subjects. The release is made the
+- **F1 Owner's decision** (UC1; AC1, AC2, AC5). A release happens only after the owner
+  approved its version on the remote. The owner may name any version greater than the last
+  release. Otherwise koryph calculates it from the commit subjects since the last release
+  tag: a breaking change (`!` after the type, or a `BREAKING CHANGE:` footer) gives the next
+  major version, or the next minor one while the version is below 1.0.0; a `feat` gives the
+  next minor; a `fix` the next patch; other types give no release. The release is made the
   same way for either.
 - **F2 Release commit** (UC1; AC3). The release commit changes `VERSION` and `CHANGELOG.md`
   and nothing else. Those two files may change on the main branch without a plan, by the
   release workflow alone.
-- **F3 Provenance** (UC1, UC2; AC4, AC6). The workflow signs a provenance statement for the
-  source archive and the tagged commit with Sigstore, keylessly, as the workflow's own
-  identity. The statement is in the public transparency log. No signing key is stored on the
-  remote.
+- **F3 Provenance** (UC1, UC2; AC4, AC6). The workflow makes the source archive from the tag
+  and signs it with Sigstore's cosign, keylessly, as the workflow's own identity. The
+  signature is published with the release and is in the public transparency log; the
+  archive carries the tagged commit's id. No signing key is stored on the remote.
 - **F4 What is signed by people** (UC2; AC7). A plan's approval and its done commit stay
   signed by an approver's key, as today. Other commits are not signed: the signed done commit
   covers each commit beneath it. Every commit an agent made names the agent in a trailer.
@@ -172,9 +178,9 @@ flowchart LR
 ### In a project
 
 - **F5 One tracked file** (UC3; AC8, AC9). The workflow file is the only file of this feature
-  a project tracks. The release configuration, semantic-release and the provenance step come
-  from the project's pinned koryph and are not tracked. semantic-release is fetched where the
-  workflow runs, not into the dev shell.
+  a project tracks. The release steps and the signing come from the project's
+  pinned koryph and are not tracked. The signing tool is fetched where the workflow runs, not
+  into the dev shell.
 - **F6 Doctor** (UC3; AC9). Where the workflow file exists, `koryph doctor` reports one that
   differs from what this koryph writes.
 
@@ -198,12 +204,12 @@ flowchart LR
 
 ## Non-functional requirements
 
-| Id  | Category      | Requirement                                                                      | Observed by            | Gate |
-| --- | ------------- | -------------------------------------------------------------------------------- | ---------------------- | ---- |
-| N1  | Security      | The remote holds no long-lived signing key for releases                          | the review of the plan | no   |
-| N2  | Security      | The binary holds no network client ([engine](engine.md) N6 stands)               | the release audit      | no   |
-| N3  | Reliability   | A release run again for the same version repeats nothing done and finishes       | to be measured: UC1 4c | no   |
-| N4  | Observability | A release's record is public: the release commit, the tag and the provenance log | the verification page  | no   |
+| Id  | Category      | Requirement                                                                       | Observed by            | Gate |
+| --- | ------------- | --------------------------------------------------------------------------------- | ---------------------- | ---- |
+| N1  | Security      | The remote holds no long-lived signing key for releases                           | the review of the plan | no   |
+| N2  | Security      | The binary holds no network client ([engine](engine.md) N6 stands)                | the release audit      | no   |
+| N3  | Reliability   | A release run again for the same version repeats nothing done and finishes        | to be measured: UC1 4c | no   |
+| N4  | Observability | A release's record is public: the release commit, the tag and the signature's log | the verification page  | no   |
 
 ## What changes elsewhere
 
@@ -224,11 +230,12 @@ flowchart LR
   last release, or already tagged, is refused before the approval.
 - [ ] AC3: the release commit changes `VERSION` and `CHANGELOG.md` only, and the tag names
   it.
-- [ ] AC4: a published release carries its notes, its source archive and a provenance
-  statement that names the repository, the workflow and the tagged commit.
+- [ ] AC4: a published release carries its notes, its source archive and the archive's
+  signature, whose certificate names the repository and the workflow; the archive names the
+  tagged commit.
 - [ ] AC5: with no commit since the last release that changes the version, a release started
   without a version stops and says so.
-- [ ] AC6: the verification page's provenance command passes on a published release and
+- [ ] AC6: the verification page's signature command passes on a published release and
   fails on a changed archive.
 - [ ] AC7: the verification page's history command passes on the main branch and names an
   unsigned or wrongly signed approval or done commit.
@@ -250,5 +257,7 @@ flowchart LR
 - Remotes other than GitHub.
 - Built binaries in a release: it carries the source archive only.
 - Signing every commit, and signing with Sigstore outside a release.
+- semantic-release and other release tools: koryph calculates the version and makes the
+  release itself.
 - Package-manager builds outside Nix.
 - Checking for a newer koryph without being asked.
