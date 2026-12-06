@@ -226,7 +226,7 @@ func TestHarness(t *testing.T) {
 	c, env := roled(t, "harnesses = [\"claude\"]\n")
 	c.ok(t, append(env, "koryph", "enter")...)
 	t.Run("a project with every baseline rule passes", func(t *testing.T) {
-		if out := c.healthy(t, env...); !strings.Contains(out, "\nok    roles:claude\nok    harness:claude\n") {
+		if out := c.healthy(t, env...); !strings.Contains(out, "\nok    harnesses: claude\nok    harness:claude\n") {
 			t.Errorf("doctor:\n%s", out)
 		}
 	})

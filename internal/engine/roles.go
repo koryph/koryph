@@ -11,10 +11,13 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/BurntSushi/toml"
 	"go.yaml.in/yaml/v3"
@@ -167,6 +170,8 @@ var tiers = []string{"planning", "standard", "fast"}
 type rolePage struct {
 	Description, Tier string
 	Write             bool
+	// The roles it starts, which Claude Code gets as its sub-agents.
+	Starts []string
 }
 
 func rolePages() map[string]rolePage {
@@ -184,42 +189,87 @@ func rolePages() map[string]rolePage {
 	return roles
 }
 
-// definitions maps each file a harness of the user's loads for a role, relative to the top, to its
-// content: Claude's sub-agents.
-func definitions(s settings) map[string]string {
-	defs := map[string]string{}
-	for role, r := range rolePages() {
-		a := struct {
-			Name        string `yaml:"name"`
-			Description string `yaml:"description"`
-			Model       string `yaml:"model,omitempty"`
-			Tools       string `yaml:"tools,omitempty"`
-			Disallowed  string `yaml:"disallowedTools,omitempty"`
-			Mode        string `yaml:"permissionMode,omitempty"`
-		}{Name: "koryph-" + role, Description: r.Description, Model: s.model("claude", role)}
-		if !r.Write {
-			a.Tools, a.Disallowed, a.Mode = "Read, Grep, Glob, Bash", "Edit, Write, NotebookEdit", "dontAsk"
+// instructions is role's instructions in full, from the pages this koryph holds: the shared rules, each page its
+// "Read first:" list links to, once, then its own page.
+func instructions(role string) string {
+	own := "roles/" + role + ".md"
+	text, _ := fs.ReadFile(Assets, own)
+	_, list, _ := strings.Cut(string(text), "\nRead first:\n\n")
+	list, _, _ = strings.Cut(list, "\n\n")
+	pages := []string{"AGENTS.md"}
+	for _, m := range regexp.MustCompile(`\]\(([^)#]*)`).FindAllStringSubmatch(list, -1) {
+		if p := path.Join("roles", m[1]); !slices.Contains(pages, p) {
+			pages = append(pages, p)
 		}
-		front, _ := yaml.Marshal(a)
-		defs[".claude/agents/koryph-"+role+".md"] = "---\n" + string(
-			front,
-		) + "---\n\nRead and follow `.koryph/roles/" + role + ".md`.\n"
 	}
-	return defs
+	b := "These are your instructions as koryph's " + role +
+		" in full; the project's own `AGENTS.md` comes from the harness.\n"
+	for i, p := range append(pages, own) {
+		tag := map[bool]string{true: "page", false: "shared-rules"}[i > 0]
+		if p == own {
+			tag = "role"
+		}
+		b += "\n<" + tag + " path=\".koryph/" + p + "\">\n" + installed(p) + "\n</" + tag + ">\n"
+	}
+	return b
 }
 
-func role(args []string) {
-	roles := rolePages()
+// installed is page as a role reads it: whole but for its front matter and licence lines, each relative link
+// leading from the project's top.
+func installed(page string) string {
+	b, _ := fs.ReadFile(Assets, page)
+	text := string(b)
+	if strings.HasPrefix(text, "---\n") {
+		_, text, _ = strings.Cut(text, "\n---\n")
+	}
+	text = regexp.MustCompile(`(?m)^<!-- SPDX-.*-->\n+`).ReplaceAllString(text, "")
+	// A target with a colon is a URL, and one that starts with # a place in the same page: both stay.
+	text = regexp.MustCompile(`\]\([^)#:][^):]*\)`).ReplaceAllStringFunc(text, func(link string) string {
+		return "](" + path.Join(".koryph", path.Dir(page), link[2:len(link)-1]) + ")"
+	})
+	return strings.TrimSpace(text)
+}
+
+// task is plan slug's task as the main branch holds it; a plan main does not hold is refused.
+func task(slug string) string {
+	loadConfig()
+	requireSlug("the task", slug)
+	p := readPlan(slug)
+	text, _ := onMain("plans/" + slug + ".md")
+	where := "no worktree has it checked out"
+	if wt := strings.TrimSpace(must("for-each-ref", "--format=%(worktreepath)", "refs/heads/plan/"+slug)); wt != "" {
+		where = "checked out in " + wt
+	}
+	return "<task>\nplan: plans/" + slug + ".md, status " + p.Status + ", as " + mainBranch() + " holds it\nspec: " +
+		p.Spec + "\nbranch: plan/" + slug + ", " + where + "\nmain branch: " + mainBranch() + "\n\n" +
+		strings.TrimRight(text, "\n") + "\n</task>\n"
+}
+
+// role starts ROLE [PLAN] in its harness in koryph's place; as brief it prints the text instead and starts nothing.
+func role(command string, args []string) {
 	// Joined, a missing or extra argument is refused as a role.
-	name := strings.Join(args, " ")
+	name, slug := strings.Join(args, " "), ""
+	if len(args) == 2 {
+		name, slug = args[0], args[1]
+	}
+	roles := rolePages()
 	r, ok := roles[name]
 	if !ok {
 		refuse(
 			"to start a role",
 			"there is no role '"+name+"'; the roles are "+strings.Join(slices.Sorted(maps.Keys(roles)), ", "),
-			"koryph role ROLE",
+			"koryph "+command+" ROLE [PLAN]",
 			"you",
 		)
+	}
+	// The task follows the instructions after a blank line.
+	var work string
+	if slug != "" {
+		work = "\n" + task(slug)
+	}
+	if command == "brief" {
+		fmt.Print(instructions(name) + work)
+		return
 	}
 	s := userSettings()
 	for _, w := range s.warnings {
@@ -229,47 +279,74 @@ func role(args []string) {
 		refuse("to start "+name, "the user lists no known harness", "set harnesses in "+s.file, "you")
 	}
 	h := s.Roles[name]
-	// Single quotes keep the line one shell word per argument when pasted.
-	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+	var argv []string
 	if h == "claude" {
-		line := "claude --agent koryph-" + name
-		if !r.Write {
-			// The session's sandbox keeps the shell from writing to the clone or committing; it needs absolute paths.
-			deny := map[string]any{"denyWrite": []string{strings.TrimSpace(must("rev-parse", "--show-toplevel")), commonDir("")}}
-			sandbox, _ := json.Marshal(
-				map[string]any{
-					"sandbox": map[string]any{
-						"enabled":                  true,
-						"failIfUnavailable":        true,
-						"allowUnsandboxedCommands": false,
-						"filesystem":               deny,
-					},
-				},
-			)
-			line += " --settings " + quote(string(sandbox))
+		argv = claude(name, s, roles)
+		if work != "" {
+			argv = append(argv, strings.TrimPrefix(work, "\n"))
 		}
-		fmt.Println(line)
-		return
+	} else {
+		// Each harness's command, its writing sandbox and what precedes the prompt.
+		cmd := map[string][3]string{
+			"codex": {"codex exec", "workspace-write", ""},
+			"grok":  {"grok", "workspace", "--single"},
+		}[h]
+		argv = append(strings.Fields(cmd[0]), "--sandbox", map[bool]string{false: "read-only", true: cmd[1]}[r.Write])
+		if m := s.model(h, name); m != "" {
+			argv = append(argv, "--model", m)
+		}
+		argv = append(append(argv, strings.Fields(cmd[2])...), instructions(name)+work)
 	}
-	// Each harness's command, its writing sandbox and what precedes the prompt.
-	cmd := map[string][3]string{
-		"codex": {"codex exec", "workspace-write", ""},
-		"grok":  {"grok", "workspace", " --single"},
-	}[h]
-	line := cmd[0] + " --sandbox " + map[bool]string{false: "read-only", true: cmd[1]}[r.Write]
-	if m := s.model(h, name); m != "" {
-		line += " --model " + quote(m)
+	bin, err := exec.LookPath(argv[0])
+	if err == nil {
+		err = syscall.Exec(bin, argv, os.Environ())
 	}
-	fmt.Println(line + cmd[2] + " " + quote("Read and follow .koryph/roles/"+name+".md."))
+	fail("cannot start %s: %v", argv[0], err)
 }
 
-func outdated(defs map[string]string) []string {
-	var paths []string
-	for p, want := range defs {
-		if b, err := os.ReadFile(p); err != nil || string(b) != want {
-			paths = append(paths, p)
+// claude is the command that starts role in Claude Code, with the roles it starts that the settings run there as
+// its sub-agents, but for its task.
+func claude(role string, s settings, roles map[string]rolePage) []string {
+	agents := map[string]any{}
+	for _, a := range append([]string{role}, roles[role].Starts...) {
+		if s.Roles[a] != "claude" {
+			continue
 		}
+		agent := map[string]any{"description": roles[a].Description, "prompt": instructions(a)}
+		if m := s.model("claude", a); m != "" {
+			agent["model"] = m
+		}
+		if !roles[a].Write {
+			agent["tools"], agent["disallowedTools"], agent["permissionMode"] = []string{"Read", "Grep", "Glob", "Bash"},
+				[]string{"Edit", "Write", "NotebookEdit"}, "dontAsk"
+		}
+		agents["koryph-"+a] = agent
 	}
-	slices.Sort(paths)
-	return paths
+	j, _ := json.Marshal(agents)
+	// One argument of a command is limited to 128 KiB on Linux.
+	if len(j) > 120_000 {
+		refuse(
+			"to start "+role,
+			fmt.Sprintf("its Claude Code agents are %d bytes, over the 120,000 one argument may hold", len(j)),
+			"run the roles it starts in another harness (roles in "+s.file+")",
+			"you",
+		)
+	}
+	argv := []string{"claude", "--agents", string(j), "--agent", "koryph-" + role}
+	if !roles[role].Write {
+		// The session's sandbox keeps the shell from writing to the clone or committing; it needs absolute paths.
+		deny := map[string]any{"denyWrite": []string{strings.TrimSpace(must("rev-parse", "--show-toplevel")), commonDir("")}}
+		sandbox, _ := json.Marshal(
+			map[string]any{
+				"sandbox": map[string]any{
+					"enabled":                  true,
+					"failIfUnavailable":        true,
+					"allowUnsandboxedCommands": false,
+					"filesystem":               deny,
+				},
+			},
+		)
+		argv = append(argv, "--settings", string(sandbox))
+	}
+	return argv
 }

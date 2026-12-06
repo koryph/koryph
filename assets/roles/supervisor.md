@@ -2,6 +2,7 @@
 description: Runs one approved plan through implementation, review and its fix cycles, and keeps its record.
 tier: planning
 write: true
+starts: [implementer, reviewer]
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->

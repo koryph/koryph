@@ -122,16 +122,11 @@ func enter() {
 		".koryph/ holds files tracked in this repository, which entering would replace",
 	)
 	exclude("/.koryph/")
-	// loadConfig also moves to the top, where the definitions' paths start.
+	// loadConfig also moves to the top, where the paths of koryph 0.1.0's sub-agent files start.
 	loadConfig()
-	defs := map[string]string{}
-	if s := userSettings(); slices.Contains(s.Harnesses, "claude") {
-		exclude("/.claude/agents/koryph-*.md")
-		defs = definitions(s)
-	}
-	for _, p := range outdated(defs) {
-		wrote(p, os.MkdirAll(filepath.Dir(p), 0o755))
-		wrote(p, os.WriteFile(p, []byte(defs[p]), 0o644))
+	old, _ := filepath.Glob(".claude/agents/koryph-*.md")
+	for _, p := range old {
+		wrote(p, os.Remove(p))
 	}
 	if !hooksInstalled(commonDir("hooks")) {
 		fmt.Fprintln(os.Stderr, "koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)")

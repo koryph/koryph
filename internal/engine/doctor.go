@@ -209,13 +209,7 @@ func doctor() int {
 		}},
 	}
 	if slices.Contains(u.Harnesses, "claude") {
-		checks = append(checks, check{"roles:claude", func() string {
-			if stale := outdated(definitions(u)); stale != nil {
-				finding(fmt.Sprintf("%d role definitions are missing or out of date: %s", len(stale), stale[0]),
-					"enter the dev shell (koryph enter)", "you")
-			}
-			return ""
-		}}, check{"harness:claude", func() string {
+		checks = append(checks, check{"harness:claude", func() string {
 			var base, have struct{ Permissions struct{ Ask, Deny []string } }
 			b, _ := fs.ReadFile(Assets, "harness/claude/settings.json")
 			_ = json.Unmarshal(b, &base)

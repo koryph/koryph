@@ -28,6 +28,7 @@ func requireSlug(what, slug string) {
 // plan is a plan's front matter as committed on main.
 type plan struct {
 	Status string
+	Spec   string
 	Size   string
 	Issue  string
 	Files  []string
