@@ -8,7 +8,13 @@ files:
   - internal/engine/skills_test.go
   - internal/engine/doctor.go
   - internal/engine/plan.go
+  - internal/engine/approve_test.go
+  - internal/engine/merge_test.go
+  - internal/engine/precommit_test.go
+  - internal/engine/push_test.go
+  - assets/docs/workflow.md
   - docs/user/skills.md
+  - docs/user/config.md
   - docs/user/troubleshooting.md
   - docs/decisions/0005-skills.md
   - specs/skills.md
@@ -28,12 +34,17 @@ verify:
 A project's skills sit in one committed directory behind an approver's key, and nothing checks
 what a skill holds. This plan gives `koryph doctor` one check, `skills`, that reads every skill
 in the checkout and fails on what the spec refuses: more than instructions and references,
-hidden content, a broken format and a wrong link ([spec](../specs/skills.md), UC3, UC6, F3, F10
-to F13, F15; AC8, AC13, and AC18 but for the lock).
+hidden content, a broken format and a wrong link. It also puts the two `.gitattributes` files
+that can change how git shows a skill's files behind the approver's key
+([spec](../specs/skills.md), UC3, UC6, F3, F5, F10 to F13, F15; AC4, AC8, AC13, and AC18 but
+for the lock).
 
 Left to the next plans: the lock's checks (F15, the rest of AC18), a name already installed
 (F12), the reports of HTML comments and remote links, the same refusals at the fetch (AC5 to
-AC7, AC19) and the watch's warning (AC10).
+AC7, AC19), the attributes the fetch's review diff reads (F8) and the watch's warning (AC10).
+
+Step 3's inline-shell boundaries are F10's "holds inline shell" made exact, and step 5's string
+tags and duplicated keys are F13's `name` and `description` made exact; neither adds a rule.
 
 ```mermaid
 flowchart TD
@@ -57,8 +68,11 @@ flowchart TD
 
 ## Steps
 
-01. **The names**: `.agents/skills/` and `.claude/skills` each get one name, which `protected`
-    in `plan.go` and the check both use. The cut `readPlan` makes of a plan's front matter
+01. **The paths** (F5). `protected` in `plan.go` gains `.gitattributes` and
+    `.agents/.gitattributes`, two exact paths; `reachesProtected` and the commit and push
+    guards already read that list, so the approval, the merge and the refusal on the main
+    branch follow with no other code. `.agents/skills/` and `.claude/skills` each get one name,
+    which `protected` and the check both use. The cut `readPlan` makes of a plan's front matter
     becomes one function, which the check also calls. The check is `internal/engine/skills.go`
     and its tests `skills_test.go`.
 
@@ -109,6 +123,7 @@ flowchart TD
     - a link anywhere under `.agents/skills/`, one in place of a skill's folder included;
     - a submodule entry, reported from the index: each path under `.agents/skills/` that it
       holds as `160000`;
+    - a file named `.gitattributes` anywhere inside a skill;
     - in a file git treats as text: a tag character (U+E0000 to U+E007F), a zero-width
       character (U+200B, U+200C, U+200D, U+FEFF and no other) or a bidirectional control
       (Unicode's `Bidi_Control`, which Go's `unicode` package holds: U+061C, U+200E, U+200F,
@@ -157,12 +172,16 @@ flowchart TD
     `planned` mark: the table of step 3, the rules of steps 4 to 6 and the limits under
     [Risks](#risks). `docs/user/troubleshooting.md` gains the `skills` row, and decision
     `0005-skills.md` the row for the mechanical checks, which is the record a new check needs
-    ([review](../assets/docs/review.md#runaway-checks)).
+    ([review](../assets/docs/review.md#runaway-checks)). The two `.gitattributes` paths join
+    the protected paths where each page lists them: the skills page's section on the
+    approver's key, `workflow.direct_on_main` in `docs/user/config.md` and the signatures rule
+    of `assets/docs/workflow.md`.
 
-09. **The specs**: [engine](../specs/engine.md) UC9 step 1 names the skills check; tick
-    [skills](../specs/skills.md) AC8 and AC13, and AC20, which `TestHarness` in
-    `doctor_test.go` already covers with the setting absent and `false`; no test is added for
-    it.
+09. **The specs**: [engine](../specs/engine.md) UC9 step 1 names the skills check, and its F15
+    lists the two `.gitattributes` paths among the protected ones; tick
+    [skills](../specs/skills.md) AC4, which step 10 covers again for the two paths, AC8 and
+    AC13, and AC20, which `TestHarness` in `doctor_test.go` already covers with the setting
+    absent and `false`; no test is added for it.
 
 10. **Tests**, in `skills_test.go`. The fixture's primary checkout stays clean on the main
     branch, where one passing skill and the link are committed; each case changes one thing in
@@ -187,14 +206,14 @@ flowchart TD
     - AC18, hidden content: a link inside the folder to a file that would fail, of which the
       line names the link alone; a link in place of a skill's folder; an index entry of mode
       `160000` whose directory holds a file that would fail, of which the line names the entry
-      alone;
-      U+E0041, U+200B, U+200C, U+200D, U+FEFF and U+202E, an escape character, a lone carriage
-      return and a NUL after 8,000 bytes of text, each in a text file: each fails, naming the
-      file. A file of tabs and CR LF line ends passes;
+      alone; a `.gitattributes` at the skill's top and one in a folder below it; U+E0041,
+      U+200B, U+200C, U+200D, U+FEFF and U+202E, an escape character, a lone carriage return
+      and a NUL after 8,000 bytes of text, each in a text file: each fails, naming the file. A
+      file of tabs and CR LF line ends passes;
     - git's classification (AC6 as doctor meets it): a file with a NUL among its first 8,000
       bytes that holds U+200B and an escape character passes; so does a text file holding
-      both that `.gitattributes` gives `-diff`, and one it gives `binary`; a file with a NUL
-      among its first bytes that `.gitattributes` gives `diff` fails;
+      both that the root `.gitattributes` gives `-diff`, and one it gives `binary`; a file
+      with a NUL among its first bytes that the root `.gitattributes` gives `diff` fails;
     - read failures: a named pipe in a skill's folder fails, naming the path, and is not
       opened. A permission fault has no test: its outcome depends on the user the tests run
       as;
@@ -218,7 +237,15 @@ flowchart TD
       `.claude/skills/`, and the check passes; in a clone with `core.symlinks` set false
       before its checkout the check fails and says the checkout has no symbolic links;
     - F15: with the fixture's skill present, `koryph doctor` prints `ok    skills: <name>` and
-      leaves every file, the index, the refs and the git configuration as they were.
+      leaves every file, the index, the refs and the git configuration as they were;
+    - F5 and AC4, in the tests 0091 wrote for the other protected paths, each gaining
+      `.gitattributes` and `.agents/.gitattributes`: `TestProtected` (`*` reaches both, `.git*`
+      the first and `.agents/*` the second; `*.md`, `.gitattributes.md` and
+      `docs/.gitattributes` reach neither); `TestMergeSkills` (with `approve` and `merge`
+      delegated, a plan that lists either is refused a delegate's key at the approval and at
+      the merge, and an approver's key completes both); the commit guard's and the push
+      guard's tables (a commit of either on the main branch is refused with `.git*` and
+      `.agents/*` in `workflow.direct_on_main`, and so is a push of one made outside a plan).
 
 ## Why koryph, not Orca
 
@@ -234,7 +261,8 @@ About 280 added lines of product code, inside the 270 to 300 an independent revi
 plan gave: reading the checkout, the index and the attributes, with its named read failures
 (65), contents and exceptions (55), hidden content (40), format and limits (50), the link
 (35), the check's line and messages (35). The spec's 250 did not count the attribute query,
-the read failures, the YAML tags or the link's other file types. Measured beside it: doctor's
+the read failures, the YAML tags or the link's other file types; the two protected paths and
+the `.gitattributes` finding add about five lines within it. Measured beside it: doctor's
 `harness:claude` check, one file and two kinds of rule, is 60 lines, and 0091 landed 72 lines
 where its review gave 90 to 125. Tests and pages are not counted.
 
@@ -254,9 +282,13 @@ where its review gave 90 to 125. Tests and pages are not counted.
   passes. Scanning them would refuse about one image in three: of 633 images and PDFs
   measured on a workstation, 198 held a zero-width or bidirectional-control sequence by
   chance.
-- **`.gitattributes` decides text or binary, and it is not behind the approver's key**: a
-  `-diff` line for a skill's files takes them out of both scans, and git then shows them to
-  the approver as binary. `diff.<driver>.binary` in git's configuration is not read.
+- **`.gitattributes` decides text or binary, and only an approver changes one that reaches a
+  skill**: the root's and `.agents/`'s are protected paths (F5), one under `.agents/skills/`
+  is under that protected directory, and one inside a skill is a finding (F12). A clone's own
+  `info/attributes` and git configuration, `diff.<driver>.binary` included, are local and not
+  guarded.
+- **A plan whose `files:` hold `*`, `.git*` or `.agents/*` now takes an approver's key**, as
+  one that could match any protected path does.
 - **`[[doctor.skip]]` naming `skills` skips the whole check**, as for any check; it is a
   setting on the main branch, behind an approver's key.
 - **The keys and the inline-shell forms are Claude Code's as read on 2026-12-06**: one it adds
@@ -266,7 +298,7 @@ where its review gave 90 to 125. Tests and pages are not counted.
   none (F1).
 - **Grok**: whether it reads the project's skills through the link is not measured (N6);
   nothing here depends on it.
-- **0095 changes `doctor.go`, the troubleshooting page and the engine spec too**: the two
-  plans are built one after the other ([plans](../assets/docs/plans.md)).
+- **0095 changes `doctor.go`, the configuration and troubleshooting pages and the engine spec
+  too**: the two plans are built one after the other ([plans](../assets/docs/plans.md)).
 - **This repository runs the pinned release**, so the check runs here only after the next
   release.
