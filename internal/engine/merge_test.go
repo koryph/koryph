@@ -386,6 +386,68 @@ func TestMergeDelegate(t *testing.T) {
 	})
 }
 
+func TestMergeSkills(t *testing.T) {
+	r := newRepo(t)
+	r.write("note.md", "fine\nFix cycles: 0\n")
+	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
+	r.stage("koryph.toml", "[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: delegate approvals and merges")
+	delegate := "PLAN_SIGNING_KEY=" + filepath.Join(keys, "delegate")
+	// A skill written by hand with the link, one placed as a fetch places it, a change and a removal.
+	for _, s := range []struct {
+		slug   string
+		files  []string
+		change func()
+	}{
+		{"hand", []string{".agents/skills/hand/*", ".claude/skills"}, func() {
+			r.stage(".agents/skills/hand/SKILL.md", "# Hand\n")
+			if err := os.Mkdir(filepath.Join(r.dir, ".claude"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink("../.agents/skills", filepath.Join(r.dir, ".claude/skills")); err != nil {
+				t.Fatal(err)
+			}
+			r.git("add", ".claude/skills")
+		}},
+		{"fetched", []string{".agents/skills/fetched/*", ".agents/skills.lock"}, func() {
+			r.stage(".agents/skills/fetched/SKILL.md", "# Fetched\n")
+			r.stage(".agents/skills.lock", "fetched\n")
+		}},
+		{"change", []string{".agents/skills/hand/*"}, func() { r.stage(".agents/skills/hand/SKILL.md", "# Changed\n") }},
+		{"removal", []string{".agents/skills/hand/*"}, func() { r.git("rm", "-q", "-r", ".agents/skills/hand") }},
+	} {
+		r.plan(s.slug, "draft", false, s.files...)
+		t.Run(s.slug+": a delegate's key cannot approve it", func(t *testing.T) {
+			r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", s.slug)...)
+		})
+		r.ok(t, approveAs("key", s.slug)...)
+		r.git("switch", "-q", "-c", "plan/"+s.slug)
+		s.change()
+		r.commit(t)
+		r.git("switch", "-q", "main")
+		t.Run(s.slug+": a delegate's key cannot merge it", func(t *testing.T) {
+			r.fails(t, "not signed by a key in trust/approvers", refusal, merging(s.slug, delegate)...)
+		})
+		t.Run(s.slug+": an approver's key merges it", func(t *testing.T) { r.ok(t, merging(s.slug)...) })
+	}
+	t.Run("the skills reached main through the plans", func(t *testing.T) {
+		if out := r.ok(t, "ls-tree", "-r", "--name-only", "main", ".agents", ".claude"); out !=
+			".agents/skills.lock\n.agents/skills/fetched/SKILL.md\n.claude/skills\n" {
+			t.Errorf("main holds:\n%s", out)
+		}
+	})
+
+	r.plan("code", "draft", false, "internal/*")
+	t.Run("a plan listing only internal/* takes a delegate's key", func(t *testing.T) {
+		r.ok(t, approveAs("delegate", "code")...)
+		r.git("switch", "-q", "-c", "plan/code")
+		r.stage("internal/a.go", "package a\n")
+		r.commit(t)
+		r.git("switch", "-q", "main")
+		r.ok(t, merging("code", delegate)...)
+	})
+}
+
 func TestMergeIndependence(t *testing.T) {
 	r := newRepo(t)
 	r.write("note.md", "fine\nFix cycles: 0\n")

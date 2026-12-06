@@ -5,6 +5,7 @@ package engine
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -133,4 +134,31 @@ func TestDelegate(t *testing.T) {
 	t.Run("an autonomy.approve other than owner or delegate is refused, naming the key", func(t *testing.T) {
 		r.fails(t, "autonomy.approve on main must be owner or delegate", refusal, approveAs("key", "e")...)
 	})
+}
+
+func TestProtected(t *testing.T) {
+	all := protected
+	t.Cleanup(func() { protected = all })
+	// Each glob and the protected paths it can match; * matches across directories.
+	reaches := map[string][]string{
+		".agents/skills/x/*":    {".agents/skills/"},
+		".agents/*":             {".agents/skills/", ".agents/skills.lock"},
+		"*":                     all,
+		"*.md":                  {"trust/", ".agents/skills/"},
+		"*/SKILL.md":            {"trust/", ".agents/skills/"},
+		".claude/skill?":        {".claude/skills"},
+		"trust/approvers":       {"trust/"},
+		"internal/*.go":         nil,
+		".agents/skills.md":     nil,
+		"docs/*":                nil,
+		".claude/settings.json": nil,
+	}
+	for _, p := range all {
+		protected = []string{p}
+		for glob, want := range reaches {
+			if got := reachesProtected(glob); got != slices.Contains(want, p) {
+				t.Errorf("%s reaches %s: %v", glob, p, got)
+			}
+		}
+	}
 }

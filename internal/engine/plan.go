@@ -88,7 +88,7 @@ func approvedPlan(slug string, c config) plan {
 
 // requireSigned refuses unless commit, plan slug's last change, is signed by a key that counts for
 // step: main's approvers always; main's delegates only when autonomy.<step> on main is delegate,
-// the plan's files leave koryph.toml and trust/ alone, and the step is not an oversize merge.
+// no glob of the plan's files reaches a protected path, and the step is not an oversize merge.
 func requireSigned(step, slug, commit string, files []string, c config, oversize bool) {
 	file := "plans/" + slug + ".md"
 	// Without a trust list nothing can be verified, so nothing is approved.
@@ -98,7 +98,7 @@ func requireSigned(step, slug, commit string, files []string, c config, oversize
 			"the owner commits trust/approvers on "+mainBranch(), "owner")
 	}
 	if delegates, ok := onMain("trust/delegates"); ok && c.Autonomy[step] == "delegate" && !oversize &&
-		!matches("koryph.toml", files) && !slices.ContainsFunc(files, reachesTrust) {
+		!slices.ContainsFunc(files, reachesProtected) {
 		approvers += "\n" + delegates
 	}
 	if !signedBy(commit, approvers) {
@@ -133,11 +133,22 @@ func withSigners(allowed string, args ...string) (string, int) {
 	return git(append([]string{"-c", "gpg.ssh.allowedSignersFile=" + signers.Name()}, args...)...)
 }
 
-// reachesTrust reports whether glob can match a path under trust/.
-func reachesTrust(glob string) bool {
+// protected are the paths only a plan an approver's key signs may change: the policy, the trust
+// lists and the skills. A path ending in / is a directory.
+var protected = []string{"koryph.toml", "trust/", ".agents/skills/", ".agents/skills.lock", ".claude/skills"}
+
+// reachesProtected reports whether glob, by the rules of matches, can match a protected path: a
+// file when the glob matches it, a directory when some path under it could match the glob.
+func reachesProtected(glob string) bool {
 	head, _, star := strings.Cut(glob, "*")
-	n := min(len(head), len("trust/"))
-	return (star || n == len("trust/")) && matches("trust/"[:n], []string{head[:n]})
+	return slices.ContainsFunc(protected, func(p string) bool {
+		if !strings.HasSuffix(p, "/") {
+			return matches(p, []string{glob})
+		}
+		// Past its first * a glob can take any rest of the directory's path, so only the text before it must agree.
+		n := min(len(head), len(p))
+		return (star || n == len(p)) && matches(p[:n], []string{head[:n]})
+	})
 }
 
 // requireAuthor refuses an author who is not a principal in main's trust lists (an approver is

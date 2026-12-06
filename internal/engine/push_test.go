@@ -198,6 +198,31 @@ func TestPush(t *testing.T) {
 			"main",
 		)
 	})
+
+	for _, p := range []string{".agents/skills/x/SKILL.md", ".agents/skills.lock", ".claude/skills"} {
+		r.git("reset", "-q", "--hard", "origin/main")
+		r.stage(p, "x\n")
+		r.git("commit", "-q", "--no-verify", "-m", "chore: add "+p)
+		t.Run("a commit outside a plan that changes "+p+" is refused at push", func(t *testing.T) {
+			r.fails(
+				t,
+				"(?m)^koryph pre-push: refused the push: commit "+r.id(t, "main")[:12]+" changes files outside",
+				refusal,
+				"push",
+				"-q",
+				"origin",
+				"main",
+			)
+		})
+	}
+	r.git("reset", "-q", "--hard", "origin/main")
+	r.approved(t, "skill", "size: 1000\nfiles:\n  - .agents/skills/x/*\nverify: []\n")
+	r.git("switch", "-q", "-c", "plan/skill")
+	r.stage(".agents/skills/x/SKILL.md", "# X\n")
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	r.ok(t, merging("skill", "CONFIRM="+r.id(t, "plan/skill")[:12])...)
+	t.Run("a skill merged by a plan an approver signed pushes", func(t *testing.T) { r.ok(t, r.pushing(t)...) })
 }
 
 func TestPushDelegate(t *testing.T) {

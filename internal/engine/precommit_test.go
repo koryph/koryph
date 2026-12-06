@@ -379,6 +379,19 @@ func TestConfig(t *testing.T) {
 	})
 
 	r = newRepo(t)
+	r.stage("koryph.toml", "[workflow]\ndirect_on_main = [\".agents/*\", \".claude/*\"]\n")
+	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
+	for _, p := range []string{".agents/skills/x/SKILL.md", ".agents/skills.lock", ".claude/skills"} {
+		r.stage(p, "x\n")
+		t.Run(p+" takes a plan even when direct_on_main matches it", func(t *testing.T) {
+			r.refused(t, p+" cannot be committed directly", refusal)
+		})
+		r.git("reset", "-q", "--hard")
+	}
+	r.stage(".agents/notes.md", "x\n")
+	t.Run("another path direct_on_main matches still changes directly", func(t *testing.T) { r.commit(t) })
+
+	r = newRepo(t)
 	r.stage("koryph.toml", "[workflow]\ndirect_on_main = []\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
 	r.stage("docs/user/e.md", "e\n")

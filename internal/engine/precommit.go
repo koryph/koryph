@@ -100,9 +100,9 @@ func matches(path string, globs []string) bool {
 	return false
 }
 
-// directOnMain reports whether path may change on main without a plan; the policy and trust/ never may.
+// directOnMain reports whether path may change on main without a plan; a protected path never may.
 func directOnMain(path string, direct []string) bool {
-	return path != "koryph.toml" && !strings.HasPrefix(path, "trust/") && matches(path, direct)
+	return !reachesProtected(path) && matches(path, direct)
 }
 
 func checkMain(paths, direct []string) {
