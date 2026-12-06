@@ -97,7 +97,7 @@ func Command(name string, args []string) (int, bool) {
 			return run(name, listJobs), true
 		}
 		code := 0
-		status := run(name, func() { code = runJob(args[0], strings.Join(args[1:], " ")) })
+		status := run(name, func() { code = runJob(args[0], args[1:]) })
 		return cmp.Or(status, code), true
 	case "role", "brief":
 		return run(name, func() { role(name, args) }), true

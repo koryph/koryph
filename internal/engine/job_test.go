@@ -68,6 +68,20 @@ func TestJob(t *testing.T) {
 			t.Errorf("record:\n%s\nwant:\n%s", got, want)
 		}
 	})
+	t.Run("a job with no line is refused and changes nothing; an empty line runs", func(t *testing.T) {
+		before := r.record(t, "a")
+		r.fails(t, "no command line was given", refusal, "koryph", "job", "a")
+		if got := r.record(t, "a"); got != before {
+			t.Errorf("record:\n%s", got)
+		}
+		r.exits(t, 0, "koryph", "job", "empty", "")
+	})
+	t.Run("a shell killed by a signal leaves no status and exits 128 plus its number", func(t *testing.T) {
+		r.exits(t, 137, "koryph", "job", "killed", "kill -KILL $$")
+		if got := r.record(t, "killed"); !strings.HasSuffix(got, "status: -") {
+			t.Errorf("record:\n%s", got)
+		}
+	})
 	t.Run("output on standard output and standard error in turn is kept in that order", func(t *testing.T) {
 		r.exits(t, 0, "koryph", "job", "both", "echo 1; echo 2 >&2; echo 3; echo 4 >&2")
 		if got := r.record(t, "both"); !strings.Contains(got, "output: 1\n2\n3\n4\n\n") {
@@ -75,12 +89,29 @@ func TestJob(t *testing.T) {
 		}
 	})
 
-	// The line waits on a FIFO that nothing writes, in sh's own read, so the line is one process.
-	fifo := filepath.Join(probe, "fifo")
-	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
-		t.Fatal(err)
+	// Each child waits on a FIFO that nothing writes.
+	fifo, left := filepath.Join(probe, "fifo"), filepath.Join(probe, "left")
+	for _, f := range []string{fifo, left} {
+		if err := syscall.Mkfifo(f, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	cmd := exec.Command("koryph", "job", "build", `echo "partial $$"; read x <"$FIFO"`)
+	t.Run("a child left holding the output does not keep the job from ending", func(t *testing.T) {
+		r.exits(t, 7, "FIFO="+left, "koryph", "job", "left", `cat "$FIFO" & echo "$!"; exit 7`)
+		got := r.record(t, "left")
+		if !strings.HasSuffix(got, "status: 7\n") {
+			t.Errorf("record:\n%s", got)
+		}
+		child, _ := strconv.Atoi(strings.TrimPrefix(strings.Split(got, "\n")[4], "output: "))
+		if child <= 1 || syscall.Kill(child, syscall.SIGKILL) != nil {
+			t.Errorf("no child %d to end", child)
+		}
+	})
+
+	// The shell's trap reaps its child before the shell ends, so the group is empty once koryph job
+	// has reaped the shell; forwarding the signal to the shell alone would leave the child waiting.
+	line := `trap 'wait; exit 143' TERM; cat "$FIFO" & echo "partial $$"; wait`
+	cmd := exec.Command("koryph", "job", "build", line)
 	cmd.Dir, cmd.Env = r.dir, append(os.Environ(), "FIFO="+fifo)
 	stdout, _ := cmd.StdoutPipe()
 	if err := cmd.Start(); err != nil {
@@ -91,7 +122,7 @@ func TestJob(t *testing.T) {
 	pgid, _ := strconv.Atoi(strings.TrimPrefix(strings.TrimSpace(first), "partial "))
 	waiting := r.record(t, "build")
 	t.Run("while the line waits, its output so far is in the record", func(t *testing.T) {
-		if want := "line: " + `echo "partial $$"; read x <"$FIFO"` + "\n\ncommit: " + head + "\n\noutput: " + first +
+		if want := "line: " + line + "\n\ncommit: " + head + "\n\noutput: " + first +
 			"\nstatus: -"; waiting != want {
 			t.Errorf("record:\n%s\nwant:\n%s", waiting, want)
 		}
@@ -107,6 +138,11 @@ func TestJob(t *testing.T) {
 	})
 	t.Run("a job named build.lock runs beside it", func(t *testing.T) {
 		r.exits(t, 0, "koryph", "job", "build.lock", "true")
+	})
+	t.Run("its process group is live while it waits", func(t *testing.T) {
+		if pgid <= 1 || syscall.Kill(-pgid, 0) != nil {
+			t.Errorf("no process group %d", pgid)
+		}
 	})
 	_ = cmd.Process.Signal(syscall.SIGTERM)
 	err := cmd.Wait()
