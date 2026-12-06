@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/skills.md
-status: approved
+status: done
 size: 120
 files:
   - internal/engine/*
