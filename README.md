@@ -12,7 +12,7 @@ a [compute runner](assets/docs/compute.md). [Installation](docs/user/install.md)
 project takes the engine. `v0.1.0` is its first release; [plans/](plans/) show what comes next.
 
 Running jobs under the [Orca](https://github.com/stablyai/orca) orchestrator, which shows each
-session and carries its report to the supervisor: **Status:** planned
+session and signals the supervisor when a job's terminal exits: **Status:** planned
 ([decision](docs/decisions/0002-orca.md), [spec](specs/orca.md)).
 
 ## Quick start

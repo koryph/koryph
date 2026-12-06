@@ -34,8 +34,8 @@ tracks none of them. A record stays until a job of the same name replaces it.
 | `output` | Standard output and standard error, in the order they came      |
 | `status` | The exit status, written only when the line has ended by itself |
 
-**A record without `status` is never a pass**: the job was stopped, or `koryph job` itself
-killed, before the line ended.
+**A record without `status` is never a pass**: a running job has none yet, and none is ever
+written when the job is stopped, `koryph job` is killed, or a signal ends the line's shell.
 
 `koryph job` alone lists every record, one line each: the name, the commit, then `running`,
 `exit N` or `not finished`. It changes nothing. A job is `running` while its process holds the
