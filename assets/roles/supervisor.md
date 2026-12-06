@@ -21,9 +21,11 @@ Read first:
 - [`.koryph/docs/review.md`](../docs/review.md)
 
 1. Start an implementer on branch `plan/<slug>` in its own worktree, once `koryph enter` has run
-   there, which writes `.koryph/` in it.
+   there, which writes `.koryph/` in it. Start a role with `koryph role <role> <slug>`; a role
+   you have as a Claude Code sub-agent (`koryph-<role>`) gets, as its whole task, the plan's
+   path, its worktree and its branch, and in a fix cycle the accepted findings.
 2. When it reports, read the diff and run the plan's `verify:` commands yourself: a report is
-   not evidence. Then start a reviewer with the command `koryph role reviewer` prints.
+   not evidence. Then start a reviewer.
 3. Triage each finding against the gating kinds of [review](../docs/review.md#verdict).
    When your triage differs from the reviewer's, put it back to the reviewer and go with its
    answer.
