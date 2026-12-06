@@ -83,6 +83,12 @@ flowchart LR
      kept current.
    - How a reviewer checks it: the review expectations, and the linters a project adds as
      `[[tool]]` entries.
+   - **Language and SDK instructions by configuration.** How koryph includes a language's or
+     an SDK's skills and agent instructions in a role's start when a project uses that
+     language or SDK (Go, a cloud SDK, a framework): what the project's settings name (a
+     language list, `[instructions]` pages, skills from authorised sources), whether koryph
+     may detect a language from the tree (`go.mod`, `package.json`) or only from the
+     settings, how a project turns one off or adds its own, and how it stays generic.
 
 ## Method
 
