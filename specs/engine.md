@@ -541,7 +541,7 @@ says so.
 
 - [x] AC10: koryph's repository runs on its own last release through its flake input.
 
-- [ ] AC11: for each role and each harness in the user's settings, `koryph role <role> [<plan>]` starts that harness: a stand-in for it receives the shared rules, each page the
+- [x] AC11: for each role and each harness in the user's settings, `koryph role <role> [<plan>]` starts that harness: a stand-in for it receives the shared rules, each page the
   role reads first and the role's page, each once, and with a plan the task of UC10 1e;
   `koryph brief` prints that text and starts nothing; a refusal starts no harness; the reviewer's and auditor's are started read-only by that harness's own permission
   mechanism; koryph writes no file for a
