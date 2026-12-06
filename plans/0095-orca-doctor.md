@@ -125,11 +125,11 @@ public repository `xai-org/grok-build` at commit `2bdd1d6`. The spec states the 
     table shows a space; and when `ps` fails. Each spelling was accepted by that harness's
     parser (observed); Codex's help does not show `--yolo`.
 
-    | Harness  | Spellings                                                                                                                                                                                                                                                      |
-    | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-    | `claude` | `--dangerously-skip-permissions`, `--permission-mode bypassPermissions`, `--permission-mode=bypassPermissions`                                                                                                                                                 |
-    | `codex`  | `--dangerously-bypass-approvals-and-sandbox`, `--yolo`, `--sandbox danger-full-access`, `--sandbox=danger-full-access`, `-s danger-full-access`, `-s=danger-full-access`, `-sdanger-full-access`                                                               |
-    | `grok`   | `--always-approve`, `--yolo`, `--dangerously-skip-permissions`, `--permission-mode bypassPermissions`, `--permission-mode=bypassPermissions`, `--sandbox off`, `--sandbox=off`, `--sandbox none`, `--sandbox=none`, `--sandbox disabled`, `--sandbox=disabled` |
+    | Harness  | Spellings                                                                                                                                                                                                          |
+    | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+    | `claude` | `--dangerously-skip-permissions`, `--permission-mode bypassPermissions`, `--permission-mode=bypassPermissions`                                                                                                     |
+    | `codex`  | `--dangerously-bypass-approvals-and-sandbox`, `--yolo`, `--sandbox danger-full-access`, `--sandbox=danger-full-access`, `-s danger-full-access`, `-s=danger-full-access`, `-sdanger-full-access`                   |
+    | `grok`   | `--always-approve`, `--yolo`, `--dangerously-skip-permissions`, `--permission-mode bypassPermissions`, `--permission-mode=bypassPermissions`, `--sandbox off`, `--sandbox=off`, `--sandbox none`, `--sandbox=none` |
 
     Grok's spellings, each by where it is stated:
 
@@ -138,8 +138,6 @@ public repository `xai-org/grok-build` at commit `2bdd1d6`. The spec states the 
     - `--permission-mode bypassPermissions`: help's possible values, and the same file.
     - `--sandbox off`: the user guide, `docs/user-guide/18-sandbox.md` beside that source
       ("No sandbox"); `none` is its alias in `crates/codegen/xai-grok-sandbox/src/profiles.rs`.
-    - `--sandbox disabled`: the help of 1.0.104 alone ("or `enabled` / `disabled`"); the
-      guide and the source at that commit do not name it.
 
 08. **`orca:clone`** is `skip` unless step 4 read `ready`. It runs `orca repo list --json`
     and looks for the primary checkout's path, which one function now gives to it and to the
@@ -244,9 +242,9 @@ it: the `harness:claude` check is 68 lines, `trust` 37 and `primary` 25, and pla
 
 - **Grok runs without a sandbox by default** (its user guide): the `--sandbox off` spellings
   catch only a flag that overrides a sandbox set in Grok's config or in `GROK_SANDBOX`, and a
-  Grok process with no `--sandbox` flag passes. `--sandbox disabled` rests on the installed
-  1.0.104's help alone, while Grok's source at `2bdd1d6` reads it as a custom profile's name;
-  it is kept, because a wrong `FAIL` is seen and a missed bypass is not.
+  Grok process with no `--sandbox` flag passes. `--sandbox disabled` is not counted: the installed
+  1.0.104's help names it, but Grok's source at `2bdd1d6` reads it as a custom profile's name,
+  which may be sandboxed, and AC5 passes a process with no bypass flag.
 - **A release's notes do not yet carry the range** (F17): a later plan must add it before the
   next release, deriving the text from `orca-versions.toml`.
 - **Orca's shapes are observations, not contracts**: the two commands' JSON, the database's
