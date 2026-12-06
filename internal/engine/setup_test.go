@@ -236,7 +236,7 @@ func TestMakeInclude(t *testing.T) {
 		func(t *testing.T) {
 			unlisted := map[string]bool{}
 			for _, u := range Usage {
-				unlisted[strings.Fields(u)[0]] = !slices.Contains([]string{"enter", "role"}, strings.Fields(u)[0])
+				unlisted[strings.Fields(u)[0]] = !slices.Contains([]string{"enter", "role", "brief"}, strings.Fields(u)[0])
 			}
 			for i, l := range lines {
 				if m := rule.FindStringSubmatch(l); m != nil {
