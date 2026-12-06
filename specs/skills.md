@@ -334,9 +334,9 @@ flowchart TB
   waives the baseline setting of F10 with a reasoned `[[harness.waive]]`; without that the
   exception has no effect in Claude Code.
 - **F12 Hidden content** (UC2; AC6, AC19). Refused: a symbolic link or a submodule entry
-  inside a skill's folder; hidden Unicode in any file, which is a tag, zero-width or
-  bidirectional-control character; in a file git treats as text, any control character but
-  tab and line ends, so that a terminal hides nothing of what git prints; a name already
+  inside a skill's folder; in a file git treats as text, hidden Unicode, which is a tag,
+  zero-width or bidirectional-control character, and any control character but tab and line
+  ends, so that a terminal hides nothing of what git prints; a name already
   installed; Codex's side file `agents/openai.yaml`, which declares tool dependencies (read),
   unless an exception allows the skill `allowed-tools`. Reported and not refused: HTML comments and remote links.
 - **F13 Format and limits** (UC2, UC6; AC7). Refused: a `name` that is not 1 to 64 characters
