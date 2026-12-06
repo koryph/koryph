@@ -37,12 +37,7 @@ func runJob(name, line string) int {
 	// A POSIX lock, unlike flock, can be read without being taken, so listing never refuses a job.
 	err = syscall.FcntlFlock(held.Fd(), syscall.F_SETLK, &syscall.Flock_t{Type: syscall.F_WRLCK})
 	if errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EACCES) {
-		refuse(
-			"the job",
-			"job "+name+" is running",
-			"wait for it to end (koryph job lists it), or choose another name",
-			"you",
-		)
+		refuse("the job", "job "+name+" is running", "wait for it to end, or choose another name", "you")
 	} else if err != nil {
 		fail("cannot lock job %s: %v", name, err)
 	}
