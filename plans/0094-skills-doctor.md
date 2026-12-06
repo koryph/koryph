@@ -287,8 +287,8 @@ where its review gave 90 to 125. Tests and pages are not counted.
   is under that protected directory, and one inside a skill is a finding (F12). A clone's own
   `info/attributes` and git configuration, `diff.<driver>.binary` included, are local and not
   guarded.
-- **A plan whose `files:` hold `*`, `.git*` or `.agents/*` now takes an approver's key**, as
-  one that could match any protected path does.
+- **A plan whose `files:` hold `.git*` now takes an approver's key**, since it could match the
+  root `.gitattributes`; `*` and `.agents/*` already did.
 - **`[[doctor.skip]]` naming `skills` skips the whole check**, as for any check; it is a
   setting on the main branch, behind an approver's key.
 - **The keys and the inline-shell forms are Claude Code's as read on 2026-12-06**: one it adds
