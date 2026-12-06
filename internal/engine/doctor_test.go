@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"os"
@@ -236,9 +237,33 @@ func TestHarness(t *testing.T) {
 		return slices.DeleteFunc(slices.Clone(rules), func(r string) bool { return slices.Contains(drop, r) })
 	}
 	settings := func(ask, deny []string) {
-		b, _ := json.MarshalIndent(map[string]map[string][]string{"permissions": {"ask": ask, "deny": deny}}, "", "  ")
+		b, _ := json.MarshalIndent(map[string]any{
+			"disableSkillShellExecution": true,
+			"permissions":                map[string][]string{"ask": ask, "deny": deny},
+		}, "", "  ")
 		c.onMain(".claude/settings.json", string(b))
 	}
+	full := c.read(".claude/settings.json")
+	for _, v := range []string{"", `"disableSkillShellExecution": false,`} {
+		c.onMain(".claude/settings.json", strings.Replace(full, `"disableSkillShellExecution": true,`, v, 1))
+		t.Run("without disableSkillShellExecution true ("+cmp.Or(v, "absent")+")", func(t *testing.T) {
+			c.broken(t, `harness:claude: \.claude/settings\.json does not set disableSkillShellExecution to true\. Next`, env...)
+		})
+	}
+	c.onMain(
+		"koryph.toml",
+		"[[harness.waive]]\nharness = \"claude\"\nrule = \"disableSkillShellExecution\"\nreason = \"a skill runs shell\"\n",
+	)
+	t.Run("a waiver with a reason turns the missing setting into skip", func(t *testing.T) {
+		if out := c.healthy(
+			t,
+			env...,
+		); !strings.Contains(out, "\nskip  harness:claude: disableSkillShellExecution: a skill runs shell\n") {
+			t.Errorf("doctor:\n%s", out)
+		}
+	})
+	c.onMain("koryph.toml", "")
+	c.onMain(".claude/settings.json", full)
 	// An ask rule moved to deny is still in place.
 	settings(
 		append(without(base.Permissions.Ask, "Bash(curl *)"), "Bash(git push)"),
@@ -319,6 +344,48 @@ func TestHarness(t *testing.T) {
 			}
 		},
 	)
+}
+
+func TestSkillAllow(t *testing.T) {
+	c := doctored(t)
+	c.plan("p", "draft", false)
+	for _, bad := range []struct{ entry, why string }{
+		{
+			"[[skill.allow]]\nname = \"x\"\nmay = [\"network\"]\nreason = \"r\"\n",
+			`the \[\[skill\.allow\]\] entry x in koryph\.toml on main needs may: one or more of scripts, allowed-tools, ` +
+				`hooks, shell\.`,
+		},
+		{
+			"[[skill.allow]]\nmay = [\"shell\"]\nreason = \"r\"\n",
+			`the \[\[skill\.allow\]\] entry 1 in koryph\.toml on main needs a name\.`,
+		},
+	} {
+		c.onMain("koryph.toml", bad.entry)
+		t.Run("doctor refuses "+bad.entry, func(t *testing.T) {
+			c.broken(t, `config: refused to use koryph\.toml: `+bad.why)
+		})
+		t.Run("approve refuses "+bad.entry, func(t *testing.T) {
+			c.fails(t, `refused to use koryph\.toml: `+bad.why, refusal, approveAs("key", "p")...)
+		})
+	}
+	entry := "[[skill.allow]]\nname = \"x\"\nmay = [\"shell\", \"hooks\"]\n"
+	c.onMain("koryph.toml", entry)
+	t.Run("an entry without a reason is reported and fails nothing", func(t *testing.T) {
+		if out := c.healthy(t); !strings.Contains(out, "\nwarn  config: autonomy approve=owner merge=owner push=owner; "+
+			"[[skill.allow]] entries without a reason: x\n") {
+			t.Errorf("doctor:\n%s", out)
+		}
+	})
+	c.onMain("koryph.toml", "")
+	w := &repo{t, filepath.Join(t.TempDir(), "wt")}
+	c.git("worktree", "add", "-q", "--detach", w.dir)
+	w.git("koryph", "enter")
+	w.write("koryph.toml", entry)
+	t.Run("an entry outside main is not read", func(t *testing.T) {
+		if out := w.healthy(t); !strings.Contains(out, "\nok    config: autonomy approve=owner merge=owner push=owner\n") {
+			t.Errorf("doctor:\n%s", out)
+		}
+	})
 }
 
 func TestDoctorSize(t *testing.T) {

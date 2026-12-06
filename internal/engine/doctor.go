@@ -111,12 +111,22 @@ func doctor() int {
 			if slices.Sort(unknown); unknown != nil {
 				configRefuse(strings.Join(unknown, ", "))
 			}
-			return fmt.Sprintf(
+			line := fmt.Sprintf(
 				"autonomy approve=%s merge=%s push=%s",
 				c.Autonomy["approve"],
 				c.Autonomy["merge"],
 				c.Autonomy["push"],
 			)
+			var unreasoned []string
+			for _, a := range c.Skill.Allow {
+				if a.Reason == "" {
+					unreasoned = append(unreasoned, a.Name)
+				}
+			}
+			if unreasoned != nil {
+				panic(warned(line + "; [[skill.allow]] entries without a reason: " + strings.Join(unreasoned, ", ")))
+			}
+			return line
 		}},
 		{"size", func() string {
 			if loadErr != nil {
@@ -210,7 +220,10 @@ func doctor() int {
 	}
 	if slices.Contains(u.Harnesses, "claude") {
 		checks = append(checks, check{"harness:claude", func() string {
-			var base, have struct{ Permissions struct{ Ask, Deny []string } }
+			var base, have struct {
+				Permissions                struct{ Ask, Deny []string }
+				DisableSkillShellExecution bool
+			}
 			b, _ := fs.ReadFile(Assets, "harness/claude/settings.json")
 			_ = json.Unmarshal(b, &base)
 			if b, err := os.ReadFile(".claude/settings.json"); err == nil && json.Unmarshal(b, &have) != nil {
@@ -220,6 +233,17 @@ func doctor() int {
 			for _, w := range c.Harness.Waive {
 				if w.Harness == "claude" && w.Reason == "" {
 					unwaived = append(unwaived, "waiver of "+w.Rule+" has no reason")
+				}
+			}
+			// waive takes rule out of the findings when a waiver with a reason names it; else why is one.
+			waive := func(rule, why string) {
+				if i := slices.IndexFunc(
+					c.Harness.Waive,
+					func(w waiver) bool { return w.Harness == "claude" && w.Rule == rule && w.Reason != "" },
+				); i >= 0 {
+					waived = append(waived, rule+": "+c.Harness.Waive[i].Reason)
+				} else {
+					unwaived = append(unwaived, why)
 				}
 			}
 			for _, kind := range []string{"ask", "deny"} {
@@ -236,15 +260,12 @@ func doctor() int {
 						mine && slices.Contains([]string{"approve", "merge", "push"}, step) && c.Autonomy[step] == "delegate" {
 						continue
 					}
-					if i := slices.IndexFunc(
-						c.Harness.Waive,
-						func(w waiver) bool { return w.Harness == "claude" && w.Rule == rule && w.Reason != "" },
-					); i >= 0 {
-						waived = append(waived, rule+": "+c.Harness.Waive[i].Reason)
-					} else {
-						unwaived = append(unwaived, "missing from "+kind+" in .claude/settings.json: "+rule)
-					}
+					waive(rule, "missing from "+kind+" in .claude/settings.json: "+rule)
 				}
+			}
+			// Without it Claude Code runs a skill's inline shell.
+			if !have.DisableSkillShellExecution {
+				waive("disableSkillShellExecution", ".claude/settings.json does not set disableSkillShellExecution to true")
 			}
 			if unwaived != nil {
 				finding(

@@ -67,6 +67,12 @@ type config struct {
 	Harness struct {
 		Waive []waiver
 	}
+	Skill struct {
+		Allow []struct {
+			Name, Reason string
+			May          []string
+		}
+	}
 	// The least independence a review must reach: one of levels.
 	Review struct {
 		Independence string
@@ -175,6 +181,16 @@ func loadConfig() config {
 		case k.Commit && k.Glob == "":
 			// The commit guard holds only the staged files, so a tool that takes none cannot run there.
 			configRefuse(entry + " runs in the commit guard only with a glob")
+		}
+	}
+	for i, a := range c.Skill.Allow {
+		entry := "the [[skill.allow]] entry " + cmp.Or(a.Name, strconv.Itoa(i+1)) + " in koryph.toml on " + mainBranch()
+		kinds := []string{"scripts", "allowed-tools", "hooks", "shell"}
+		switch {
+		case a.Name == "":
+			configRefuse(entry + " needs a name")
+		case len(a.May) == 0 || slices.ContainsFunc(a.May, func(m string) bool { return !slices.Contains(kinds, m) }):
+			configRefuse(entry + " needs may: one or more of " + strings.Join(kinds, ", "))
 		}
 	}
 	// The float ranges are negated so NaN, which TOML allows, is refused too.
