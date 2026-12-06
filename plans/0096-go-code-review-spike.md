@@ -32,6 +32,15 @@ flowchart LR
   P --> B[build plans, one at a time]
 ```
 
+## Owner's decisions
+
+- The size increase is accepted: a move into packages, returned errors, built-in help and
+  diagnostics are worth their lines and binary size.
+- A plan's size estimate includes what idiomatic code costs: packages, returned errors, help,
+  diagnostics. The planner's page and the review's refinement rules say so.
+- The rules against functional and test bloat stand. Readability and ease of debugging are
+  not traded for size.
+
 ## Questions
 
 1. **Packages.** What packages does the code fall into by what it does (git, settings, plans,
@@ -66,7 +75,8 @@ flowchart LR
 
 6. **The rules this changes.** The shared rule against logging without a step asking for it,
    N8, decision 0003's dependency limit, decision 0004's size expectation, and the cost
-   against the 10,000-line ceiling.
+   against the 10,000-line ceiling. How a plan's estimate accounts for idiomatic structure, and how the review
+   tells that apart from bloat.
 
 7. **Idiomatic code from every project's agents.** The lessons of questions 1 to 5 should
    reach the code koryph's agents write in any project, in any language, not only koryph's
