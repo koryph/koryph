@@ -13,11 +13,10 @@ Inherits: the Owner, Contributor, Agent and Maintainer actors, P1 and N1 to N5 o
 [engine](engine.md) and two shared pages; [what changes elsewhere](#what-changes-elsewhere)
 lists each.
 
-Every statement is the owner's decision of 2026-12-06 on the
-[spike](../plans/0096-go-code-review-spike.md), or a finding of one of its two analyses that
-the other does not dispute. The spike's notes are in
-`../research_notes/Go code review spike/`, beside the repository. What neither settles is
-under [Open questions](#open-questions), each default a proposal.
+Every statement is the owner's decision of 2026-12-06, on the
+[spike](../plans/0096-go-code-review-spike.md) or on a question this spec put, or a finding
+of one of the spike's two analyses that the other does not dispute. The spike's notes are in
+`../research_notes/Go code review spike/`, beside the repository.
 
 This spec's subject is how the code is organised, so it names package groups. Which function
 goes where is each plan's.
@@ -102,21 +101,28 @@ Measured at commit `b087241`:
      project state.
 - **Extensions:**
   - 1a. `koryph` alone or `koryph help`: every command with its summary, exit 0.
-  - 1b. A name that is no command: the list on standard error, exit 2, as today.
+  - 1b. A name that is no command, or a flag the command does not have: a usage error on
+    standard error, exit 2.
   - 1c. `-h` inside a hook's tail or a job's line belongs to that tail (F17) and is no
     request for help.
 
 ### UC4 Complete a command in the shell
 
 - **Actor:** contributor.
-- **Goal:** their shell completes koryph's command names.
-- **Preconditions:** a shell koryph writes a completion for ([open questions](#open-questions)).
+- **Goal:** their shell completes koryph's command names, and a plan's slug where a command
+  takes one.
+- **Preconditions:** bash or zsh.
 - **Criteria:** AC10.
 - **Main flow:**
-  1. The contributor loads the completion koryph gives for their shell.
+  1. The contributor loads the script `koryph completion bash` or `koryph completion zsh`
+     prints.
   2. The shell completes each command the table holds.
+  3. After `approve`, `merge`, `review`, `diff` or `status` it completes the project's plan
+     slugs.
 - **Extensions:**
+  - 1a. Another shell is named: refused, naming the two.
   - 2a. A command is added to the table: the completion has it with no second edit.
+  - 3a. Outside a project: command names only.
 
 ### UC5 Call koryph from make, a hook or a supervisor as before
 
@@ -131,6 +137,7 @@ Measured at commit `b087241`:
   4. Each ends with the status of F16.
 - **Extensions:**
   - 1a. An operand is empty: it stays an argument, and the step refuses it as today.
+  - 1b. An operand is missing or one too many: the step's own refusal, status 3, as today.
   - 2a, 3a. The tail holds a word that starts with `-`: passed on, never parsed (F17).
 
 ### UC6 Follow a long step
@@ -145,8 +152,7 @@ Measured at commit `b087241`:
   3. The child's own output and progress appear between the lines, unchanged.
   4. The result is on standard output, as today.
 - **Extensions:**
-  - 2a. A `verify:` step: the line names the plan's path and the step's number, never the
-    command line (F22).
+  - 2a. A `verify:` step: the line shows the command it runs, as merge's line does today.
   - 3a. `koryph job`: the line's output is the record's, and koryph adds nothing to it.
 
 ### UC7 Debug a command
@@ -157,13 +163,15 @@ Measured at commit `b087241`:
 - **Preconditions:** none.
 - **Criteria:** AC6, AC13 to AC15.
 - **Main flow:**
-  1. The actor sets the diagnostics variable to text or JSON and runs the command, directly,
+  1. The actor sets `KORYPH_DEBUG` to text or JSON (F21) and runs the command, directly,
      through make or through a hook.
   2. koryph writes one record on standard error for each child: its program, its arguments
      as F22 allows, its directory, its exit status and its duration.
   3. The command's result, refusal and exit status are what they are without diagnostics.
 - **Extensions:**
-  - 1a. The variable is unset: no record is written.
+  - 1a. The variable is unset or empty: no record is written.
+  - 2c. The child is a `verify:` step, a job's line or a `[[tool]]` command: the record names
+    it and never holds its line (F22).
   - 2a. A child that koryph becomes (`koryph role`'s harness) has a start record only.
   - 2b. A `git` child fails with diagnostics off: the failure line still carries git's own
     message (F9).
@@ -201,8 +209,9 @@ Measured at commit `b087241`:
 #### The package map
 
 Twelve groups by function, which both analyses reach, and the entry. A group imports only
-groups above it. The names, and the three placements the analyses differ on, are proposals
-([open questions](#open-questions)).
+groups above it. Where the analyses differed, the owner chose these names and placements:
+the review card and diff are in `workflow`, the user's harness settings in `roles`, and the
+counted lines in `plan`, which lets `doctor` stand below `workflow`.
 
 | Group      | Holds                                                                                           |
 | ---------- | ----------------------------------------------------------------------------------------------- |
@@ -246,7 +255,8 @@ An arrow points from a group to one that imports it. `report` and `git` reach ev
   relative to where they stand (a note, files to format), the merge's own worktree for
   `verify:`, the commands that work outside a repository, and the directory of the harness
   `koryph role` becomes. Fixed values, such as compiled patterns and name lists, stay package
-  values. Each of these is a parameter or a field of a value passed in:
+  values. The change is made right after `settings` moves, so every later move carries code
+  that already takes its state. Each of these is a parameter or a field of a value passed in:
   - the repository's top, the directory the command was called from, the common git
     directory, and the main branch's name, where the name came from and its commit;
   - the embedded files, the build stamp, koryph's repository address and its release;
@@ -279,7 +289,8 @@ An arrow points from a group to one that imports it. `report` and `git` reach ev
   standard error, with the subcommand and its exit status.
 - **F10 Typed boundaries** (UC1; AC7). A plan's `verify:`, the `[instructions]` table and the
   agents and sandbox settings koryph hands Claude Code are typed values, not `any`. The same
-  input is accepted and refused as today.
+  input is accepted and refused as today, at the same moment: a malformed `verify:` only when
+  a stale branch is re-verified.
 - **F11 Long functions split** (UC1; AC7). `doctor` is one named function for each check,
   `loadConfig` is decoding and validation apart, and `role` is composition and start apart.
   `runJob` stays whole: the order of its signal, wait and drain steps is its behaviour.
@@ -297,12 +308,15 @@ An arrow points from a group to one that imports it. `report` and `git` reach ev
 - **F14 Who owns a fact** (UC3; AC8). A command's help owns its syntax: operands, flags,
   environment variables and exit statuses. The docs own what a step means in the workflow,
   and link to the help in place of repeating syntax.
-- **F15 Completion** (UC4; AC10). koryph writes its own shell completion, from the command
-  table.
+- **F15 Completion** (UC4; AC10). koryph writes its own shell completion, for bash and zsh:
+  `koryph completion <shell>` prints the script. It completes the command names, from the
+  command table, and the project's plan slugs for the commands that take one: `approve`,
+  `merge`, `review`, `diff` and `status`.
 - **F16 Exit statuses kept** (UC5; AC11). 0 for success and for help; 1 for `koryph doctor`
   with a failing check; 2 for a usage error; 3 for a refusal; 4 for a failure; the child's
   own status for `diff`, `remote` and `job`, with `remote`'s unreachable host a refusal;
-  `enter` always 0.
+  `enter` always 0. Only a name that is no command and a flag the command does not have are
+  usage errors. A missing or extra operand keeps the step's refusal of today, status 3.
 - **F17 Raw tails, verb first** (UC5; AC9). What follows `koryph hook <name>` and
   `koryph job <name>` is passed on unparsed, with standard input. An empty operand stays an
   argument. A command's name stays the first argument, as the harness baseline's deny rules
@@ -315,7 +329,7 @@ flowchart LR
   K[a koryph command] -->|results: the card, listings| O[standard output]
   K -->|refusals and failures, always| E[standard error]
   K -->|progress, always:<br/>one line as a long step starts| E
-  K -->|diagnostics, only when the<br/>variable is set: text or JSON| E
+  K -->|diagnostics, only when<br/>KORYPH_DEBUG is set: text or JSON| E
   C[a child: git, make, nix, ssh,<br/>a verify line, a tool] -->|its own output, untouched| O & E
   K -. no file, ever .-> X[(disk)]
 ```
@@ -325,19 +339,31 @@ flowchart LR
 - **F19 Progress** (UC6; AC12). Always on. One line `koryph <command>: <text>` on standard
   error when a long step starts, with no redraw and no colour: merge's rebase of a branch
   behind the main branch and each of its `verify:` steps; `koryph remote`'s wait for a slot
-  and the host it runs on; a release's signing and its push. Merge's `verify:` line leaves
-  standard output for this.
+  and the host it runs on; a release's signing and its push; `koryph upgrade` before `nix`
+  fetches. A `verify:` step's line shows the command it runs, as merge's `verify:` line does
+  today; that line leaves standard output for this one. `koryph job` prints no progress: its
+  record and its listing state its start and its exit.
 - **F20 Children pass through** (UC6, UC7; AC15). A child's standard output and standard
   error reach the terminal as the child wrote them, in every mode, so its own progress works.
   koryph captures only output it reads itself, and adds nothing to a job's record.
-- **F21 Diagnostics** (UC7; AC13, AC14). Off by default; turned on by one environment
-  variable, as text or as JSON, so that make targets and hooks carry it with no new argument.
-  Written with `log/slog` to standard error: one record for each child command, naming its
-  program, arguments, directory, exit status and duration. Every time a record states comes
-  from a clock the entry injects.
-- **F22 Masking** (UC6, UC7; AC14). The arguments of a command koryph composes itself are
-  printed. A plan's `verify:` line and a job's line never are: a `verify:` step is named by
-  its plan's path and its number. No environment value is printed, in any mode.
+- **F21 Diagnostics** (UC7; AC13, AC14). Off by default; turned on by the environment
+  variable `KORYPH_DEBUG`, so that make targets and hooks carry it with no new argument: `1`
+  is text, `json` is JSON, any other value that is not empty is text. Written with `log/slog`
+  to standard error: one record for each child command, naming its program, arguments,
+  directory, exit status and duration. Every time a record states comes from a clock the
+  entry injects.
+  - In JSON mode the records are `log/slog`'s JSON lines, with no prefix; each progress line
+    is a record instead, and a refusal keeps its line and a record follows it.
+  - Known limit: a child's own lines share the stream, so an agent takes the records as
+    advisory.
+- **F22 Masking** (UC7; AC14). Masking is for the records of child commands alone: progress
+  lines and refusals say what they say today, and a failed `verify:` step's refusal still
+  quotes its line. In a record:
+  - the arguments of a command koryph composes itself are printed, one over 256 bytes, such
+    as a commit message or a role's instructions, as its length;
+  - a `verify:` step is named by its plan's path and its number, a job's line by the job's
+    name and a `[[tool]]` command by its tool's name; none of the three lines is printed;
+  - no environment value is printed.
 - **F23 No file** (UC7; AC15). Progress and diagnostics are written while a command runs and
   kept nowhere: koryph writes no log file and has no option to.
 
@@ -365,13 +391,14 @@ flowchart LR
 
 ## Non-functional requirements
 
-Beyond those inherited. Each is a target.
+Beyond those inherited. Each is a target, and none gates a merge or a release: the owner's
+decision.
 
 | Id  | Category        | Requirement                                                                                          | Observed by                         | Gate |
 | --- | --------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------- | ---- |
 | N1  | Maintainability | Product total after the build order: estimated 4,800 to 5,350 lines, within [project](project.md) N3 | `koryph doctor`, each merge record  | no   |
 | N2  | Maintainability | Go modules beyond the TOML and YAML parsers: 0                                                       | `go.mod`, at each plan's review     | no   |
-| N3  | Security        | Environment values, `verify:` lines and job lines in koryph's own output: 0                          | the test of AC14                    | no   |
+| N3  | Security        | Environment values, `verify:` lines, job lines and tool commands in a diagnostics record: 0          | the test of AC14                    | no   |
 | N4  | Storage         | Files koryph writes for progress or diagnostics: 0                                                   | the test of AC15                    | no   |
 | N5  | Maintainability | The binary's growth: the command table measured about 34 KB; diagnostics to be measured              | the record of the plan that adds it | no   |
 
@@ -389,10 +416,11 @@ Beyond those inherited. Each is a target.
   with one command table and koryph's own completion, in place of a command-line library.
 - The planner's page, step 3, and [refinement](../assets/docs/review.md#refinement) gain the
   rule of F27, for every project.
-- [engine](engine.md) F1: `koryph help` is one more command, and each command takes `-h`.
+- [engine](engine.md) F1: `koryph help` and `koryph completion` are two more commands, and
+  each command takes `-h`.
 - [Decision 0004](../docs/decisions/0004-engine.md)'s interface (command names, exit statuses,
-  settings keys, doctor's check names) stands; merge's `verify:` line moving to standard error
-  is the one change of output.
+  settings keys, doctor's check names) stands; merge's `verify:` line moving to standard error,
+  as a progress line that still shows the command, is the one change of output.
 - The [architecture](../docs/dev/architecture.md) page shows the package map in place of
   `internal/engine`.
 - koryph's Go follows the Go guide of [language guides](language-guides.md), which owns
@@ -430,7 +458,7 @@ flowchart LR
 | 13  | Typed boundaries and the split functions (F10, F11)                               | 150 to 240                  |
 | 14  | Test tables and shared helpers (F24 to F26)                                       | 0; tests about -60 to -300  |
 | 15  | The command table and help, with the decision record (F12 to F14, F16, F17)       | 150 to 250                  |
-| 16  | Completion (F15)                                                                  | 40 to 80                    |
+| 16  | Completion: command names and plan slugs, for bash and zsh (F15)                  | 60 to 90                    |
 | 17  | Progress (F18 to F20)                                                             | 65 to 110                   |
 | 18  | Diagnostics, with the N8 sentence (F21 to F23)                                    | 160 to 250                  |
 
@@ -466,21 +494,28 @@ about 600 to 1,150 (N1).
 - [ ] AC9: `koryph job t go test -run X` runs `go test -run X`; a hook's argument that starts
   with `-` and its standard input reach the hook unchanged; `koryph merge "" ""` is refused by
   the step with status 3, as today.
-- [ ] AC10: the completion for each shell holds every command of the table and no other, and
-  comes from the table alone.
+- [ ] AC10: `koryph completion bash` and `koryph completion zsh` each print a script that
+  holds every command of the table and no other, taken from the table, and that completes the
+  project's plan slugs after `approve`, `merge`, `review`, `diff` and `status`; another shell's
+  name is refused.
 - [ ] AC11: one table test over the commands shows the statuses of F16: 0, doctor's 1, 2, 3,
   4, a child's status through `diff`, `remote` and `job`, an unreachable host as 3, and
-  `enter` as 0.
+  `enter` as 0; a name that is no command and a flag a command does not have exit 2; a
+  missing and an extra operand are each refused by the step with status 3, as today.
 - [ ] AC12: a merge of a branch behind the main branch with two `verify:` steps prints, on
-  standard error, a line for the rebase and one for each step, a step's naming the plan's
-  path and its number; standard output holds the card and the result and no `verify:`
-  line; `koryph remote` and `koryph release` print the lines of F19.
-- [ ] AC13: with the variable unset standard error holds no diagnostic record; set to text,
-  one record for each child with its program, arguments, directory, status and duration; set
-  to JSON, each record parses as JSON; the durations are the injected clock's.
-- [ ] AC14: with a marker in an environment value, in a `verify:` line and in a job's line,
-  no output of koryph's own, in any mode, holds the marker; an argument koryph composed is in
-  the record.
+  standard error, a line for the rebase and one for each step, a step's showing its command;
+  a step that fails is refused with its line quoted, as today; standard output holds the card
+  and the result and no `verify:` line; `koryph remote`, `koryph release` and
+  `koryph upgrade` print the lines of F19, and `koryph job` prints none.
+- [ ] AC13: with `KORYPH_DEBUG` unset or empty, standard error holds no diagnostic record;
+  with `1` or any other value but `json`, one text record for each child with its program,
+  arguments, directory, status and duration; with `json`, each record and each progress line
+  parses as JSON with no prefix, and a refusal's line is followed by its record; the durations
+  are the injected clock's.
+- [ ] AC14: with a marker in an environment value, in a `verify:` line, in a job's line and
+  in a `[[tool]]` command, no record of a child command holds the marker, in text or in JSON:
+  the records name the plan's path and the step's number, the job and the tool; an argument
+  koryph composed is in its record, and one over 256 bytes is there as its length.
 - [ ] AC15: a child's output is byte for byte the same with diagnostics off, text and JSON;
   after a command with diagnostics on, the clone and the user's settings directory hold no
   file the command does not write with them off; a job's record holds only the line's output.
@@ -491,55 +526,12 @@ about 600 to 1,150 (N1).
 - [ ] AC18: [engine](engine.md) N8 holds the sentence, and the decision record exists and is
   in the decisions' index.
 
-## Open questions
-
-Each default is a proposal the owner has not confirmed.
-
-- **Completion's shells.** Which shells? Suggested default: bash and zsh.
-- **Getting the completion.** How does a contributor load it, and what does it complete?
-  Suggested default: `koryph completion <shell>` prints the script; it completes command
-  names only, and operands such as plans, roles and hosts wait until asked for.
-- **Names and placements.** The analyses name the groups differently (`report` or `command`,
-  `git` or `repo`, `plan` or `plans`, `setup` or `install`, `job` or `compute`, `hook` or
-  `hooks`, `cli` or a kept `engine`) and place three things differently: the review card and
-  diff (their own package, or `workflow`), the user's harness settings (their own package, or
-  `roles`), and the counted lines (`review`, or `plan`). Suggested default: the map's names
-  and placements, which keep the twelve groups the report lists and let `doctor` stand below
-  `workflow`.
-- **When the state changes.** F3 right after `settings` moves (the read-only analysis), or
-  after the last move (the measured analysis)? Suggested default: after `settings`, so every
-  later move carries code that already takes its state.
-- **A missing or extra operand.** Today the step refuses it with status 3, as a bad plan name
-  or version. Keep that, or make it a usage error with status 2 that names the command?
-  Suggested default: keep it; only a name that is no command and a flag no command has are
-  usage errors.
-- **The diagnostics variable.** Its name and values? Suggested default: `KORYPH_DEBUG=1` for
-  text and `KORYPH_DEBUG=json` for JSON; any other value that is not empty means text.
-- **JSON mode.** Are progress lines and refusals JSON records too, and are records marked
-  off from a child's lines? Suggested default: progress is a record in JSON mode, a refusal
-  keeps its line and a record follows it, and the records are `log/slog`'s JSON lines with no
-  prefix: on a stream shared with children an agent treats them as advisory.
-- **Masking's edges.** How is a job's line named, is a `[[tool]]` command koryph's own
-  composition, and is a long argument printed whole? Suggested default: a job by its name; a
-  `[[tool]]` command by its tool's name; an argument over 256 bytes, such as a commit message
-  or a role's instructions, as its length.
-- **A failed `verify:` step's refusal.** Does it too name the step by plan path and number
-  in place of quoting the line? Suggested default: yes, one form in all of koryph's output.
-- **Progress for `upgrade` and `job`.** Suggested default: `upgrade` prints a line before
-  `nix` fetches; `koryph job` prints none, since its record and its listing state its start
-  and exit.
-- **A malformed `verify:`.** It is refused today only when a stale branch is re-verified.
-  Keep that moment, or refuse at every read of the plan? Suggested default: keep it; a change
-  of behaviour is its own plan.
-- **Settings in diagnostics.** Do records also say which settings files were read and from
-  where? Suggested default: no; a later plan adds it when a case needs it.
-- **Gates.** Should any target of this spec gate a merge or a release? Suggested default:
-  none.
-
 ## Out of scope
 
 - A command-line library, and a flag that turns diagnostics on.
+- Completion for other shells, and of operands other than a plan's slug.
 - A log file, a log level setting, tracing, metrics and colour.
+- Diagnostics records of which settings files were read.
 - An assertion library, a universal fixture builder, and running test rows in parallel.
 - Counting renames in a plan's size.
 - Any change of a command's behaviour, message or exit status beyond those named here.
