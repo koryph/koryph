@@ -281,11 +281,12 @@ flowchart TB
   any other. A source is one git repository's exact address; any other entry is refused by
   every command that reads the settings. The list is empty by default.
 - **F5 An approver's key** (UC1 to UC3; AC4). Any change under `.agents/skills/`, to the lock
-  or to the link `.claude/skills` is a plan that an approver's own key approves, in every
+  to the link `.claude/skills`, or to a `.gitattributes` at the root or in `.agents/`, which
+  can change how git shows a skill's files, is a plan that an approver's own key approves, in every
   autonomy mode, as a plan that changes `koryph.toml` or `trust/` is ([engine](engine.md)
   F15): a fetched skill, its update, a skill written by hand and a removal. The rule selects a
-  plan whose `files:` could match any of the three paths. The watch record is not among them
-  (F18). None of the three paths can be allowed directly on the main branch.
+  plan whose `files:` could match any of these paths. The watch record is not among them
+  (F18). None of them can be allowed directly on the main branch.
 - **F6 Waiting** (UC2; AC2, AC3, AC19, AC22). Fetched content waits as git objects until its
   plan is approved. `git` fetches from the source, and the skill folder's tree and files are
   kept in the clone's object store, which every worktree shares, with no ref a checkout uses
@@ -301,7 +302,8 @@ flowchart TB
   harness can load it: the whole of a new skill, and for an update its difference from the
   installed copy. The approver reads with git. The fetch prints, with the pin, two commands:
   one that lists every file of the tree with its mode, id and size, and one `git diff` of the
-  pinned tree against the installed one, or against the empty tree for a new skill. koryph has
+  pinned tree against the installed one, or against the empty tree for a new skill, read with
+  the attributes of the installed tree on the main branch, never the pinned tree's. koryph has
   no diff command of its own: F12 refuses the bytes git's output would hide, and a file git
   shows as binary appears in the list by its size and id and is read by nobody, a text file
   that one stray byte makes binary to git included. The mechanical checks and the screen assist; neither
@@ -334,7 +336,7 @@ flowchart TB
   waives the baseline setting of F10 with a reasoned `[[harness.waive]]`; without that the
   exception has no effect in Claude Code.
 - **F12 Hidden content** (UC2; AC6, AC19). Refused: a symbolic link or a submodule entry
-  inside a skill's folder; in a file git treats as text, hidden Unicode, which is a tag,
+  inside a skill's folder; a `.gitattributes` anywhere inside a skill; in a file git treats as text, hidden Unicode, which is a tag,
   zero-width or bidirectional-control character, and any control character but tab and line
   ends, so that a terminal hides nothing of what git prints; a name already
   installed; Codex's side file `agents/openai.yaml`, which declares tool dependencies (read),
@@ -455,7 +457,8 @@ rough targets in product lines; an independent review put the first two together
    key for the three paths and their refusal on the main branch (F5), the exceptions (F11),
    the baseline setting (F10), and the agents' rule with the planner's and the implementer's
    steps (F20, F21).
-2. **Doctor's check of every skill** (about 250): the contents rule, hidden content, the
+2. **Doctor's check of every skill** (about 280), with the two `.gitattributes` paths added to
+   the approver's key (F5): the contents rule, hidden content, the
    format, the warnings and the link (F3, F10, F12, F13, F15).
 3. **Authorised sources** (about 250): `skill.sources`, the fetch into the object store, the
    pin, `apply`, the lock and doctor's checks of it (F4, F6 to F9, F14 to F16, F25), with the
@@ -477,8 +480,9 @@ rough targets in product lines; an independent review put the first two together
   entry with the fields of F14 and commits those paths alone. On the main branch, and under a
   plan that is not approved or carries no pin, it is refused and nothing is placed.
 
-- [x] AC4: with `approve` and `merge` set to `delegate`, a plan whose `files:` could match
-  `.agents/skills/`, the lock or `.claude/skills` is refused a delegate's key at the approval
+- [ ] AC4: with `approve` and `merge` set to `delegate`, a plan whose `files:` could match
+  `.agents/skills/`, the lock, `.claude/skills`, `.gitattributes` or `.agents/.gitattributes`
+  is refused a delegate's key at the approval
   and at the merge, and an approver's key completes both: for a fetched skill, a skill written
   by hand and a removal.
 
@@ -488,7 +492,7 @@ rough targets in product lines; an independent review put the first two together
   with an image passes; with a `[[skill.allow]]` entry naming the skill and that kind it
   passes, and another kind is still refused.
 
-- [ ] AC6: a skill with a symbolic link inside its folder, with a tag, zero-width or
+- [ ] AC6: a skill with a symbolic link or a `.gitattributes` inside its folder, with a tag, zero-width or
   bidirectional-control character in a text file, or with the name of an installed skill is refused; one with
   an HTML comment or a remote link is reported and not refused, and a file git treats as binary
   holding such a sequence is not refused.

@@ -243,9 +243,10 @@ it: the `harness:claude` check is 68 lines, `trust` 37 and `primary` 25, and pla
 ## Risks
 
 - **Grok runs without a sandbox by default** (its user guide): the `--sandbox off` spellings
-  catch only a flag that overrides a sandbox set in Grok's config, and a Grok process with no
-  `--sandbox` flag passes. `--sandbox disabled` rests on the installed 1.0.104's help alone;
-  it is kept because dropping a spelling the binary advertises would pass a bypass.
+  catch only a flag that overrides a sandbox set in Grok's config or in `GROK_SANDBOX`, and a
+  Grok process with no `--sandbox` flag passes. `--sandbox disabled` rests on the installed
+  1.0.104's help alone, while Grok's source at `2bdd1d6` reads it as a custom profile's name;
+  it is kept, because a wrong `FAIL` is seen and a missed bypass is not.
 - **A release's notes do not yet carry the range** (F17): a later plan must add it before the
   next release, deriving the text from `orca-versions.toml`.
 - **Orca's shapes are observations, not contracts**: the two commands' JSON, the database's
