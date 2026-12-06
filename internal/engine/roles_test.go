@@ -760,6 +760,7 @@ func TestRoleProject(t *testing.T) {
 		"docs/dev/testing.md":     "# Our testing\n",
 		"docs/dev/reviewer.md": "---\ntier: fast\nwrite: true\n---\n\n# Our reviewer\n\nRead first:\n\n" +
 			"- [specs](../../.koryph/docs/specs.md)\n\nReview [the plan](../../plans/q.md).\n",
+		"docs/dev/lost.md": "# Lost\n\nRead first:\n\n- [go](go.md)\n- [nope](../../.koryph/docs/nope.md)\n",
 	} {
 		c.onMain(p, text)
 	}
@@ -846,7 +847,6 @@ func TestRoleProject(t *testing.T) {
 			c.write("../config/koryph/tiers.toml", tiers)
 			lines := "\nok    instructions: all adds docs/dev/conventions.md\nok    instructions: all adds docs/dev/go.md\n" +
 				"ok    instructions: implementer adds docs/dev/impl.md\nok    instructions: implementer adds docs/dev/go.md\n" +
-				"ok    instructions: implementer adds docs/dev/impl.md\n" +
 				"ok    instructions: .koryph/AGENTS.md is replaced by docs/dev/rules.md\n" +
 				"ok    instructions: .koryph/docs/testing.md is replaced by docs/dev/testing.md\n" +
 				"ok    instructions: .koryph/roles/reviewer.md is replaced by docs/dev/reviewer.md\n"
@@ -857,25 +857,44 @@ func TestRoleProject(t *testing.T) {
 		c.write("../config/koryph/tiers.toml", "harnesses = [\"codex\"]\n")
 	})
 	c.write("docs/dev/new.md", "# New\n")
-	for entry, table := range map[string]string{
-		"instructions.tester is not all or a role with a list, or replace with a table": "tester = [\"docs/dev/go.md\"]",
-		"instructions.all docs/dev/new.md is not a tracked file the checkout reads":     "all = [\"docs/dev/new.md\"]",
-		`instructions.all docs/dev/\*.md is not a tracked file the checkout reads`:      "all = [\"docs/dev/*.md\"]",
-		"instructions.replace docs/compute.md is no page a role is composed from": "replace = {\"docs/compute.md\" = " +
-			"\"docs/dev/go.md\"}",
-		"instructions.planner docs/dev/go.md is not a tracked file the checkout reads": "planner = [\"docs/dev/go.md\"]",
+	outside := filepath.Join(filepath.Dir(c.dir), "outside.md")
+	c.write("../outside.md", "# Outside\n")
+	untracked := " is not a tracked file the checkout reads"
+	lost := func(link string) string {
+		return "instructions.replace roles/reviewer.md: its Read first: list links to " + link +
+			", which is neither installed nor a tracked file the checkout reads"
+	}
+	for _, bad := range []struct {
+		table, entries, listed string
+		deleted                bool
+	}{
+		{"tester = [\"docs/dev/go.md\"]",
+			"instructions.tester is not all or a role with a list, or replace with a table", "", false},
+		{"all = [\"docs/dev/go.md\", \"docs/dev/new.md\"]", "instructions.all docs/dev/new.md" + untracked,
+			"all adds docs/dev/go.md", false},
+		{"all = [\"docs/dev/*.md\"]", "instructions.all docs/dev/*.md" + untracked, "", false},
+		{"all = [\"" + outside + "\", \"docs/dev/new.md\"]",
+			"instructions.all " + outside + untracked + "; instructions.all docs/dev/new.md" + untracked, "", false},
+		{"replace = {\"docs/compute.md\" = \"docs/dev/go.md\"}",
+			"instructions.replace docs/compute.md is no page a role is composed from",
+			".koryph/docs/compute.md is replaced by docs/dev/go.md", false},
+		{"planner = [\"docs/dev/go.md\"]", "instructions.planner docs/dev/go.md" + untracked, "", true},
+		{"replace = {\"roles/reviewer.md\" = \"docs/dev/lost.md\"}",
+			lost("docs/dev/go.md") + "; " + lost(".koryph/docs/nope.md"),
+			".koryph/roles/reviewer.md is replaced by docs/dev/lost.md", true},
 	} {
-		c.onMain("koryph.toml", "[instructions]\n"+table+"\n")
-		if strings.HasPrefix(table, "planner") {
+		c.onMain("koryph.toml", "[instructions]\n"+bad.table+"\n")
+		if bad.deleted {
 			if err := os.Remove(filepath.Join(c.dir, "docs/dev/go.md")); err != nil {
 				t.Fatal(err)
 			}
 		}
-		t.Run("refused, naming "+entry+", and no stand-in starts", func(t *testing.T) {
+		why := `refused to use \[instructions\] of koryph\.toml on main: ` + regexp.QuoteMeta(bad.entries) + `\. `
+		t.Run("refused, naming "+bad.entries+", and no stand-in starts", func(t *testing.T) {
 			for _, command := range []string{"role", "brief"} {
 				out, err := c.try(append(env, "koryph", command, "planner")...)
 				if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 3 || !regexp.MustCompile(
-					`^koryph `+command+`: refused to use \[instructions\] of koryph\.toml on main: `+entry+`\. `+
+					`^koryph `+command+`: `+why+
 						`Next: restore each page in the checkout, or ask the owner to correct koryph\.toml on main \(you\)\n$`,
 				).MatchString(out) {
 					t.Errorf("koryph %s planner (%v):\n%s", command, err, out)
@@ -884,7 +903,10 @@ func TestRoleProject(t *testing.T) {
 					t.Errorf("koryph %s planner started %s", command, h)
 				}
 			}
-			c.broken(t, `instructions: refused to use \[instructions\] of koryph\.toml on main: `+entry+`\. `, env...)
+			out := c.broken(t, `instructions: `+why, env...)
+			if bad.listed != "" && !strings.Contains(out, "\nok    instructions: "+bad.listed+"\n") {
+				t.Errorf("doctor does not list %q beside the failure:\n%s", bad.listed, out)
+			}
 		})
 		c.git("checkout", "--", "docs/dev/go.md")
 	}

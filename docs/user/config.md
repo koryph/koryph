@@ -14,7 +14,7 @@ changing a setting, like any change under `trust/`, takes an approved plan, what
 `workflow.direct_on_main` says. A missing file or key means the default. A missing main branch in
 a repository with commits, an unparseable file or a value of the wrong type or outside its range
 stops the command. Commands ignore an unknown key; `koryph doctor`'s `config` check fails, naming
-each.
+each, except under `[instructions]`, which has [its own check](#project-instructions).
 
 | Key                                                   | Default                                                        | Effect                                                                                                                                                                                                                                                                                                                                   |
 | ----------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -108,12 +108,14 @@ flowchart LR
 - A replaced role page keeps koryph's front matter: its tier, its tools and whether it writes. The
   pages it reads first are those its replacement's `Read first:` list links to.
 - A relative link in a project page leads from the project's top.
-- `koryph doctor` prints a line for each addition and each replacement, also for a user with no
-  harness: `ok    instructions: all adds docs/dev/conventions.md`,
+- `koryph doctor` prints a line for each addition, once per list, and each replacement, also for a
+  user with no harness: `ok    instructions: all adds docs/dev/conventions.md`,
   `ok    instructions: .koryph/docs/testing.md is replaced by docs/dev/testing.md`. A key that is
-  not `all`, a role or `replace`, a page that is not a tracked file the checkout reads, or a
-  `replace` key that is no such installed page fails doctor's `instructions` check, naming each,
-  and `koryph role` and `koryph brief` refuse and start nothing.
+  not `all`, a role or `replace`, a page that is not a tracked file the checkout reads, a
+  `replace` key that is no such installed page, or a link in a replacement role page's
+  `Read first:` list to a page that is neither installed nor a tracked file the checkout reads
+  fails doctor's `instructions` check, naming each, beside the lines of the valid entries; while
+  one does, `koryph role` and `koryph brief` refuse and start nothing.
 
 The project's `AGENTS.md` remains the place for rules every harness loads by itself, also in a
 session koryph did not start; `[instructions]` reaches only the roles koryph composes.

@@ -221,18 +221,13 @@ func doctor() int {
 			return line
 		}},
 	}
-	// A line for each project page added and each replaced, or the refusal naming each wrong entry.
-	func() {
-		defer func() {
-			if r := recover(); r != nil {
-				checks = append(checks, check{"instructions", func() string { panic(r) }})
-			}
-		}()
-		_, _, listed := projectPages(c)
-		for _, line := range listed {
-			checks = append(checks, check{"instructions", func() string { return line }})
-		}
-	}()
+	src := projectPages(c)
+	for _, line := range src.listed {
+		checks = append(checks, check{"instructions", func() string { return line }})
+	}
+	if src.wrong != nil {
+		checks = append(checks, check{"instructions", func() string { src.require(); return "" }})
+	}
 	if slices.Contains(u.Harnesses, "claude") {
 		checks = append(checks, check{"harness:claude", func() string {
 			var base, have struct {

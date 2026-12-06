@@ -189,16 +189,6 @@ func rolePages() map[string]rolePage {
 	return roles
 }
 
-// page is the text of the page at from, a path from the project's top: an installed page as this koryph holds it, a
-// project page as the checkout holds it.
-func page(from string) string {
-	b, _ := os.ReadFile(from)
-	if installed, ok := strings.CutPrefix(from, ".koryph/"); ok {
-		b, _ = fs.ReadFile(Assets, installed)
-	}
-	return string(b)
-}
-
 // readFirst is each page the "Read first:" list of text, the page at from, links to, as a path from the project's top.
 func readFirst(text, from string) []string {
 	_, list, _ := strings.Cut(text, "\nRead first:\n\n")
@@ -210,26 +200,44 @@ func readFirst(text, from string) []string {
 	return pages
 }
 
-// projectPages is [instructions] of c: the project pages added after the shared rules (all) or after a role's page (its
-// name), the project page that replaces each installed page, by its path from the project's top, and a line for each.
-// It refuses, naming each entry that is wrong.
-func projectPages(c config) (added map[string][]string, replaced map[string]string, listed []string) {
+// sources is what a role is composed from: this koryph's pages and [instructions] of koryph.toml on main.
+type sources struct {
+	// The project pages added after the shared rules (all) or after a role's page (its name).
+	added map[string][]string
+	// The project page in place of an installed page, each by its path from the project's top.
+	replaced map[string]string
+	// Each page by its path from the project's top; a project page as the checkout held it when checked.
+	text map[string]string
+	// A line for each addition and replacement, and each entry that is wrong.
+	listed, wrong []string
+}
+
+// projectPages reads the pages a role may be composed from and checks [instructions] of c.
+func projectPages(c config) sources {
+	s := sources{added: map[string][]string{}, replaced: map[string]string{}, text: map[string]string{}}
+	_ = fs.WalkDir(Assets, ".", func(f string, _ fs.DirEntry, _ error) error {
+		if b, err := fs.ReadFile(Assets, f); err == nil && path.Ext(f) == ".md" {
+			s.text[".koryph/"+f] = string(b)
+		}
+		return nil
+	})
 	roles := rolePages()
 	composed := []string{".koryph/AGENTS.md"}
 	for r := range roles {
 		own := ".koryph/roles/" + r + ".md"
-		composed = append(append(composed, own), readFirst(page(own), own)...)
+		composed = append(append(composed, own), readFirst(s.text[own], own)...)
 	}
-	var wrong []string
-	// project names entry as wrong unless p is the exact path of a tracked file the checkout reads.
-	project := func(entry string, p any) string {
-		s, _ := p.(string)
-		if _, err := os.ReadFile(s); err != nil || must("ls-files", "-z", "--", ":(literal)"+s) != s+"\x00" {
-			wrong = append(wrong, fmt.Sprintf("%s %v is not a tracked file the checkout reads", entry, p))
+	// project keeps the text of f if it is the exact path of a tracked file the checkout reads.
+	project := func(f any) bool {
+		p, _ := f.(string)
+		b, err := os.ReadFile(p)
+		out, code := git("ls-files", "-z", "--", ":(literal)"+p)
+		ok := err == nil && code == 0 && out == p+"\x00"
+		if ok {
+			s.text[p] = string(b)
 		}
-		return s
+		return ok
 	}
-	added, replaced = map[string][]string{}, map[string]string{}
 	for _, k := range slices.Sorted(maps.Keys(c.Instructions)) {
 		entry := "instructions." + k
 		list, isList := c.Instructions[k].([]any)
@@ -238,55 +246,74 @@ func projectPages(c config) (added map[string][]string, replaced map[string]stri
 		switch {
 		case k == "replace" && isTable:
 			for _, installed := range slices.Sorted(maps.Keys(table)) {
-				p := ".koryph/" + installed
-				if !slices.Contains(composed, p) {
-					wrong = append(wrong, entry+" "+installed+" is no page a role is composed from")
+				at, by := ".koryph/"+installed, table[installed]
+				if !slices.Contains(composed, at) {
+					s.wrong = append(s.wrong, entry+" "+installed+" is no page a role is composed from")
 				}
-				replaced[p] = project(entry+" "+installed, table[installed])
-				listed = append(listed, p+" is replaced by "+replaced[p])
+				if !project(by) {
+					s.wrong = append(s.wrong, fmt.Sprintf("%s %s %v is not a tracked file the checkout reads", entry, installed, by))
+					continue
+				}
+				s.replaced[at] = by.(string)
+				s.listed = append(s.listed, at+" is replaced by "+s.replaced[at])
+				for _, t := range readFirst(s.text[s.replaced[at]], s.replaced[at]) {
+					if _, known := s.text[t]; strings.HasPrefix(installed, "roles/") && !known &&
+						(strings.HasPrefix(t, ".koryph/") || !project(t)) {
+						s.wrong = append(s.wrong, entry+" "+installed+": its Read first: list links to "+t+
+							", which is neither installed nor a tracked file the checkout reads")
+					}
+				}
 			}
 		case (k == "all" || isRole) && isList:
-			for _, p := range list {
-				added[k] = append(added[k], project(entry, p))
-				listed = append(listed, k+" adds "+added[k][len(added[k])-1])
+			for _, f := range list {
+				if p, _ := f.(string); !project(f) {
+					s.wrong = append(s.wrong, fmt.Sprintf("%s %v is not a tracked file the checkout reads", entry, f))
+				} else if !slices.Contains(s.added[k], p) {
+					s.added[k] = append(s.added[k], p)
+					s.listed = append(s.listed, k+" adds "+p)
+				}
 			}
 		default:
-			wrong = append(wrong, entry+" is not all or a role with a list, or replace with a table")
+			s.wrong = append(s.wrong, entry+" is not all or a role with a list, or replace with a table")
 		}
 	}
-	if wrong != nil {
+	return s
+}
+
+// require refuses while the check of [instructions] names an entry.
+func (s sources) require() {
+	if s.wrong != nil {
 		refuse(
 			"to use [instructions] of koryph.toml on "+mainBranch(),
-			strings.Join(wrong, "; "),
+			strings.Join(s.wrong, "; "),
 			"restore each page in the checkout, or ask the owner to correct koryph.toml on "+mainBranch(),
 			"you",
 		)
 	}
-	return added, replaced, listed
 }
 
 // instructions is role's instructions in full: the shared rules, the project pages added for all, each page its "Read
-// first:" list links to, its own page, then the project pages added for it, each once. A replaced page is read from
-// its replacement, whose relative links lead from where it is.
-func instructions(role string, added map[string][]string, replaced map[string]string) string {
+// first:" list links to, its own page, then the project pages added for it, each once. A replaced page's text is its
+// replacement's, whose relative links lead from where it is.
+func instructions(role string, s sources) string {
 	own := ".koryph/roles/" + role + ".md"
-	ownFrom := cmp.Or(replaced[own], own)
-	var pages []string
+	ownFrom := cmp.Or(s.replaced[own], own)
+	var order []string
 	for _, p := range slices.Concat(
 		[]string{".koryph/AGENTS.md"},
-		added["all"],
-		readFirst(page(ownFrom), ownFrom),
+		s.added["all"],
+		readFirst(s.text[ownFrom], ownFrom),
 		[]string{own},
-		added[role],
+		s.added[role],
 	) {
-		if !slices.Contains(pages, p) {
-			pages = append(pages, p)
+		if !slices.Contains(order, p) {
+			order = append(order, p)
 		}
 	}
 	b := "These are your instructions as koryph's " + role +
 		" in full; the project's own `AGENTS.md` comes from the harness.\n"
-	for i, p := range pages {
-		tag, attr, from := map[bool]string{true: "page", false: "shared-rules"}[i > 0], "", cmp.Or(replaced[p], p)
+	for i, p := range order {
+		tag, attr, from := map[bool]string{true: "page", false: "shared-rules"}[i > 0], "", cmp.Or(s.replaced[p], p)
 		if p == own {
 			tag = "role"
 		}
@@ -294,7 +321,7 @@ func instructions(role string, added map[string][]string, replaced map[string]st
 			attr = " replaced-by=\"" + from + "\""
 		}
 		// The page whole but for its front matter and licence lines, each relative link leading from the project's top.
-		text := page(from)
+		text := s.text[from]
 		if strings.HasPrefix(text, "---\n") {
 			_, text, _ = strings.Cut(text, "\n---\n")
 		}
@@ -310,7 +337,6 @@ func instructions(role string, added map[string][]string, replaced map[string]st
 
 // task is plan slug's task as the main branch holds it; a plan main does not hold is refused.
 func task(slug string) string {
-	loadConfig()
 	requireSlug("the task", slug)
 	p := readPlan(slug)
 	text, _ := onMain("plans/" + slug + ".md")
@@ -340,14 +366,15 @@ func role(command string, args []string) {
 			"you",
 		)
 	}
-	added, replaced, _ := projectPages(loadConfig())
+	src := projectPages(loadConfig())
+	src.require()
 	// The task follows the instructions after a blank line.
 	var work string
 	if slug != "" {
 		work = "\n" + task(slug)
 	}
 	if command == "brief" {
-		fmt.Print(instructions(name, added, replaced) + work)
+		fmt.Print(instructions(name, src) + work)
 		return
 	}
 	s := userSettings()
@@ -365,7 +392,7 @@ func role(command string, args []string) {
 			if s.Roles[a] != "claude" {
 				continue
 			}
-			agent := map[string]any{"description": roles[a].Description, "prompt": instructions(a, added, replaced)}
+			agent := map[string]any{"description": roles[a].Description, "prompt": instructions(a, src)}
 			if m := s.model("claude", a); m != "" {
 				agent["model"] = m
 			}
@@ -414,7 +441,7 @@ func role(command string, args []string) {
 		if m := s.model(h, name); m != "" {
 			argv = append(argv, "--model", m)
 		}
-		argv = append(append(argv, strings.Fields(cmd[2])...), instructions(name, added, replaced)+work)
+		argv = append(append(argv, strings.Fields(cmd[2])...), instructions(name, src)+work)
 	}
 	bin, err := exec.LookPath(argv[0])
 	if err == nil {
