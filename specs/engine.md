@@ -642,7 +642,7 @@ it.
   to run there; a failing check and a command not on `PATH` are each refused, naming the
   tool; and `koryph doctor` reports a `[[format]]` entry as an unknown key.
 
-- [ ] AC28: with `[instructions]` on the main branch, the text a role starts with holds each
+- [x] AC28: with `[instructions]` on the main branch, the text a role starts with holds each
   page listed for every role and each listed for that role, once, and a replacement in the
   place of the installed page it replaces; pages listed for another role are absent;
   `koryph doctor` lists each addition and replacement and fails for an entry that names no
