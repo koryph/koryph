@@ -39,7 +39,8 @@ harness and person.
   tags and config, hook bypasses, `pass-cli` and reading `~/.ssh` and `~/.config/koryph/`, and
   asks before editing `AGENTS.md` or harness settings. A project may drop the rules of a step
   `[autonomy]` delegates, or waive a rule with a reason in `koryph.toml`.
-- **Roles:** [Generated roles and their permissions](../user/config.md#the-users-settings).
+- **Roles:** `koryph role` sets each harness's read-only sandbox for the reviewer and auditor
+  when it starts them ([starting a role](../user/config.md#starting-a-role)).
 
 Enabling hooks, changing git config, changing the host pool and running `pass-cli` are the owner's.
 [Workflow authority](../../assets/docs/workflow.md#autonomy).
@@ -102,6 +103,7 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
 - **Grok may run a read-only role without its sandbox.** koryph asks Grok for the read-only
   sandbox for the reviewer and auditor; Grok goes on with a warning when it cannot apply it, so
   read-only is requested there, not guaranteed.
-- **A read-only role's Claude sandbox is in the command `koryph role` prints.** As a sub-agent of
-  another session it runs under that session's settings, still without Edit and Write. The
-  sandbox's temporary directory stays writable; a command that writes to a denied path fails.
+- **A read-only role's Claude sandbox is in the `--settings` that `koryph role` starts Claude
+  Code with.** As a sub-agent of another session it runs under that session's settings, still
+  without Edit and Write. The sandbox's temporary directory stays writable; a command that writes
+  to a denied path fails.

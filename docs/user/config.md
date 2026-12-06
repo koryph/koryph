@@ -109,21 +109,34 @@ only role names are accepted as keys. In `[claude]`, `[codex]` and `[grok]` role
 accepted as keys. Unknown listed harnesses are skipped with a warning. A role whose entry names a
 harness outside the known listed harnesses falls back to the first known listed harness with a
 warning, if one exists. A role with no entry uses the same fallback and warns when several known
-harnesses are listed. A user who lists no known harness, or has no file, gets no `.claude/agents/`
-files and no `koryph role`, `koryph doctor` skips its harness checks, and their reviews reach
-`session`.
+harnesses are listed. A user who lists no known harness, or has no file, cannot start a role,
+`koryph doctor` skips its harness checks, and their reviews reach `session`.
 
-`koryph role <role>` prints the command that starts the role in its harness, with its model and
-that harness's own permissions. `reviewer` and `auditor` do not write to the project. Their Claude
-sub-agents get only `Read, Grep, Glob, Bash`; `<sandbox>` turns on Claude Code's session sandbox,
-which must be available, retries no command unsandboxed and denies shell writes to the checkout
-and its common git directory. Codex and Grok get a `read-only` sandbox.
+## Starting a role
 
-| Harness  | `koryph role reviewer` prints                                                                      |
-| -------- | -------------------------------------------------------------------------------------------------- |
-| `claude` | `claude --agent koryph-reviewer --settings '<sandbox>'`, the sub-agent in `.claude/agents/`        |
-| `codex`  | `codex exec --sandbox read-only --model '<model>' 'Read and follow .koryph/roles/reviewer.md.'`    |
-| `grok`   | `grok --sandbox read-only --model '<model>' --single 'Read and follow .koryph/roles/reviewer.md.'` |
+`koryph role <role> [<plan>]` composes the role's instructions from the pages this koryph holds:
+the shared rules, each page the role's `Read first:` list links to, then the role's page, each once,
+without front matter or licence lines, its links leading from the project's top. With a plan it adds
+the task: the plan's path, status and text as the main branch holds them, its spec, its branch, the
+worktree that has the branch checked out and the main branch. koryph then becomes the role's harness,
+which keeps koryph's terminal, environment and exit status. Nothing composed is written to disk.
 
-A role that writes gets `--sandbox workspace-write` in Codex and `--sandbox workspace` in Grok;
-without a model for the role, `--model` is left out.
+| Harness  | `koryph role reviewer <plan>` starts                                                 |
+| -------- | ------------------------------------------------------------------------------------ |
+| `claude` | `claude --agents '<agents>' --agent koryph-reviewer --settings '<sandbox>' '<task>'` |
+| `codex`  | `codex exec --sandbox read-only --model '<model>' '<instructions and task>'`         |
+| `grok`   | `grok --sandbox read-only --model '<model>' --single '<instructions and task>'`      |
+
+`<agents>` holds the role and each role its page's `starts:` lists that the settings run in Claude
+Code (the supervisor's: the implementer and the reviewer), each with its description, model, tools
+and instructions; over 120,000 bytes it is refused. A role that writes gets
+`--sandbox workspace-write` in Codex and `--sandbox workspace` in Grok; without a model for the
+role, `--model` is left out, and without a plan, so is the task.
+
+`reviewer` and `auditor` do not write to the project. Their Claude agents get only
+`Read, Grep, Glob, Bash`; `<sandbox>` turns on Claude Code's session sandbox, which must be
+available, retries no command unsandboxed and denies shell writes to the checkout and its common
+git directory. Codex and Grok get a `read-only` sandbox.
+
+`koryph brief <role> [<plan>]` prints the instructions and the task and starts nothing. A session
+started another way, such as a plain `claude`, has no koryph role.

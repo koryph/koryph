@@ -45,7 +45,6 @@ Any other stop ends with `Next: koryph doctor` (exit status 4). When
 | `primary`         | The primary checkout is on `main` and has no uncommitted or untracked changes                                                                             |
 | `pointer`         | `AGENTS.md` contains the literal text `.koryph/AGENTS.md`                                                                                                 |
 | `harnesses`       | Your settings file reads; shows its harnesses and warnings, or `skip` when you list no known harness                                                      |
-| `roles:claude`    | With `claude` listed: every `.claude/agents/koryph-<role>.md` is as `koryph enter` writes it                                                              |
 | `harness:claude`  | With `claude` listed: `.claude/settings.json` holds every baseline rule not waived, or lifted by `[autonomy]`; `skip` lists the waived ones               |
 | `review`          | Your settings reach `review.independence`; shows the level                                                                                                |
 | `signing-key`     | Reads the file a nonempty `PLAN_SIGNING_KEY` or git's `user.signingkey` names, leading `~` replaced by `$HOME`; unreadable, it is `owner`, not a finding  |
