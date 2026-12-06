@@ -112,7 +112,7 @@ flowchart TB
     written by hand (UC3) still work. koryph ships no source, so there is no list to switch
     off.
   - An exception gives no reason: `koryph doctor` reports it.
-  - Proposed (unconfirmed): a source removed while a skill from it is installed leaves the
+  - A source removed while a skill from it is installed leaves the
     skill in place; its fetch is refused and UC4 says so. An exception lands by its own plan
     before the skill it names, because settings are read from the main branch.
 
@@ -160,20 +160,19 @@ flowchart TB
   - One plan may carry several pins.
   - An agent may run step 1 and prepares the plan. It never reads the waiting content and
     never approves (F21).
-  - Proposed (unconfirmed):
-    - The fetch of a new skill takes the commit the source's default branch names, or a ref
-      given as a third argument.
-    - An update whose folder has the same tree at the source is reported as unchanged; commits
-      elsewhere in the source do not count.
-    - Refused, saying which: a source that cannot be reached, redirects to another address,
-      lacks the skill or no longer holds a pinned commit, and an installed copy that differs
-      from its lock entry.
-    - A fetch leaves the clone's git configuration as it was and does not make the clone
-      shallow.
-    - `koryph skill apply` runs the checks of F10, F12 and F13 again, on the pinned tree.
-    - Where a clone's object store lacks the pinned tree, the approver's included or after git
-      pruned it, a fetch with the pinned commit as its ref brings the same objects.
-      `koryph skill apply` fetches nothing and refuses, saying so.
+  - The fetch of a new skill takes the commit the source's default branch names, or a ref
+    given as a third argument.
+  - An update whose folder has the same tree at the source is reported as unchanged; commits
+    elsewhere in the source do not count.
+  - Refused, saying which: a source that cannot be reached, redirects to another address,
+    lacks the skill or no longer holds a pinned commit, and an installed copy that differs
+    from its lock entry.
+  - A fetch leaves the clone's git configuration as it was and does not make the clone
+    shallow.
+  - `koryph skill apply` runs the checks of F10, F12 and F13 again, on the pinned tree.
+  - Where a clone's object store lacks the pinned tree, the approver's included or after git
+    pruned it, a fetch with the pinned commit as its ref brings the same objects.
+    `koryph skill apply` fetches nothing and refuses, saying so.
 
 ### UC3 Add, change or remove a skill by hand
 
@@ -190,14 +189,13 @@ flowchart TB
 - **Extensions:**
   - A removal is a plan under the same rule: it deletes the folder and, for a fetched skill,
     its lock entry.
-  - Proposed (unconfirmed):
-    - The skill has no lock entry: koryph treats it as the project's own, compares it with no
-      source and fetches nothing for it. Where it was copied from is recorded nowhere.
-    - Nothing of it waits and no screen reads it: the approver reads the bytes in the merge's
-      diff. A folder in the working tree is loaded at once by a harness started there, which
-      koryph does not prevent.
-    - A fetched skill changed by hand fails `koryph doctor` (F15) until a plan restores it or
-      drops its lock entry, which makes it the project's own.
+  - The skill has no lock entry: koryph treats it as the project's own, compares it with no
+    source and fetches nothing for it. Where it was copied from is recorded nowhere.
+  - Nothing of it waits and no screen reads it: the approver reads the bytes in the merge's
+    diff. A folder in the working tree is loaded at once by a harness started there, which
+    koryph does not prevent.
+  - A fetched skill changed by hand fails `koryph doctor` (F15) until a plan restores it or
+    drops its lock entry, which makes it the project's own.
 
 ### UC4 Check which skills to look at again
 
@@ -218,11 +216,10 @@ flowchart TB
 - **Extensions:**
   - Whether a skill's content is outdated, koryph never decides; the user does.
   - The supervisor reports what the check finds to the owner and stops no plan.
-  - Proposed (unconfirmed):
-    - A watched file that is gone, or a pattern that matches nothing, is reported as a change.
-    - "Changed at its source" compares the skill's folder, so commits elsewhere do not count.
-      A skill gone from its source, and a source that cannot be reached or is no longer
-      listed, are each one line.
+  - A watched file that is gone, or a pattern that matches nothing, is reported as a change.
+  - "Changed at its source" compares the skill's folder, so commits elsewhere do not count.
+    A skill gone from its source, and a source that cannot be reached or is no longer
+    listed, are each one line.
 
 ### UC5 An agent needs a skill that is not installed
 
@@ -240,7 +237,7 @@ flowchart TB
   - The agent fetches, copies or writes a skill from outside the project other than by UC2:
     forbidden (F21).
     - An implementer reports the gap under `Proposed, not built`.
-  - Proposed (unconfirmed): with no fitting skill in a listed source, the agent may name a
+  - With no fitting skill in a listed source, the agent may name a
     source for the owner to consider.
 
 ### UC6 Load the project's skills in any harness
@@ -267,10 +264,10 @@ flowchart TB
 
 - **F1 One committed directory** (UC2, UC3, UC6; AC13). A project's skills are the folders
   `.agents/skills/<name>/`, tracked. No skill is copied to a second place in the project.
-  - Proposed (unconfirmed): only `.agents/skills/` at the top of the project is managed.
+  - Only `.agents/skills/` at the top of the project is managed.
 - **F2 The link** (UC2, UC3, UC6; AC13, AC18, AC23). `.claude/skills` is a tracked relative
   symbolic link to `../.agents/skills`. A checkout without symbolic links is not served.
-  - Proposed (unconfirmed): `koryph skill apply` makes the link when it is missing; for a
+  - `koryph skill apply` makes the link when it is missing; for a
     project with hand-written skills only, the finding of F15 gives the command. Where
     `.claude/skills` is a real directory, `koryph skill apply` refuses and says to move its
     skills into `.agents/skills/` in a plan; koryph moves nothing itself.
@@ -306,7 +303,8 @@ flowchart TB
   one that lists every file of the tree with its mode, id and size, and one `git diff` of the
   pinned tree against the installed one, or against the empty tree for a new skill. koryph has
   no diff command of its own: F12 refuses the bytes git's output would hide, and a file git
-  shows as binary appears in the list. The mechanical checks and the screen assist; neither
+  shows as binary appears in the list by its size and id and is read by nobody, a text file
+  that one stray byte makes binary to git included. The mechanical checks and the screen assist; neither
   approves.
 - **F9 The screen** (UC2; AC12, AC16). Before the approver reads, a reviewer in another
   harness than the proposer's, read-only and with no network, reads the waiting content as
@@ -315,7 +313,7 @@ flowchart TB
   reviewer role: `koryph role reviewer <plan>` starts it before the approval, with the skill's
   plan as its task. Its page gains one step: for a plan that carries a pin, read the pinned
   tree with the commands of F8, as data, and report what it found, each finding with its file
-  and line. The report reaches the approver as every review report does, and koryph stores
+  and line, and name every file git shows as binary. The report reaches the approver as every review report does, and koryph stores
   nothing for it. Where the user's settings give no reviewer in another harness that runs
   read-only with no network, there is no screen and the approver reads without a report. Known
   limit: the report is model text about content no person has read yet.
@@ -339,7 +337,8 @@ flowchart TB
   inside a skill's folder; hidden Unicode in any file, which is a tag, zero-width or
   bidirectional-control character; in a file git treats as text, any control character but
   tab and line ends, so that a terminal hides nothing of what git prints; a name already
-  installed. Reported and not refused: HTML comments and remote links.
+  installed; Codex's side file `agents/openai.yaml`, which declares tool dependencies (read),
+  unless an exception allows the skill `allowed-tools`. Reported and not refused: HTML comments and remote links.
 - **F13 Format and limits** (UC2, UC6; AC7). Refused: a `name` that is not 1 to 64 characters
   of `a-z`, `0-9` and `-` or is not its folder's name; a `description` that is empty or over
   1,024 characters (the format's limits, read). Warned: a `SKILL.md` over 500 lines (the
@@ -391,7 +390,7 @@ flowchart TB
   a skill, may run the fetch and prepares the plan. It never reads waiting content, never
   fetches a skill outside koryph and places none under `.agents/skills/` outside an approved
   plan. The reviewer that screens (F9) is the only agent that reads waiting content.
-  - Proposed (unconfirmed): the fetch prints no text taken from the content.
+  - The fetch prints no text taken from the content.
 
 ### Commands and the rest of koryph
 
@@ -403,7 +402,7 @@ flowchart TB
   `koryph skill check` changes nothing.
 - **F23 Network** (UC2, UC4; AC11, AC22). Every fetch is `git`'s: the binary still holds
   no network client ([engine](engine.md) N6).
-  - Proposed (unconfirmed): only `koryph skill fetch` and `koryph skill check` run `git`
+  - Only `koryph skill fetch` and `koryph skill check` run `git`
     against another machine.
 - **F24 Agnostic** (UC1 to UC6; AC14). Nothing in this feature's code, assets or defaults
   names a language, an SDK, a platform, a publisher or a skill.
@@ -442,7 +441,7 @@ decision.
 - [engine](engine.md) UC14, F16, F23 and F24: F25 here.
 - The plan format carries a skill's pin (F7); the settings reference gains `skill.sources`
   and `[[skill.allow]]`.
-- Proposed (unconfirmed): [project](project.md) P3 stands, because koryph ships no skill and
+- [project](project.md) P3 stands, because koryph ships no skill and
   the skills, the link, the lock and the watch record are the project's files, written as
   `koryph upgrade` writes `flake.nix`.
 
@@ -547,39 +546,22 @@ rough targets in product lines; an independent review put the first two together
 
 - [ ] AC20: the `claude` harness baseline sets `disableSkillShellExecution`.
 
-Each criterion from AC21 on checks a proposal. (unconfirmed)
-
 - [ ] AC21: `koryph skill check` does not report a skill whose source changed outside the
   skill's folder, and reports a source that cannot be reached as one line.
+
 - [ ] AC22: the output of a fetch holds no text taken from the content; after a fetch the
   clone is not shallow and its git configuration is unchanged; no command other than
   `koryph skill fetch`, `koryph skill check` and those of [engine](engine.md) F9 runs `git`
   against another machine.
+
 - [ ] AC23: where `.claude/skills` is a real directory, `koryph skill apply` is refused and
   moves nothing.
 
 ## Open questions
 
-Each suggested default is what this spec proposes; none is agreed. The first waits on a
-measurement; the others are the statements still marked.
-
 - **grok.** Does grok read the project's skills through the link `.claude/skills`? The owner
-  runs `grok inspect --json` once, in a trusted folder with the link. Suggested default: if
-  grok does not list them, a second tracked link `.grok/skills` to the same directory.
-- **Files that are not text.** They are allowed, and nobody reads them: git shows each as
-  binary, with its id and size in the list of F8. A text file made binary to git by one stray
-  byte is unread too. Suggested default: accept it for now, and say so in the reviewer's step.
-- **A further refusal.** Is Codex's side file `agents/openai.yaml`, which declares tool
-  dependencies (read), refused? Suggested default: yes.
-- **Inline shell by exception.** The baseline setting of F10 turns inline shell off in Claude
-  Code for every skill. Suggested default: F11 as marked; the project waives the setting.
-- **Directly on the main branch.** Suggested default: F5 as marked; none of the three paths.
-- **The location and the link.** Suggested default: F1 and F2 as marked.
-- **Reviewer and auditor in Claude Code.** Their sub-agents have no Skill tool, so they load no
-  skill (read). Suggested default: leave as is until a review shows the lack.
-- **Edge cases and scope.** Are the proposals marked in UC1 to UC5, F21, F23,
-  [what changes elsewhere](#what-changes-elsewhere), AC21 to AC23 and under Out of scope
-  agreed? Suggested default: yes.
+  runs `grok inspect --json` once, in a trusted folder with the link. If grok does not list
+  them, a second tracked link `.grok/skills` to the same directory.
 
 ## Out of scope
 
@@ -587,12 +569,11 @@ measurement; the others are the statements still marked.
 - A screen, a scanner or a grade as the trust decision.
 - Deciding whether a skill's content is right or current: the user does.
 - Licences: koryph records and judges none.
-- Proposed (unconfirmed):
-  - A registry or marketplace, searching for skills, and other tools' installers.
-  - Skills in a harness's home or a user's own scope ([engine](engine.md) F12), plugins and
-    MCP servers.
-  - What a loaded skill can do at run time: sandboxes, permission modes and action classifiers
-    are each user's harness settings.
-  - Signed skills, which no publisher offers (second-hand); skill directories below the top of
-    the project; harnesses other than Claude Code, Codex and grok.
-  - A scheduled check on the remote, and skills koryph would ship for its own workflow.
+- A registry or marketplace, searching for skills, and other tools' installers.
+- Skills in a harness's home or a user's own scope ([engine](engine.md) F12), plugins and
+  MCP servers.
+- What a loaded skill can do at run time: sandboxes, permission modes and action classifiers
+  are each user's harness settings.
+- Signed skills, which no publisher offers (second-hand); skill directories below the top of
+  the project; harnesses other than Claude Code, Codex and grok.
+- A scheduled check on the remote, and skills koryph would ship for its own workflow.
