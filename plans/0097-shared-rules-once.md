@@ -9,6 +9,7 @@ verify:
   - make lint
   - make test
   - make doctor
+  - grep -qx '@AGENTS.md' CLAUDE.md && ! grep -q '\.koryph/AGENTS' CLAUDE.md
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -20,7 +21,9 @@ verify:
 `koryph role` composes the shared rules (`.koryph/AGENTS.md`) into every role's start and leaves
 the project's own `AGENTS.md` to the harness ([engine](../specs/engine.md) F10). This
 repository's `CLAUDE.md` imports both pages, so a Claude Code role reads the shared rules twice,
-about 1,200 tokens. The owner chose to drop the import: `AGENTS.md` already tells a session
+about 1,200 tokens. This is so from the first release that composes roles; the pinned v0.1.0
+in this checkout's dev shell does not compose them, so this plan is approved only after
+`koryph upgrade` moves the dev shell to such a release. The owner chose to drop the import: `AGENTS.md` already tells a session
 without a role to read `.koryph/AGENTS.md` first.
 
 ```mermaid
@@ -45,5 +48,7 @@ refuses 0.
 - **A session without a role** (the owner's own Claude Code session in this checkout) no
   longer has the shared rules loaded from the start; it reads them by the pointer in
   `AGENTS.md`, which it may skip. The owner accepted this.
+- **Built too early**, under v0.1.0, it would leave Claude Code roles with no shared rules
+  loaded: the approval waits for the upgrade.
 - **Other harnesses** are unchanged: Codex and Grok read `AGENTS.md` and never imported the
   shared rules.
