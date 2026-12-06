@@ -89,6 +89,14 @@ flowchart LR
      language list, `[instructions]` pages, skills from authorised sources), whether koryph
      may detect a language from the tree (`go.mod`, `package.json`) or only from the
      settings, how a project turns one off or adds its own, and how it stays generic.
+   - **What koryph ships.** koryph ships guidance for the languages and SDKs the owner uses
+     most, to start: Bash, Go, Rust, Python, JavaScript, and Svelte with SvelteKit. A language
+     is added by adding its own files, with no list every language must edit. For each
+     language: the best published guidance and skills, read before they are chosen, their
+     licence, and what koryph ships (a page of agent instructions, a skill, or both) and how it
+     is kept current. The skills spec says koryph ships no skill (AC14); the report says
+     whether this guidance ships as instruction pages, which leaves that rule standing, or
+     changes it, for the owner to decide.
 
 ## Method
 
