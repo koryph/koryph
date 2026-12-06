@@ -202,30 +202,32 @@ func readFirst(text, from string) []string {
 
 // sources is what a role is composed from: this koryph's pages and [instructions] of koryph.toml on main.
 type sources struct {
-	// The project pages added after the shared rules (all) or after a role's page (its name).
-	added map[string][]string
-	// The project page in place of an installed page, each by its path from the project's top.
-	replaced map[string]string
-	// Each page by its path from the project's top; a project page as the checkout held it when checked.
-	text map[string]string
-	// A line for each addition and replacement, and each entry that is wrong.
+	added         map[string][]string
+	replaced      map[string]string
+	text          map[string]string
 	listed, wrong []string
 }
 
-// projectPages reads the pages a role may be composed from and checks [instructions] of c.
+// page is the text of the page at p, a path from the project's top: a project page as the checkout held it when
+// checked, an installed page as this koryph holds it; and whether there is one.
+func (s sources) page(p string) (string, bool) {
+	if text, ok := s.text[p]; ok {
+		return text, true
+	}
+	installed, ok := strings.CutPrefix(p, ".koryph/")
+	b, err := fs.ReadFile(Assets, installed)
+	return string(b), ok && err == nil
+}
+
+// projectPages checks [instructions] of c, keeping the text of each project page it names.
 func projectPages(c config) sources {
 	s := sources{added: map[string][]string{}, replaced: map[string]string{}, text: map[string]string{}}
-	_ = fs.WalkDir(Assets, ".", func(f string, _ fs.DirEntry, _ error) error {
-		if b, err := fs.ReadFile(Assets, f); err == nil && path.Ext(f) == ".md" {
-			s.text[".koryph/"+f] = string(b)
-		}
-		return nil
-	})
 	roles := rolePages()
 	composed := []string{".koryph/AGENTS.md"}
 	for r := range roles {
 		own := ".koryph/roles/" + r + ".md"
-		composed = append(append(composed, own), readFirst(s.text[own], own)...)
+		text, _ := s.page(own)
+		composed = append(append(composed, own), readFirst(text, own)...)
 	}
 	// project keeps the text of f if it is the exact path of a tracked file the checkout reads.
 	project := func(f any) bool {
@@ -246,7 +248,7 @@ func projectPages(c config) sources {
 		switch {
 		case k == "replace" && isTable:
 			for _, installed := range slices.Sorted(maps.Keys(table)) {
-				at, by := ".koryph/"+installed, table[installed]
+				at, by, wrongBefore := ".koryph/"+installed, table[installed], len(s.wrong)
 				if !slices.Contains(composed, at) {
 					s.wrong = append(s.wrong, entry+" "+installed+" is no page a role is composed from")
 				}
@@ -255,13 +257,15 @@ func projectPages(c config) sources {
 					continue
 				}
 				s.replaced[at] = by.(string)
-				s.listed = append(s.listed, at+" is replaced by "+s.replaced[at])
 				for _, t := range readFirst(s.text[s.replaced[at]], s.replaced[at]) {
-					if _, known := s.text[t]; strings.HasPrefix(installed, "roles/") && !known &&
+					if _, known := s.page(t); strings.HasPrefix(installed, "roles/") && !known &&
 						(strings.HasPrefix(t, ".koryph/") || !project(t)) {
 						s.wrong = append(s.wrong, entry+" "+installed+": its Read first: list links to "+t+
 							", which is neither installed nor a tracked file the checkout reads")
 					}
+				}
+				if len(s.wrong) == wrongBefore {
+					s.listed = append(s.listed, at+" is replaced by "+s.replaced[at])
 				}
 			}
 		case (k == "all" || isRole) && isList:
@@ -298,11 +302,12 @@ func (s sources) require() {
 func instructions(role string, s sources) string {
 	own := ".koryph/roles/" + role + ".md"
 	ownFrom := cmp.Or(s.replaced[own], own)
+	ownText, _ := s.page(ownFrom)
 	var order []string
 	for _, p := range slices.Concat(
 		[]string{".koryph/AGENTS.md"},
 		s.added["all"],
-		readFirst(s.text[ownFrom], ownFrom),
+		readFirst(ownText, ownFrom),
 		[]string{own},
 		s.added[role],
 	) {
@@ -321,7 +326,7 @@ func instructions(role string, s sources) string {
 			attr = " replaced-by=\"" + from + "\""
 		}
 		// The page whole but for its front matter and licence lines, each relative link leading from the project's top.
-		text := s.text[from]
+		text, _ := s.page(from)
 		if strings.HasPrefix(text, "---\n") {
 			_, text, _ = strings.Cut(text, "\n---\n")
 		}

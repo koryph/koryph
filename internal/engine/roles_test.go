@@ -877,11 +877,10 @@ func TestRoleProject(t *testing.T) {
 			"instructions.all " + outside + untracked + "; instructions.all docs/dev/new.md" + untracked, "", false},
 		{"replace = {\"docs/compute.md\" = \"docs/dev/go.md\"}",
 			"instructions.replace docs/compute.md is no page a role is composed from",
-			".koryph/docs/compute.md is replaced by docs/dev/go.md", false},
+			"", false},
 		{"planner = [\"docs/dev/go.md\"]", "instructions.planner docs/dev/go.md" + untracked, "", true},
 		{"replace = {\"roles/reviewer.md\" = \"docs/dev/lost.md\"}",
-			lost("docs/dev/go.md") + "; " + lost(".koryph/docs/nope.md"),
-			".koryph/roles/reviewer.md is replaced by docs/dev/lost.md", true},
+			lost("docs/dev/go.md") + "; " + lost(".koryph/docs/nope.md"), "", true},
 	} {
 		c.onMain("koryph.toml", "[instructions]\n"+bad.table+"\n")
 		if bad.deleted {
@@ -904,8 +903,11 @@ func TestRoleProject(t *testing.T) {
 				}
 			}
 			out := c.broken(t, `instructions: `+why, env...)
-			if bad.listed != "" && !strings.Contains(out, "\nok    instructions: "+bad.listed+"\n") {
-				t.Errorf("doctor does not list %q beside the failure:\n%s", bad.listed, out)
+			// Only an entry that passes has a row.
+			rows := strings.Count(out, "\nok    instructions: ")
+			if bad.listed != "" && (rows != 1 || !strings.Contains(out, "\nok    instructions: "+bad.listed+"\n")) ||
+				bad.listed == "" && rows != 0 {
+				t.Errorf("doctor does not list only %q beside the failure:\n%s", bad.listed, out)
 			}
 		})
 		c.git("checkout", "--", "docs/dev/go.md")
