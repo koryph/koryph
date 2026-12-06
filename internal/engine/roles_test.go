@@ -630,19 +630,21 @@ func TestRoles(t *testing.T) {
 }
 
 func TestRoleLinks(t *testing.T) {
-	t.Run("every link in a role page resolves inside the embedded files", func(t *testing.T) {
+	t.Run("every link in a role page or the shared rules resolves inside the embedded files", func(t *testing.T) {
 		pages, _ := fs.Glob(assets.FS, "roles/*.md")
 		if len(pages) != len(roles) {
 			t.Errorf("role pages: %v", pages)
 		}
-		for _, page := range pages {
+		for _, page := range append(pages, "AGENTS.md") {
 			text, _ := fs.ReadFile(assets.FS, page)
 			for _, m := range regexp.MustCompile(`\]\(([^)]*)\)`).FindAllStringSubmatch(string(text), -1) {
 				target, heading, _ := strings.Cut(m[1], "#")
-				linked, err := fs.ReadFile(assets.FS, path.Join("roles", target))
-				if err != nil {
+				target = path.Join(path.Dir(page), target)
+				// A link to a folder, such as roles/, resolves when the folder is there.
+				if _, err := fs.Stat(assets.FS, target); err != nil {
 					t.Errorf("%s: %s does not resolve: %v", page, m[1], err)
 				}
+				linked, _ := fs.ReadFile(assets.FS, target)
 				// A heading's anchor as GitHub makes it: lowercase, punctuation dropped, spaces as dashes.
 				anchor := func(h []string) bool {
 					return strings.ReplaceAll(
@@ -655,6 +657,20 @@ func TestRoleLinks(t *testing.T) {
 					!slices.ContainsFunc(regexp.MustCompile(`(?m)^#+ (.*)$`).FindAllStringSubmatch(string(linked), -1), anchor) {
 					t.Errorf("%s: %s names no heading of %s", page, m[1], target)
 				}
+			}
+		}
+	})
+	t.Run("the shared rules say where skills are, and the planner and the implementer what to do", func(t *testing.T) {
+		for page, want := range map[string]string{
+			"AGENTS.md": "The project's skills are in `.agents/skills/`. Use one that fits the work; without one, " +
+				"go on and report the gap.",
+			"roles/implementer.md": "When no skill of the project fits the work, report the gap under `Proposed, not built`.",
+			"roles/planner.md": "Plan a skill change as its own plan. Its `files:` list the skill's folder as " +
+				"`.agents/skills/<name>/*`, and `.claude/skills` too while that link is missing",
+		} {
+			text, _ := fs.ReadFile(assets.FS, page)
+			if !strings.Contains(strings.Join(strings.Fields(string(text)), " "), want) {
+				t.Errorf("%s does not say %q", page, want)
 			}
 		}
 	})

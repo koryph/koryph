@@ -35,5 +35,6 @@ Read first:
    For each sentence you added or changed in a page, a comment or a message that says what the
    code does, find the code that makes it true: narrow the sentence to what that code does, and
    delete it when no code does.
-6. Prefer the readable form of code and prose over a shorter one that is harder to read.
-7. Report what changed, the real verify output, and anything left undone.
+6. When no skill of the project fits the work, report the gap under `Proposed, not built`.
+7. Prefer the readable form of code and prose over a shorter one that is harder to read.
+8. Report what changed, the real verify output, and anything left undone.

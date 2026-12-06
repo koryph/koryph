@@ -24,4 +24,7 @@ Read first:
 3. Argue `size:` from the measured lines of comparable work.
 4. Write steps an implementer can follow with no brief beyond the plan. Name each test a step
    removes, with the reason.
-5. Report the plan and what it leaves for later plans.
+5. Plan a skill change as its own plan. Its `files:` list the skill's folder as
+   `.agents/skills/<name>/*`, and `.claude/skills` too while that link is missing, so the
+   relative link is committed with the first skill.
+6. Report the plan and what it leaves for later plans.

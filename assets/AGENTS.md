@@ -67,6 +67,11 @@ Every session has one role and follows its page in [`.koryph/roles/`](roles/); e
 - Write Markdown tersely: no history, hedging or repetition; one page owns each fact. Mark
   unbuilt things `**Status:** planned`. Prose that describes a process, graph or relationship
   comes with a Mermaid diagram.
+- The project's skills are in `.agents/skills/`. Use one that fits the work; without one, go on
+  and report the gap. Take a skill from outside the project only through koryph's fetch, never
+  by copying it in. Place or change a skill only on the branch of an approved plan, which takes
+  an approver's key ([autonomy](docs/workflow.md#autonomy)). Never read fetched content that is
+  waiting for approval.
 
 ## Commands
 
