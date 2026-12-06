@@ -246,8 +246,7 @@ flowchart TB
   status and its whole output where the supervisor reads them. Under Orca the command runs in
   an Orca terminal on the worktree, inside the dev shell: its exit is the signal and closing
   it stops the job.
-- **F12 `koryph job`** (UC5; AC6 to AC8). (unconfirmed: the name, the arguments, the record's
-  place)
+- **F12 `koryph job`** (UC5; AC6 to AC8).
   - `koryph job <name> <command line>` runs the line as `koryph merge` runs a `verify:` line
     and exits with its status; `koryph job` alone lists the clone's records: running, an exit
     status, or not finished. A name that is running is refused; one that finished is replaced.
