@@ -11,9 +11,9 @@ several projects at once, on their own subscriptions and their own machines.
 a [compute runner](assets/docs/compute.md). [Installation](docs/user/install.md) describes how a
 project takes the engine. `v0.1.0` is its first release; [plans/](plans/) show what comes next.
 
-A thin layer over the [Orca](https://github.com/stablyai/orca) orchestrator: **Status:** planned.
-Nothing is built on Orca until its validation spike passes
-([plan 0000](plans/0000-orca-validation-spike.md)).
+Running jobs under the [Orca](https://github.com/stablyai/orca) orchestrator, which shows each
+session and carries its report to the supervisor: **Status:** planned
+([decision](docs/decisions/0002-orca.md), [spec](specs/orca.md)).
 
 ## Quick start
 

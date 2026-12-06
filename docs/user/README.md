@@ -4,10 +4,11 @@
 
 # User guides
 
-| Guide                                     | Read when                                                     |
-| ----------------------------------------- | ------------------------------------------------------------- |
-| [Install koryph in a project](install.md) | Setting up or updating a project, the make include, a release |
-| [Configuration](config.md)                | Changing `koryph.toml` or your harnesses and models           |
-| [Troubleshooting](troubleshooting.md)     | A hook or command stopped you                                 |
-| [Review and merge](review.md)             | Reviewing a plan branch and merging it                        |
-| [Skills](skills.md)                       | Adding, changing or removing a skill of the project           |
+| Guide                                     | Read when                                                         |
+| ----------------------------------------- | ----------------------------------------------------------------- |
+| [Install koryph in a project](install.md) | Setting up or updating a project, the make include, a release     |
+| [Configuration](config.md)                | Changing `koryph.toml` or your harnesses and models               |
+| [Troubleshooting](troubleshooting.md)     | A hook or command stopped you                                     |
+| [Review and merge](review.md)             | Reviewing a plan branch and merging it                            |
+| [Skills](skills.md)                       | Adding, changing or removing a skill of the project               |
+| [Recorded jobs](jobs.md)                  | Running a command whose exit status and output a supervisor reads |
