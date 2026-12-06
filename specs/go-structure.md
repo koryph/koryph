@@ -256,13 +256,14 @@ An arrow points from a group to one that imports it. `report` and `git` reach ev
   declaration two groups use belongs to the lower one and moves with it, so a group that
   moves early needs nothing from one that moves later:
 
-  | Declaration, and its file today                                                                                                                                                                                                                     | Goes to    | Why there                                                                                                           |
-  | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------- |
-  | The scope grammar `scope` (`hooks.go`); the independence levels `levels` (`roles.go`); a tool entry `projectTool` and its `formatter` type (`format.go`); `matches`, `directOnMain`, `protected` and `reachesProtected` (`precommit.go`, `plan.go`) | `settings` | `loadConfig` decodes and validates with them, so `settings` imports only `report` and `git`                         |
-  | The scissors pattern `scissors` (`hooks.go`); `identAuthor`, `signingKey`, `requireCleanMain`                                                                                                                                                       | `git`      | `hook` and `workflow` both read a commit message's scissors line; `workflow`, `release` and `doctor` share the rest |
-  | `confirm`, `printable`                                                                                                                                                                                                                              | `report`   | `workflow` and `release` both ask and print                                                                         |
-  | `checkPlan`, `requireRecord`, `planOf`, `doneRecord`, the counted lines                                                                                                                                                                             | `plan`     | `hook`, `workflow` and `doctor` share them                                                                          |
-  | The environment of a `verify:` line, `verifyEnv` (`merge.go`)                                                                                                                                                                                       | `job`      | A job's line and merge's `verify:` both run in it                                                                   |
+  | Declaration, and its file today                                                                                                                          | Goes to    | Why there                                                                                                                                                                                              |
+  | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | The scope grammar `scope` (`hooks.go`); the independence levels `levels` (`roles.go`); a tool entry `projectTool` and its `formatter` type (`format.go`) | `settings` | `loadConfig` decodes and validates with them, so `settings` imports only `report` and `git`                                                                                                            |
+  | The glob match `matches` and `directOnMain` (`precommit.go`); the protected paths `protected` and `reachesProtected` (`plan.go`)                         | `settings` | `loadConfig` uses none of them. They read only the settings' globs and paths, and `format`, `plan`, `hook` and `workflow` use them for formatting, scope and signing checks                            |
+  | The scissors pattern `scissors` (`hooks.go`); `identAuthor`, `signingKey`, `requireCleanMain`                                                            | `git`      | `hook` and `workflow` both read a commit message's scissors line; `workflow`, `release` and `doctor` share the rest                                                                                    |
+  | `confirm`, `printable`                                                                                                                                   | `report`   | `workflow` and `release` both ask and print                                                                                                                                                            |
+  | `checkPlan`, `requireRecord`, `planOf`, `doneRecord`, the counted lines                                                                                  | `plan`     | `hook`, `workflow` and `doctor` share them                                                                                                                                                             |
+  | The environment of a `verify:` line, `verifyEnv` (`merge.go`)                                                                                            | `job`      | None lists the records; an empty name is refused as a bad name, 3; a name with no line is refused, 3; a name with an empty line, `koryph job t ""`, runs the empty command and ends with its status, 0 |
 
   The built-in formatters' own definitions stay in `format`.
 
@@ -312,7 +313,9 @@ flowchart LR
   U -- no --> M[the one exit mapping]
   M --> L[one line on standard error]
   M --> X[exit status: 3 a refusal, 4 a failure]
-  P[a crash] -->|caught at the command's entry<br/>or at the doctor check| M
+  P[a crash in a command] -->|caught at the command's entry| M
+  K[a doctor check returns an error<br/>or crashes] -->|caught at the check| D[the check's FAIL line<br/>on standard output]
+  D --> V[doctor's verdict, exit status 1]
 ```
 
 - **F6 Returned errors** (UC1; AC7). A function that can refuse or fail returns an error. A
@@ -320,7 +323,18 @@ flowchart LR
   its own type. No refusal or failure is raised by panic. A crash is still caught where it is
   today: a doctor check's is its `FAIL` line ([engine](engine.md) UC9 1a), and any other ends
   the command with status 4. Converted in the three batches of the
-  [order](#order-of-building).
+  [order](#order-of-building), and between them:
+  - a function is converted only when everything it calls is, so no converted function has a
+    panic of a refusal or a failure pass through it;
+  - a converted function that code of a later batch still calls keeps a panicking form until
+    that batch. The form calls the returning one and raises its error as the panic of today,
+    so the message and the status are the same by either path, and each is defined once;
+  - a step that undoes its work converts whole, with its cleanup (F8), in the last batch.
+    Until then its `recover` runs the cleanup as today: `commitStatus` still resets the main
+    branch when the signature check, converted in the first batch, refuses through its
+    panicking form;
+  - the command's entry maps a returned error and a panic to the same line and status until
+    the last batch, which removes every panicking form. What remains catches crashes alone.
 - **F7 One exit mapping** (UC1, UC5; AC7, AC19). One place turns a returned error into the
   line on standard error and the exit status. Every message and status stays as it is, with
   two approved changes: F8 and F9.
@@ -328,8 +342,10 @@ flowchart LR
   in its own code, where today it relies on the panic passing through: the main branch reset
   after a status commit that does not count, a release's tag deleted, an upgrade's flake
   files restored ([engine](engine.md) N9). Changed: when the undoing fails too, the line
-  reports the first failure and then the undoing's, and the status is the first's. Today the
-  undoing's failure replaces the first.
+  reports the first failure and then the undoing's, and the status is the first's. Today:
+  - a failing reset or restore replaces the first failure, which is lost;
+  - a failing deletion of a release's tag is ignored: the first failure stands, and nothing
+    says the tag is still there.
 - **F9 git's own words** (UC7; AC10). Changed: a failure of a `git` child says what git wrote
   on its standard error, with the subcommand and its exit status. Today it gives the
   subcommand and the status alone.
@@ -349,13 +365,14 @@ flowchart LR
   A[koryph and its arguments] --> T{first argument:<br/>a command of the table?}
   T -- none --> L[the command list,<br/>standard output, 0]
   T -- no --> U[usage error,<br/>standard error, 2]
-  T -- yes --> R{its tail is raw?}
-  R -- yes: hook, job --> D[the step, with the tail unparsed]
-  R -- no --> G{a flag before<br/>the first operand?}
+  T -- yes, hook and job too --> G{a word starting with -<br/>before the first operand?}
   G -- "-h" --> H[the command's help, 0,<br/>no project state read]
   G -- any other --> U
-  G -- none --> D
-  D --> E[the exit mapping: F7, F16]
+  G -- none --> R{its tail is raw?}
+  R -- yes: hook, job --> W[the step; what follows<br/>the name is not parsed]
+  R -- no --> D[the step]
+  W --> E[the exit mapping: F7, F16]
+  D --> E
 ```
 
 - **F12 One command table** (UC3 to UC5; AC14, AC18). Every command, `version` and `hook`
@@ -389,22 +406,23 @@ flowchart LR
   | Call                                                                        | As today, and kept                                                                                                    |
   | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
   | `koryph` alone                                                              | The command list on standard output, 0                                                                                |
-  | A name that is no command; `hook` with no name                              | The command list on standard error, 2                                                                                 |
-  | `hook` with a name that is no hook                                          | A failure, 4                                                                                                          |
+  | A name that is no command, the empty one included; `hook` with no name      | The command list on standard error, 2                                                                                 |
+  | `hook` with a name that is no hook, the empty one included                  | A failure, 4                                                                                                          |
   | `approve`, `release`                                                        | The operands are joined: none, an empty one or one too many is refused as a bad plan name or version, 3               |
-  | `diff`, `upgrade`, `release next`                                           | The operands are joined: one too many is refused the same way, 3; none is allowed                                     |
+  | `diff`, `upgrade`, `release next`                                           | The operands are joined: one too many is refused the same way, 3; none is allowed, and an empty one is none           |
   | `review`, `merge`                                                           | A missing or empty plan, and for `merge` a missing or empty note, is refused, 3; operands past the second are ignored |
-  | `role`, `brief`                                                             | None, or more than two, is refused as a role's name, 3                                                                |
-  | `setup`                                                                     | More than one is refused, 3                                                                                           |
+  | `role`, `brief`                                                             | None, an empty role, or more than two operands is refused as a role's name, 3; an empty plan is no plan               |
+  | `setup`                                                                     | More than one is refused, 3; an empty one is refused as a branch that does not exist, 3                               |
   | `remote`                                                                    | A missing or empty target is refused, 3; an empty host or platform means any; operands past the third are ignored     |
-  | `host`                                                                      | A missing name or state is refused, 3; operands past the second are ignored                                           |
+  | `host`                                                                      | A missing or empty state is refused, 3; so is a name the pool does not list, 3; operands past the second are ignored  |
   | `job`                                                                       | None lists the records; a name with no line is refused, 3                                                             |
-  | `fmt`                                                                       | Every operand is a file                                                                                               |
+  | `fmt`                                                                       | Every operand is a file; one that is no regular file, an empty one included, is skipped                               |
   | `status`, `push`, `lint`, `doctor`, `outdated`, `enter`, `hosts`, `version` | Operands are ignored                                                                                                  |
 
   New, and the one change: a word that starts with `-`, stands before a command's first
   operand and is no flag of that command is a usage error, 2. Today such a word is an
-  operand.
+  operand. Not kept, and in no row: `koryph host "" on` rewrites the platform of an indented
+  line of the pool today, a defect for its own plan.
 
 - **F17 Raw tails, verb first** (UC3, UC5; AC17). What follows `koryph hook <name>` is git's
   own arguments, passed on unparsed, and the hook reads koryph's standard input as git gave
@@ -433,8 +451,9 @@ flowchart LR
   - merge: the rebase of a branch behind the main branch, and each `verify:` step. A step's
     line shows the command it runs, as merge's `verify:` line does today; that line leaves
     standard output for this one.
-  - `koryph remote`: its two lines of today, the wait for a slot and the host the job runs
-    on. Both are on standard error already; only their prefix changes, from `remote:` to
+  - `koryph remote`: its two lines of today. The host the job runs on is printed always; the
+    wait for a slot before it, only when every slot of every host that matches is busy. Both
+    are on standard error already; only their prefix changes, from `remote:` to
     `koryph remote:`.
   - a release: its signing and its push. `koryph upgrade`: before `nix` fetches.
   - `koryph job` prints no progress, and its listing is as today: each record's name, its
@@ -546,17 +565,17 @@ Two inherited targets gate, and this spec changes neither:
   settings keys, doctor's check names) stands. Every approved change of what a command prints
   or returns:
 
-  | Change                                                                                                                             | Requirement |
-  | ---------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-  | Merge's `verify: <command>` line leaves standard output for a progress line on standard error that shows the command               | F19         |
-  | `koryph remote`'s two lines on standard error start `koryph remote:` in place of `remote:`                                         | F19         |
-  | New progress lines on standard error: merge's rebase, a release's signing and push, `koryph upgrade` before `nix` fetches          | F19         |
-  | A failing `git` child's line gains what git wrote on standard error                                                                | F9          |
-  | When a step's undoing fails too, the first failure is reported with the undoing's after it, where the undoing's replaces it today  | F8          |
-  | The command list gains each command's summary                                                                                      | F13         |
-  | `koryph help`, `-h` on every command and `koryph completion` exist                                                                 | F13, F15    |
-  | A word starting with `-` before the first operand that is no flag of the command is a usage error, 2, where it is an operand today | F16         |
-  | With `KORYPH_DEBUG` set, records on standard error; in JSON mode progress and refusals as records too                              | F21, F22    |
+  | Change                                                                                                                                                                                                     | Requirement |
+  | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+  | Merge's `verify: <command>` line leaves standard output for a progress line on standard error that shows the command                                                                                       | F19         |
+  | `koryph remote`'s two lines on standard error start `koryph remote:` in place of `remote:`                                                                                                                 | F19         |
+  | New progress lines on standard error: merge's rebase, a release's signing and push, `koryph upgrade` before `nix` fetches                                                                                  | F19         |
+  | A failing `git` child's line gains what git wrote on standard error                                                                                                                                        | F9          |
+  | When a step's undoing fails too, the first failure is reported with the undoing's after it. Today a failing reset or restore replaces the first, and a failing deletion of a release's tag is not reported | F8          |
+  | The command list gains each command's summary                                                                                                                                                              | F13         |
+  | `koryph help`, `-h` on every command and `koryph completion` exist                                                                                                                                         | F13, F15    |
+  | A word starting with `-` before the first operand that is no flag of the command is a usage error, 2, where it is an operand today                                                                         | F16         |
+  | With `KORYPH_DEBUG` set, records on standard error; in JSON mode progress and refusals as records too                                                                                                      | F21, F22    |
 
 ## Order of building
 
@@ -632,14 +651,17 @@ about 600 to 1,150 (N1).
 
 ### Errors and types
 
-- [ ] AC7: no refusal or failure is raised by panic; `recover` remains only where a crash is
-  reported (a doctor check, a command's entry); every existing test of a refusal's or a
-  failure's text and exit status passes unchanged, but those F8 and F9 change.
-- [ ] AC8: the existing tests of an approval, a merge, a release and an upgrade that stop
-  part-way pass unchanged: the main branch, the tag and the flake's files are as before the
-  step.
-- [ ] AC9: with a step made to fail and its undoing made to fail too, the line on standard
-  error holds the first failure and then the undoing's, and the exit status is the first's.
+- [ ] AC7: after the last batch no refusal or failure is raised by panic, and `recover`
+  remains only where a crash is reported (a doctor check, a command's entry); after each
+  earlier batch a panicking form remains only for a function that code of a later batch
+  calls; after each batch every existing test of a refusal's or a failure's text and exit
+  status passes unchanged, but those F8 and F9 change.
+- [ ] AC8: after each batch the existing tests of an approval, a merge, a release and an
+  upgrade that stop part-way pass unchanged: the main branch, the tag and the flake's files
+  are as before the step.
+- [ ] AC9: for each undoing of F8, the reset, the tag's deletion and the restore, with its
+  step made to fail and the undoing made to fail too, the line on standard error holds the
+  first failure and then the undoing's, and the exit status is the first's.
 - [ ] AC10: with a `git` child made to fail, koryph's failure line holds the text git wrote
   on standard error, the subcommand and the exit status.
 - [ ] AC11: a plan whose `verify:` is not a list of commands is approved, shown by
@@ -683,7 +705,8 @@ about 600 to 1,150 (N1).
 - [ ] AC21: the same merge with its second step failing prints the lines up to that step,
   then the refusal with the step's line quoted, as today, and exits 3; standard output holds
   no card, and the main branch is unchanged.
-- [ ] AC22: `koryph remote` prints its two lines on standard error with the prefix
+- [ ] AC22: `koryph remote` with a free slot prints on standard error the host's line alone,
+  and with every matching slot busy the wait's line before it, each with the prefix
   `koryph remote:`; `koryph release` prints a line for its signing and one for its push;
   `koryph upgrade` prints one before `nix` runs; `koryph job` prints none, and its listing is
   as today.
