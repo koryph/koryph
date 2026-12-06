@@ -5,8 +5,8 @@
 # Skills
 
 A skill is a folder of instructions and references that a harness loads when the work calls for
-it. A project keeps its skills in one committed directory that every harness reads
-([spec](../../specs/skills.md), [decision](../decisions/0005-skills.md)).
+it. A project keeps its skills in one committed directory, which Codex and Claude Code are observed
+to read ([spec](../../specs/skills.md), [decision](../decisions/0005-skills.md)).
 
 ```mermaid
 flowchart LR
@@ -56,6 +56,6 @@ instructions and references ([configuration](config.md#koryphtoml)). Checking wh
 
 The `claude` baseline sets `disableSkillShellExecution` to `true`, so Claude Code runs no skill's
 inline shell, and `koryph doctor`'s `harness:claude` check fails without it. A project that allows
-a skill `shell` also waives the setting with a `[[harness.waive]]` entry whose `rule` is
-`disableSkillShellExecution` and which gives a reason; without it the exception has no effect in
-Claude Code.
+a skill `shell` also turns the setting off in `.claude/settings.json` and records a
+`[[harness.waive]]` entry whose `rule` is `disableSkillShellExecution` and which gives a reason.
+While the setting is on, Claude Code runs no skill's inline shell, the exception's included.
