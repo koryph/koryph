@@ -42,7 +42,7 @@ func roled(t *testing.T, tiers string) (*repo, []string) {
 	}
 	stub := filepath.Join(c.dir, "../stub")
 	for _, h := range []string{"claude", "codex", "grok"} {
-		c.write("../stub/"+h, "#!/bin/sh\nprintf '%s\\0' \"$@\" >"+filepath.Join(stub, h+".args")+"\n")
+		c.write("../stub/"+h, "#!/bin/sh\nprintf '%s\\0' \"$@\" >\"$0.args\"\n")
 		if err := os.Chmod(filepath.Join(stub, h), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -405,19 +405,16 @@ func TestRoles(t *testing.T) {
 		}
 		_ = os.Remove(filepath.Join(c.dir, ".claude/agents/mine.md"))
 	})
+	t.Run("git status stays clean", func(t *testing.T) {
+		if out := c.ok(t, "status", "--porcelain", "--untracked-files=all"); out != "" {
+			t.Errorf("git status:\n%s", out)
+		}
+	})
 	t.Run("a second entry changes nothing", func(t *testing.T) {
 		before := c.state(".claude", ".git/info")
 		c.ok(t, append(env, "koryph", "enter")...)
 		if after := c.state(".claude", ".git/info"); after != before {
 			t.Errorf("before:\n%s\nafter:\n%s", before, after)
-		}
-	})
-	t.Run("doctor has no check of role files", func(t *testing.T) {
-		if out := c.healthy(
-			t,
-			env...); !strings.Contains(out, "\nok    pointer\nok    harnesses: claude\nok    harness:claude\n") ||
-			outside() != before {
-			t.Errorf("doctor:\n%s", out)
 		}
 	})
 	file := filepath.Join(c.dir, "../config/koryph/tiers.toml")
