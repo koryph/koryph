@@ -439,11 +439,11 @@ F12, F13, F15, F17 and F18 and stay unconfirmed with them.
   warning that names the command.
 - [ ] AC5: with a process list that holds a known harness carrying a bypass flag,
   `koryph doctor` fails and names the process; with none it passes.
-- [ ] AC6: `koryph job` of a line that prints and exits 7 exits 7, and the record holds the
+- [x] AC6: `koryph job` of a line that prints and exits 7 exits 7, and the record holds the
   line, the commit, that output and 7; likewise for 0.
-- [ ] AC7: a job killed before its command ends leaves no exit status, and `koryph job` lists
+- [x] AC7: a job killed before its command ends leaves no exit status, and `koryph job` lists
   it as not finished.
-- [ ] AC8: with no `orca` on `PATH`, `koryph job` runs and records; a name that is running is
+- [x] AC8: with no `orca` on `PATH`, `koryph job` runs and records; a name that is running is
   refused and one that finished is replaced.
 - [ ] AC9: the page of F18 is written into `.koryph/docs/`, every link in it resolves inside
   `.koryph/`, the supervisor's page links to it outside its `Read first:` list, and no other
