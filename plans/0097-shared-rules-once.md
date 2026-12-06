@@ -22,8 +22,12 @@ verify:
 the project's own `AGENTS.md` to the harness ([engine](../specs/engine.md) F10). This
 repository's `CLAUDE.md` imports both pages, so a Claude Code role reads the shared rules twice,
 about 1,200 tokens. This is so from the first release that composes roles; the pinned v0.1.0
-in this checkout's dev shell does not compose them, so this plan is approved only after
-`koryph upgrade` moves the dev shell to such a release. The owner chose to drop the import: `AGENTS.md` already tells a session
+in this checkout's dev shell does not compose them.
+
+**Order:** plan 0096 finishes first. Then the owner releases, `koryph upgrade` moves this
+checkout's dev shell to that release, and the new version is used here for real (doctor clean,
+a role started, a plan taken through approve and merge with it). Only then is this plan
+approved. The owner chose to drop the import: `AGENTS.md` already tells a session
 without a role to read `.koryph/AGENTS.md` first.
 
 ```mermaid
