@@ -75,15 +75,16 @@ commit `79bc37e`:
 ```mermaid
 flowchart LR
   G["guide pages koryph ships:<br/>.koryph/docs/guides/name.md,<br/>front matter: covers:, a summary"] -->|"koryph generates the index:<br/>one line a guide"| I[the planner's start]
-  I --> P["plan: guides: [go, bash],<br/>at most three, from the guides<br/>whose patterns match files:"]
+  I --> P["plan: guides: [go, bash], from the guides<br/>whose patterns match files:;<br/>skills: the installed skills the work needs;<br/>three names at most"]
   P -->|owner reads the line,<br/>edits it or approves| A[approved plan]
-  A -->|koryph role implementer or reviewer,<br/>with the plan| C["the role's start: shared rules,<br/>then exactly the plan's guides"]
-  A -.->|a role started without a plan<br/>reads the named guides by path| W[Orca worker,<br/>Claude Code sub-agent]
+  A -->|koryph role implementer or reviewer,<br/>with the plan| C["the role's start: shared rules,<br/>then exactly the plan's guides;<br/>a line to invoke each of its skills"]
+  A -.->|a role started without a plan reads the<br/>named guides by path, invokes the skills| W[Orca worker,<br/>Claude Code sub-agent]
   X["[instructions].replace:<br/>the project's page for a guide"] -.-> C
   G -->|"[[tool]] entries, copied by a plan"| T["koryph.toml: linters and fixers"]
   T -->|koryph lint in verify:| V[a failing check gates]
   C --> R[review: idiom no tool sees<br/>is a finding, not a gate]
-  S[SDK guidance: a vendor's skill<br/>from an authorised source] -->|skills spec| H[the harness loads it]
+  S[SDK guidance: a vendor's skill<br/>from an authorised source] -->|skills spec| H[installed: the harness lists it]
+  H -->|named under skills:| P
 ```
 
 ## Use cases
@@ -94,23 +95,25 @@ cites.
 ### UC1 Plan work with the guides its files need
 
 - **Actor:** agent in the planner role; the owner at approval.
-- **Goal:** the plan names exactly the guides its files call for, and the owner saw them.
+- **Goal:** the plan names exactly the guides its files call for and the skills its work
+  needs, and the owner saw them.
 - **Preconditions:** a spec to plan ([engine](engine.md) UC4).
-- **Criteria:** AC5 to AC7, AC10.
+- **Criteria:** AC5 to AC7, AC10, AC11.
 - **Main flow:**
   1. The planner's start holds the index of the installed guides (F14).
-  2. It writes `guides:` in the plan from the guides whose patterns match the plan's `files:`
-     (F12).
-  3. The owner reads the line with the rest of the plan and approves.
+  2. It writes `guides:` in the plan from the guides whose patterns match the plan's `files:`,
+     and `skills:` with the installed skills the work needs (F12).
+  3. The owner reads the two lines with the rest of the plan and approves.
 - **Extensions:**
   - 1a. The index does not say enough about a guide: the planner reads that one page (F14).
   - 2a. No guide matches: the plan has no `guides:` and none loads.
-  - 2b. More than three match, or three with a vendor's skill the steps name: F12.
+  - 2b. Guides and skills together come to more than three: F12.
   - 2c. The work uses a language or SDK that no guide, `[instructions]` page or `[[tool]]`
     entry covers: F2.
-  - 3a. The owner wants another set: they edit the line, as any change of a plan's scope is
+  - 3a. The owner wants another set: they edit the lines, as any change of a plan's scope is
     made, and approve ([plans](../assets/docs/plans.md)).
-  - 3b. The line names a guide that is not installed, or more than three: UC6.
+  - 3b. A line names a guide or a skill that is not installed, or the two name more than
+    three: UC6.
 
 ### UC2 Implement and review with exactly the plan's guides
 
@@ -118,15 +121,16 @@ cites.
 - **Goal:** the session starts with the guides the plan names and no other, writes the
   language's idiom for the declared toolchain, and the review holds it to that.
 - **Preconditions:** an approved plan (UC1).
-- **Criteria:** AC1, AC5, AC6, AC8.
+- **Criteria:** AC1, AC5, AC6, AC8, AC10.
 - **Main flow:**
-  1. `koryph role implementer <plan>` composes the role's start with the plan's guides (F13).
+  1. `koryph role implementer <plan>` composes the role's start with the plan's guides and a
+     line for each of its skills (F13).
   2. The implementer reads the toolchain version the project declares (F7), writes each
      pattern that version allows, and runs the fixers and checks the guides name (F9).
   3. `koryph role reviewer <plan>` starts with the same guides, and the reviewer holds the
      code to them (F3).
 - **Extensions:**
-  - 1a. The plan names a guide that is not installed, or more than three: F13.
+  - 1a. The plan names a guide or a skill that is not installed, or more than three: F13.
   - 1b. A guide is replaced (UC4): F17.
   - 1c. The role is started without a plan, as a worker under [Orca](orca.md) and a Claude
     Code supervisor's sub-agents are: F15.
@@ -142,7 +146,7 @@ cites.
   `koryph fmt`.
 - **Preconditions:** the project provides each tool in its dev shell
   ([engine](engine.md) F24).
-- **Criteria:** AC14, AC16.
+- **Criteria:** AC15, AC17.
 - **Main flow:**
   1. A plan copies the `[[tool]]` entries the guide lists into `koryph.toml`; an approver's
      key approves it ([engine](engine.md) F15).
@@ -172,15 +176,18 @@ cites.
 - **Actor:** owner.
 - **Goal:** agents write an SDK as its vendor advises, from a skill the owner read.
 - **Preconditions:** [skills](skills.md) UC1.
-- **Criteria:** AC15.
+- **Criteria:** AC10, AC16.
 - **Main flow:**
   1. The owner authorises the vendor's source and the skill is fetched, read and approved
      ([skills](skills.md) UC1, UC2).
+  2. A plan whose work needs the skill names it under `skills:`, and the session is told to
+     invoke it (F12, F13).
 - **Extensions:**
   - The skill bundles scripts or declares tools, as many vendors' do: it needs a
     `[[skill.allow]]` exception ([skills](skills.md) F11).
   - A guide names an official skill as one to consider, as the Svelte guide does: F20.
-  - A plan's steps name the skill: it counts toward the plan's three (F12).
+  - 2a. The skill counts toward the plan's three (F12).
+  - 2b. A skill no plan names is still listed by the harness, which may or may not load it.
   - No vendor skill exists: the project's own page (UC4).
 
 ### UC6 Check the guides
@@ -190,8 +197,8 @@ cites.
 - **Preconditions:** none.
 - **Criteria:** AC6, AC9.
 - **Main flow:**
-  1. `koryph doctor` reads the plans not yet done and fails for a guide one names that is
-     not installed (F16).
+  1. `koryph doctor` reads the plans not yet done and fails for a guide or a skill one names
+     that is not installed (F16).
   2. It prints an `info` line for a plan that may lack a guide (F16).
 - **Extensions:**
   - 1a. A plan names more than three: F16.
@@ -203,7 +210,7 @@ cites.
 - **Actor:** maintainer, through a plan; the auditor at each release.
 - **Goal:** a new language's guide ships, or a guide follows its language's new release.
 - **Preconditions:** each source the page cites was read for that plan.
-- **Criteria:** AC2 to AC4, AC17, AC18.
+- **Criteria:** AC2 to AC4, AC18, AC19.
 - **Main flow:**
   1. The plan adds or edits one file, `assets/docs/guides/<name>.md` (F4 to F10).
   2. The one test of all guides and the budget test pass (F4, F19).
@@ -220,7 +227,7 @@ cites.
 - **Actor:** maintainer, through any plan that changes a page a role starts with.
 - **Goal:** every role starts with no more than agents are measured to follow.
 - **Preconditions:** none.
-- **Criteria:** AC11 to AC13.
+- **Criteria:** AC12 to AC14.
 - **Main flow:**
   1. A plan changes the shared rules, a page a role reads first, a role's page or a guide.
   2. The budget test reports what each role's start now holds (F19).
@@ -245,11 +252,12 @@ cites.
   > or SDK the project uses with no guide page or linter is a gap to report under
   > `Proposed, not built`.
 
-- **F2 The roles' steps** (UC1, UC2; AC1, AC10). The implementer's step on readable code
+- **F2 The roles' steps** (UC1, UC2; AC1, AC11). The implementer's step on readable code
   gains: prefer the language's idiom to a habit from another language, and run the fixers and
   checks the plan's guides name before reporting. The planner's page gains a step: write
-  `guides:` from the index (F12, F14), and for a language or SDK nothing covers, say so and
-  plan the project's page or the tool as its own plan.
+  `guides:` from the index and `skills:` from the project's installed skills, three names at
+  most together (F12, F14), and for a language or SDK nothing covers, say so and plan the
+  project's page or the tool as its own plan.
 
 - **F3 The review** (UC2; AC1). The Understandable row of the review's expectations gains:
   the code follows its language's idiom as the plan's guide pages state it, beyond what its
@@ -293,13 +301,13 @@ cites.
   agent uses what the declared version allows. The page states the toolchain versions it was
   written for.
 
-- **F8 Sources and licences** (UC7; AC3, AC17). A guide cites each authoritative reference by
+- **F8 Sources and licences** (UC7; AC3, AC18). A guide cites each authoritative reference by
   URL with its licence, in the order they win where they differ, and the project's own page
   wins over all. Text is adapted only where the licence allows, with the source, its licence
   and the fact of adaptation stated on the page; any other source is linked and never
   copied. A guide links one level deep and restates no guide it links.
 
-- **F9 Fixers and checks** (UC2, UC3; AC14). Each guide lists its formatter, linter and fixer
+- **F9 Fixers and checks** (UC2, UC3; AC15). Each guide lists its formatter, linter and fixer
   as `[[tool]]` entries ready to copy ([engine](engine.md) F24); a tool named in what an
   agent starts with is run far more often (length report). A fixer whose check is not
   measured to fail on a finding is no entry yet: the guide lists it under its checks as a
@@ -310,7 +318,7 @@ cites.
   and precedence, version, the patterns (packages, errors, names, comments, output, tests),
   checks, for reviewers (what no tool sees), sources.
 
-- **F11 The first guides** (UC7; AC3, AC17). Seven:
+- **F11 The first guides** (UC7; AC3, AC18). Seven:
 
   | Guide        | Adapted, with attribution                                                                                                                                                                              | Linked or named only                                                                                                                        | Tools it lists                                                                                                 |
   | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -328,40 +336,57 @@ cites.
 
 ### Loading
 
-- **F12 `guides:` in a plan** (UC1, UC5; AC5, AC10). A plan's front matter may hold
-  `guides:`, a list of at most three guide names. The planner fills it from the guides whose
-  patterns match the plan's `files:`. It is part of the plan the owner reads and approves,
-  and changes as a plan's scope does.
-  - A vendor's skill that the plan's steps name counts as one of the three. The planner
-    counts it; koryph counts the names under `guides:`.
-  - Where more match than the three allow, the plan names three at most: which, or a
+- **F12 `guides:` and `skills:` in a plan** (UC1, UC5; AC5, AC6, AC10, AC11). A plan's front
+  matter may hold two lists, which together hold at most three names:
+
+  - `guides:`, guide names, which the planner fills from the guides whose patterns match the
+    plan's `files:`;
+  - `skills:`, the names of the installed skills the work needs, each a folder
+    `.agents/skills/<name>/` of the project ([skills](skills.md) F1).
+
+  Both are part of the plan the owner reads and approves, and change as a plan's scope does.
+
+  - Where more are wanted than the three allow, the plan names three at most: which, or a
     narrower plan, is the planner's to argue and the owner's to approve.
   - A project's own page is not named in `guides:`; it loads as F17 says.
   - Why three: one to three pages chosen for the task gave the whole gain, and a fourth lost
     most of it (length report).
-- **F13 Exactly the plan's guides** (UC2; AC5, AC6). `koryph role` and `koryph brief`, for
-  the implementer or the reviewer with a plan, compose each guide the plan names once, in
-  the order listed, after the shared rules. No other guide is composed, and no other role
-  gets one. A name with no installed guide, or more than three names, is refused, and no
-  harness starts.
+  - Why a skill is named: one left to the model to load fired in 15 to 55% of runs, and an
+    explicit instruction to use it raised the pass rate from 53% to 79% (length report).
+
+- **F13 Exactly the plan's guides and skills** (UC2, UC5; AC5, AC6, AC10). `koryph role` and
+  `koryph brief`, for the implementer or the reviewer with a plan:
+
+  - compose each guide the plan names once, in the order listed, after the shared rules;
+  - add one line for each skill the plan names, which tells the session to invoke that skill
+    by its name. koryph composes no skill's text: the harness loads it.
+
+  No other guide is composed and no other skill is named, and no other role gets either. A
+  name with no installed guide or skill, or more than three names in the two lists together,
+  is refused, and no harness starts.
+
 - **F14 The planner's index** (UC1; AC4, AC7). koryph composes into the planner's start an
   index it generates, when the role is started, from the installed guides: one line for each,
   holding its name, its `covers:` patterns and its summary. No guide page is composed into
   the planner's start, and the planner reads a page, by its installed path, only when it
   needs one. The index comes from the files, so adding a language still edits no list.
-- **F15 A role started without a plan** (UC2; AC1, AC5). An implementer or a reviewer started
-  without a plan gets no guide composed: a worker under [Orca](orca.md), handed its task
+
+- **F15 A role started without a plan** (UC2; AC1, AC5, AC10). An implementer or a reviewer started
+  without a plan gets no guide composed and no skill named: a worker under [Orca](orca.md), handed its task
   later, and the roles a Claude Code supervisor starts, whose prompts share one argument.
   The implementer's and the reviewer's pages say: where your start holds no guide, read each
-  guide the plan's `guides:` names, at `.koryph/docs/guides/<name>.md`, before writing code
-  or reviewing it. Known limit: read this way, a guide the project replaced is koryph's
+  guide the plan's `guides:` names, at `.koryph/docs/guides/<name>.md`, and invoke each
+  skill its `skills:` names, before writing code or reviewing it. Known limit: read this way, a guide the project replaced is koryph's
   page, not the project's.
+
 - **F16 Doctor** (UC6; AC6, AC9). `koryph doctor` reads the plans not yet done.
-  - It fails, naming the plan and the guide, for a guide a plan names that is not installed,
-    and for a plan that names more than three.
+
+  - It fails, naming the plan and the guide or the skill, for one a plan names that is not
+    installed, and for a plan whose two lists name more than three.
   - It prints one line marked `info` for a plan whose `files:` match tracked files a guide
     covers while its `guides:` does not name that guide. The line fails nothing and loads
     nothing.
+
 - **F17 Replace or add** (UC4; AC8). `[instructions.replace]` takes a guide's installed
   page as it takes any installed page, and the project's page is composed wherever the guide
   would be. A project's page for a language or SDK without a guide is an `[instructions]`
@@ -374,54 +399,55 @@ cites.
 flowchart LR
   S[the shared rules] --> E["what every role gets:<br/>200 lines"]
   A["the pages [instructions].all adds"] --> E
-  E --> W["a role's start without its task:<br/>500 lines and 32 KiB"]
+  E --> W["a role's start without a plan:<br/>500 lines and 32 KiB"]
   F[the pages the role reads first,<br/>its page, the project's pages for it] --> W
-  G["the plan's guides: at most three,<br/>each about 100 lines"] --> W
   I[the planner's index] --> W
+  W --> P["with a plan, on top and outside the ceiling:<br/>its guides and skills, three at most,<br/>a guide about 100 lines; the task"]
   W --> T{the budget test}
   T -->|always| R[a report for each role: lines, bytes,<br/>rules, pages composed twice]
   T -->|past a ceiling| X[fails, naming the role<br/>and the ceiling]
 ```
 
-- **F18 Ceilings** (UC8; AC12). Counted as `koryph brief` prints them:
+- **F18 Ceilings** (UC8; AC13). Counted as `koryph brief` prints them:
 
-  | What                                                                                   | Ceiling                             | From, in the length report                                                                                       |
-  | -------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-  | What every role gets: the shared rules and the pages `[instructions].all` adds         | 200 lines                           | One vendor's figure for text that is always loaded                                                               |
-  | A role's whole start without its task, the plan's guides and the planner's index in it | 500 lines and 32 KiB (32,768 bytes) | The range in which length showed no effect; two vendors' 500 lines; another's 32 KiB limit, taken as a reference |
-  | Guides and vendor skills one plan names (F12)                                          | 3                                   | The benchmark of curated skills                                                                                  |
+  | What                                                                                                                            | Ceiling                             | From, in the length report                                                                                       |
+  | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+  | What every role gets: the shared rules and the pages `[instructions].all` adds                                                  | 200 lines                           | One vendor's figure for text that is always loaded                                                               |
+  | A role's start without a plan, the planner's index in it; a plan's task, guides and skill lines come on top and are not counted | 500 lines and 32 KiB (32,768 bytes) | The range in which length showed no effect; two vendors' 500 lines; another's 32 KiB limit, taken as a reference |
+  | Guides and skills one plan names (F12)                                                                                          | 3                                   | The benchmark of curated skills                                                                                  |
 
   The figures are that report's judgment from those sources, which the owner adopted. A
   project's own pages count toward its roles' starts.
 
-- **F19 The budget test** (UC7, UC8; AC11 to AC13). One test of koryph's suite, over
-  `koryph brief` for every role and the pages koryph ships.
+- **F19 The budget test** (UC7, UC8; AC12 to AC14). One test of koryph's suite, over
+  `koryph brief` for every role without a plan, and the pages koryph ships.
 
   - It reports for each role: the lines and bytes of its start, a count of its rules, and
     each page composed more than once. How a rule is counted is stated in the test; the
     count has no ceiling.
+  - It reports also the lines and bytes of the implementer's and the reviewer's start with
+    the three longest guides koryph ships composed in. That sum has no ceiling.
   - It fails, naming the role and the ceiling, when a ceiling of F18 is passed: by what
-    every role gets, by any role's start, or by the implementer's or the reviewer's start
-    with the three longest guides koryph ships composed in.
-  - The pages are trimmed to their ceilings before the test is added
-    ([order](#order-of-building)).
+    every role gets, or by any role's start without a plan.
+  - Every role is measured before the test is added, and a page over its ceiling is trimmed
+    by editing it ([order](#order-of-building)).
 
 ### SDKs and linters
 
-- **F20 SDK guidance is the vendor's** (UC5; AC15). koryph ships no guide for an SDK. A
+- **F20 SDK guidance is the vendor's** (UC5; AC16). koryph ships no guide for an SDK. A
   project takes a vendor's skill from a source it authorises under [skills](skills.md), or
-  writes its own page. A guide may name an official skill; that is prose, and never a source
-  or a default.
-- **F21 Tools gate, judgment advises** (UC2, UC3; AC14). What a linter enforces gates as a
+  writes its own page. A plan whose work needs an installed skill names it (F12). A guide may
+  name an official skill; that is prose, and never a source or a default.
+- **F21 Tools gate, judgment advises** (UC2, UC3; AC15). What a linter enforces gates as a
   failing `verify:` command. Idiom no tool sees is a reviewer's finding, recorded and not
   gating ([review](../assets/docs/review.md#verdict)). Formatting stays `koryph fmt`'s.
-- **F22 koryph's own checks** (UC3; AC16). koryph's repository takes the Go guide's tools for
+- **F22 koryph's own checks** (UC3; AC17). koryph's repository takes the Go guide's tools for
   its own code: staticcheck joins `golines` and `go vet` in its `koryph.toml`, and `go fix`
   as F9 lists it.
 
 ### Upkeep
 
-- **F23 The release audit reads the guides** (UC7; AC18). At each release the audit reads
+- **F23 The release audit reads the guides** (UC7; AC19). At each release the audit reads
   each guide's sources again and compares the toolchain versions the guide states with the
   current releases, and reports what is behind. A language release that adds idioms is a
   plan that edits one guide.
@@ -447,17 +473,17 @@ of F18 are functional, and their test fails as any test does.
   platform and ships no skill" becomes "koryph's engine names no language, SDK or platform;
   it ships guide pages, which a plan names, and no skill".
 - [engine](engine.md) F10: the order of composition gains the plan's guides, after the
-  shared rules, for the implementer and the reviewer started with a plan (F13), and the
-  planner's start gains the index (F14).
+  shared rules, and a line for each of its skills, for the implementer and the reviewer
+  started with a plan (F13); the planner's start gains the index (F14).
 - [engine](engine.md) F25: `replace` also takes a guide's installed page (F17).
-- [engine](engine.md) UC9 and UC10 1d: doctor gains F16, and a plan that names a guide not
-  installed, or more than three, starts no harness.
+- [engine](engine.md) UC9 and UC10 1d: doctor gains F16, and a plan that names a guide or a
+  skill not installed, or more than three, starts no harness.
 - The shared rules, the review's expectations and the implementer's, the reviewer's and the
-  planner's pages: F1 to F3 and F15. The plan format gains `guides:` and its three
+  planner's pages: F1 to F3 and F15. The plan format gains `guides:`, `skills:` and their three
   ([plans](../assets/docs/plans.md)).
 - The auditor's page gains the step of F23
   ([releases](../assets/docs/review.md#releases)).
-- The pages a role starts with are trimmed to F18 before its test is added.
+- A page that puts a role's start over F18 is trimmed by editing it, before the test is added.
 - A decision record: koryph ships language guides as instruction pages, loaded by plan and
   within a budget, and still no skill.
 - [project](project.md) P1 stands: a language is no project, and the engine's code maps none
@@ -478,21 +504,19 @@ flowchart LR
   L --> O[6 the other six guides]
 ```
 
-| #   | Plan                                                                                                                                                                                                                                                                                          | `size:`                                                                                                                         |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | The rule: F1, F3, the implementer's sentence on idiom of F2, and the sentence of [skills](skills.md)                                                                                                                                                                                          | 1                                                                                                                               |
-| 2   | Measure and trim: every role's start measured with `koryph brief`, and the pages trimmed until F18 holds, with the three guides' room in the implementer's and the reviewer's                                                                                                                 | 1                                                                                                                               |
-| 3   | The budget test (F19)                                                                                                                                                                                                                                                                         | 1                                                                                                                               |
-| 4   | Loading, with the Go guide: `guides:` and its three, composition, the planner's index, the pages' sentences, doctor's check and `info` line, the one test of all guides, the audit's step and the decision record (F2, F4, F5, F12 to F17, F23); `go` as the model for the others (F6 to F11) | The planner's to argue: the spike estimated about 60 lines for an earlier form, without the index, the three or the `info` line |
-| 5   | koryph's own checks (F22), built when no move of [Go structure](go-structure.md) is open                                                                                                                                                                                                      | 1, and the fixes its findings need, to be measured                                                                              |
-| 6   | The other six guides, one plan each, in any order: `bash`, `rust`, `python`, `javascript`, `typescript`, `svelte`. Each plan reads its sources first. They share no file and may be built together                                                                                            | 1 each                                                                                                                          |
+| #   | Plan                                                                                                                                                                                                                                                                                                                             | `size:`                                                                                                                                    |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | The rule: F1, F3, the implementer's sentence on idiom of F2, and the sentence of [skills](skills.md)                                                                                                                                                                                                                             | 1                                                                                                                                          |
+| 2   | Measure and trim: every role's start measured with `koryph brief`, and a page that puts one over F18 trimmed by editing it                                                                                                                                                                                                       | 1                                                                                                                                          |
+| 3   | The budget test (F19)                                                                                                                                                                                                                                                                                                            | 1                                                                                                                                          |
+| 4   | Loading, with the Go guide: `guides:`, `skills:` and their three, composition and the skills' lines, the planner's index, the pages' sentences, doctor's check and `info` line, the one test of all guides, the audit's step and the decision record (F2, F4, F5, F12 to F17, F23); `go` as the model for the others (F6 to F11) | The planner's to argue: the spike estimated about 60 lines for an earlier form, without the index, `skills:`, the three or the `info` line |
+| 5   | koryph's own checks (F22), built when no move of [Go structure](go-structure.md) is open                                                                                                                                                                                                                                         | 1, and the fixes its findings need, to be measured                                                                                         |
+| 6   | The other six guides, one plan each, in any order: `bash`, `rust`, `python`, `javascript`, `typescript`, `svelte`. Each plan reads its sources first. They share no file and may be built together                                                                                                                               | 1 each                                                                                                                                     |
 
-Row 2, by today's measure: no start passes a ceiling without guides. The implementer's and
-the reviewer's would pass 500 lines with three guides of about 100, so their starts come
-down to about 200 lines. The bytes a guide takes are not known until one is written: the Go
-guide's plan measures them, and trims again where three would not fit in 32 KiB. The trim
-edits pages; composing part of a page would change [engine](engine.md) F10, which no
-decision does.
+Row 2, by today's measure, trims nothing: no start passes a ceiling, and guides come on top
+of it. It still measures, since row 1 and every plan before it add lines. A trim edits
+pages; composing part of a page would change [engine](engine.md) F10, which no decision
+does.
 
 ## Acceptance criteria
 
@@ -521,8 +545,8 @@ decision does.
   shared rules, without front matter; for a plan without the line, and for either role
   without a plan, they hold none; the planner's, the designer's, the supervisor's and the
   auditor's hold none.
-- [ ] AC6: for a plan that names a guide that is not installed, and for one that names four,
-  `koryph role` and `koryph brief` refuse and start nothing, and `koryph doctor` fails,
+- [ ] AC6: for a plan that names a guide or a skill that is not installed, and for one whose
+  `guides:` and `skills:` together name four, `koryph role` and `koryph brief` refuse and start nothing, and `koryph doctor` fails,
   naming the plan and what is wrong; `koryph doctor` reads no plan that is done.
 - [ ] AC7: `koryph brief planner` holds one line for each installed guide, with its name,
   its `covers:` patterns and its summary, and no guide's page.
@@ -532,33 +556,39 @@ decision does.
   whose `guides:` does not name it, `koryph doctor` prints one `info` line naming the plan
   and the guide; its verdict, its exit status and every role's start are as without the
   line.
-- [ ] AC10: the plan format documents `guides:` and its three, and the planner's page tells
-  it to fill the line from the index and to count a vendor's skill the steps name.
+- [ ] AC10: for a plan with `skills: [x]` and the skill `x` installed,
+  `koryph brief implementer <plan>` and `koryph brief reviewer <plan>` each hold one line
+  that names `x` and tells the session to invoke it, and none of the skill's own text; for a
+  plan without the line, for either role without a plan and for every other role they hold
+  no such line.
+- [ ] AC11: the plan format documents `guides:`, `skills:` and their three together, and the
+  planner's page tells it to fill `guides:` from the index and `skills:` from the installed
+  skills the work needs.
 
 ### The budget
 
-- [ ] AC11: the budget test's report holds, for every role, the lines and bytes of its
-  start, a count of its rules and each page composed more than once.
-- [ ] AC12: over the pages koryph ships, the test passes: what every role gets is within 200
-  lines; every role's start is within 500 lines and 32,768 bytes, the planner's with its
-  index; the implementer's and the reviewer's are too with the three longest guides koryph
-  ships composed in.
-- [ ] AC13: with a page lengthened so that a start passes a ceiling, the test fails, naming
+- [ ] AC12: the budget test's report holds, for every role, the lines and bytes of its
+  start without a plan, a count of its rules and each page composed more than once.
+- [ ] AC13: over the pages koryph ships, the test passes: what every role gets is within 200
+  lines, and every role's start without a plan is within 500 lines and 32,768 bytes, the
+  planner's with its index; the report holds the implementer's and the reviewer's lines and
+  bytes with the three longest guides koryph ships composed in, and those fail nothing.
+- [ ] AC14: with a page lengthened so that a start passes a ceiling, the test fails, naming
   the role and the ceiling.
 
 ### Tools, sources and upkeep
 
-- [ ] AC14: every `[[tool]]` entry a guide lists is one the settings accept
+- [ ] AC15: every `[[tool]]` entry a guide lists is one the settings accept
   ([engine](engine.md) F24); no guide lists as an entry a fixer whose check is not measured
   to fail on a finding, and each such fixer is a command under the guide's checks.
-- [ ] AC15: the embedded files hold no skill and no source ([skills](skills.md) AC14), and
+- [ ] AC16: the embedded files hold no skill and no source ([skills](skills.md) AC14), and
   [skills](skills.md)' Problem holds the changed sentence.
-- [ ] AC16: koryph's `koryph.toml` holds a staticcheck entry, and `koryph lint` passes on
+- [ ] AC17: koryph's `koryph.toml` holds a staticcheck entry, and `koryph lint` passes on
   koryph's own code.
-- [ ] AC17: each guide's page states, for every source it adapts, the source, its licence and
+- [ ] AC18: each guide's page states, for every source it adapts, the source, its licence and
   that it was adapted; no guide holds text from MDN, from Svelte's docs or from a GPL tool;
   the TypeScript guide's plan records the licence of each source it read.
-- [ ] AC18: the auditor's page holds the step of F23, and the decision record exists and is
+- [ ] AC19: the auditor's page holds the step of F23, and the decision record exists and is
   in the decisions' index.
 
 ## Out of scope
