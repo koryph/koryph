@@ -613,7 +613,7 @@ func TestRoles(t *testing.T) {
 		want := "\nskip  harnesses: the user lists no known harness in " + filepath.Join(
 			c.dir,
 			"../config/koryph/tiers.toml",
-		) + ", so no role or harness check runs\nok    review: session\nowner signing-key"
+		) + ", so no harness check runs\nok    review: session\nowner signing-key"
 		if out := c.healthy(t, env...); !strings.Contains(out, want) {
 			t.Errorf("doctor:\n%s", out)
 		}

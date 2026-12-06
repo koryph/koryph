@@ -203,7 +203,7 @@ func doctor() int {
 			}
 			line := strings.Join(append([]string{strings.Join(u.Harnesses, ", ")}, u.warnings...), "\n")
 			if len(u.Harnesses) == 0 {
-				panic(skipped("the user lists no known harness in " + u.file + ", so no role or harness check runs" + line))
+				panic(skipped("the user lists no known harness in " + u.file + ", so no harness check runs" + line))
 			}
 			return line
 		}},
