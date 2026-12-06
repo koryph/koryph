@@ -123,7 +123,7 @@ flowchart LR
 
 ## Results
 
-- Notes: `research_notes/Go code review spike/` (the measurements, both analyses, the report,
+- Notes: `../research_notes/Go code review spike/`, beside the repository (the measurements, both analyses, the report,
   the owner's decisions).
 - A spec, `specs/go-structure.md`, holding only the confirmed decisions, with its use cases,
   requirements, acceptance criteria and a build order. The first plan moves code into
