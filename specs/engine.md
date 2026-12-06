@@ -100,7 +100,8 @@ acceptance criteria that check the use case.
      approved (F14).
 - **Extensions:**
   - 1a. The key that signs is a delegate's and the step is `owner`: refused (F15).
-  - 1b. The plan changes `koryph.toml` or `trust/`: an approver's key in either mode (F15).
+  - 1b. The plan's `files:` could match a protected path (F15): an approver's key in either
+    mode.
   - 1c. The step fails or is interrupted: N9.
 
 ### UC5 Read a change before it merges
@@ -336,7 +337,9 @@ acceptance criteria that check the use case.
   Homebrew, apt and other package managers: **Status:** planned, for bootstrapping a project
   that has no flake yet.
 - **F3 What a project tracks** (UC1; AC2). Only what it owns: `koryph.toml`, `trust/`, its plans
-  and specs, its `AGENTS.md` (which points at the shared rules) and its harness settings.
+  and specs, its `AGENTS.md` (which points at the shared rules), its harness settings, and its
+  skills in `.agents/skills/`, their lock `.agents/skills.lock` and the link `.claude/skills`,
+  which a harness loads and dev-shell entry does not write ([skills](skills.md)).
 - **F4 Provenance** (UC9; AC18). `koryph version` gives the version, the commit and its date, the
   hash of the source it was built from, the Go version, the system and the pinned nixpkgs
   revision. A build of uncommitted or unreleased source says so. It names no branch and no
@@ -400,8 +403,11 @@ acceptance criteria that check the use case.
   `trust/approvers` always signs them; a key in `trust/delegates` only when the step is set
   to `delegate`, and the commit then says it was delegated.
 - **F15 Autonomy** (UC4, UC6, UC7, UC9, UC11, UC12; AC14, AC20). `[autonomy]` in `koryph.toml` on the main branch sets
-  `approve`, `merge` and `push` to `owner` (the default) or `delegate`. A plan that changes
-  `koryph.toml` or `trust/` takes an approver's key in either mode. The harness baseline
+  `approve`, `merge` and `push` to `owner` (the default) or `delegate`. A plan whose `files:`
+  could match a protected path takes an approver's key in either mode: `koryph.toml`,
+  `.agents/skills.lock`, `.claude/skills` and the paths under `trust/` and `.agents/skills/`. No
+  protected path may change directly on the main branch, whatever `workflow.direct_on_main`
+  lists. The harness baseline
   denies an agent `koryph approve`, `merge` and `push` and the make include's targets for
   them; `koryph doctor` requires each rule while its step is `owner`.
 
@@ -558,8 +564,8 @@ says so.
   project.
 
 - [x] AC14: with `approve` or `merge` set to `delegate`, a key in `trust/delegates` completes
-  the step and the commit records it; set to `owner`, that key is refused; a plan that changes
-  `koryph.toml` or `trust/` takes an approver's key in either mode; a setting that is not on
+  the step and the commit records it; set to `owner`, that key is refused; a plan whose `files:`
+  could match a protected path (F15) takes an approver's key in either mode; a setting that is not on
   `main` changes nothing; with `push` set to `owner`, doctor fails a harness that lacks the deny
   rule.
 

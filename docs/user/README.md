@@ -10,3 +10,4 @@
 | [Configuration](config.md)                | Changing `koryph.toml` or your harnesses and models           |
 | [Troubleshooting](troubleshooting.md)     | A hook or command stopped you                                 |
 | [Review and merge](review.md)             | Reviewing a plan branch and merging it                        |
+| [Skills](skills.md)                       | Adding, changing or removing a skill of the project           |

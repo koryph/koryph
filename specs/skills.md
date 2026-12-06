@@ -477,7 +477,7 @@ rough targets in product lines; an independent review put the first two together
   entry with the fields of F14 and commits those paths alone. On the main branch, and under a
   plan that is not approved or carries no pin, it is refused and nothing is placed.
 
-- [ ] AC4: with `approve` and `merge` set to `delegate`, a plan whose `files:` could match
+- [x] AC4: with `approve` and `merge` set to `delegate`, a plan whose `files:` could match
   `.agents/skills/`, the lock or `.claude/skills` is refused a delegate's key at the approval
   and at the merge, and an approver's key completes both: for a fetched skill, a skill written
   by hand and a removal.
