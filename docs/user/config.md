@@ -32,6 +32,7 @@ each.
 | `[[doctor.skip]]` `check`, `reason`                   | none                                                           | A doctor check the project skips; without a reason it runs                                                                                                                                                                                                                                                                               |
 | `[[harness.waive]]` `harness`, `rule`, `reason`       | none                                                           | A rule of the `claude` baseline, or its setting `disableSkillShellExecution`, that the project does not apply; without a reason it is a finding                                                                                                                                                                                          |
 | `[[skill.allow]]` `name`, `may`, `reason`             | none                                                           | A skill and what it may hold beyond instructions and references: one or more of `scripts`, `allowed-tools`, `hooks` and `shell` in `may` ([skills](skills.md#exceptions-and-the-shell-waiver)). An entry without `name`, with an empty or missing `may` or another value in it stops the command; without a reason `koryph doctor` warns |
+| `[instructions]` `all`, `<role>`, `replace`           | none                                                           | Project pages a role is composed from; see [project instructions](#project-instructions)                                                                                                                                                                                                                                                 |
 
 ### Tools
 
@@ -76,6 +77,47 @@ name = "clippy"
 check = ["cargo", "clippy", "--", "--deny", "warnings"]
 ```
 
+### Project instructions
+
+`[instructions]` adds project pages to what [`koryph role`](#starting-a-role) composes, or puts
+one in place of an installed page:
+
+```toml
+[instructions]
+all = ["docs/dev/conventions.md"]     # every role, after the shared rules
+implementer = ["docs/dev/go.md"]      # one role, after its page
+
+[instructions.replace]                # a project page in place of an installed one
+"docs/testing.md" = "docs/dev/testing.md"
+"roles/auditor.md" = "docs/dev/auditor.md"
+```
+
+```mermaid
+flowchart LR
+  S[shared rules] --> A[all] --> F[pages read first] --> R[the role's page] --> O[the role's own] --> T[task]
+  X[replace] -. swaps any installed page .-> S & F & R
+```
+
+- Each page is the exact path of one tracked file, never a pattern, read as the checkout holds it:
+  a role started in a plan's worktree gets that worktree's. A page listed twice, in `all`, in the
+  role's list or in both, is added once, at its first place, in a `<page>` tag with its path.
+- A `replace` key is an installed page a role is composed from, by its path under `.koryph/`: the
+  shared rules (`AGENTS.md`), a role's page (`roles/<role>.md`) or a page a role's `Read first:`
+  list links to. The replacement's text stands under the installed page's tag with a
+  `replaced-by` attribute; a page replacing two stands under each.
+- A replaced role page keeps koryph's front matter: its tier, its tools and whether it writes. The
+  pages it reads first are those its replacement's `Read first:` list links to.
+- A relative link in a project page leads from the project's top.
+- `koryph doctor` prints a line for each addition and each replacement, also for a user with no
+  harness: `ok    instructions: all adds docs/dev/conventions.md`,
+  `ok    instructions: .koryph/docs/testing.md is replaced by docs/dev/testing.md`. A key that is
+  not `all`, a role or `replace`, a page that is not a tracked file the checkout reads, or a
+  `replace` key that is no such installed page fails doctor's `instructions` check, naming each,
+  and `koryph role` and `koryph brief` refuse and start nothing.
+
+The project's `AGENTS.md` remains the place for rules every harness loads by itself, also in a
+session koryph did not start; `[instructions]` reaches only the roles koryph composes.
+
 ## The main branch
 
 Settings, guards and messages use one branch, found in this order: the name given to
@@ -117,7 +159,8 @@ harnesses are listed. A user who lists no known harness, or has no file, cannot 
 
 `koryph role <role> [<plan>]` composes the role's instructions from the pages this koryph holds:
 the shared rules, each page the role's `Read first:` list links to, then the role's page, each once,
-without front matter or licence lines, its links leading from the project's top. With a plan it adds
+without front matter or licence lines, its links leading from the project's top; the project's
+[instructions](#project-instructions) add pages and replace them. With a plan it adds
 the task: the plan's path, status and text as the main branch holds them, its spec, its branch, the
 worktree that has the branch checked out and the main branch. koryph then becomes the role's harness,
 which keeps koryph's terminal, environment and exit status. Nothing composed is written to disk.
