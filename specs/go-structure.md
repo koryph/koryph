@@ -117,8 +117,8 @@ Measured at commit `b087241`:
   1. The contributor loads the script `koryph completion bash` or `koryph completion zsh`
      prints.
   2. The shell completes each command the table holds.
-  3. After `approve`, `merge`, `review`, `diff` or `status` it completes the project's plan
-     slugs.
+  3. Where a command takes a plan it completes the project's plan slugs: after `approve`,
+     `merge`, `review` and `diff`, and for the optional plan of `role` and `brief`.
 - **Extensions:**
   - 1a. Another shell is named: refused, naming the two.
   - 2a. A command is added to the table: the completion has it with no second edit.
@@ -153,6 +153,7 @@ Measured at commit `b087241`:
   4. The result is on standard output, as today.
 - **Extensions:**
   - 2a. A `verify:` step: the line shows the command it runs, as merge's line does today.
+    In JSON mode its record names the plan's path and the step's number instead (F21).
   - 3a. `koryph job`: the line's output is the record's, and koryph adds nothing to it.
 
 ### UC7 Debug a command
@@ -311,7 +312,7 @@ An arrow points from a group to one that imports it. `report` and `git` reach ev
 - **F15 Completion** (UC4; AC10). koryph writes its own shell completion, for bash and zsh:
   `koryph completion <shell>` prints the script. It completes the command names, from the
   command table, and the project's plan slugs for the commands that take one: `approve`,
-  `merge`, `review`, `diff` and `status`.
+  `merge`, `review` and `diff`, and the optional plan of `role` and `brief`.
 - **F16 Exit statuses kept** (UC5; AC11). 0 for success and for help; 1 for `koryph doctor`
   with a failing check; 2 for a usage error; 3 for a refusal; 4 for a failure; the child's
   own status for `diff`, `remote` and `job`, with `remote`'s unreachable host a refusal;
@@ -354,11 +355,15 @@ flowchart LR
   entry injects.
   - In JSON mode the records are `log/slog`'s JSON lines, with no prefix; each progress line
     is a record instead, and a refusal keeps its line and a record follows it.
+  - Every record is diagnostics and is masked as F22 says: a `verify:` step's progress record
+    names the plan's path and the step's number and never holds the command, which only the
+    text progress line shows.
   - Known limit: a child's own lines share the stream, so an agent takes the records as
     advisory.
-- **F22 Masking** (UC7; AC14). Masking is for the records of child commands alone: progress
-  lines and refusals say what they say today, and a failed `verify:` step's refusal still
-  quotes its line. In a record:
+- **F22 Masking** (UC7; AC14). Masking is for records alone, those of child commands and, in
+  JSON mode, of progress and refusals: the text progress lines and the refusals' own lines
+  say what they say today, and a failed `verify:` step's refusal still quotes its line. In a
+  record:
   - the arguments of a command koryph composes itself are printed, one over 256 bytes, such
     as a commit message or a role's instructions, as its length;
   - a `verify:` step is named by its plan's path and its number, a job's line by the job's
@@ -496,8 +501,8 @@ about 600 to 1,150 (N1).
   the step with status 3, as today.
 - [ ] AC10: `koryph completion bash` and `koryph completion zsh` each print a script that
   holds every command of the table and no other, taken from the table, and that completes the
-  project's plan slugs after `approve`, `merge`, `review`, `diff` and `status`; another shell's
-  name is refused.
+  project's plan slugs after `approve`, `merge`, `review` and `diff` and as the optional plan
+  of `role` and `brief`; another shell's name is refused.
 - [ ] AC11: one table test over the commands shows the statuses of F16: 0, doctor's 1, 2, 3,
   4, a child's status through `diff`, `remote` and `job`, an unreachable host as 3, and
   `enter` as 0; a name that is no command and a flag a command does not have exit 2; a
@@ -510,11 +515,13 @@ about 600 to 1,150 (N1).
 - [ ] AC13: with `KORYPH_DEBUG` unset or empty, standard error holds no diagnostic record;
   with `1` or any other value but `json`, one text record for each child with its program,
   arguments, directory, status and duration; with `json`, each record and each progress line
-  parses as JSON with no prefix, and a refusal's line is followed by its record; the durations
-  are the injected clock's.
+  parses as JSON with no prefix, a `verify:` step's progress record holds the plan's path and
+  the step's number and not its command, and a refusal's line is followed by its record; the
+  durations are the injected clock's.
 - [ ] AC14: with a marker in an environment value, in a `verify:` line, in a job's line and
-  in a `[[tool]]` command, no record of a child command holds the marker, in text or in JSON:
-  the records name the plan's path and the step's number, the job and the tool; an argument
+  in a `[[tool]]` command, no record holds the marker, in text or in JSON, a child command's, a
+  progress record and a refusal's record alike: the records name the plan's path and the
+  step's number, the job and the tool; an argument
   koryph composed is in its record, and one over 256 bytes is there as its length.
 - [ ] AC15: a child's output is byte for byte the same with diagnostics off, text and JSON;
   after a command with diagnostics on, the clone and the user's settings directory hold no

@@ -582,3 +582,7 @@ rough targets in product lines; an independent review put the first two together
 - Signed skills, which no publisher offers (second-hand); skill directories below the top of
   the project; harnesses other than Claude Code, Codex and grok.
 - A scheduled check on the remote, and skills koryph would ship for its own workflow.
+- **Status:** planned. Vetted skills: koryph may carry a record per skill (source, commit,
+  tree id, licence, vetter) so a skill is vetted during koryph's development and a project
+  gets exactly that tree; built when a candidate passes vetting and beats koryph's own guide
+  page. JetBrains' use-modern-go was read and did not pass.
