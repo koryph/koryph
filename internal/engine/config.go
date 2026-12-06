@@ -90,6 +90,8 @@ type config struct {
 		Width int
 	}
 	Tool []projectTool
+	// all, each role's name and replace, which projectPages reads.
+	Instructions map[string]any
 }
 
 type skip struct{ Check, Reason string }
