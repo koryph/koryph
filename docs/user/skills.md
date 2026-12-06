@@ -45,8 +45,8 @@ A plan whose `files:` could match `.agents/skills/`, `.agents/skills.lock` or `.
 takes an approver's key at the approval and at the merge, in every autonomy mode, as a plan that
 changes `koryph.toml` or `trust/` does ([autonomy](../../assets/docs/workflow.md#autonomy)). None
 of these paths may change directly on the main branch, whatever `workflow.direct_on_main` lists:
-the commit guard refuses such a commit there, and `koryph push` refuses one that reached the main
-branch outside a merged plan.
+the commit guard refuses such a commit there, and the push guard refuses one that reached the
+main branch outside a merged plan.
 
 ## Exceptions and the shell waiver
 
