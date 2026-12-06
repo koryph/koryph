@@ -216,7 +216,7 @@ func (s sources) page(p string) (string, bool) {
 	}
 	installed, ok := strings.CutPrefix(p, ".koryph/")
 	b, err := fs.ReadFile(Assets, installed)
-	return string(b), ok && err == nil
+	return string(b), ok && err == nil && path.Ext(p) == ".md"
 }
 
 // projectPages checks [instructions] of c, keeping the text of each project page it names.

@@ -760,7 +760,8 @@ func TestRoleProject(t *testing.T) {
 		"docs/dev/testing.md":     "# Our testing\n",
 		"docs/dev/reviewer.md": "---\ntier: fast\nwrite: true\n---\n\n# Our reviewer\n\nRead first:\n\n" +
 			"- [specs](../../.koryph/docs/specs.md)\n\nReview [the plan](../../plans/q.md).\n",
-		"docs/dev/lost.md": "# Lost\n\nRead first:\n\n- [go](go.md)\n- [nope](../../.koryph/docs/nope.md)\n",
+		"docs/dev/lost.md": "# Lost\n\nRead first:\n\n- [go](go.md)\n- [nope](../../.koryph/docs/nope.md)\n" +
+			"- [make](../../.koryph/koryph.mk)\n",
 	} {
 		c.onMain(p, text)
 	}
@@ -880,7 +881,7 @@ func TestRoleProject(t *testing.T) {
 			"", false},
 		{"planner = [\"docs/dev/go.md\"]", "instructions.planner docs/dev/go.md" + untracked, "", true},
 		{"replace = {\"roles/reviewer.md\" = \"docs/dev/lost.md\"}",
-			lost("docs/dev/go.md") + "; " + lost(".koryph/docs/nope.md"), "", true},
+			lost("docs/dev/go.md") + "; " + lost(".koryph/docs/nope.md") + "; " + lost(".koryph/koryph.mk"), "", true},
 	} {
 		c.onMain("koryph.toml", "[instructions]\n"+bad.table+"\n")
 		if bad.deleted {
