@@ -152,6 +152,8 @@ func TestProtected(t *testing.T) {
 		".agents/skills.md":     nil,
 		"docs/*":                nil,
 		".claude/settings.json": nil,
+		".agents/skills?":       nil,
+		".agents/skillsé/*":     nil,
 	}
 	for _, p := range all {
 		protected = []string{p}

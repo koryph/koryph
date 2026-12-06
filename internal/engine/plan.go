@@ -140,14 +140,18 @@ var protected = []string{"koryph.toml", "trust/", ".agents/skills/", ".agents/sk
 // reachesProtected reports whether glob, by the rules of matches, can match a protected path: a
 // file when the glob matches it, a directory when some path under it could match the glob.
 func reachesProtected(glob string) bool {
-	head, _, star := strings.Cut(glob, "*")
+	before, _, star := strings.Cut(glob, "*")
+	// Runes, as ? takes one: a cut inside a character would not compile as a pattern.
+	head := []rune(before)
 	return slices.ContainsFunc(protected, func(p string) bool {
 		if !strings.HasSuffix(p, "/") {
 			return matches(p, []string{glob})
 		}
-		// Past its first * a glob can take any rest of the directory's path, so only the text before it must agree.
-		n := min(len(head), len(p))
-		return (star || n == len(p)) && matches(p[:n], []string{head[:n]})
+		// Past its first * a glob can take any rest of the path, so only the text before it must agree with
+		// the directory; without a * the glob must also go past the directory to name a path under it.
+		dir := []rune(p)
+		n := min(len(head), len(dir))
+		return (star || len(head) > len(dir)) && matches(string(dir[:n]), []string{string(head[:n])})
 	})
 }
 
