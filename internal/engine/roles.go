@@ -209,25 +209,20 @@ func instructions(role string) string {
 		if p == own {
 			tag = "role"
 		}
-		b += "\n<" + tag + " path=\".koryph/" + p + "\">\n" + installed(p) + "\n</" + tag + ">\n"
+		// The page whole but for its front matter and licence lines, each relative link leading from the project's top.
+		page, _ := fs.ReadFile(Assets, p)
+		text := string(page)
+		if strings.HasPrefix(text, "---\n") {
+			_, text, _ = strings.Cut(text, "\n---\n")
+		}
+		text = regexp.MustCompile(`(?m)^<!-- SPDX-.*-->\n+`).ReplaceAllString(text, "")
+		// A target with a colon is a URL, and one that starts with # a place in the same page: both stay.
+		text = regexp.MustCompile(`\]\([^)#:][^):]*\)`).ReplaceAllStringFunc(text, func(link string) string {
+			return "](" + path.Join(".koryph", path.Dir(p), link[2:len(link)-1]) + ")"
+		})
+		b += "\n<" + tag + " path=\".koryph/" + p + "\">\n" + strings.TrimSpace(text) + "\n</" + tag + ">\n"
 	}
 	return b
-}
-
-// installed is page as a role reads it: whole but for its front matter and licence lines, each relative link
-// leading from the project's top.
-func installed(page string) string {
-	b, _ := fs.ReadFile(Assets, page)
-	text := string(b)
-	if strings.HasPrefix(text, "---\n") {
-		_, text, _ = strings.Cut(text, "\n---\n")
-	}
-	text = regexp.MustCompile(`(?m)^<!-- SPDX-.*-->\n+`).ReplaceAllString(text, "")
-	// A target with a colon is a URL, and one that starts with # a place in the same page: both stay.
-	text = regexp.MustCompile(`\]\([^)#:][^):]*\)`).ReplaceAllStringFunc(text, func(link string) string {
-		return "](" + path.Join(".koryph", path.Dir(page), link[2:len(link)-1]) + ")"
-	})
-	return strings.TrimSpace(text)
 }
 
 // task is plan slug's task as the main branch holds it; a plan main does not hold is refused.
@@ -281,7 +276,47 @@ func role(command string, args []string) {
 	h := s.Roles[name]
 	var argv []string
 	if h == "claude" {
-		argv = claude(name, s, roles)
+		agents := map[string]any{}
+		for _, a := range append([]string{name}, r.Starts...) {
+			if s.Roles[a] != "claude" {
+				continue
+			}
+			agent := map[string]any{"description": roles[a].Description, "prompt": instructions(a)}
+			if m := s.model("claude", a); m != "" {
+				agent["model"] = m
+			}
+			if !roles[a].Write {
+				agent["tools"], agent["disallowedTools"], agent["permissionMode"] = []string{"Read", "Grep", "Glob", "Bash"},
+					[]string{"Edit", "Write", "NotebookEdit"}, "dontAsk"
+			}
+			agents["koryph-"+a] = agent
+		}
+		j, _ := json.Marshal(agents)
+		// One argument of a command is limited to 128 KiB on Linux.
+		if len(j) > 120_000 {
+			refuse(
+				"to start "+name,
+				fmt.Sprintf("its Claude Code agents are %d bytes, over the 120,000 one argument may hold", len(j)),
+				"run the roles it starts in another harness (roles in "+s.file+")",
+				"you",
+			)
+		}
+		argv = []string{"claude", "--agents", string(j), "--agent", "koryph-" + name}
+		if !r.Write {
+			// The session's sandbox keeps the shell from writing to the clone or committing; it needs absolute paths.
+			deny := map[string]any{"denyWrite": []string{strings.TrimSpace(must("rev-parse", "--show-toplevel")), commonDir("")}}
+			sandbox, _ := json.Marshal(
+				map[string]any{
+					"sandbox": map[string]any{
+						"enabled":                  true,
+						"failIfUnavailable":        true,
+						"allowUnsandboxedCommands": false,
+						"filesystem":               deny,
+					},
+				},
+			)
+			argv = append(argv, "--settings", string(sandbox))
+		}
 		if work != "" {
 			argv = append(argv, strings.TrimPrefix(work, "\n"))
 		}
@@ -302,51 +337,4 @@ func role(command string, args []string) {
 		err = syscall.Exec(bin, argv, os.Environ())
 	}
 	fail("cannot start %s: %v", argv[0], err)
-}
-
-// claude is the command that starts role in Claude Code, with the roles it starts that the settings run there as
-// its sub-agents, but for its task.
-func claude(role string, s settings, roles map[string]rolePage) []string {
-	agents := map[string]any{}
-	for _, a := range append([]string{role}, roles[role].Starts...) {
-		if s.Roles[a] != "claude" {
-			continue
-		}
-		agent := map[string]any{"description": roles[a].Description, "prompt": instructions(a)}
-		if m := s.model("claude", a); m != "" {
-			agent["model"] = m
-		}
-		if !roles[a].Write {
-			agent["tools"], agent["disallowedTools"], agent["permissionMode"] = []string{"Read", "Grep", "Glob", "Bash"},
-				[]string{"Edit", "Write", "NotebookEdit"}, "dontAsk"
-		}
-		agents["koryph-"+a] = agent
-	}
-	j, _ := json.Marshal(agents)
-	// One argument of a command is limited to 128 KiB on Linux.
-	if len(j) > 120_000 {
-		refuse(
-			"to start "+role,
-			fmt.Sprintf("its Claude Code agents are %d bytes, over the 120,000 one argument may hold", len(j)),
-			"run the roles it starts in another harness (roles in "+s.file+")",
-			"you",
-		)
-	}
-	argv := []string{"claude", "--agents", string(j), "--agent", "koryph-" + role}
-	if !roles[role].Write {
-		// The session's sandbox keeps the shell from writing to the clone or committing; it needs absolute paths.
-		deny := map[string]any{"denyWrite": []string{strings.TrimSpace(must("rev-parse", "--show-toplevel")), commonDir("")}}
-		sandbox, _ := json.Marshal(
-			map[string]any{
-				"sandbox": map[string]any{
-					"enabled":                  true,
-					"failIfUnavailable":        true,
-					"allowUnsandboxedCommands": false,
-					"filesystem":               deny,
-				},
-			},
-		)
-		argv = append(argv, "--settings", string(sandbox))
-	}
-	return argv
 }
