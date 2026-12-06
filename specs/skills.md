@@ -489,8 +489,9 @@ rough targets in product lines; an independent review put the first two together
   passes, and another kind is still refused.
 
 - [ ] AC6: a skill with a symbolic link inside its folder, with a tag, zero-width or
-  bidirectional-control character, or with the name of an installed skill is refused; one with
-  an HTML comment or a remote link is reported and not refused.
+  bidirectional-control character in a text file, or with the name of an installed skill is refused; one with
+  an HTML comment or a remote link is reported and not refused, and a file git treats as binary
+  holding such a sequence is not refused.
 
 - [ ] AC7: a skill whose `name` is not its folder's name, or whose `description` is over
   1,024 characters, is refused when fetched; a `SKILL.md` over 500 lines and descriptions over
