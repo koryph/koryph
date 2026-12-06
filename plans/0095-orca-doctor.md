@@ -54,8 +54,8 @@ flowchart TD
 
 "Observed" is what was read on this machine on 2026-12-06 with no write and no session
 started: Orca 1.4.291's two commands and its database's schema, and the argument parsers of
-Claude Code 2.1.337, Codex 0.174.0 and Grok 1.0.104, through `--help`. The spec states the
-rest.
+Claude Code 2.1.337, Codex 0.174.0 and Grok 1.0.104, through `--help`. "Source" is Grok's
+public repository `xai-org/grok-build` at commit `2bdd1d6`. The spec states the rest.
 
 01. **The setting**: the user's settings (`settings` in `roles.go`) gain the table `[orca]`
     with one key, `enabled`, a boolean that is false when absent. `userSettings` returns
@@ -97,6 +97,10 @@ rest.
       one, into a new temporary directory, and removes the directory before the check ends,
       in every outcome. The `-shm` file is not copied: SQLite rebuilds it from the `-wal`
       for a copy's first connection.
+    - It reads the size and modification time of both files, a missing `-wal` included,
+      before the first copy and again after the last. `FAIL`, saying that Orca's settings
+      changed during the read, when either differs; it does not try again. The copying is
+      one function that takes the step it runs between the two readings.
     - It runs
       `sqlite3 <copy> "select payload from profile_state_documents where domain = 'settings'"`;
       `payload` is JSON text (observed).
@@ -119,13 +123,23 @@ rest.
     its id, harness and spelling and never by its other arguments, when a harness's
     arguments hold one of its own spellings as a word, or as two words in a row where the
     table shows a space; and when `ps` fails. Each spelling was accepted by that harness's
-    parser (observed); `--yolo` is in neither harness's help.
+    parser (observed); Codex's help does not show `--yolo`.
 
-    | Harness  | Spellings                                                                                                                                                                                        |
-    | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-    | `claude` | `--dangerously-skip-permissions`, `--permission-mode bypassPermissions`, `--permission-mode=bypassPermissions`                                                                                   |
-    | `codex`  | `--dangerously-bypass-approvals-and-sandbox`, `--yolo`, `--sandbox danger-full-access`, `--sandbox=danger-full-access`, `-s danger-full-access`, `-s=danger-full-access`, `-sdanger-full-access` |
-    | `grok`   | `--always-approve`, `--yolo`, `--permission-mode bypassPermissions`, `--permission-mode=bypassPermissions`, `--sandbox disabled`, `--sandbox=disabled`                                           |
+    | Harness  | Spellings                                                                                                                                                                                                                                                      |
+    | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | `claude` | `--dangerously-skip-permissions`, `--permission-mode bypassPermissions`, `--permission-mode=bypassPermissions`                                                                                                                                                 |
+    | `codex`  | `--dangerously-bypass-approvals-and-sandbox`, `--yolo`, `--sandbox danger-full-access`, `--sandbox=danger-full-access`, `-s danger-full-access`, `-s=danger-full-access`, `-sdanger-full-access`                                                               |
+    | `grok`   | `--always-approve`, `--yolo`, `--dangerously-skip-permissions`, `--permission-mode bypassPermissions`, `--permission-mode=bypassPermissions`, `--sandbox off`, `--sandbox=off`, `--sandbox none`, `--sandbox=none`, `--sandbox disabled`, `--sandbox=disabled` |
+
+    Grok's spellings, each by where it is stated:
+
+    - `--always-approve` and its aliases `--yolo` and `--dangerously-skip-permissions`:
+      source, `crates/codegen/xai-grok-pager/src/app/cli.rs`; help shows the first.
+    - `--permission-mode bypassPermissions`: help's possible values, and the same file.
+    - `--sandbox off`: the user guide, `docs/user-guide/18-sandbox.md` beside that source
+      ("No sandbox"); `none` is its alias in `crates/codegen/xai-grok-sandbox/src/profiles.rs`.
+    - `--sandbox disabled`: the help of 1.0.104 alone ("or `enabled` / `disabled`"); the
+      guide and the source at that commit do not name it.
 
 08. **`orca:clone`** is `skip` unless step 4 read `ready`. It runs `orca repo list --json`
     and looks for the primary checkout's path, which one function now gives to it and to the
@@ -141,9 +155,10 @@ rest.
     the dev shell carry `sqlite3`.
 
 10. **The pages**: `docs/user/troubleshooting.md` gains the four checks' rows and the
-    sentence that with Orca on doctor runs `orca`, `sqlite3` and `ps` on this machine and
-    still only reads; `docs/user/config.md` gains `[orca]` `enabled` under the user's
-    settings.
+    sentence that with Orca on doctor runs `orca`, `sqlite3` and `ps` on this machine,
+    writes only its own temporary directory, removed in every outcome, and leaves Orca's
+    store, the harnesses' homes and the clone unchanged; `docs/user/config.md` gains
+    `[orca]` `enabled` under the user's settings.
 
 11. **The specs**: `specs/engine.md` UC9 and F11 take what the Orca spec's "What changes
     elsewhere" gives them of this step: doctor's lines for Orca and the commands they run,
@@ -163,7 +178,8 @@ rest.
     - AC14, AC4: at the minimum the `orca` line is `ok` and holds the installed version and
       the minimum that the repository's `orca-versions.toml` names; one patch below, it is
       `FAIL` and holds both. With `orca` absent from `PATH`, and with a state other than
-      `ready`, it is `FAIL` and names the next step. `orca status` ran once in each run.
+      `ready`, it is `FAIL` and names the next step. Where `orca` is on `PATH` its log holds
+      one `status`; where it is absent there is no log of it.
       Step 2's function, given stand-in ranges: above a stated maximum it reports so, and
       its text holds the version, the minimum and the maximum; with no maximum no version
       is too high.
@@ -175,9 +191,14 @@ rest.
     - AC3: with no database, no row (the stand-in prints nothing), text that is no JSON,
       and no `sqlite3` on `PATH`, the check is `FAIL` and no `ok` line names it. The same
       for each permission key missing, null and of another type, and for an override whose
-      value is no string. After every run of this list and of AC2's, the files under
-      Orca's folder and the tree under `HOME` are byte for byte what they were, the path
-      `sqlite3` got is outside both, and `TMPDIR` is empty.
+      value is no string. With no database, and with no `sqlite3` on `PATH`, there is no
+      log of `sqlite3`. After every run of this list and of AC2's, the files under Orca's
+      folder and the tree under `HOME` are byte for byte what they were and `TMPDIR` is
+      empty; in each run where `sqlite3` ran, the path it got is outside both.
+    - Step 6's copying function, called by the test with a step of its own, no clock and
+      no second process: a step that copies and then lengthens the `-wal`, one that sets
+      the database's modification time, and one that creates a `-wal` where there was
+      none each report the change; the real step, with nothing changed, reports none.
     - AC3, with the dev shell's own `sqlite3` linked in place of the stand-in: the test
       makes a database in WAL mode whose file holds a default of `own` and whose `-wal`
       holds an update to `full-access` that no checkpoint has applied (`.dbconfig no_ckpt_on_close on`), and removes its `-shm`. The check is `FAIL` on `full-access`;
@@ -226,10 +247,10 @@ it: the `harness:claude` check is 68 lines, `trust` 37 and `primary` 25, and pla
 - **Orca's shapes are observations, not contracts**: the two commands' JSON, the database's
   path, its table and its keys are what 1.4.291 does. A release that changes one makes
   `orca` or `orca:settings` `FAIL`, and `orca:clone` warn.
-- **A stale or torn copy**: the database and its `-wal` are copied one after the other, so a
-  write of Orca's between the two can leave the copy without the newest setting, or
-  unreadable. Unreadable or malformed settings are `FAIL`; a setting changed in that moment
-  is read at the next run.
+- **A copy taken while Orca writes**: the database and its `-wal` are copied one after the
+  other. A change of either file's size or modification time between the first copy and the
+  last is `FAIL`; a write that leaves both as they were is not seen. Unreadable or malformed
+  settings are `FAIL`.
 - **A skipped status**: with `orca` skipped by `[[doctor.skip]]`, a low version or a runtime
   that is not ready prints no `FAIL`; `orca:clone` still follows the state that was read.
 - **Not counted as a bypass**: Claude Code's `--allow-dangerously-skip-permissions`, which
