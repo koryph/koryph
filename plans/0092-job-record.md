@@ -52,7 +52,7 @@ flowchart TD
    `commit` (the `HEAD` it ran at, or none), `output`, and `status`, written only after the
    line has ended by itself.
 3. **One job of a name at a time**: `koryph job NAME` takes a lock on
-   `koryph/jobs/NAME.lock` that it holds until it exits, and is refused, naming the job, when
+   `koryph/job-locks/NAME`, apart from the records, that it holds until it exits, and is refused, naming the job, when
    another process holds it. Holding the lock, it removes the old record and writes the new
    one. The lock ends with the process, so no process id is kept.
 4. **Stopped**: when `koryph job` receives an interrupt, a termination or a hang-up (closing
@@ -80,7 +80,8 @@ flowchart TD
    - the record is the same seen from a linked worktree, and `git status` there and in the
      clone is clean;
    - with `PATH` holding no `orca`, the first case passes;
-   - a NAME of `.`, `..`, or one with `/` or a space is refused.
+   - a NAME of `.`, `..`, or one with `/` or a space is refused; jobs named `build` and
+     `build.lock` run side by side.
 
 ## Why koryph, not Orca
 
