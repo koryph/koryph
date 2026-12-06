@@ -14,11 +14,8 @@ check (UC13), the network rule (F9, N6) and autonomy (F15) of [engine](engine.md
 requirements of [engine](engine.md); [what changes elsewhere](#what-changes-elsewhere) lists
 each.
 
-A statement marked `(unconfirmed)` is a proposal the owner has not confirmed
-([rules](../assets/docs/specs.md#rules)). A mark at the head of a use case or a requirement
-covers all of it; a mark at the end of a list item covers that item. "Observed" is what the
-spike saw on Orca 1.4.291 in its first run or its second (`spike_results_2.md`), "read" is what
-Orca's source says at 1.4.290, "not run" was neither.
+"Observed" is what the spike saw on Orca 1.4.291 in its first run or its second
+(`spike_results_2.md`), "read" is what Orca's source says at 1.4.290, "not run" was neither.
 
 ## Problem
 
@@ -96,8 +93,8 @@ flowchart TB
 - **Main flow:**
   1. The person runs `orca repo add --path <clone> --json` (observed).
   2. They let Orca show worktrees made with git:
-     `orca repo set --repo <selector> --external-worktree-visibility show`. (unconfirmed: read
-     and not run, because it changes a setting of Orca's)
+     `orca repo set --repo <selector> --external-worktree-visibility show` (read and not run,
+     because it changes a setting of Orca's).
   3. `git status` stays clean: no `orca.yaml`, `.orca/` or other file of Orca's, tracked or
      untracked (observed in two repositories and every worktree, in both runs).
 - **Extensions:**
@@ -144,7 +141,7 @@ flowchart TB
   2. It creates an Orca terminal on that path whose command is, inside the dev shell,
      `koryph role <role>`, and waits until the session is idle. Entering the dev shell writes
      `.koryph/` there (observed, first run). The command names no plan, so that the session
-     is idle when its Task arrives. (unconfirmed)
+     is idle when its Task arrives.
   3. It creates an Orca Task that names the plan's path, its worktree and its branch, and
      hands it to the terminal (`worker-start --terminal`).
   4. The worker asks through `orca orchestration ask` when it must; the supervisor is woken
@@ -152,7 +149,8 @@ flowchart TB
   5. The worker ends with one `worker_done`; the supervisor is woken.
   6. The supervisor verifies as without Orca: the commits on `plan/<slug>`, the diff and each
      `verify:` command as a recorded job (UC5). The worker's `outcome` decides nothing.
-  7. A fix cycle is a new Task handed to the same session while it is open. (unconfirmed)
+  7. A fix cycle is a new Task handed to the same session while it is open; a new session
+     only after a stop.
 - **Extensions:**
   - 1a. The branch is taken: git refuses (observed), and the supervisor picks no other (F5).
   - 2a. The user's settings run the role in Codex or Grok: it is a recorded job (F6).
@@ -211,7 +209,7 @@ flowchart TB
   `plan/<slug>`, from the main branch, and Orca is given its path. A taken branch is refused,
   by git. No plan's worktree is made by Orca, which names the branch after the worktree or
   renames a taken one (observed).
-  - It is in a folder beside the clone, not under Orca's own. (unconfirmed)
+  - It is in a folder beside the clone, not under Orca's own.
 - **F6 A role as a worker** (UC4; AC11, AC13). A role is started by `koryph role <role>` in an
   Orca terminal on the plan's worktree, inside the dev shell (`nix develop --command`), and its
   task is handed over with Orca's `worker-start` on that terminal. No role is started by
@@ -266,7 +264,7 @@ flowchart TB
     without a prompt to type into, under the reviewer's read-only settings, prints its verdict
     and exits, so the reviewer is a recorded job like the others.
   - The user picks the run-once form with `orca.reviewer = "job"` in their settings; the
-    supervisor's definition then holds no reviewer sub-agent. (unconfirmed: how it is picked)
+    supervisor's definition then holds no reviewer sub-agent.
 
 ### Launches
 
@@ -280,7 +278,7 @@ flowchart TB
 
 - **F15 What `koryph doctor` reports** (UC1, UC2; AC1 to AC5). Whether sessions run under Orca
   is the user's setting, `orca.enabled` in their own settings file, off by default; a project
-  has none. (unconfirmed: the key) With it on, `koryph doctor` reports:
+  has none. With it on, `koryph doctor` reports:
   - Orca's version, checked as F17 says, and its runtime's state (`orca status --json`).
     `FAIL` when `orca` is missing or the runtime is not `ready`.
   - Orca's settings, read with `sqlite3`, read-only, from its profile database until Orca's
@@ -294,23 +292,23 @@ flowchart TB
     when the settings cannot be read: what koryph cannot read never passes. A warning for
     another agent at full access and for telemetry, artifact sharing or automatic updates on.
   - `FAIL`, naming it, when a running process of a harness koryph knows carries a bypass
-    flag. Both runs found one, started by Orca in the home folder. (unconfirmed)
+    flag. Both runs found one, started by Orca in the home folder.
   - In a clone: a warning when Orca does not list the clone, or lists it with worktrees made
-    by git hidden (`externalWorktreeVisibility`, read from Orca's command line). (unconfirmed)
+    by git hidden (`externalWorktreeVisibility`, read from Orca's command line).
 - **F16 A person's Orca, a project's tree** (UC1, UC2; AC3, AC12). koryph installs, starts,
   updates and sets nothing of Orca's and writes nothing to its store or to a harness's home.
   Nothing of Orca's is tracked in a project, and koryph writes no file of Orca's into the tree.
 - **F17 The Orca versions a release works with** (UC1; AC14). Each koryph release states the
   lowest Orca version it works with and may state a highest. The first minimum is 1.4.291, the
   version both runs of the spike used.
-  - (unconfirmed) The range is one small file of koryph's repository, built into the binary:
+  - The range is one small file of koryph's repository, built into the binary:
     `koryph doctor` prints it beside the installed version, and a release's notes carry it.
     The maximum is the highest version a recorded run passed on; koryph refuses nothing above
     it. `koryph doctor` prints `FAIL` below the minimum and a warning above the maximum.
 
 ### The supervisor's page
 
-- **F18 One page, read only under Orca** (UC3 to UC5; AC9). (unconfirmed: where it lives) What
+- **F18 One page, read only under Orca** (UC3 to UC5; AC9). What
   the supervisor must know to work under Orca is one page of koryph's shared docs, installed
   as `.koryph/docs/orca.md`. The supervisor's page links to it in one line and does not list it
   under `Read first:`, so a supervisor without Orca never loads it. It holds this table and
@@ -397,14 +395,14 @@ machine with Orca whose commands and output a plan's record keeps; it is no test
 ## What changes elsewhere
 
 - [engine](engine.md), Out of scope: the line on launching harness sessions goes.
-- [engine](engine.md) F1: `koryph job` is one more command. (unconfirmed)
+- [engine](engine.md) F1: `koryph job` is one more command.
 - [engine](engine.md) UC9: `koryph doctor` gains the lines of F15; with Orca on it runs `orca`
   and `sqlite3`, both on this machine, and still changes nothing. F9, N6 and AC7 stand.
 - [engine](engine.md) F10, F11 and AC12: the user's settings gain `orca.enabled` and
   `orca.reviewer`; `koryph role` gains the run-once form of F13; the shared docs gain the page
-  of F18, and the supervisor's page one line. (unconfirmed: the names)
-- [releases](releases.md): a release's notes name the Orca range of F17. (unconfirmed)
-- koryph's package carries `sqlite3`, as it carries `git`. (unconfirmed)
+  of F18, and the supervisor's page one line.
+- [releases](releases.md): a release's notes name the Orca range of F17.
+- koryph's package carries `sqlite3`, as it carries `git`.
 - [Decision 0002](../docs/decisions/0002-orca.md) left three runs for the first plan. The
   spike's second run did two: a supervisor inside Orca, and a worker on a worktree made with
   git. The third, a launch guard in the running app, is [out of scope](#out-of-scope).
@@ -422,8 +420,7 @@ machine with Orca whose commands and output a plan's record keeps; it is no test
 ## Acceptance criteria
 
 A criterion is checked by a test with stand-ins for `orca`, `sqlite3`, `nix`, `ps` and the
-harnesses on `PATH`, unless it says "recorded run". Names in a criterion are the proposals of
-F12, F13, F15, F17 and F18 and stay unconfirmed with them.
+harnesses on `PATH`, unless it says "recorded run".
 
 - [ ] AC1: with Orca off, `koryph doctor` prints no line for Orca and runs neither `orca` nor
   `sqlite3`.
@@ -472,16 +469,6 @@ F12, F13, F15, F17 and F18 and stay unconfirmed with them.
 - [ ] AC15: with `orca.reviewer = "job"`, `koryph role reviewer <plan>` starts the Claude Code
   stand-in in its run-once form with the read-only settings and the task, and the
   supervisor's definition holds no reviewer; without the key both are as today.
-
-## Open questions
-
-Each suggested default is what this spec proposes; none is agreed.
-
-- **A fix cycle.** Suggested default: a new Task to the same open session (a second Task to
-  one terminal was accepted, observed), and a new session only after a stop.
-- **Who turns Orca on, and where the page lives.** Suggested default: the user, by
-  `orca.enabled`, and F18. Writing the page only where Orca is on would make `.koryph/` differ
-  between two users of one project.
 
 ## Out of scope
 
