@@ -98,7 +98,7 @@ cites.
 - **Goal:** the plan names exactly the guides its files call for and the skills its work
   needs, and the owner saw them.
 - **Preconditions:** a spec to plan ([engine](engine.md) UC4).
-- **Criteria:** AC2, AC12 to AC14, AC19.
+- **Criteria:** AC12 to AC14, AC19, AC35.
 - **Main flow:**
   1. The planner's start holds the index of the installed guides (F14).
   2. It writes `guides:` in the plan with the guides that cover the paths the work changes or
@@ -121,7 +121,7 @@ cites.
 - **Goal:** the session starts with the guides the plan names and no other, writes the
   language's idiom for the declared toolchain, and the review holds it to that.
 - **Preconditions:** an approved plan (UC1).
-- **Criteria:** AC1, AC3, AC9 to AC12, AC15.
+- **Criteria:** AC1 to AC3, AC9 to AC12, AC15, AC35.
 - **Main flow:**
   1. `koryph role implementer <plan>` composes the role's start with the plan's guides and a
      line for each of its skills (F13).
@@ -199,7 +199,7 @@ cites.
 - **Actor:** anyone working in the clone.
 - **Goal:** to know that every guide a plan names exists, and which guide a plan may lack.
 - **Preconditions:** none.
-- **Criteria:** AC13, AC16, AC18.
+- **Criteria:** AC13, AC16, AC18, AC36.
 - **Main flow:**
   1. `koryph doctor` reads the plans not yet done and fails for a guide or a skill one names
      that is not installed (F16).
@@ -214,7 +214,7 @@ cites.
 - **Actor:** maintainer, through a plan; the auditor at each release.
 - **Goal:** a new language's guide ships, or a guide follows its language's new release.
 - **Preconditions:** each source the page cites was read for that plan.
-- **Criteria:** AC4 to AC8, AC28, AC31 to AC34.
+- **Criteria:** AC4 to AC8, AC28, AC31 to AC34, AC36.
 - **Main flow:**
   1. The plan adds or edits one file, `assets/docs/guides/<name>.md` (F4 to F10).
   2. The one test of all guides and the budget test pass (F4, F19).
@@ -256,7 +256,7 @@ cites.
   > or SDK the project uses with no guide page or linter is a gap to report under
   > `Proposed, not built`.
 
-- **F2 The roles' steps** (UC1, UC2; AC2). The implementer's step on readable code
+- **F2 The roles' steps** (UC1, UC2; AC2, AC35). The implementer's step on readable code
   gains: prefer the language's idiom to a habit from another language, and run the fixers and
   checks the plan's guides name before reporting. The planner's page gains a step: write
   `guides:` from the index and `skills:` from the project's installed skills, three names at
@@ -269,7 +269,7 @@ cites.
 
 ### A guide page
 
-- **F4 One file is one guide** (UC7; AC4, AC6, AC8). A guide is `assets/docs/guides/<name>.md`,
+- **F4 One file is one guide** (UC7; AC4, AC6, AC8, AC36). A guide is `assets/docs/guides/<name>.md`,
   embedded with the other docs and installed as `.koryph/docs/guides/<name>.md`; its name is
   its file's. A language is added by adding its file: no list, table or code names the
   guides or maps a language to one. One test covers every guide: its front matter parses and
@@ -323,9 +323,9 @@ cites.
   | A `[[tool]]` entry | A tool whose check is measured to fail on a finding      | The entry, ready to copy ([engine](engine.md) F24), with `write` if it rewrites |
   | A preview command  | A fixer whose check is not measured to fail on a finding | The command that shows its changes and writes nothing                           |
 
-  - A preview command becomes an entry when its check is measured. The Go guide's plan
-    measures `go fix -diff` at the Go version koryph's dev shell pins: whether it exits other
-    than 0 when it has a change to show.
+  - A preview command becomes an entry only when its check is measured to fail, with an exit
+    status other than 0, on a finding. The Go guide's plan measures what `go fix -diff`
+    exits with, at the Go version koryph's dev shell pins, when it has a change to show.
   - A fixer changes only files the plan's `files:` cover: the implementer applies it to those
     paths and never to the whole project, as the general rule leaves alone code no step
     names (F1).
@@ -392,10 +392,13 @@ cites.
     X["before the task, at a place their plan chooses:<br/>the planner's index; a line for each of the plan's skills"] -.-> H
   ```
 
-  - The harness is handed the text `koryph brief` prints, by every path. Claude Code gets it
-    as the role's own prompt in its `--agents` argument; the prompts of the roles that role
-    starts, in the same argument, hold no guide and no skill's line (F15). Any other harness
-    gets it as the text it is started with.
+  - `koryph brief` prints the role's instructions, with the plan's guides and skills' lines
+    in them, and then the task. `koryph role` hands a harness the same two parts as it
+    builds them today. Claude Code gets the instructions as the named role's prompt in its
+    `--agents` argument and the task as a separate argument. Any other harness gets the
+    instructions and the task as one argument. The prompts of the roles the named role
+    starts, in the same `--agents` argument, hold nothing a plan adds: no guide for its
+    `guides:` and no skill's line (F15).
   - A plan adds no other guide and no other skill, and gives neither to another role. A name
     with no installed guide or skill, or more than three names in the two lists together, is
     refused, and no harness starts.
@@ -411,7 +414,7 @@ cites.
   the planner's start, and the planner reads a page, by its installed path, only when it
   needs one. The index comes from the files, so adding a language still edits no list.
 
-- **F15 A role started without a plan** (UC2; AC2, AC10). Two paths start a role without a
+- **F15 A role started without a plan** (UC2; AC10, AC35). Two paths start a role without a
   plan, so with no guide composed and no skill named:
 
   - an implementer as a worker under [Orca](orca.md), handed its task later; Orca runs no
@@ -419,12 +422,14 @@ cites.
   - the implementer and the reviewer a Claude Code supervisor starts as its sub-agents, whose
     prompts share one argument with its own.
 
-  The implementer's and the reviewer's pages say: where your start holds no guide, read each
-  guide the plan's `guides:` names, at `.koryph/docs/guides/<name>.md`, and use each skill
-  its `skills:` names as F13's line says, before writing code or reviewing it. Known limit:
+  The implementer's and the reviewer's pages say: when you were started without a plan, your
+  start holds nothing the plan you are handed names. Read each guide its `guides:` names, at
+  `.koryph/docs/guides/<name>.md`, and use each skill its `skills:` names as F13's line
+  says, before writing code or reviewing it. A guide the start holds for another reason, as
+  one a project's page reads first, changes none of this. Known limit:
   read this way, a guide the project replaced is koryph's page, not the project's.
 
-- **F16 Doctor** (UC6; AC13, AC18). `koryph doctor` reads every plan the main branch holds,
+- **F16 Doctor** (UC6; AC13, AC18, AC36). `koryph doctor` reads every plan the main branch holds,
   with its `status:` there, and checks each that is not `done`.
 
   - It fails, naming the plan and the guide or the skill, for one the plan names that is not
@@ -577,8 +582,10 @@ does.
 ### The rule and a guide page
 
 - [ ] AC1: the shared rules hold the rule of F1 and name no language in it.
-- [ ] AC2: the implementer's page holds the sentences of F2 and F15, the reviewer's the
-  sentence of F15 and the planner's the step of F2.
+- [ ] AC2: the implementer's page holds the sentence of F2, from row 1 of the
+  [order](#order-of-building).
+- [ ] AC35: the planner's page holds the step of F2, and the implementer's and the
+  reviewer's pages the sentence of F15, from row 4.
 - [ ] AC3: the review's Understandable row holds the phrase of F3.
 - [ ] AC4: one test, over every embedded page under `docs/guides/`, passes: the front matter
   parses and holds `covers:` with at least one pattern and a summary of one line, and each
@@ -589,8 +596,9 @@ does.
   modern idioms without naming a pattern; and no pattern that a tool it names rewrites or
   reports. The Go guide holds none for `min`, `max`, `range` over an integer or
   `strings.Cut`.
-- [ ] AC6: with one page added under the embedded `docs/guides/` and no other change, a plan
-  that names it gets it composed, and `koryph doctor` accepts the plan.
+- [ ] AC6: with one page added under the embedded `docs/guides/` and no other change, the
+  start of a role whose plan names it holds it.
+- [ ] AC36: with the same page added, `koryph doctor` accepts a plan that names it.
 - [ ] AC7: with the same page added, the planner's index holds its line.
 - [ ] AC8: no Go file and no list names a guide.
 
@@ -599,13 +607,17 @@ does.
 - [ ] AC9: for a plan with `guides: [go, bash]`, `koryph brief implementer <plan>` and
   `koryph brief reviewer <plan>` each hold the two guides once, in that order, after the
   shared rules and the project's pages for every role and before the pages the role reads
-  first, without front matter. `koryph role` hands the same text to the stand-in for each
-  harness: to Claude Code's as the role's own prompt in the `--agents` argument.
-- [ ] AC10: no guide and no skill's line is in the start of: the implementer or the reviewer
-  with a plan that has neither list; either role without a plan; the planner, the designer,
-  the supervisor and the auditor; and, in the `--agents` argument the stand-in for Claude
-  Code gets from `koryph role supervisor <plan>`, the implementer's and the reviewer's
-  prompts.
+  first, without front matter. `koryph role` hands the stand-in for each harness the same
+  instructions: to Claude Code's as the named role's prompt in the `--agents` argument, with
+  the task as a separate argument; to any other's in the one argument that ends with the
+  task.
+- [ ] AC10: what a plan adds reaches no start but the implementer's and the reviewer's
+  started with that plan. For a plan with `guides: [go]` and `skills: [x]`, neither the
+  guide composed for the plan nor a line for `x` is in: the planner's, the designer's, the
+  supervisor's or the auditor's start with that plan; the implementer's or the reviewer's
+  without a plan; or the implementer's and the reviewer's prompts in the `--agents`
+  argument the stand-in for Claude Code gets from `koryph role supervisor <plan>`. A guide
+  a project's page reads first (AC17) is not the plan's and is not forbidden there.
 - [ ] AC11: for a plan with `skills: [x]` and the skill `x` installed, the implementer's and
   the reviewer's start, printed by `koryph brief` and handed to each harness's stand-in,
   holds one line that names `x` and says to invoke it or, where the session cannot, to read
