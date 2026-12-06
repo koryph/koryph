@@ -1,5 +1,5 @@
 ---
-status: draft
+status: done
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
