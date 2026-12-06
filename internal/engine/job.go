@@ -19,9 +19,6 @@ import (
 
 var jobName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
-// runJob runs the words, joined, as koryph merge runs a verify: line and keeps it in the record of
-// job name: the line, the commit, the output as it comes, and the exit status only once the line's
-// shell exits by itself.
 func runJob(name string, words []string) int {
 	if !jobName.MatchString(name) || name == "." || name == ".." {
 		refuse("the job", "bad job name '"+name+"'", "name it with letters, digits, _ . - (not . or ..)", "you")
@@ -69,12 +66,14 @@ func runJob(name string, words []string) int {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	// Handled rather than ignored, which the line would inherit: a terminal that is gone fails a
+	// write instead of killing koryph job.
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	if err := cmd.Start(); err != nil {
 		fail("cannot run job %s: %v", name, err)
 	}
 	w.Close()
 	buf, shown := make([]byte, 64<<10), true
-	// keep writes b to the record, and to the terminal until a write there fails.
 	keep := func(b []byte) {
 		_, _ = out.Write(b)
 		if shown {
@@ -98,7 +97,6 @@ func runJob(name string, words []string) int {
 		state, _ := cmd.Process.Wait()
 		ended <- state
 	}()
-	// Only this loop sees the shell end and the signals arrive.
 	var stop os.Signal
 	var state *os.ProcessState
 wait:
@@ -110,35 +108,39 @@ wait:
 			break wait
 		}
 	}
-	// A signal that came as the shell ended stops the job too.
-	select {
-	case stop = <-signals:
-	default:
-	}
-	// All the shell wrote is in the pipe now, but a process it left may hold the pipe open: take
-	// what is queued, without waiting for the pipe to close.
+	// All the shell wrote is in the pipe now, but a process it left may hold the pipe open and
+	// keep writing: take what is queued, at most a default pipe's 64 KiB, and stop.
 	_ = r.SetReadDeadline(time.Now())
 	<-copied
 	_ = r.SetReadDeadline(time.Time{})
 	raw, _ := r.SyscallConn()
 	_ = raw.Read(func(fd uintptr) bool {
-		for n, _ := syscall.Read(int(fd), buf); n > 0; n, _ = syscall.Read(int(fd), buf) {
+		for budget := len(buf); budget > 0; {
+			n, _ := syscall.Read(int(fd), buf[:budget])
+			if n <= 0 {
+				break
+			}
 			keep(buf[:n])
+			budget -= n
 		}
 		return true
 	})
+	// A signal that came before the status is written stops the job too.
+	select {
+	case stop = <-signals:
+	default:
+	}
 	exit := state.Sys().(syscall.WaitStatus)
-	if stop == nil && exit.Exited() {
-		_ = os.WriteFile(filepath.Join(dir, "status"), []byte(strconv.Itoa(exit.ExitStatus())+"\n"), 0o644)
-		return exit.ExitStatus()
+	if stop != nil {
+		return 128 + int(stop.(syscall.Signal))
 	}
-	if stop == nil {
-		stop = exit.Signal()
+	if exit.Signaled() {
+		return 128 + int(exit.Signal())
 	}
-	return 128 + int(stop.(syscall.Signal))
+	_ = os.WriteFile(filepath.Join(dir, "status"), []byte(strconv.Itoa(exit.ExitStatus())+"\n"), 0o644)
+	return exit.ExitStatus()
 }
 
-// listJobs prints each record: its name, its commit, and running, its exit status or not finished.
 func listJobs() {
 	records, locks := commonDir("koryph/jobs"), commonDir("koryph/job-locks")
 	entries, _ := os.ReadDir(records)

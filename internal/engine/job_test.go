@@ -108,6 +108,20 @@ func TestJob(t *testing.T) {
 		}
 	})
 
+	t.Run("a child left writing does not keep the job from ending", func(t *testing.T) {
+		pid := filepath.Join(probe, "flood.pid")
+		r.exits(t, 7, "PIDFILE="+pid, "koryph", "job", "flood", `yes & echo "$!" >"$PIDFILE"; exit 7`)
+		if got := r.record(t, "flood"); !strings.HasSuffix(got, "status: 7\n") {
+			t.Errorf("record ends:\n%s", got[max(0, len(got)-200):])
+		}
+		b, _ := os.ReadFile(pid)
+		if child, _ := strconv.Atoi(strings.TrimSpace(string(b))); child > 1 {
+			_ = syscall.Kill(child, syscall.SIGKILL)
+		} else {
+			t.Errorf("no child in %q", b)
+		}
+	})
+
 	// The shell's trap reaps its child before the shell ends, so the group is empty once koryph job
 	// has reaped the shell; forwarding the signal to the shell alone would leave the child waiting.
 	line := `trap 'wait; exit 143' TERM; cat "$FIFO" & echo "partial $$"; wait`
