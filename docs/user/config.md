@@ -136,7 +136,8 @@ role, `--model` is left out, and without a plan, so is the task.
 `reviewer` and `auditor` do not write to the project. Their Claude agents get only
 `Read, Grep, Glob, Bash`; `<sandbox>` turns on Claude Code's session sandbox, which must be
 available, retries no command unsandboxed and denies shell writes to the checkout and its common
-git directory. Codex and Grok get a `read-only` sandbox.
+git directory. koryph passes Codex and Grok `--sandbox read-only`; Grok may go on without it
+([known limits](../dev/security.md#known-limits)).
 
 `koryph brief <role> [<plan>]` prints the instructions and the task and starts nothing. A session
 started another way, such as a plain `claude`, has no koryph role.
