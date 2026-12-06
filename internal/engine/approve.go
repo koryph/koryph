@@ -30,6 +30,7 @@ var Usage = []string{
 	"role ROLE [PLAN]",
 	"brief ROLE [PLAN]",
 	"remote TARGET [HOST] [PLATFORM]",
+	"job [NAME LINE...]",
 	"hosts",
 	"host NAME on|off",
 	"release VERSION",
@@ -90,6 +91,13 @@ func Command(name string, args []string) (int, bool) {
 	case "remote":
 		a, code := append(args, "", "", ""), 0
 		status := run(name, func() { code = remote(a[0], cmp.Or(a[1], "auto"), cmp.Or(a[2], "any")) })
+		return cmp.Or(status, code), true
+	case "job":
+		if len(args) == 0 {
+			return run(name, listJobs), true
+		}
+		code := 0
+		status := run(name, func() { code = runJob(args[0], strings.Join(args[1:], " ")) })
 		return cmp.Or(status, code), true
 	case "role", "brief":
 		return run(name, func() { role(name, args) }), true
