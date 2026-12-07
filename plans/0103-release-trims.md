@@ -44,14 +44,15 @@ workflow page's list of protected paths, the list step 2 links.
 
 2. **The skills page** (`docs/user/skills.md`).
 
-   - **The approver's key.** The section names no path: the list is the workflow page's, which
+   - **The approver's key.** The section repeats no list of paths: the list is the workflow page's, which
      it links, and the comparison with `koryph.toml` and `trust/` goes with it. Its first two
      sentences become:
 
-     > A plan that changes a skill touches
-     > [protected paths](../../assets/docs/workflow.md#autonomy) and takes an approver's key at
-     > the approval and at the merge, in every autonomy mode. Two of those paths are
-     > `.gitattributes` files, which can change how git shows a skill's files.
+     > A plan whose `files:` could match a
+     > [protected path](../../assets/docs/workflow.md#autonomy) takes an approver's key at the
+     > approval and at the merge, in every autonomy mode: a plan that changes a skill, and one
+     > that changes the lock or the link alone. Two of those paths are `.gitattributes` files,
+     > which can change how git shows a skill's files.
 
      The sentence on the main branch stays, with its commit guard and its push guard.
 
@@ -71,15 +72,22 @@ workflow page's list of protected paths, the list step 2 links.
    `TestVersionOrder` covers, and the newest release is never a pre-release. `TestOutdated`
    passes unchanged, and no test is added or removed.
 
+4. **The drawn diagram** ([site](../specs/site.md) AC4). The built page holds a diagram as its
+   text, which the reader's browser draws, so the last `verify:` command cannot see a slip in
+   the diagram's syntax. After `make site-build` the reviewer runs `make site`, opens
+   `http://localhost:4321/workflow/workflow/#autonomy` in a browser and confirms that the
+   Autonomy section draws one diagram, with no error in its place, naming guided, batched and
+   autonomous. The review note says what was seen.
+
 ## Expected size
 
 One added line of product code, the rewritten statement, for four removed, where the audit
-counted 3 saved. The pages lose about 14 lines:
+counted 3 saved. The pages lose about 13 lines:
 
 | Page                      | Lines | What                                                                        |
 | ------------------------- | ----- | --------------------------------------------------------------------------- |
 | `assets/docs/workflow.md` | 11    | three diagrams of 16 lines and their spacing, for one of 7                  |
-| `docs/user/skills.md`     | 3     | the section, about 8 lines after 0101, in about 6; the waiver's sentence, 1 |
+| `docs/user/skills.md`     | 2     | the section, about 8 lines after 0101, in about 7; the waiver's sentence, 1 |
 
 The audit counted 5 for the skills page.
 
@@ -87,11 +95,9 @@ The audit counted 5 for the skills page.
 
 - **One diagram carries three modes**, told apart by the labels on its edges and nodes; the
   table stays the statement of who takes each step.
-- **The page's check reads the built page, not a drawing**: the site holds a diagram as its
-  text and the reader's browser draws it, as it does every diagram
-  ([site](../specs/site.md) AC4). The last `verify:` command finds one diagram between the
-  Autonomy heading and the next, naming the three modes; today it finds three. A slip in the
-  diagram's syntax shows only in `make site`.
+- **The last `verify:` command reads the built page's text**: it finds one diagram between the
+  Autonomy heading and the next, naming the three modes, where today it finds three. That the
+  diagram draws is step 4's, seen by a person or an agent with a browser and by no command.
 - **This repository runs the pinned release**, so its own `.koryph/docs/workflow.md` takes the
   one diagram only after the next release and `koryph upgrade`.
 - **0101 also lists `assets/docs/workflow.md` and `docs/user/skills.md`**: this plan starts
