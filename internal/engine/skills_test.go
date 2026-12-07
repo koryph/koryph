@@ -85,43 +85,43 @@ func TestSkills(t *testing.T) {
 		name, kind, why string
 		change          func()
 	}{
-		{"the key allowed-tools", "allowed-tools", "skill \"good\" declares allowed-tools", func() {
+		{"the key allowed-tools", "allowed-tools", `skill "good" declares allowed-tools`, func() {
 			w.write(md, "---\nname: good\ndescription: Good.\nallowed-tools: Bash\n---\n")
 		}},
-		{"the key hooks", "hooks", "skill \"good\" declares hooks", func() {
+		{"the key hooks", "hooks", `skill "good" declares hooks`, func() {
 			w.write(md, "---\nname: good\ndescription: Good.\nhooks: {}\n---\n")
 		}},
-		{"inline shell at a line's start", "shell", "skill \"good\" holds inline shell", func() {
+		{"inline shell at a line's start", "shell", `skill "good" holds inline shell`, func() {
 			w.write(md, skill("good", "Good.", "!`date`\n"))
 		}},
-		{"inline shell after a space", "shell", "skill \"good\" holds inline shell", func() {
+		{"inline shell after a space", "shell", `skill "good" holds inline shell`, func() {
 			w.write(md, skill("good", "Good.", "Today is !`date`\n"))
 		}},
-		{"inline shell after a tab", "shell", "skill \"good\" holds inline shell", func() {
+		{"inline shell after a tab", "shell", `skill "good" holds inline shell`, func() {
 			w.write(md, skill("good", "Good.", "Today:\t!`date\n"))
 		}},
-		{"inline shell after a no-break space", "shell", "skill \"good\" holds inline shell", func() {
+		{"inline shell after a no-break space", "shell", `skill "good" holds inline shell`, func() {
 			w.write(md, skill("good", "Good.", "Today\u00a0!`date`\n"))
 		}},
-		{"an indented ```! fence", "shell", "skill \"good\" holds inline shell", func() {
+		{"an indented ```! fence", "shell", `skill "good" holds inline shell`, func() {
 			w.write(md, skill("good", "Good.", "  ```!\n  date\n  ```\n"))
 		}},
-		{"a file under scripts/", "scripts", "scripts/notes.txt\" is a script", func() {
+		{"a file under scripts/", "scripts", `scripts/notes.txt" is a script`, func() {
 			w.write(".agents/skills/good/scripts/notes.txt", "notes\n")
 		}},
-		{"an untracked file with an execute bit", "scripts", "references/run\" is a script", func() {
+		{"an untracked file with an execute bit", "scripts", `references/run" is a script`, func() {
 			w.write(".agents/skills/good/references/run", "run\n")
 			if err := os.Chmod(filepath.Join(w.dir, ".agents/skills/good/references/run"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"a file the index holds as 100755", "scripts", "references/guide.md\" is a script", func() {
+		{"a file the index holds as 100755", "scripts", `references/guide.md" is a script`, func() {
 			w.git("update-index", "--chmod=+x", ".agents/skills/good/references/guide.md")
 		}},
-		{"a first line #!/bin/sh", "scripts", "references/tool.txt\" is a script", func() {
+		{"a first line #!/bin/sh", "scripts", `references/tool.txt" is a script`, func() {
 			w.write(".agents/skills/good/references/tool.txt", "#!/bin/sh\n")
 		}},
-		{"agents/openai.yaml", "allowed-tools", "agents/openai.yaml\" declares tool dependencies", func() {
+		{"agents/openai.yaml", "allowed-tools", `agents/openai.yaml" declares tool dependencies`, func() {
 			w.write(".agents/skills/good/agents/openai.yaml", "dependencies: {}\n")
 		}},
 	}
@@ -167,7 +167,7 @@ func TestSkills(t *testing.T) {
 	for _, key := range []string{"shell", "context", "agent", "model"} {
 		w.write(md, "---\nname: good\ndescription: Good.\n"+key+": x\n---\n")
 		t.Run("the key "+key+" fails with every kind allowed", func(t *testing.T) {
-			w.skillsFail(t, "skill \"good\" declares "+key)
+			w.skillsFail(t, `skill "good" declares `+key)
 		})
 	}
 	c.onMain("koryph.toml", "")
@@ -273,22 +273,22 @@ func TestSkillsFormat(t *testing.T) {
 	md := ".agents/skills/good/SKILL.md"
 	long := func(n int, s string) string { return strings.Repeat(s, n) }
 	for _, f := range []struct{ name, folder, content, why string }{
-		{"no SKILL.md", "good", "", "skill \"good\" has no SKILL.md"},
-		{"no front matter", "good", "# Good\n", "skill \"good\"'s SKILL.md opens with no front matter"},
-		{"front matter that is not YAML", "good", "---\nname: good: x\n---\n", "skill \"good\"'s front matter does not parse"},
+		{"no SKILL.md", "good", "", `skill "good" has no SKILL.md`},
+		{"no front matter", "good", "# Good\n", `skill "good"'s SKILL.md opens with no front matter`},
+		{"front matter that is not YAML", "good", "---\nname: good: x\n---\n", `skill "good"'s front matter does not parse`},
 		{"a duplicated name", "good", "---\nname: good\nname: good\ndescription: Good.\n---\n", "does not parse"},
 		{
 			"a key that is not a string", "good", "---\nname: good\ndescription: Good.\n123: value\n---\n",
-			"skill \"good\"'s front matter has a key that is not a string",
+			`skill "good"'s front matter has a key that is not a string`,
 		},
-		{"no name", "good", "---\ndescription: Good.\n---\n", "skill \"good\" has no name that is a string"},
-		{"name: 123 in a folder 123", "123", skill("123", "Good.", ""), "skill \"123\" has no name that is a string"},
-		{"a name other than the folder's", "good", skill("bad", "Good.", ""), "skill \"good\"'s name is \"bad\", not its folder's"},
-		{"an upper-case name", "good", skill("Good", "Good.", ""), "skill \"good\"'s name is not 1 to 64 characters"},
-		{"a name of 65 characters", "good", skill(long(65, "a"), "Good.", ""), "skill \"good\"'s name is not 1 to 64"},
-		{"no description", "good", "---\nname: good\n---\n", "skill \"good\" has no description that is a string"},
-		{"description: true", "good", skill("good", "true", ""), "skill \"good\" has no description that is a string"},
-		{"an empty description", "good", skill("good", `""`, ""), "skill \"good\"'s description is empty"},
+		{"no name", "good", "---\ndescription: Good.\n---\n", `skill "good" has no name that is a string`},
+		{"name: 123 in a folder 123", "123", skill("123", "Good.", ""), `skill "123" has no name that is a string`},
+		{"a name other than the folder's", "good", skill("bad", "Good.", ""), `name is "bad", not its folder's`},
+		{"an upper-case name", "good", skill("Good", "Good.", ""), `skill "good"'s name is not 1 to 64 characters`},
+		{"a name of 65 characters", "good", skill(long(65, "a"), "Good.", ""), `skill "good"'s name is not 1 to 64`},
+		{"no description", "good", "---\nname: good\n---\n", `skill "good" has no description that is a string`},
+		{"description: true", "good", skill("good", "true", ""), `skill "good" has no description that is a string`},
+		{"an empty description", "good", skill("good", `""`, ""), `skill "good"'s description is empty`},
 		{"a description of 1,025 characters", "good", skill("good", long(1025, "a"), ""), "over 1,024 characters"},
 	} {
 		if f.content == "" {
@@ -311,7 +311,7 @@ func TestSkillsFormat(t *testing.T) {
 	for _, n := range []struct {
 		lines int
 		want  string
-	}{{500, "ok    skills: good"}, {501, "warn  skills: skill \"good\"'s SKILL.md is over 500 lines"}} {
+	}{{500, "ok    skills: good"}, {501, `warn  skills: skill "good"'s SKILL.md is over 500 lines`}} {
 		w.write(md, skill("good", "Good.", long(n.lines-5, "line\n")))
 		t.Run(fmt.Sprintf("a SKILL.md of %d lines", n.lines), func(t *testing.T) {
 			if line := w.skillsLine(t); line != n.want {
