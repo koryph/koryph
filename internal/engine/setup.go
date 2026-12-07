@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -17,6 +18,18 @@ import (
 // filtered source's store-path hash.
 var Assets fs.FS
 var Stamp string
+
+// legacyRoles are the roles of koryph 0.1.0, which wrote .claude/agents/koryph-<role>.md for each, and
+// their descriptions then. Entry removes such a file only when its whole text is what 0.1.0 wrote: one
+// that differs anywhere but in its model is a contributor's.
+var legacyRoles = map[string]string{
+	"auditor":     "Audits the whole project before a release and returns its trim plan; changes nothing.",
+	"designer":    "Turns the owner's request into a spec, asking the owner what it does not know.",
+	"implementer": "Implements one approved plan on its branch and reports the real verify output.",
+	"planner":     "Turns an approved spec into the one plan that is next to be built.",
+	"reviewer":    "Reviews one plan branch against its spec, plan and the review rules; changes nothing.",
+	"supervisor":  "Runs one approved plan through implementation, review and its fix cycles, and keeps its record.",
+}
 
 var hookNames = []string{"pre-commit", "commit-msg", "pre-push", "pre-applypatch", "applypatch-msg"}
 
@@ -124,9 +137,23 @@ func enter() {
 	exclude("/.koryph/")
 	// loadConfig also moves to the top, where the paths of koryph 0.1.0's sub-agent files start.
 	loadConfig()
-	old, _ := filepath.Glob(".claude/agents/koryph-*.md")
-	for _, p := range old {
-		wrote(p, os.Remove(p))
+	// Untracked files, ignored ones included; the glob's * does not cross a /.
+	for _, p := range strings.Split(must("ls-files", "-o", "-z", "--", ":(glob).claude/agents/koryph-*.md"), "\x00") {
+		role := strings.TrimSuffix(strings.TrimPrefix(p, ".claude/agents/koryph-"), ".md")
+		description, ok := legacyRoles[role]
+		if !ok {
+			continue
+		}
+		front := "---\nname: koryph-" + role + "\ndescription: " + description + "\n"
+		rest := "---\n\nRead and follow `.koryph/roles/" + role + ".md`.\n"
+		if role == "auditor" || role == "reviewer" {
+			rest = "tools: Read, Grep, Glob, Bash\ndisallowedTools: Edit, Write, NotebookEdit\npermissionMode: dontAsk\n" + rest
+		}
+		// The model line held the user's setting, so any model matches.
+		written := regexp.MustCompile(`\A` + regexp.QuoteMeta(front) + "(model: .*\n)?" + regexp.QuoteMeta(rest) + `\z`)
+		if text, _ := os.ReadFile(p); written.Match(text) {
+			wrote(p, os.Remove(p))
+		}
 	}
 	if !hooksInstalled(commonDir("hooks")) {
 		fmt.Fprintln(os.Stderr, "koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)")
