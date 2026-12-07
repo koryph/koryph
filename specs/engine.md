@@ -408,7 +408,7 @@ acceptance criteria that check the use case.
 - **F15 Autonomy** (UC4, UC6, UC7, UC9, UC11, UC12; AC14, AC20). `[autonomy]` in `koryph.toml` on the main branch sets
   `approve`, `merge` and `push` to `owner` (the default) or `delegate`. A plan whose `files:`
   could match a protected path takes an approver's key in either mode: `koryph.toml`,
-  `.agents/skills.lock`, `.claude/skills`, `.gitattributes`, `.agents/.gitattributes` and the
+  `.agents/skills` itself, `.agents/skills.lock`, `.claude/skills`, `.gitattributes`, `.agents/.gitattributes` and the
   paths under `trust/` and `.agents/skills/`. No
   protected path may change directly on the main branch, whatever `workflow.direct_on_main`
   lists. The harness baseline

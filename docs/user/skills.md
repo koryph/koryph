@@ -41,7 +41,7 @@ the project lists: **Status:** planned.
 
 ## The approver's key
 
-A plan whose `files:` could match `.agents/skills/`, `.agents/skills.lock`, `.claude/skills`,
+A plan whose `files:` could match `.agents/skills` itself, `.agents/skills/`, `.agents/skills.lock`, `.claude/skills`,
 `.gitattributes` or `.agents/.gitattributes` takes an approver's key at the approval and at the
 merge, in every autonomy mode, as a plan that changes `koryph.toml` or `trust/` does
 ([autonomy](../../assets/docs/workflow.md#autonomy)). The two `.gitattributes` files can change
@@ -95,7 +95,7 @@ first characters, after any indentation, are three or more backticks followed by
 `` KEY=!`x` `` is text.
 
 **Hidden content.** A finding: a symbolic link anywhere under `.agents/skills/` (one the index
-holds as `120000` included; its target is never read), a submodule entry and a `.gitattributes`
+holds as `120000` included; its target is never read), a submodule entry inside a skill or in place of `.agents/skills` itself, and a `.gitattributes`
 inside a skill. In a file git shows as text, also a tag character (U+E0000 to U+E007F), a
 zero-width character (U+200B, U+200C, U+200D, U+FEFF), a bidirectional control and any control
 character but a tab, a line feed and a carriage return before a line feed; the finding names a

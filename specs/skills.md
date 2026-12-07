@@ -281,7 +281,7 @@ flowchart TB
   fetches a skill only from a source that `skill.sources` lists on the main branch, and refuses
   any other. A source is one git repository's exact address; any other entry is refused by
   every command that reads the settings. The list is empty by default.
-- **F5 An approver's key** (UC1 to UC3; AC4). Any change under `.agents/skills/`, to the lock
+- **F5 An approver's key** (UC1 to UC3; AC4). Any change to `.agents/skills` itself or under `.agents/skills/`, to the lock
   to the link `.claude/skills`, or to a `.gitattributes` at the root or in `.agents/`, which
   can change how git shows a skill's files, is a plan that an approver's own key approves, in every
   autonomy mode, as a plan that changes `koryph.toml` or `trust/` is ([engine](engine.md)
@@ -337,7 +337,7 @@ flowchart TB
   waives the baseline setting of F10 with a reasoned `[[harness.waive]]`; without that the
   exception has no effect in Claude Code.
 - **F12 Hidden content** (UC2; AC6, AC19). Refused: a symbolic link or a submodule entry
-  inside a skill's folder; a `.gitattributes` anywhere inside a skill; in a file git treats as text, hidden Unicode, which is a tag,
+  inside a skill's folder or in place of `.agents/skills` itself; a `.gitattributes` anywhere inside a skill; in a file git treats as text, hidden Unicode, which is a tag,
   zero-width or bidirectional-control character, and any control character but tab and line
   ends, so that a terminal hides nothing of what git prints; a name already
   installed; Codex's side file `agents/openai.yaml`, which declares tool dependencies (read),
@@ -482,7 +482,7 @@ rough targets in product lines; an independent review put the first two together
   plan that is not approved or carries no pin, it is refused and nothing is placed.
 
 - [x] AC4: with `approve` and `merge` set to `delegate`, a plan whose `files:` could match
-  `.agents/skills/`, the lock, `.claude/skills`, `.gitattributes` or `.agents/.gitattributes`
+  `.agents/skills` itself, `.agents/skills/`, the lock, `.claude/skills`, `.gitattributes` or `.agents/.gitattributes`
   is refused a delegate's key at the approval
   and at the merge, and an approver's key completes both: for a fetched skill, a skill written
   by hand and a removal.
@@ -542,7 +542,7 @@ rough targets in product lines; an independent review put the first two together
 
 - [ ] AC18: `koryph doctor` fails, naming the skill or the path, when a fetched skill's
   committed tree is not the one its lock entry names, when a lock entry has no folder, when a
-  skill holds hidden content (F12) or breaks the format (F13), and when a skill exists and
+  skill holds hidden content (F12) or breaks the format (F13), when `.agents/skills` itself is a submodule entry, and when a skill exists and
   `.claude/skills` is missing, a real directory or a link elsewhere.
 
 - [ ] AC19: after a fetch the clone has no new branch or tag, and the two printed commands

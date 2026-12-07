@@ -114,7 +114,7 @@ A delegated step changes three things:
 - **Signatures.** An approval or a done commit signed by a key in `trust/delegates` on `main`
   counts, and the commit gets a `Delegated: <step>` trailer. A key in `trust/approvers` counts in
   every mode. An approver's key is still required for a plan whose `files:` could match
-  `koryph.toml`, `.agents/skills.lock`, `.claude/skills`, `.gitattributes`,
+  `koryph.toml`, `.agents/skills` itself, `.agents/skills.lock`, `.claude/skills`, `.gitattributes`,
   `.agents/.gitattributes` or a path under `trust/` or `.agents/skills/`, and for a merge with
   `OVERSIZE`. Push signs nothing.
 - **Confirmation.** A delegated merge or push asks for none.
