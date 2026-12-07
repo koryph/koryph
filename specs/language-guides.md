@@ -581,12 +581,12 @@ does.
 
 ### The rule and a guide page
 
-- [ ] AC1: the shared rules hold the rule of F1 and name no language in it.
-- [ ] AC2: the implementer's page holds the sentence of F2, from row 1 of the
+- [x] AC1: the shared rules hold the rule of F1 and name no language in it.
+- [x] AC2: the implementer's page holds the sentence of F2, from row 1 of the
   [order](#order-of-building).
 - [ ] AC35: the planner's page holds the step of F2, from row 4.
 - [ ] AC37: the implementer's and the reviewer's pages hold the sentence of F15, from row 4.
-- [ ] AC3: the review's Understandable row holds the phrase of F3.
+- [x] AC3: the review's Understandable row holds the phrase of F3.
 - [ ] AC4: one test, over every embedded page under `docs/guides/`, passes: the front matter
   parses and holds `covers:` with at least one pattern and a summary of one line, and each
   relative link resolves inside the embedded files.
