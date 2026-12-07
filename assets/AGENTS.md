@@ -64,6 +64,12 @@ Every session has one role and follows its page in [`.koryph/roles/`](roles/); e
   `Issue:` trailers. Docs and code never cite tracker issue ids.
 - Comment code only where a casual reader would not follow it: why a check exists or what its
   result implies. Never restate obvious code.
+- Write each language the way its own maintainers do: follow its authoritative style guide, its
+  standard formatter, linters and fixers, and the guide pages the plan names, with the project's
+  own pages winning where they differ. Read the toolchain version the project declares and use
+  the idioms that version allows, not older ones. In code a step changes, prefer the idiom to an
+  older pattern nearby; leave code no step names alone. A language or SDK the project uses with
+  no guide page or linter is a gap to report under `Proposed, not built`.
 - Write Markdown tersely: no history, hedging or repetition; one page owns each fact. Mark
   unbuilt things `**Status:** planned`. Prose that describes a process, graph or relationship
   comes with a Mermaid diagram.
