@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/site.md
-status: draft
+status: approved
 size: 28
 files:
   - site/src/pages/index.astro
