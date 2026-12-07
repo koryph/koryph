@@ -2,7 +2,7 @@
 issue: none
 spec: specs/engine.md
 status: draft
-size: 50
+size: 42
 files:
   - internal/engine/skills.go
   - internal/engine/skills_test.go
@@ -47,7 +47,7 @@ The audit cites AC12 for finding 3 without its spec: it is the releases spec's.
 ```mermaid
 flowchart LR
   W[koryph upgrade:<br/>flake.nix rewritten] --> L[nix flake lock]
-  L --> Q{a direct input of flake.lock named koryph's<br/>repository at the old tag before,<br/>and names it at the release's tag now?}
+  L --> Q{a direct input of flake.lock names koryph's<br/>repository at the release's tag?}
   Q -- yes --> C[commit flake.nix and flake.lock]
   Q -- no --> X[refused: both files<br/>put back from HEAD]
 ```
@@ -152,7 +152,7 @@ report: `go test ./internal/engine -run 'TestProtected|TestMergeSkills|TestConfi
      is `model:`, a space and any text to the line's end; nothing else in the file may differ.
 
    The comment on the six descriptions says they are 0.1.0's and why they are compared: a file
-   that differs is a contributor's.
+   that differs anywhere but in its model is a contributor's.
 
 6. **Finding 3, the test** (`TestUpgrade` in `upgrade_test.go`), beside the cases of the strings
    that do not match. A third local repository is a flake whose one input, not a flake, is the
@@ -165,60 +165,60 @@ report: `go test ./internal/engine -run 'TestProtected|TestMergeSkills|TestConfi
 
    It is locked with `nix flake lock`, as the test's first lock is, and both files are
    committed. `koryph upgrade 1.3.0` is refused through the test's `unchanged`, whose reason
-   matches `flake\.lock's entry for owner/koryph did not move from v1\.2\.3 to v1\.3\.0`:
+   matches `flake\.lock holds no direct input naming owner/koryph at v1\.3\.0`:
    `flake.nix`, `flake.lock`, the index and `HEAD` are as they were. The fixture's commit is
    then reset, as the other cases' are.
 
 7. **Finding 3, the fix** (`upgrade` in `upgrade.go`). After `nix flake lock` and before the
-   commit, two locks are decoded with `encoding/json`: `flake.lock` as committed, and as nix
-   left it. In each, a direct input is a name under `inputs` of the node that `root` names
-   whose value is a node's name; a value that is a list follows another input and is passed
-   over. A direct input names koryph's repository at a tag when its node's `original` has:
+   commit, `flake.lock` as nix left it is decoded with `encoding/json`. A direct input is a name
+   under `inputs` of the node that `root` names whose value is a node's name; a value that is a
+   list follows another input and is passed over. The upgrade goes on only when one direct
+   input's node has an `original` with:
 
-   - a `ref` that is the tag or `refs/tags/` and the tag;
+   - a `ref` that is `v<version>` or `refs/tags/v<version>`;
    - an `owner` and a `repo` that, joined by `/`, are the repository's owner and name, as nix
      records `github:` and its like; or a `url` that ends in that owner and name after `:` or
      `/`, `.git` allowed, as nix records `git+` and as the string in `flake.nix` is matched.
 
-   The upgrade goes on only when one direct input names the repository at `v<old>` in the
-   committed lock and at `v<version>` in the new one. Otherwise it is refused with `refuse`,
+   What the committed lock held is not read: one that is stale, or does not hold the input yet,
+   is a start `nix flake lock` brings up to date
+   ([releases](../specs/releases.md) UC5). Otherwise the upgrade is refused with `refuse`,
    which the deferred restore already answers by putting both files back from `HEAD`:
 
-   > refused the upgrade: flake.lock's entry for `<owner/name>` did not move from `v<old>` to
-   > `v<version>`, so the string rewritten in flake.nix is not the input nix locks, and flake.nix
-   > and flake.lock are as they were. Next: write koryph's input as one string such as
-   > `"github:<owner/name>/v<version>"`, remove any other, a commented-out one included, and
-   > commit it locked (you)
+   > refused the upgrade: flake.lock holds no direct input naming `<owner/name>` at `v<version>`
+   > after nix flake lock, so the string rewritten in flake.nix is not the input nix locks, and
+   > flake.nix and flake.lock are as they were. Next: write koryph's input as one string such as
+   > `"github:<owner/name>/v<version>"` and remove any other, a commented-out one included (you)
 
    `encoding/json` is the standard library's, so `go list -deps` still shows no `net/http`
    ([releases](../specs/releases.md) AC11).
 
 ## Expected size
 
-About 49 added lines of product code, where the audit gave 19 to 30. Its review asked for the
-whole of 0.1.0's text in finding 2 and for the direct input's move in finding 3:
+About 41 added lines of product code, where the audit gave 19 to 30. Its review asked for the
+whole of 0.1.0's text in finding 2 and for the direct input in finding 3:
 
 | File         | Added | What                                                                                    |
 | ------------ | ----- | --------------------------------------------------------------------------------------- |
 | `skills.go`  | 1     | the condition, rewritten                                                                |
 | `plan.go`    | 2     | the list's new entry and its comment                                                    |
 | `setup.go`   | 22    | the six descriptions (8), the listing and the whole-text comparison (14), for 4 removed |
-| `upgrade.go` | 24    | the direct inputs of a lock at a tag (15), the two locks compared and the refusal (9)   |
+| `upgrade.go` | 16    | the lock decoded (5), its direct inputs matched (7) and the refusal (4)                 |
 
 Measured beside it: the whole of `koryph upgrade` landed in 107 lines (0085), the protected
 paths in 72 (0091). Tests and pages are not counted: about 90 lines of tests and 8 of pages.
 
 ## Risks
 
-- **A file of 0.1.0's that a contributor changed in any byte stays**, and Claude Code keeps
-  loading it as a sub-agent until they remove it. So does one a development build between
-  releases wrote with another description.
+- **A file that differs from 0.1.0's only in the value of its `model:` line is removed**: that
+  value was the user's setting, and 0.1.0 wrote whatever it named. One changed anywhere else
+  stays, and Claude Code keeps loading it as a sub-agent until its contributor removes it; so
+  does one a development build between releases wrote with another description.
 - **Only a `git+` input is locked in a test**, since `nix flake lock` of a `github:` input needs
   the network. The `github:` shape (`owner`, `repo`, `ref`) is read from this repository's own
   `flake.lock`.
-- **A project whose committed lock does not hold koryph's input at the tag `flake.nix` names is
-  now refused**, where `nix flake lock` used to lock it on the way: the refusal says to commit
-  it locked.
+- **A second direct input that already names koryph's repository at the requested tag** passes
+  finding 3's check while the rewritten string is a comment.
 - **`trust/` gains no entry of its own.** A directory's own entry matters only while the
   directory does not exist: replacing an existing one removes the files under it, which the
   directory's rule already reaches, and `trust/` exists in every project koryph guards.
