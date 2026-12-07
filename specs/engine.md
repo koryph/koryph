@@ -531,9 +531,8 @@ says so.
   file outside `workflow.direct_on_main`, and a done commit no approver or allowed delegate
   signed.
 
-- [ ] AC5: with the flake input moved to a newer tag, the next dev-shell entry rewrites
+- [x] AC5: with the flake input moved to a newer tag, the next dev-shell entry rewrites
   `.koryph/` and `koryph doctor` reports the new version; nothing else is needed to update.
-  Missing: a second release tag to move the pin between.
 
 - [x] AC6: `koryph doctor` changes nothing, reports a crashing check as `FAIL`, and its verdict
   and exit status agree.
