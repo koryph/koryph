@@ -81,8 +81,10 @@ flowchart LR
      their `Error` is that message and nothing is counted.
    - **Version** (F4): `Project` is `VERSION` on main through `onMain`, space trimmed, else
      empty; `Koryph` is `Stamp` up to its first space, which is `main.version`: the
-     version `koryph version` prints, which every build has, a development build without a
-     commit included. `Release` is set only in a build with a commit, and `koryph doctor`
+     version `koryph version` prints, which every build linked with `-X main.version` has (the
+     flake's dev shell and package, a release's), with or without a commit. A build linked
+     without it, such as a plain `go build`, leaves `Koryph` empty; F4 does not say how that
+     shows, so row 3's text decides. `Release` is set only in a build with a commit, and `koryph doctor`
      prints the whole stamp, source hash and all. The fallback to the last release tag is row 2's (see Risks).
    - **Lines** (F5): `total(c, "HEAD")` as `koryph doctor` counts, `Commit` the id of `HEAD`
      from `git rev-parse`, `Ceiling` `refinement.ceiling`.
