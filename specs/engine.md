@@ -182,7 +182,7 @@ acceptance criteria that check the use case.
 - **Main flow:**
   1. `koryph doctor` prints one line for each check: the version in use, the hooks, the
      main branch and where its name came from (F5), the trust lists, `koryph.toml`, the
-     project's pointer to the shared rules, the project's skills ([skills](skills.md) F15), the
+     project's skills ([skills](skills.md) F15), the project's pointer to the shared rules, the
      harness baseline rules (F15), the review level the user reaches (F13), the product total
      (F23) and, with `orca.enabled` on, the user's Orca ([orca](orca.md) F15).
   2. Its verdict and exit status agree. It changes nothing; with Orca on it runs `orca`,

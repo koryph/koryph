@@ -45,9 +45,9 @@ A plan whose `files:` could match `.agents/skills/`, `.agents/skills.lock`, `.cl
 `.gitattributes` or `.agents/.gitattributes` takes an approver's key at the approval and at the
 merge, in every autonomy mode, as a plan that changes `koryph.toml` or `trust/` does
 ([autonomy](../../assets/docs/workflow.md#autonomy)). The two `.gitattributes` files can change
-how git shows a skill's files. None of these paths may change directly on the main branch, whatever `workflow.direct_on_main` lists:
-the commit guard refuses such a commit there, and the push guard refuses one that reached the
-main branch outside a merged plan.
+how git shows a skill's files. None of these paths may change directly on the main branch,
+whatever `workflow.direct_on_main` lists: the commit guard refuses such a commit there, and the
+push guard refuses one that reached the main branch outside a merged plan.
 
 ## Exceptions and the shell waiver
 
@@ -90,21 +90,24 @@ the finding; nothing else has an exception.
 | The front-matter key `shell`, `context`, `agent` or `model`                                    | none            |
 
 A file is executable when it has an execute bit or the index holds it as `100755`. Inline shell
-is `` !` `` at a line's start or after white space, and a line whose first characters, after any
-indentation, are three or more backticks followed by `!`. `` KEY=!`x` `` is text.
+is `` !` `` at a line's start or after white space, a no-break space included, and a line whose
+first characters, after any indentation, are three or more backticks followed by `!`.
+`` KEY=!`x` `` is text.
 
 **Hidden content.** A finding: a symbolic link anywhere under `.agents/skills/` (one the index
 holds as `120000` included; its target is never read), a submodule entry and a `.gitattributes`
 inside a skill. In a file git shows as text, also a tag character (U+E0000 to U+E007F), a
 zero-width character (U+200B, U+200C, U+200D, U+FEFF), a bidirectional control and any control
-character but a tab, a line feed and a carriage return before a line feed. A file is text when
-its `diff` attribute is set, binary when it is unset (`-diff`, `binary`), and otherwise binary
-when a NUL is among its first 8,000 bytes, as `git diff` decides.
+character but a tab, a line feed and a carriage return before a line feed; the finding names a
+file's first such character. A file is text when its `diff` attribute is set, binary when it is
+unset (`-diff`, `binary`), and otherwise binary when a NUL is among its first 8,000 bytes, as
+`git diff` decides.
 
 **Format.** `SKILL.md` opens with front matter between two `---` lines that parses as YAML,
-with no duplicated key. `name` is a string of 1 to 64 characters of `a-z`, `0-9` and `-`, the
-folder's name; `description` is a string of 1 to 1,024 characters. A warning: a `SKILL.md` over
-500 lines, and the descriptions of all skills together over 8,000 characters.
+with no duplicated key and every key a string. `name` is a string of 1 to 64 characters of
+`a-z`, `0-9` and `-`, the folder's name; `description` is a string of 1 to 1,024 characters. A
+warning: a `SKILL.md` over 500 lines, and the descriptions of all skills together over 8,000
+characters.
 
 **The link**, while a skill exists: `.claude/skills` passes only as a symbolic link to exactly
 `../.agents/skills` that the index holds as `120000`. Missing, the finding gives the `ln -s`
