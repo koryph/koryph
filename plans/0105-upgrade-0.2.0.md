@@ -12,7 +12,6 @@ verify:
   - nix develop --command koryph version | grep -qxF 'koryph 0.2.0'
   - nix develop --command koryph version | grep -qxF 'commit   1334f56584735bdf04fe9ae81125006be8698c2e'
   - nix develop --command cat .koryph/VERSION | grep -qxF '0.2.0 84fjvnw7s3af'
-  - nix develop --command sh -c '! ls .claude/agents/koryph-*.md >/dev/null 2>&1'
   - "nix develop --command sh -c 'out=$(koryph doctor) && echo \"$out\" | grep -qxF \"ok    version: 0.2.0 84fjvnw7s3af\" && echo \"$out\" | grep -qxF \"ok    harness:claude\"'"
 ---
 
@@ -88,14 +87,14 @@ flowchart LR
 
 ## How it is verified
 
-Each `verify:` command fails on `main` today, where the dev shell runs 0.1.0 and the primary
-checkout holds 0.1.0's six sub-agent files.
+Each `verify:` command fails on `main` today, where the dev shell runs 0.1.0. No command
+checks that entry removed 0.1.0's sub-agent files: it would pass in any worktree 0.1.0 never
+entered, so steps 2 and 4 hold that evidence.
 
 | Command                  | Asserts                                                                    | In a scratch clone with the input moved to `v0.2.0`                                      |
 | ------------------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | the two `koryph version` | the dev shell's `koryph` is 0.2.0, built from the tagged commit            | pass                                                                                     |
 | `.koryph/VERSION`        | entry rewrote `.koryph/` (AC5)                                             | passes                                                                                   |
-| `ls`                     | entry removed 0.1.0's sub-agent files (AC11)                               | passes, after 0.1.0's entry wrote the six                                                |
 | `koryph doctor`          | doctor exits 0 and prints the version line (AC5) and the Claude line whole | cannot pass, a clone having no hooks; with step 1's line doctor printed both lines there |
 
 ## The release's provenance (AC18)
