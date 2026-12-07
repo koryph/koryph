@@ -8,8 +8,9 @@
 
 Inherits: the Owner, Contributor, Agent and Project actors, P1 and N1 to N5 of
 [project](project.md); the main branch (F5), the make include (UC12, F6), the network rule (F9,
-N6, AC7) and the line counts (F16, F23) of [engine](engine.md); the last release (F1) and the
-release check (UC4, F7) of [releases](releases.md). It changes requirements of
+N6, AC7) and the line counts (F16, F23) of [engine](engine.md); the last release that is not
+a pre-release, from which `koryph release next` counts (F1), and the release check (UC4, F7)
+of [releases](releases.md). It changes requirements of
 [engine](engine.md) and [go structure](go-structure.md);
 [what changes elsewhere](#what-changes-elsewhere) lists each.
 
@@ -73,8 +74,9 @@ flowchart LR
     exit status is still 0.
   - 2b. The product total is over `refinement.ceiling`: its line warns, as
     [engine](engine.md) F23 says; with no ceiling the total stands alone.
-  - 2c. The project has no release tag: the line says so, and the commits counted are all of
-    the main branch's.
+  - 2c. No stable release tag is merged into the main branch, because the project has no
+    release tag, only pre-releases, or only tags outside the main branch: the line says so,
+    and the commits counted are all of the main branch's.
   - 2d. The clone has no `origin`, or no copy of origin's main branch: the line says so.
   - 2e. A plan's status is none of `draft`, `approved` and `done`: it is counted as `other`
     and named.
@@ -147,10 +149,9 @@ flowchart LR
 - **F7 Release state** (UC1, UC2; AC15 to AC23, AC32, AC33).
   - The project's last release tag and the commits on the main branch since it. The last
     release is the newest stable release tag, `v<MAJOR.MINOR.PATCH>` with no pre-release
-    part: the one `koryph release next` counts from ([releases](releases.md) F1) and the
-    site's landing page names ([site](site.md) F6). Only tags merged into the main branch
-    count, as `koryph release next` takes only those merged into the commit it runs at, so
-    the commits since it are the branch's own; the site's build does not filter by ancestry.
+    part, merged into the main branch. The rule is `koryph release next`'s
+    ([releases](releases.md) F1), which counts from the last release that is not a
+    pre-release among the tags merged into the commit it runs at.
   - Whether the main branch equals origin's, read from the clone's copy of origin's branch
     without the network; the line says it is as last fetched.
   - The newest koryph release and whether it is newer than the koryph that runs, as
@@ -240,7 +241,8 @@ row's range allows for the second.
 - [ ] AC4: `koryph stats` with a word that starts with `-`, stands before the first operand
   and is neither `--json` nor the help flag exits 2 and prints no figure.
 - [ ] AC5: the version line gives the running koryph's version and the project's, which is
-  the first of: the `VERSION` file on the main branch, the last release tag, none.
+  the first of: the `VERSION` file on the main branch, the last release tag as F7 defines it,
+  none.
 - [ ] AC6: for one commit, the product total equals `koryph doctor`'s.
 - [ ] AC7: at a plan's done commit, with the `tests`, `docs` and `uncounted` globs the main
   branch held when that merge began, the product total equals the record's `Total:`, whatever
@@ -255,16 +257,17 @@ row's range allows for the second.
 - [ ] AC14: each approved plan is listed with or without its branch, as the clone holds it.
 - [ ] AC15: the last release tag is the newest stable release tag merged into the main
   branch, and the commits counted are the main branch's since it.
-- [ ] AC16: with no stable release tag merged into the main branch the line says so and
-  counts every commit of the main branch.
+- [ ] AC16: with no stable release tag merged into the main branch, whether the project has
+  no release tag, only pre-releases or only tags outside the main branch, the line says so
+  and counts every commit of the main branch.
 - [ ] AC17: the main branch is reported equal to the clone's copy of origin's or not, as last
   fetched, with no `git` run against another machine for it.
 - [ ] AC18: with no `origin`, or no copy of origin's main branch, that line says so.
 - [ ] AC19: with koryph's repository a local git repository, the text gives its newest
   release and whether it is newer, as `koryph outdated` does for the same repository.
 - [ ] AC20: the same, in the JSON object.
-- [ ] AC21: a release tagged in that repository between two runs is the newest in the second,
-  in the text and in the JSON object.
+- [ ] AC21: a stable release tagged in that repository between two runs is the newest in the
+  second, in the text and in the JSON object.
 - [ ] AC22: with koryph's repository unreachable, the text says so on that line, every other
   figure is given and the exit status is 0.
 - [ ] AC23: the same, in the JSON object: the figure is present with the reason.
