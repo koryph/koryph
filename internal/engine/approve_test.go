@@ -142,7 +142,8 @@ func TestProtected(t *testing.T) {
 	// Each glob and the protected paths it can match; * matches across directories.
 	reaches := map[string][]string{
 		".agents/skills/x/*":    {".agents/skills/"},
-		".agents/*":             {".agents/skills/", ".agents/skills.lock"},
+		".agents/*":             {".agents/skills/", ".agents/skills.lock", ".agents/.gitattributes"},
+		".git*":                 {".gitattributes"},
 		"*":                     all,
 		"*.md":                  {"trust/", ".agents/skills/"},
 		"*/SKILL.md":            {"trust/", ".agents/skills/"},
@@ -154,6 +155,8 @@ func TestProtected(t *testing.T) {
 		".claude/settings.json": nil,
 		".agents/skills?":       nil,
 		".agents/skillsé/*":     nil,
+		".gitattributes.md":     nil,
+		"docs/.gitattributes":   nil,
 	}
 	for _, p := range all {
 		protected = []string{p}

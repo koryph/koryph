@@ -51,11 +51,17 @@ func readPlan(slug string) plan {
 			"the owner commits the plan on "+mainBranch()+" and runs koryph approve "+slug, "owner")
 	}
 	var p plan
-	front, _, found := strings.Cut(strings.TrimPrefix(text, "---\n"), "\n---\n")
-	if found && strings.HasPrefix(text, "---\n") && yaml.Unmarshal([]byte(front), &p) != nil {
+	if front, ok := frontMatter(text); ok && yaml.Unmarshal([]byte(front), &p) != nil {
 		fail("plans/%s.md on %s does not parse", slug, mainBranch())
 	}
 	return p
+}
+
+// frontMatter is the text between a first line --- and the next line ---, and whether text opens with both.
+func frontMatter(text string) (string, bool) {
+	rest, opened := strings.CutPrefix(text, "---\n")
+	front, _, closed := strings.Cut(rest, "\n---\n")
+	return front, opened && closed
 }
 
 // approvedPlan returns the plan for slug when it is approved and the approval is signed.
@@ -134,8 +140,11 @@ func withSigners(allowed string, args ...string) (string, int) {
 }
 
 // protected are the paths only a plan an approver's key signs may change: the policy, the trust
-// lists and the skills. A path ending in / is a directory.
-var protected = []string{"koryph.toml", "trust/", ".agents/skills/", ".agents/skills.lock", ".claude/skills"}
+// lists, the skills and the two attribute files that can change how git shows a skill's files. A
+// path ending in / is a directory.
+var protected = []string{
+	"koryph.toml", "trust/", skillsDir, ".agents/skills.lock", skillsLink, ".gitattributes", ".agents/.gitattributes",
+}
 
 // reachesProtected reports whether glob, by the rules of matches, can match a protected path: a
 // file when the glob matches it, a directory when some path under it could match the glob.

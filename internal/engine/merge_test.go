@@ -394,7 +394,7 @@ func TestMergeSkills(t *testing.T) {
 	r.git("commit", "-q", "--no-verify", "-m", "chore: delegate approvals and merges")
 	delegate := "PLAN_SIGNING_KEY=" + filepath.Join(keys, "delegate")
 	// A skill written by hand with the link, one placed as a fetch places it, a change, a removal, and
-	// the lock and the link each on their own.
+	// the lock, the link and the two attribute files each on their own.
 	for _, s := range []struct {
 		slug   string
 		files  []string
@@ -418,6 +418,8 @@ func TestMergeSkills(t *testing.T) {
 		{"removal", []string{".agents/skills/hand/*"}, func() { r.git("rm", "-q", "-r", ".agents/skills/hand") }},
 		{"lock", []string{".agents/skills.lock"}, func() { r.stage(".agents/skills.lock", "changed\n") }},
 		{"link", []string{".claude/skills"}, func() { r.git("rm", "-q", ".claude/skills") }},
+		{"attributes", []string{".gitattributes"}, func() { r.stage(".gitattributes", "*.png binary\n") }},
+		{"agents-attributes", []string{".agents/.gitattributes"}, func() { r.stage(".agents/.gitattributes", "*.png binary\n") }},
 	} {
 		r.plan(s.slug, "draft", false, s.files...)
 		t.Run(s.slug+": a delegate's key cannot approve it", func(t *testing.T) {
@@ -435,7 +437,7 @@ func TestMergeSkills(t *testing.T) {
 	}
 	t.Run("the skills reached main through the plans", func(t *testing.T) {
 		if out := r.ok(t, "ls-tree", "-r", "--name-only", "main", ".agents", ".claude"); out !=
-			".agents/skills.lock\n.agents/skills/fetched/SKILL.md\n" {
+			".agents/.gitattributes\n.agents/skills.lock\n.agents/skills/fetched/SKILL.md\n" {
 			t.Errorf("main holds:\n%s", out)
 		}
 	})

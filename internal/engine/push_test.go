@@ -199,7 +199,9 @@ func TestPush(t *testing.T) {
 		)
 	})
 
-	for _, p := range []string{".agents/skills/x/SKILL.md", ".agents/skills.lock", ".claude/skills"} {
+	for _, p := range []string{
+		".agents/skills/x/SKILL.md", ".agents/skills.lock", ".claude/skills", ".gitattributes", ".agents/.gitattributes",
+	} {
 		r.git("reset", "-q", "--hard", "origin/main")
 		r.stage(p, "x\n")
 		r.git("commit", "-q", "--no-verify", "-m", "chore: add "+p)
