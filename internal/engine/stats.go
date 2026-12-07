@@ -65,9 +65,10 @@ func collectStats() stats {
 	})
 	if s.Lines.Error == "" {
 		s.Lines.Error = reason(func() {
-			n := total(c, "HEAD")
+			head := strings.TrimSpace(must("rev-parse", "HEAD"))
+			n := total(c, head)
 			s.Lines = lineStats{
-				Commit:  strings.TrimSpace(must("rev-parse", "HEAD")),
+				Commit:  head,
 				Product: n.product,
 				Tests:   n.tests,
 				Docs:    n.docs,

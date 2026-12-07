@@ -86,11 +86,12 @@ func TestStats(t *testing.T) {
 			if n := r.doctorTotal(t); s.Lines.Product != n {
 				t.Errorf("product %d, doctor %d", s.Lines.Product, n)
 			}
-			r.git("switch", "-q", "-c", "topic")
-			r.stage("src/b.go", "b\n")
-			r.git("commit", "-q", "--no-verify", "-m", "test: one commit past main")
+			r.approved(t, "b", plain)
+			r.startBranch("b")
+			r.commit(t)
 			s = r.collected(t)
-			want = lineStats{Commit: r.id(t, "HEAD"), Product: 5, Tests: 4, Docs: 5}
+			// startBranch's docs/user/b.md.
+			want = lineStats{Commit: r.id(t, "HEAD"), Product: 4, Tests: 4, Docs: 6}
 			if s.Lines != want || want.Commit == r.id(t, "main") {
 				t.Errorf("past main: %+v, not %+v", s.Lines, want)
 			}
@@ -194,5 +195,22 @@ func TestStats(t *testing.T) {
 			`"error":"plans/open.md on main opens its front matter and never closes it. Next: koryph doctor"}}`,
 			r.id(t, "HEAD")))
 		shows(t, r.ok(t, "koryph", "status"), `^ {11}plans/open\.md$`, `^draft +plans/a\.md$`)
+		for _, text := range []string{"---", "---\n"} {
+			r.onMain("plans/open.md", text)
+			if s := r.collected(t); !strings.HasPrefix(s.Plans.Error, "plans/open.md on main opens its front matter") {
+				t.Errorf("%q: %+v", text, s.Plans)
+			}
+		}
+		r.onMain("plans/open.md", "---\nstatus: draft\n---")
+		if s := r.collected(t); s.Plans.Error != "" || s.Plans.Draft != 2 {
+			t.Errorf("closed on the file's last line: %+v", s.Plans)
+		}
+		r.onMain("plans/empty.md", "---\n---\n")
+		if s := r.collected(
+			t,
+		); s.Plans.Error != "" ||
+			!reflect.DeepEqual(s.Plans.OtherPlans, []otherPlanStats{{"empty", ""}}) {
+			t.Errorf("an empty front matter: %+v", s.Plans)
+		}
 	})
 }

@@ -56,11 +56,17 @@ func planOnMain(slug string, strict bool) plan {
 	}
 	var p plan
 	front, ok := frontMatter(text)
+	if strict && (text == "---" || strings.HasPrefix(text, "---\n")) {
+		// By lines, as frontMatter misses a front matter that is empty or closes on the file's last line.
+		lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+		end := slices.Index(lines[1:], "---")
+		if end < 0 {
+			fail("plans/%s.md on %s opens its front matter and never closes it", slug, mainBranch())
+		}
+		front, ok = strings.Join(lines[1:end+1], "\n"), true
+	}
 	if ok && yaml.Unmarshal([]byte(front), &p) != nil {
 		fail("plans/%s.md on %s does not parse", slug, mainBranch())
-	}
-	if strict && !ok && strings.HasPrefix(text, "---\n") {
-		fail("plans/%s.md on %s opens its front matter and never closes it", slug, mainBranch())
 	}
 	return p
 }
