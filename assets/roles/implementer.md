@@ -36,5 +36,7 @@ Read first:
    code does, find the code that makes it true: narrow the sentence to what that code does, and
    delete it when no code does.
 6. When no skill of the project fits the work, report the gap under `Proposed, not built`.
-7. Prefer the readable form of code and prose over a shorter one that is harder to read.
+7. Prefer the readable form of code and prose over a shorter one that is harder to read. Prefer
+   the language's idiom to a habit from another language, and run the fixers and checks the
+   plan's guides name before reporting.
 8. Report what changed, the real verify output, and anything left undone.
