@@ -60,7 +60,7 @@ flowchart LR
 - **Goal:** one screen gives the version, the lines, the plans, the release state and the
   branches and worktrees.
 - **Preconditions:** a clone with a main branch ([engine](engine.md) F5).
-- **Criteria:** AC1, AC2, AC5 to AC28, AC30.
+- **Criteria:** AC1, AC2, AC5 to AC28, AC30, AC32, AC33.
 - **Main flow:**
   1. The person runs `koryph stats`.
   2. koryph reads the clone through git, asks koryph's repository for its release tags, and
@@ -68,7 +68,7 @@ flowchart LR
   3. It exits 0, having changed nothing (F1).
 - **Extensions:**
   - 1a. Outside a clone, or in one with no main branch: refused, in the form of N5.
-  - 1b. A word that starts with `-` and is not `--json`: a usage error (F3).
+  - 1b. A flag `koryph stats` does not have: a usage error (F3).
   - 2a. One figure cannot be read: its line says why, every other figure is printed, and the
     exit status is still 0.
   - 2b. The product total is over `refinement.ceiling`: its line warns, as
@@ -119,9 +119,10 @@ flowchart LR
 - **F2 Text for people** (UC1; AC2, AC28, AC30). Without a flag the figures are aligned text, one
   group for each of F4 to F8.
 - **F3 JSON for agents** (UC2; AC3, AC4, AC29). With `--json` the same figures are one JSON
-  object. It is the only flag: any other word that starts with `-` is a usage error, exit
-  status 2, as [go structure](go-structure.md) F16 sets for every command. The command's
-  help owns the names (go structure F14).
+  object. It is the command's one flag of its own, beside the help flag every command has
+  ([go structure](go-structure.md) F13). As go structure F16 says for every command, a word
+  that starts with `-`, stands before the first operand and is no flag of the command is a
+  usage error, exit status 2. The command's help owns the names (go structure F14).
 
 ### The figures
 
@@ -135,17 +136,21 @@ flowchart LR
   - The commit counted is the one checked out, as `koryph doctor` counts, and the line names
     it.
   - The product total is shown against `refinement.ceiling`.
-  - For one commit and one set of `[refinement]` settings the product total is
-    `koryph doctor`'s. A merge record's `Total:` was counted under the settings the main
-    branch held when that merge began, and is the same number only under those settings.
+  - Two counts of one commit agree when they classify alike, by the same `tests`, `docs`
+    and `uncounted` globs; `refinement.ceiling` changes no count. `koryph stats` and
+    `koryph doctor` both classify by `koryph.toml` on the main branch as it is, so their
+    product totals agree. A merge record's `Total:` was classified by what the main branch
+    held when that merge began, and agrees while those globs are unchanged.
 - **F6 Plans** (UC1; AC12 to AC14). The count of plans by status (`draft`, `approved`,
   `done`) as `koryph status` reads them on the main branch, and each approved plan by name
   with whether its branch `plan/<slug>` exists.
-- **F7 Release state** (UC1, UC2; AC15 to AC23).
+- **F7 Release state** (UC1, UC2; AC15 to AC23, AC32, AC33).
   - The project's last release tag and the commits on the main branch since it. The last
-    release is the newest release tag merged into the main branch, a pre-release included:
-    what [releases](releases.md) F1 calls the last release, and not its last release that is
-    not a pre-release, from which `koryph release next` counts.
+    release is the newest stable release tag, `v<MAJOR.MINOR.PATCH>` with no pre-release
+    part: the one `koryph release next` counts from ([releases](releases.md) F1) and the
+    site's landing page names ([site](site.md) F6). Only tags merged into the main branch
+    count, as `koryph release next` takes only those merged into the commit it runs at, so
+    the commits since it are the branch's own; the site's build does not filter by ancestry.
   - Whether the main branch equals origin's, read from the clone's copy of origin's branch
     without the network; the line says it is as last fetched.
   - The newest koryph release and whether it is newer than the koryph that runs, as
@@ -232,14 +237,14 @@ row's range allows for the second.
   exits 0.
 - [ ] AC3: `koryph stats --json` prints one JSON object and nothing else on standard output,
   and it holds every figure the text shows, with the same values.
-- [ ] AC4: `koryph stats` with a word that starts with `-` and is not `--json` exits 2 and
-  prints no figure.
+- [ ] AC4: `koryph stats` with a word that starts with `-`, stands before the first operand
+  and is neither `--json` nor the help flag exits 2 and prints no figure.
 - [ ] AC5: the version line gives the running koryph's version and the project's, which is
   the first of: the `VERSION` file on the main branch, the last release tag, none.
-- [ ] AC6: for one commit and one set of `[refinement]` settings, the product total equals
-  `koryph doctor`'s.
-- [ ] AC7: at a plan's done commit, under the `[refinement]` settings the main branch held
-  when that merge began, the product total equals the record's `Total:`.
+- [ ] AC6: for one commit, the product total equals `koryph doctor`'s.
+- [ ] AC7: at a plan's done commit, with the `tests`, `docs` and `uncounted` globs the main
+  branch held when that merge began, the product total equals the record's `Total:`, whatever
+  the ceiling.
 - [ ] AC8: a file matching a `tests` glob counts as tests, a `docs` glob as docs, an
   `uncounted` glob and `plans/` as nothing, and an untracked file as nothing.
 - [ ] AC9: the lines name the commit counted, which is the one checked out.
@@ -248,9 +253,10 @@ row's range allows for the second.
 - [ ] AC12: the plan counts equal the lines of `koryph status` by status.
 - [ ] AC13: a plan whose status is none of the three is counted as `other` and named.
 - [ ] AC14: each approved plan is listed with or without its branch, as the clone holds it.
-- [ ] AC15: the last release tag is the newest release tag merged into the main branch, a
-  pre-release included, and the commits counted are the main branch's since it.
-- [ ] AC16: with no release tag the line says so and counts every commit of the main branch.
+- [ ] AC15: the last release tag is the newest stable release tag merged into the main
+  branch, and the commits counted are the main branch's since it.
+- [ ] AC16: with no stable release tag merged into the main branch the line says so and
+  counts every commit of the main branch.
 - [ ] AC17: the main branch is reported equal to the clone's copy of origin's or not, as last
   fetched, with no `git` run against another machine for it.
 - [ ] AC18: with no `origin`, or no copy of origin's main branch, that line says so.
@@ -275,6 +281,8 @@ row's range allows for the second.
   prints no figure.
 - [ ] AC31: in a project whose `Makefile` includes `.koryph/koryph.mk`, `make stats` prints
   what `koryph stats` prints.
+- [ ] AC32: a pre-release tag newer than the last stable one is not the last release.
+- [ ] AC33: a stable release tag not merged into the main branch is not the last release.
 
 ## Out of scope
 
