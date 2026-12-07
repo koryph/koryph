@@ -37,7 +37,7 @@ Measured at commit `b087241`:
 | Help                 | One usage line for each command; no help for one command; no completion          |
 | Tests                | 5,021 lines, 55 tests; 521 literal values repeat, 290 of them across files       |
 | While a command runs | Two `remote:` lines on standard error; merge's `verify:` line on standard output |
-| Product total        | 4,197 of the 10,000 lines of [project](project.md) N3                            |
+| Product total        | 4,797 of the 10,000 lines of [project](project.md) N3                            |
 
 ## Actors
 
@@ -533,7 +533,7 @@ decision.
 
 | Id  | Category        | Requirement                                                                                                                                            | Observed by                         | Gate |
 | --- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- | ---- |
-| N1  | Maintainability | Product total after the build order: estimated 4,800 to 5,350 lines, within [project](project.md) N3                                                   | `koryph doctor`, each merge record  | no   |
+| N1  | Maintainability | Product total after the build order: estimated 5,400 to 5,950 lines, within [project](project.md) N3                                                   | `koryph doctor`, each merge record  | no   |
 | N2  | Maintainability | Go modules beyond the TOML and YAML parsers: 0                                                                                                         | `go.mod`, at each plan's review     | no   |
 | N3  | Security        | Environment values, `verify:` lines, job lines and tool commands in a diagnostics record: 0                                                            | the test of AC25                    | no   |
 | N4  | Storage         | Files koryph writes for progress or diagnostics: 0                                                                                                     | the test of AC27                    | no   |
