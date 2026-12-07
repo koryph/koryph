@@ -4,7 +4,6 @@
 package engine
 
 import (
-	"cmp"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -49,12 +48,15 @@ func orcaChecks(file string) []check {
 		}
 	}
 	_, missing := exec.LookPath("orca")
-	var statusErr error
+	statusErr := missing
 	if missing == nil {
-		out, err := exec.Command("orca", "status", "--json").Output()
-		statusErr = cmp.Or(err, json.Unmarshal(out, &status))
+		var out []byte
+		if out, statusErr = exec.Command("orca", "status", "--json").Output(); statusErr == nil {
+			statusErr = json.Unmarshal(out, &status)
+		}
 	}
 	runtime := status.Result.Runtime
+	ready := statusErr == nil && runtime.State == "ready"
 	return []check{
 		{"orca", func() string {
 			if missing != nil {
@@ -64,34 +66,35 @@ func orcaChecks(file string) []check {
 				finding("orca status --json gave no status ("+statusErr.Error()+")", "start Orca", "you")
 			}
 			line, low, high := orcaRange(orcaVersions, runtime.AppVersion)
+			line += "; runtime " + runtime.State
 			switch {
-			case runtime.State != "ready":
-				finding(line+": Orca's runtime is '"+runtime.State+"', not ready", "start Orca", "you")
+			case !ready:
+				finding(line+": Orca's runtime is not ready", "start Orca", "you")
 			case !regexp.MustCompile(`^` + versionNumber + preRelease + `$`).MatchString(runtime.AppVersion):
 				finding(line+": Orca's version is not a version", "install an Orca within the range", "you")
 			case low:
 				finding(line+": Orca is below the minimum", "install an Orca within the range", "you")
 			case high:
-				panic(warned(line + ": Orca is above the maximum; runtime ready"))
+				panic(warned(line + ": Orca is above the maximum"))
 			}
-			return line + "; runtime ready"
+			return line
 		}},
 		{"orca:settings", func() string { return orcaSettings(file) }},
 		{"orca:processes", harnessProcesses},
 		{"orca:clone", func() string {
-			if runtime.State != "ready" {
+			if !ready {
 				panic(skipped("Orca's runtime is not ready"))
 			}
 			clone, _ := primaryCheckout()
+			add := "; to list it: orca repo add --path " + clone + " --json"
 			var list struct{ Result struct{ Repos []orcaRepo } }
 			if out, err := exec.Command("orca", "repo", "list", "--json").Output(); err != nil ||
 				json.Unmarshal(out, &list) != nil {
-				panic(warned("Orca's repository list cannot be read; to list the clone: orca repo add --path " + clone +
-					" --json"))
+				panic(warned("Orca's repository list cannot be read" + add))
 			}
 			i := slices.IndexFunc(list.Result.Repos, func(r orcaRepo) bool { return r.Path == clone })
 			if i < 0 {
-				panic(warned("Orca does not list " + clone + "; to list it: orca repo add --path " + clone + " --json"))
+				panic(warned("Orca does not list " + clone + add))
 			}
 			if r := list.Result.Repos[i]; r.ExternalWorktreeVisibility != "show" {
 				panic(warned("Orca hides the worktrees git made in " + clone + "; to show them: orca repo set --repo id:" +
@@ -119,7 +122,8 @@ func orcaSettings(file string) string {
 	if !same {
 		finding("Orca's settings changed during the read", "run koryph doctor again", "you")
 	}
-	out, err := exec.Command("sqlite3", filepath.Join(dir, filepath.Base(db)),
+	// Without -init sqlite3 first runs the user's startup file, which could write or open the original.
+	out, err := exec.Command("sqlite3", "-init", os.DevNull, filepath.Join(dir, filepath.Base(db)),
 		"select payload from profile_state_documents where domain = 'settings'").Output()
 	if err != nil {
 		finding("sqlite3 cannot read a copy of "+db+" ("+err.Error()+")", "enter the dev shell, which has sqlite3", "you")
@@ -128,37 +132,30 @@ func orcaSettings(file string) string {
 	if json.Unmarshal(out, &doc) != nil || doc == nil {
 		finding(db+" holds no settings document", "launch Orca once and open its settings", "you")
 	}
-	// get is the value at key, whose dots lead into objects, and whether there is one.
-	get := func(key string) (v any, ok bool) {
-		v = doc
-		for _, k := range strings.Split(key, ".") {
-			object, _ := v.(map[string]any)
-			if v, ok = object[k]; !ok {
-				return nil, false
-			}
-		}
-		return v, true
+	// Orca keeps the consent to telemetry in an object of its own; under its dotted name each key is one lookup.
+	telemetry, _ := doc["telemetry"].(map[string]any)
+	delete(doc, "telemetry.optedIn")
+	if v, ok := telemetry["optedIn"]; ok {
+		doc["telemetry.optedIn"] = v
 	}
 	var shown, bad, warnings []string
 	for _, key := range []string{"agentPermissionDefault", "agentPermissionOverrides", "telemetry.optedIn",
 		"automaticUpdates", "artifactSharingEnabled", "orchestrationCoordinatorApprovalsEnabled"} {
 		value := "missing"
-		if v, ok := get(key); ok {
+		if v, ok := doc[key]; ok {
 			// Marshalled again, an object's keys are sorted.
 			b, _ := json.Marshal(v)
 			value = string(b)
 		}
 		shown = append(shown, key+"="+value)
 	}
-	line := strings.Join(shown, " ")
-	def, _ := get("agentPermissionDefault")
+	def := doc["agentPermissionDefault"]
 	if _, ok := def.(string); !ok {
 		bad = append(bad, "agentPermissionDefault is no string")
 	} else if def == "full-access" {
 		bad = append(bad, "agentPermissionDefault is full-access")
 	}
-	v, _ := get("agentPermissionOverrides")
-	overrides, ok := v.(map[string]any)
+	overrides, ok := doc["agentPermissionOverrides"].(map[string]any)
 	if !ok {
 		bad = append(bad, "agentPermissionOverrides is no object")
 	}
@@ -172,16 +169,17 @@ func orcaSettings(file string) string {
 		}
 	}
 	for _, key := range []string{"telemetry.optedIn", "automaticUpdates", "artifactSharingEnabled"} {
-		if v, _ := get(key); v == true {
+		if doc[key] == true {
 			warnings = append(warnings, key+" is on")
 		}
 	}
+	line := strings.Join(append([]string{strings.Join(shown, " ")}, warnings...), "; ")
 	if bad != nil {
 		finding(line+"; "+strings.Join(bad, "; "),
 			"in Orca's settings set agent permissions to own and take claude, codex and grok off full access", "you")
 	}
 	if warnings != nil {
-		panic(warned(line + "; " + strings.Join(warnings, "; ")))
+		panic(warned(line))
 	}
 	return line
 }

@@ -150,10 +150,12 @@ func TestOrcaOff(t *testing.T) {
 			}
 		})
 	}
-	r.settings(t, "[orca]\nenabled = true\nother = 1\n")
-	t.Run("[orca] with another key is refused, naming it", func(t *testing.T) {
-		has(t, r.doctor(t, ""), `FAIL  harnesses: refused to use .*: it has keys koryph does not read: orca\.other\..*`)
-	})
+	for _, text := range []string{"", "harnesses = [\"orca\"]\n"} {
+		r.settings(t, text+"[orca]\nenabled = true\nother = 1\n")
+		t.Run("[orca] with another key is refused, naming it, with "+strconv.Quote(text), func(t *testing.T) {
+			has(t, r.doctor(t, ""), `FAIL  harnesses: refused to use .*: it has keys koryph does not read: orca\.other\..*`)
+		})
+	}
 }
 
 func TestOrcaVersion(t *testing.T) {
@@ -192,20 +194,24 @@ func TestOrcaVersion(t *testing.T) {
 	r.standIn(t, "orca", r.status(below, "ready", r.listed("show")), 0)
 	t.Run("one patch below the minimum is FAIL and names both", func(t *testing.T) {
 		has(t, r.doctor(t, ""), "FAIL  orca: "+regexp.QuoteMeta(below)+", minimum "+minimum+
-			`: Orca is below the minimum\. Next: install an Orca within the range \(you\)`)
+			`; runtime ready: Orca is below the minimum\. Next: install an Orca within the range \(you\)`)
 	})
 	r.standIn(t, "orca", r.status("", "stopped", r.listed("show")), 0)
 	t.Run("a runtime that is not ready is FAIL, names starting Orca, and skips the clone", func(t *testing.T) {
 		has(t, r.doctor(t, ""), "FAIL  orca: "+minimum+", minimum "+minimum+
-			`: Orca's runtime is 'stopped', not ready\. Next: start Orca \(you\)`,
+			`; runtime stopped: Orca's runtime is not ready\. Next: start Orca \(you\)`,
 			"skip  orca:clone: Orca's runtime is not ready")
 		if calls := r.calls("orca"); len(calls) != 1 {
 			t.Errorf("orca ran: %q", calls)
 		}
 	})
-	r.standIn(t, "orca", "no status", 3)
-	t.Run("a status that fails is FAIL and names starting Orca", func(t *testing.T) {
-		has(t, r.doctor(t, ""), `FAIL  orca: orca status --json gave no status \(exit status 3\)\. Next: start Orca \(you\)`)
+	r.standIn(t, "orca", r.status("", "ready", r.listed("show")), 3)
+	t.Run("a status that fails, though it prints ready, is FAIL and skips the clone", func(t *testing.T) {
+		has(t, r.doctor(t, ""), `FAIL  orca: orca status --json gave no status \(exit status 3\)\. Next: start Orca \(you\)`,
+			"skip  orca:clone: Orca's runtime is not ready")
+		if calls := r.calls("orca"); len(calls) != 1 {
+			t.Errorf("orca ran: %q", calls)
+		}
 	})
 	_ = os.Remove(filepath.Join(r.bin, "orca"))
 	t.Run("without orca on PATH it is FAIL and names installing Orca or turning it off", func(t *testing.T) {
@@ -278,8 +284,9 @@ func TestOrcaSettings(t *testing.T) {
 			t.Errorf("TMPDIR holds %v", left)
 		}
 		for _, call := range r.calls("sqlite3") {
-			if strings.HasPrefix(call[0], r.home) || !strings.HasPrefix(call[0], r.tmp) {
-				t.Errorf("sqlite3 got %s", call[0])
+			if len(call) != 4 || call[0] != "-init" || call[1] != os.DevNull || strings.HasPrefix(call[2], r.home) ||
+				!strings.HasPrefix(call[2], r.tmp) {
+				t.Errorf("sqlite3 got %q", call)
 			}
 		}
 	}
@@ -313,6 +320,9 @@ func TestOrcaSettings(t *testing.T) {
 			`artifactSharingEnabled is on`},
 		{"automatic updates on", set(`"automaticUpdates":false`, `"automaticUpdates":true`), "warn",
 			`automaticUpdates is on`},
+		{"a warning beside a failure",
+			strings.Replace(set(`"optedIn":false`, `"optedIn":true`), `"claude":"ask"`, `"claude":"full-access"`, 1),
+			"FAIL", `; telemetry\.optedIn is on; claude is at full-access`},
 		{"no row", "", "FAIL", ` holds no settings document`},
 		{"text that is no JSON", "not json", "FAIL", ` holds no settings document`},
 		{"the default missing", set(`"agentPermissionDefault":"own",`, ``), "FAIL", `agentPermissionDefault is no string`},
@@ -386,6 +396,15 @@ func TestOrcaSettings(t *testing.T) {
 		!strings.Contains(string(wal), "full-access") {
 		t.Fatal("the database does not hold own with full-access only in its -wal")
 	}
+	// A startup file in the run's XDG_CONFIG_HOME that writes a marker whenever sqlite3 reads it; the control shows
+	// that it does.
+	marker := filepath.Join(t.TempDir(), "marker.db")
+	(&repo{t, r.config}).write("sqlite3/sqliterc", "ATTACH '"+marker+"' AS m;\nCREATE TABLE m.t(x);\n")
+	control := exec.Command(r.sqlite, ":memory:", "select 1")
+	control.Env = append(os.Environ(), "HOME="+r.home, "XDG_CONFIG_HOME="+r.config)
+	if out, err := control.CombinedOutput(); err != nil || os.Remove(marker) != nil {
+		t.Fatalf("the startup file wrote no marker (%v): %s", err, out)
+	}
 	tree = home.state(".")
 	t.Run("the real sqlite3 reads the update in the -wal and leaves both files as they were", func(t *testing.T) {
 		has(t, r.doctor(t, ""), `FAIL  orca:settings: agentPermissionDefault="full-access" .*; `+
@@ -393,14 +412,26 @@ func TestOrcaSettings(t *testing.T) {
 		if _, err := os.Stat(db + "-shm"); err == nil {
 			t.Error("a -shm is beside the database")
 		}
+		if _, err := os.Stat(marker); err == nil {
+			t.Error("sqlite3 ran the user's startup file")
+		}
 		after(t)
 	})
 }
 
 func TestOrcaProcesses(t *testing.T) {
 	r := newOrcaRig(t)
-	for _, h := range slices.Sorted(maps.Keys(bypass)) {
-		for _, s := range bypass[h] {
+	// The spellings of the approved plan's table, kept apart from the code's own.
+	spellings := map[string][]string{
+		"claude": {"--dangerously-skip-permissions", "--permission-mode bypassPermissions",
+			"--permission-mode=bypassPermissions"},
+		"codex": {"--dangerously-bypass-approvals-and-sandbox", "--yolo", "--sandbox danger-full-access",
+			"--sandbox=danger-full-access", "-s danger-full-access", "-s=danger-full-access", "-sdanger-full-access"},
+		"grok": {"--always-approve", "--yolo", "--dangerously-skip-permissions", "--permission-mode bypassPermissions",
+			"--permission-mode=bypassPermissions", "--sandbox off", "--sandbox=off", "--sandbox none", "--sandbox=none"},
+	}
+	for _, h := range slices.Sorted(maps.Keys(spellings)) {
+		for _, s := range spellings[h] {
 			r.standIn(t, "ps", "    1 /sbin/init\n 4242 /opt/bin/"+h+" --model m "+s+" -p secret-prompt\n", 0)
 			t.Run(h+" carrying "+s+" is FAIL naming the process", func(t *testing.T) {
 				out := r.doctor(t, "")

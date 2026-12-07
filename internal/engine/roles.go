@@ -50,8 +50,9 @@ func userSettings() settings {
 	known, listed := []string{"claude", "codex", "grok"}, s.Harnesses
 	var unread []string
 	for _, k := range meta.Undecoded() {
-		// A table named after a listed harness koryph does not know belongs to that harness, which is left out.
-		if !slices.Contains(listed, k[0]) {
+		// A table named after a listed harness koryph does not know belongs to that harness, which is left out;
+		// [orca] is koryph's own.
+		if k[0] == "orca" || !slices.Contains(listed, k[0]) {
 			unread = append(unread, k.String())
 		}
 	}
