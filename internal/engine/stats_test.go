@@ -1,0 +1,198 @@
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+package engine
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"reflect"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// collected enters r and returns collectStats's figures as a new run of koryph 1.2.3 reads them:
+// the main branch's name and commit unread, as a process starts with them.
+func (r *repo) collected(t *testing.T) stats {
+	name, from, id, stamp := mainName, mainFrom, mainID, Stamp
+	t.Cleanup(func() { mainName, mainFrom, mainID, Stamp = name, from, id, stamp })
+	t.Chdir(r.dir)
+	mainName, mainFrom, mainID, Stamp = "", "", "", "1.2.3 abc1234"
+	return collectStats()
+}
+
+// jsonIs checks that s encodes as want.
+func jsonIs(t *testing.T, s stats, want string) {
+	if b, _ := json.Marshal(s); string(b) != want {
+		t.Errorf("JSON\n%s\nnot\n%s", b, want)
+	}
+}
+
+// doctorTotal is the product total in koryph doctor's size line.
+func (r *repo) doctorTotal(t *testing.T) int {
+	out, _ := r.try("koryph", "doctor")
+	m := regexp.MustCompile(`(?m)size: HEAD holds ([0-9]+) product lines`).FindStringSubmatch(out)
+	if m == nil {
+		t.Fatalf("no size line:\n%s", out)
+	}
+	n, _ := strconv.Atoi(m[1])
+	return n
+}
+
+func TestStats(t *testing.T) {
+	// newRepo's product lines: Makefile 1, trust/approvers 4, trust/authors 2.
+	t.Run("the version is VERSION as committed on main, and the running koryph's", func(t *testing.T) {
+		r := newRepo(t)
+		s := r.collected(t)
+		if s.Version != (versionStats{Koryph: "1.2.3"}) {
+			t.Errorf("with no VERSION: %+v", s.Version)
+		}
+		jsonIs(t, s, fmt.Sprintf(`{"version":{"project":"","koryph":"1.2.3"},`+
+			`"lines":{"commit":"%s","product":7,"tests":0,"docs":0},`+
+			`"plans":{"draft":0,"approved":0,"done":0,"other":0,"approved_plans":[],"other_plans":[]}}`,
+			r.id(t, "HEAD")))
+		r.write("VERSION", "0.9.0\n")
+		if s := r.collected(t); s.Version != (versionStats{Koryph: "1.2.3"}) {
+			t.Errorf("with VERSION uncommitted: %+v", s.Version)
+		}
+		r.onMain("VERSION", " 0.9.0\n")
+		if s := r.collected(t); s.Version != (versionStats{Project: "0.9.0", Koryph: "1.2.3"}) {
+			t.Errorf("with VERSION on main: %+v", s.Version)
+		}
+	})
+
+	t.Run(
+		"the lines are counted by the globs on main at the commit checked out, as doctor counts them",
+		func(t *testing.T) {
+			r := newRepo(t)
+			r.onMain("koryph.toml", "[refinement]\nuncounted = [\"trust/*\", \"koryph.toml\", \"gen/*\"]\n"+
+				"tests = [\"*_test.go\"]\ndocs = [\"*.md\"]\n")
+			r.onMain("src/a.go", strings.Repeat("code\n", 3))
+			r.onMain("src/a_test.go", strings.Repeat("test\n", 4))
+			r.onMain("docs/a.md", strings.Repeat("doc\n", 5))
+			r.onMain("gen/x.go", strings.Repeat("gen\n", 6))
+			r.onMain("plans/x.txt", strings.Repeat("plan\n", 7))
+			r.write("src/untracked.go", strings.Repeat("new\n", 8))
+			s := r.collected(t)
+			// Makefile's line and a.go's three.
+			want := lineStats{Commit: r.id(t, "main"), Product: 4, Tests: 4, Docs: 5}
+			if s.Lines != want {
+				t.Errorf("on main: %+v, not %+v", s.Lines, want)
+			}
+			if n := r.doctorTotal(t); s.Lines.Product != n {
+				t.Errorf("product %d, doctor %d", s.Lines.Product, n)
+			}
+			r.git("switch", "-q", "-c", "topic")
+			r.stage("src/b.go", "b\n")
+			r.git("commit", "-q", "--no-verify", "-m", "test: one commit past main")
+			s = r.collected(t)
+			want = lineStats{Commit: r.id(t, "HEAD"), Product: 5, Tests: 4, Docs: 5}
+			if s.Lines != want || want.Commit == r.id(t, "main") {
+				t.Errorf("past main: %+v, not %+v", s.Lines, want)
+			}
+			if n := r.doctorTotal(t); s.Lines.Product != n {
+				t.Errorf("product %d, doctor %d", s.Lines.Product, n)
+			}
+		},
+	)
+
+	t.Run("at a done commit the product total is the record's Total:, whatever the ceiling", func(t *testing.T) {
+		r := newRepo(t)
+		globs := "[refinement]\nuncounted = [\"trust/*\", \"koryph.toml\"]\ntests = [\"*_test.go\"]\ndocs = [\"*.md\"]\n"
+		r.onMain("koryph.toml", globs+"ceiling = 4\n")
+		r.approved(t, "g", plain)
+		r.git("switch", "-q", "-c", "plan/g")
+		r.stage("docs/user/g.go", strings.Repeat("code\n", 3))
+		r.stage("docs/user/g_test.go", strings.Repeat("test\n", 4))
+		r.commit(t)
+		r.git("switch", "-q", "main")
+		r.write("note.md", "fine\nFix cycles: 0\n")
+		r.ok(t, merging("g", "CONFIRM="+r.id(t, "plan/g"))...)
+		done := r.id(t, "main")
+		record := strings.TrimSpace(r.ok(t, "log", "-1", "--format=%(trailers:key=Total,valueonly)", done))
+		if s := r.collected(t); strconv.Itoa(s.Lines.Product) != record || s.Lines.Ceiling != 4 {
+			t.Errorf("at the done commit: %+v, record's Total: %s", s.Lines, record)
+		}
+		r.onMain("koryph.toml", globs+"ceiling = 1\n")
+		r.git("switch", "-q", "--detach", done)
+		s := r.collected(t)
+		if strconv.Itoa(s.Lines.Product) != record || s.Lines.Commit != done || s.Lines.Ceiling != 1 ||
+			s.Lines.Error != "" {
+			t.Errorf("with the ceiling lowered below it: %+v, record's Total: %s", s.Lines, record)
+		}
+	})
+
+	t.Run("the plans are counted by status as koryph status lists them", func(t *testing.T) {
+		r := newRepo(t)
+		r.onMain("koryph.toml", "[refinement]\nceiling = 100\n")
+		r.plan("a", "draft", false)
+		r.plan("b", "done", false)
+		r.plan("c", "approved", true)
+		r.plan("d", "approved", true)
+		r.plan("e", "wip", false)
+		r.onMain("plans/README.md", "# Plans\n")
+		r.git("branch", "plan/c")
+		s := r.collected(t)
+		listed := map[string]int{}
+		for _, line := range strings.Split(strings.TrimSpace(r.ok(t, "koryph", "status")), "\n") {
+			status := strings.Fields(line)[0]
+			if !slices.Contains([]string{"draft", "approved", "done"}, status) {
+				status = "other"
+			}
+			listed[status]++
+		}
+		counted := map[string]int{"draft": s.Plans.Draft, "approved": s.Plans.Approved, "done": s.Plans.Done,
+			"other": s.Plans.Other}
+		if !maps.Equal(counted, listed) || len(listed) != 4 {
+			t.Errorf("counted %v, koryph status lists %v", counted, listed)
+		}
+		// Makefile 1, trust/ 6, koryph.toml 2.
+		jsonIs(t, s, fmt.Sprintf(`{"version":{"project":"","koryph":"1.2.3"},`+
+			`"lines":{"commit":"%s","product":9,"tests":0,"docs":0,"ceiling":100},`+
+			`"plans":{"draft":1,"approved":2,"done":1,"other":1,`+
+			`"approved_plans":[{"slug":"c","branch":true},{"slug":"d","branch":false}],`+
+			`"other_plans":[{"slug":"e","status":"wip"}]}}`,
+			r.id(t, "HEAD")))
+
+		r.onMain("koryph.toml", "[refinement\n")
+		s = r.collected(t)
+		if s.Lines != (lineStats{Error: "koryph.toml on main does not parse. Next: koryph doctor"}) {
+			t.Errorf("lines with koryph.toml unparsed: %+v", s.Lines)
+		}
+		if s.Version.Koryph != "1.2.3" || s.Plans.Done != 1 || s.Plans.Error != "" {
+			t.Errorf("with koryph.toml unparsed: %+v", s)
+		}
+	})
+
+	t.Run("a plan that does not parse gives the plans its reason and leaves the rest read", func(t *testing.T) {
+		r := newRepo(t)
+		r.plan("a", "draft", false)
+		r.onMain("plans/bad.md", "---\nstatus: [\n---\n")
+		s := r.collected(t)
+		if want := (planStats{Error: "plans/bad.md on main does not parse. Next: koryph doctor"}); !reflect.DeepEqual(
+			s.Plans,
+			want,
+		) {
+			t.Errorf("plans: %+v", s.Plans)
+		}
+		if s.Version.Koryph != "1.2.3" || s.Lines.Product != 7 || s.Lines.Error != "" {
+			t.Errorf("the rest: %+v", s)
+		}
+	})
+
+	t.Run("a plan that opens its front matter and never closes it gives the plans its reason", func(t *testing.T) {
+		r := newRepo(t)
+		r.plan("a", "draft", false)
+		r.onMain("plans/open.md", "---\nstatus: approved\n\n# open\n")
+		jsonIs(t, r.collected(t), fmt.Sprintf(`{"version":{"project":"","koryph":"1.2.3"},`+
+			`"lines":{"commit":"%s","product":7,"tests":0,"docs":0},`+
+			`"plans":{"draft":0,"approved":0,"done":0,"other":0,"approved_plans":null,"other_plans":null,`+
+			`"error":"plans/open.md on main opens its front matter and never closes it. Next: koryph doctor"}}`,
+			r.id(t, "HEAD")))
+		shows(t, r.ok(t, "koryph", "status"), `^ {11}plans/open\.md$`, `^draft +plans/a\.md$`)
+	})
+}
