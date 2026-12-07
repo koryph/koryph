@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/go-structure.md
-status: approved
+status: done
 size: 1
 files:
   - assets/roles/planner.md
