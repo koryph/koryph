@@ -5,8 +5,8 @@
 const releaseTag = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 function byNumber(a, b) {
-  const [x, y] = [a, b].map((tag) => tag.match(releaseTag).slice(1).map(Number));
-  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  const [x, y] = [a, b].map((tag) => tag.match(releaseTag).slice(1).map(BigInt));
+  return Number(x[0] - y[0] || x[1] - y[1] || x[2] - y[2]);
 }
 
 // lastRelease returns the newest release's tag among tags; any other name is passed over.
