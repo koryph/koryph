@@ -5,6 +5,7 @@ package engine
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -76,6 +77,32 @@ func upgrade(v string) {
 		}
 	}
 	step("nix flake lock failed", "nix", "--extra-experimental-features", "nix-command flakes", "flake", "lock")
+	// The string rewritten moved koryph's input only when one of the inputs flake.nix names directly is now
+	// locked at the tag: a string nix does not lock, such as one in a comment, moves none.
+	var lock struct {
+		Root  string
+		Nodes map[string]struct {
+			Inputs   map[string]any
+			Original struct{ Owner, Repo, URL, Ref string }
+		}
+	}
+	data, _ := os.ReadFile("flake.lock")
+	_ = json.Unmarshal(data, &lock)
+	ends := regexp.MustCompile(`[:/]` + regexp.QuoteMeta(name) + `(?:\.git)?$`)
+	tagged := false
+	for _, input := range lock.Nodes[lock.Root].Inputs {
+		// A string names the input's node; a list follows another input.
+		node, direct := input.(string)
+		o := lock.Nodes[node].Original
+		tagged = tagged || direct && (o.Ref == "v"+v || o.Ref == "refs/tags/v"+v) &&
+			(o.Owner+"/"+o.Repo == name || ends.MatchString(o.URL))
+	}
+	if !tagged {
+		refuse("the upgrade", "flake.lock holds no direct input naming "+name+" at v"+v+" after nix flake lock, "+
+			"so the string rewritten in flake.nix is not the input nix locks, and flake.nix and flake.lock are as they were",
+			"write koryph's input as one string such as \"github:"+name+"/v"+v+"\" and remove any other, "+
+				"a commented-out one included", "you")
+	}
 	// A commit naming paths takes those alone; anything else staged stays staged.
 	step("the commit was refused", "git", "commit", "-q", "-m", "build(deps): koryph v"+old+" to v"+v,
 		"--", "flake.nix", "flake.lock")

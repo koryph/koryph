@@ -45,10 +45,13 @@ func TestUpgrade(t *testing.T) {
 	r := newRepo(t)
 	r.plan("u", "approved", true, "flake.nix", "flake.lock", "docs/user/*")
 	r.stage("flake.nix", flake("1.2.3"))
-	lock := exec.Command("nix", "--extra-experimental-features", "nix-command flakes", "flake", "lock")
-	if lock.Dir = r.dir; lock.Run() != nil {
-		t.Fatal("nix flake lock failed")
+	lock := func() {
+		cmd := exec.Command("nix", "--extra-experimental-features", "nix-command flakes", "flake", "lock")
+		if cmd.Dir = r.dir; cmd.Run() != nil {
+			t.Fatal("nix flake lock failed")
+		}
 	}
+	lock()
 	r.git("add", "flake.lock")
 	r.git("commit", "-q", "--no-verify", "-m", "build: flake")
 	r.git("switch", "-q", "-c", "plan/u")
@@ -149,6 +152,23 @@ func TestUpgrade(t *testing.T) {
 		})
 		r.git("reset", "-q", "--hard", "HEAD~")
 	}
+	// A flake whose one input is koryph's repository at v1.3.0: the project's lock holds that tag in a node that
+	// is not a direct input, while the one tagged string in flake.nix is a comment.
+	third := &repo{t, filepath.Join(tmp, "third")}
+	third.write("flake.nix", "{\n  inputs.koryph = {\n    url = \""+input+"1.3.0\";\n    flake = false;\n  };\n"+
+		"  outputs = _: { };\n}\n")
+	third.git("init", "-q")
+	third.git("add", "flake.nix")
+	third.git("-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-q", "-m", "flake")
+	r.stage("flake.nix", "{\n  inputs.koryph = {\n    url = \"git+file://"+rel+"\";\n    flake = false;\n  };\n"+
+		"  inputs.third.url = \"git+file://"+third.dir+"\";\n  outputs = _: { };\n}\n# url = \""+input+"1.2.3\";\n")
+	lock()
+	r.git("add", "flake.lock")
+	r.git("commit", "-q", "--no-verify", "-m", "build: flake")
+	t.Run("refused when the tagged string is not the input nix locks", func(t *testing.T) {
+		unchanged(t, `flake\.lock holds no direct input naming owner/koryph at v1\.3\.0`, "1.3.0")
+	})
+	r.git("reset", "-q", "--hard", "HEAD~")
 
 	r.stage("docs/user/s.md", "staged\n")
 	t.Run("a named version is taken, other staged files staying staged", func(t *testing.T) {
