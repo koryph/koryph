@@ -1,22 +1,13 @@
 ---
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
-import { readFileSync } from 'node:fs';
-import { Code } from '@astrojs/starlight/components';
+import { execFileSync } from 'node:child_process';
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { lastRelease } from '../../release.mjs';
 
-// The build runs in site/, beside the repository's VERSION.
-const version = readFileSync('../VERSION', 'utf8').trim();
-const flake = `{
-  inputs.koryph.url = "github:koryph/koryph/v${version}";
-  outputs = { nixpkgs, koryph, ... }: {
-    # one entry per system the project supports
-    devShells.<system>.default = nixpkgs.legacyPackages.<system>.mkShell {
-      packages = [ koryph.packages.<system>.koryph ];
-      shellHook = "koryph enter";
-    };
-  };
-}`;
+// The main branch sets VERSION before the release's tag exists, so the page names the newest tag.
+const tags = execFileSync('git', ['for-each-ref', '--format=%(refname:short)', 'refs/tags/v*'], { encoding: 'utf8' });
+const tag = lastRelease(tags.split('\n'));
 ---
 
 <StarlightPage
@@ -35,12 +26,10 @@ const flake = `{
     },
   }}
 >
-  <p>The last release is <a href={`https://github.com/koryph/koryph/releases/tag/v${version}`}>v{version}</a>.</p>
+  <p>The last release is <a href={`https://github.com/koryph/koryph/releases/tag/${tag}`}>{tag}</a>.</p>
   <h2>Quick start</h2>
-  <p>A project takes koryph as a flake input and puts it in its dev shell:</p>
-  <Code code={flake} lang="nix" />
   <p>
-    Entering the dev shell runs <code>koryph enter</code>. The owner runs <code>koryph setup</code> once per clone to
-    enable the hooks. The full guide: <a href="/user/install/">Install koryph in a project</a>.
+    A project takes koryph as the flake input <code>github:koryph/koryph/{tag}</code> and puts it in its dev shell.
+    <a href="/user/install/#the-flake">The flake</a>, entering the shell and the owner's setup are in the install guide.
   </p>
 </StarlightPage>
