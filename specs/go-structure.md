@@ -746,7 +746,7 @@ about 600 to 1,150 (N1).
 - [ ] AC30: each case list of F25 is one table whose rows run by name.
 - [ ] AC31: the ordered tests of F26 are each still one ordered test, and no helper builds
   the repository of every test.
-- [ ] AC32: the planner's page and the review's refinement rules state F27, and the review's
+- [x] AC32: the planner's page and the review's refinement rules state F27, and the review's
   rules against bloat are unchanged.
 - [ ] AC33: [engine](engine.md) N8 holds the sentence, and the decision record exists and is
   in the decisions' index.
