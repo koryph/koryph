@@ -127,7 +127,10 @@ Settings, Environments, `github-pages`, deployment branches and tags: remove the
 
 - **On the remote, at the next release**, recorded with that release's provenance: that the
   tag's push started no site run, and the address of the first run to succeed that a push to
-  the main branch started after it, with the same four checks and the page naming the new tag.
+  the main branch started after it, with the same four checks. In them the release expected
+  is `<tag>`, the tag of the release being recorded, in place of `v0.2.0`: `index.html` in
+  the run's artifact links `https://github.com/koryph/koryph/releases/tag/<tag>`, and the
+  last command prints `releases/tag/<tag>`.
 
 ## Expected size
 
