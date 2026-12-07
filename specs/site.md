@@ -237,8 +237,7 @@ flowchart LR
 - [ ] AC5: a run that a push to the main branch starts publishes the commit that push named if it
   succeeds, and after a release's tag the first such run to succeed publishes a landing page
   naming that release; a failing build leaves the published site unchanged.
-  Missing: a failing build seen to leave the site unchanged; a run seen to publish the commit its
-  push named, the landing page naming the newest release tag.
+  Missing: a failing build seen to leave the site unchanged.
 - [x] AC6: a broken link between pages fails the build.
 - [x] AC7: the preview target serves the site from a checkout.
 
