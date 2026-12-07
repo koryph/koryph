@@ -12,6 +12,7 @@ verify:
   - make test
   - make remote T=test PLATFORM=x86_64-linux
   - make site-build
+  - f=site/dist/workflow/workflow/index.html && test "$(sed -n '/id="autonomy"/,/id="guard-rails"/p' $f | grep -c '<pre class="mermaid">')" = 1 && for m in guided batched autonomous; do sed -n '/id="autonomy"/,/id="guard-rails"/p' $f | sed -n '/<pre class="mermaid">/,/<\/pre>/p' | grep -q $m || exit 1; done
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -22,7 +23,8 @@ verify:
 
 The audit of 0.2.0 returned what to delete or merge ([engine](../specs/engine.md) UC16 step 3).
 This plan is the three trims the owner chose beside the one 0102 carries. Each removes lines
-and changes no behaviour.
+and changes no behaviour. It is built after 0101, which names `.agents/skills` itself in the
+workflow page's list of protected paths, the list step 2 links.
 
 ## Steps
 
@@ -42,16 +44,16 @@ and changes no behaviour.
 
 2. **The skills page** (`docs/user/skills.md`).
 
-   - **The approver's key.** The section no longer lists the protected paths, nor compares them
-     with `koryph.toml` and `trust/`: the list is the workflow page's, which it links. It keeps
-     what is the skills' own: that such a plan takes an approver's key at the approval and at
-     the merge in every autonomy mode, why the two `.gitattributes` files are among the paths,
-     and the sentence on the main branch with its two guards. Its first sentence becomes:
+   - **The approver's key.** The section names no path: the list is the workflow page's, which
+     it links, and the comparison with `koryph.toml` and `trust/` goes with it. Its first two
+     sentences become:
 
-     > A plan whose `files:` could match a skill, the lock, the link, or the `.gitattributes` of
-     > the root or of `.agents/` takes an approver's key at the approval and at the merge, in
-     > every autonomy mode: they are among the
-     > [protected paths](../../assets/docs/workflow.md#autonomy).
+     > A plan that changes a skill touches
+     > [protected paths](../../assets/docs/workflow.md#autonomy) and takes an approver's key at
+     > the approval and at the merge, in every autonomy mode. Two of those paths are
+     > `.gitattributes` files, which can change how git shows a skill's files.
+
+     The sentence on the main branch stays, with its commit guard and its push guard.
 
    - **Exceptions and the shell waiver.** The last sentence goes ("While the setting is on,
      Claude Code runs no skill's inline shell, the exception's included."): the paragraph's
@@ -71,17 +73,29 @@ and changes no behaviour.
 
 ## Expected size
 
-One added line of product code, the rewritten statement, for four removed. The pages lose about
-12 lines: 10 of diagrams, and about 2 on the skills page, where the audit counted 5. The audit
-counted 3 for `outdated.go`.
+One added line of product code, the rewritten statement, for four removed, where the audit
+counted 3 saved. The pages lose about 14 lines:
+
+| Page                      | Lines | What                                                                        |
+| ------------------------- | ----- | --------------------------------------------------------------------------- |
+| `assets/docs/workflow.md` | 11    | three diagrams of 16 lines and their spacing, for one of 7                  |
+| `docs/user/skills.md`     | 3     | the section, about 8 lines after 0101, in about 6; the waiver's sentence, 1 |
+
+The audit counted 5 for the skills page.
 
 ## Risks
 
 - **One diagram carries three modes**, told apart by the labels on its edges and nodes; the
   table stays the statement of who takes each step.
-- **Steps 1 and 2 change pages the site renders**: `make site-build` checks the skills page's
-  link to the workflow page's Autonomy heading.
+- **The page's check reads the built page, not a drawing**: the site holds a diagram as its
+  text and the reader's browser draws it, as it does every diagram
+  ([site](../specs/site.md) AC4). The last `verify:` command finds one diagram between the
+  Autonomy heading and the next, naming the three modes; today it finds three. A slip in the
+  diagram's syntax shows only in `make site`.
 - **This repository runs the pinned release**, so its own `.koryph/docs/workflow.md` takes the
   one diagram only after the next release and `koryph upgrade`.
-- **No other open plan lists these files.** 0101 changes other files of `internal/engine`, and
-  0102 none of these: the three may be built in any order.
+- **0101 also lists `assets/docs/workflow.md` and `docs/user/skills.md`**: this plan starts
+  after 0101 is merged. 0102 lists none of this plan's files, and 0100 lists
+  `docs/user/install.md` alone of the user pages. The old drafts 0016 (`internal/*`,
+  `docs/user/*`) and 0018 (`docs/user/*`) reach `outdated.go` and the skills page by their
+  globs and are not being built.
