@@ -41,11 +41,11 @@ the project lists: **Status:** planned.
 
 ## The approver's key
 
-A plan whose `files:` could match `.agents/skills` itself, `.agents/skills/`, `.agents/skills.lock`, `.claude/skills`,
-`.gitattributes` or `.agents/.gitattributes` takes an approver's key at the approval and at the
-merge, in every autonomy mode, as a plan that changes `koryph.toml` or `trust/` does
-([autonomy](../../assets/docs/workflow.md#autonomy)). The two `.gitattributes` files can change
-how git shows a skill's files. None of these paths may change directly on the main branch,
+A plan whose `files:` could match a
+[protected path](../../assets/docs/workflow.md#autonomy) takes an approver's key at the
+approval and at the merge, in every autonomy mode: a plan that changes a skill, and one
+that changes the lock or the link alone. Two of those paths are `.gitattributes` files,
+which can change how git shows a skill's files. None of these paths may change directly on the main branch,
 whatever `workflow.direct_on_main` lists: the commit guard refuses such a commit there, and the
 push guard refuses one that reached the main branch outside a merged plan.
 
@@ -59,7 +59,6 @@ The `claude` baseline sets `disableSkillShellExecution` to `true`, so Claude Cod
 inline shell, and `koryph doctor`'s `harness:claude` check fails without it. A project that allows
 a skill `shell` also turns the setting off in `.claude/settings.json` and records a
 `[[harness.waive]]` entry whose `rule` is `disableSkillShellExecution` and which gives a reason.
-While the setting is on, Claude Code runs no skill's inline shell, the exception's included.
 
 ## What doctor checks
 
