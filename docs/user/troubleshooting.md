@@ -22,13 +22,13 @@ Any other stop ends with `Next: koryph doctor` (exit status 4). When
 `installation OK: a refusal is policy, not breakage`, exit 1 for
 `installation BROKEN: <n> findings`.
 
-| Line    | Meaning                                                                                                     |
-| ------- | ----------------------------------------------------------------------------------------------------------- |
-| `ok`    | The check passed                                                                                            |
-| `FAIL`  | A failed or crashed check. A `Next:` action appears when the check supplies one                             |
-| `owner` | Needed by whoever approves, merges or releases (a signing key); never a failure                             |
-| `warn`  | Past a limit the check reports; never a failure                                                             |
-| `skip`  | Skipped by a `[[doctor.skip]]` entry with a reason ([configuration](config.md)), waiver or no known harness |
+| Line    | Meaning                                                                                                                       |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `ok`    | The check passed                                                                                                              |
+| `FAIL`  | A failed or crashed check. A `Next:` action appears when the check supplies one                                               |
+| `owner` | Needed by whoever approves, merges or releases (a signing key); never a failure                                               |
+| `warn`  | Past a limit the check reports; never a failure                                                                               |
+| `skip`  | Skipped by a `[[doctor.skip]]` entry with a reason ([configuration](config.md)), waiver, no known harness or Orca not `ready` |
 
 | Check             | Passes when                                                                                                                                               |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -46,11 +46,20 @@ Any other stop ends with `Next: koryph doctor` (exit status 4). When
 | `pointer`         | `AGENTS.md` contains the literal text `.koryph/AGENTS.md`                                                                                                 |
 | `harnesses`       | Your settings file reads; shows its harnesses and warnings, or `skip` when you list no known harness                                                      |
 | `harness:claude`  | With `claude` listed: `.claude/settings.json` holds every baseline rule not waived, or lifted by `[autonomy]`; `skip` lists the waived ones               |
+| `orca`            | With `orca.enabled`: `orca status --json` reads a runtime `ready` and a version in this koryph's Orca range; shows both; `warn` above its maximum         |
+| `orca:settings`   | With `orca.enabled`: Orca's settings read, and neither their default nor `claude`, `codex` or `grok` is at `full-access`; shows six of their keys         |
+| `orca:processes`  | With `orca.enabled`: no running `claude`, `codex` or `grok` carries a flag that lifts its prompts or its sandbox; names each that does                    |
+| `orca:clone`      | With `orca.enabled`: Orca lists the primary checkout and shows the worktrees git made; `warn` names the command; `skip` unless the runtime is `ready`     |
 | `review`          | Your settings reach `review.independence`; shows the level                                                                                                |
 | `signing-key`     | Reads the file a nonempty `PLAN_SIGNING_KEY` or git's `user.signingkey` names, leading `~` replaced by `$HOME`; unreadable, it is `owner`, not a finding  |
 
 Doctor only reads. It never fixes anything, fetches, changes git config, runs lint or tests, or
 judges scope (the hooks and `koryph merge` do).
+
+With `orca.enabled` on, doctor runs `orca`, `sqlite3` and `ps` on this machine, writes only its
+own temporary directory, removed in every outcome, and leaves Orca's store, the harnesses' homes
+and the clone unchanged. `orca:settings` reads a copy of Orca's profile database and warns for
+another agent at `full-access` and for telemetry, artifact sharing or automatic updates on.
 
 ## Known limits
 

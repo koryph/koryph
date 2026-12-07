@@ -146,6 +146,9 @@ reviewer = "<model>"              # a role's own model wins over its tier's
 
 [roles]
 reviewer = "codex"                # the harness that runs the role
+
+[orca]
+enabled = true                    # koryph doctor checks your Orca; false when absent
 ```
 
 Each role's tier is in the front matter of its page under `.koryph/roles/`. An empty model counts as
@@ -155,7 +158,9 @@ accepted as keys. Unknown listed harnesses are skipped with a warning. A role wh
 harness outside the known listed harnesses falls back to the first known listed harness with a
 warning, if one exists. A role with no entry uses the same fallback and warns when several known
 harnesses are listed. A user who lists no known harness, or has no file, cannot start a role,
-`koryph doctor` skips its harness checks, and their reviews reach `session`.
+`koryph doctor` skips its harness checks, and their reviews reach `session`. `[orca]` holds only
+`enabled`, which turns on doctor's lines for Orca ([troubleshooting](troubleshooting.md#koryph-doctor))
+with or without a harness listed.
 
 ## Starting a role
 

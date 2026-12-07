@@ -183,8 +183,10 @@ acceptance criteria that check the use case.
   1. `koryph doctor` prints one line for each check: the version in use, the hooks, the
      main branch and where its name came from (F5), the trust lists, `koryph.toml`, the
      project's pointer to the shared rules, the harness baseline rules (F15), the review
-     level the user reaches (F13) and the product total (F23).
-  2. Its verdict and exit status agree. It changes nothing.
+     level the user reaches (F13), the product total (F23) and, with `orca.enabled` on, the
+     user's Orca ([orca](orca.md) F15).
+  2. Its verdict and exit status agree. It changes nothing; with Orca on it runs `orca`,
+     `sqlite3` and `ps`, all on this machine.
   3. `koryph version` says where the binary came from (F4).
 - **Extensions:**
   - 1a. A check crashes: its line is `FAIL` and the others still run.
@@ -384,7 +386,8 @@ acceptance criteria that check the use case.
 - **F11 Harnesses are the user's** (UC10; AC11). Which harnesses a user has (`claude`, `codex`,
   `grok`), the model each tier means in each, and which harness runs each role are that
   user's settings; a project lists none, so two contributors with different harnesses work
-  on the same project.
+  on the same project. So is `orca.enabled`, off by default, which turns on `koryph doctor`'s
+  lines for Orca ([orca](orca.md) F15).
 - **F12 Harness files** (UC1, UC9, UC10; AC11). koryph writes no file for a harness, in the
   clone or in a harness's home: what a role needs in context reaches its harness in the
   arguments `koryph role` starts it with. Dev-shell entry removes the sub-agent files koryph 0.1.0

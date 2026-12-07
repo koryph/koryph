@@ -422,19 +422,19 @@ machine with Orca whose commands and output a plan's record keeps; it is no test
 A criterion is checked by a test with stand-ins for `orca`, `sqlite3`, `nix`, `ps` and the
 harnesses on `PATH`, unless it says "recorded run".
 
-- [ ] AC1: with Orca off, `koryph doctor` prints no line for Orca and runs neither `orca` nor
+- [x] AC1: with Orca off, `koryph doctor` prints no line for Orca and runs neither `orca` nor
   `sqlite3`.
-- [ ] AC2: with Orca on, `koryph doctor` prints the six keys of F15 and no other part of the
+- [x] AC2: with Orca on, `koryph doctor` prints the six keys of F15 and no other part of the
   settings; it fails when `agentPermissionDefault` is `full-access` and when an override sets
   `claude`, `codex` or `grok` to it, naming the agent; another agent at full access,
   telemetry, artifact sharing and automatic updates are each a warning.
-- [ ] AC3: with no database, no settings row, a permission key missing or no `sqlite3`,
+- [x] AC3: with no database, no settings row, a permission key missing or no `sqlite3`,
   `koryph doctor` fails and prints no `ok` for the settings; after any run the database's
   bytes are unchanged and nothing was written under a harness's home.
-- [ ] AC4: with `orca` missing or the runtime not `ready`, `koryph doctor` fails and names
+- [x] AC4: with `orca` missing or the runtime not `ready`, `koryph doctor` fails and names
   the next step; a clone Orca does not list, or lists with worktrees made by git hidden, is a
   warning that names the command.
-- [ ] AC5: with a process list that holds a known harness carrying a bypass flag,
+- [x] AC5: with a process list that holds a known harness carrying a bypass flag,
   `koryph doctor` fails and names the process; with none it passes.
 - [x] AC6: `koryph job` of a line that prints and exits 7 exits 7, and the record holds the
   line, the commit, that output and 7; likewise for 0.
@@ -463,7 +463,7 @@ harnesses on `PATH`, unless it says "recorded run".
   unchanged and its verdict whole; a worker is stopped by closing its terminal and its Task
   settled by hand; no process carried a bypass flag; a second plan runs beside it in another
   project. N4 and N6 are measured.
-- [ ] AC14: a built koryph holds the Orca range of its repository's file; `koryph doctor`
+- [x] AC14: a built koryph holds the Orca range of its repository's file; `koryph doctor`
   prints the range and the installed version, fails below the minimum, warns above the
   maximum and passes within; with no maximum stated no version is too high.
 - [ ] AC15: with `orca.reviewer = "job"`, `koryph role reviewer <plan>` starts the Claude Code
