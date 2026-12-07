@@ -97,8 +97,8 @@ flowchart LR
 
    - `ref: main`, so a run a tag started still builds the main branch (F6);
    - `fetch-tags: true`, which fetches every tag. The fetch stays shallow, at the default depth
-     of 1, and also brings the commit each tag points to, so the checkout holds more than one
-     commit.
+     of 1, and also brings the commit each tag points to, so the checkout can hold more than
+     one commit.
 
    A comment on each says so. The file's first comment stays true.
 
