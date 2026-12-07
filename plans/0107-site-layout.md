@@ -9,8 +9,7 @@ files:
   - site/src/components/PageSidebar.astro
   - site/src/components/TwoColumnContent.astro
 verify:
-  - make lint
-  - d=$(mktemp -d) && git clone -q . "$d" && cd "$d" && koryph enter && make site-build && p=site/dist/workflow/workflow/index.html && grep -qF '<mobile-starlight-toc' $p && ! grep -qF right-sidebar $p && grep -qF ':root[data-has-sidebar]{--sl-content-width:67.5rem;--sl-content-pad-x:1rem}' site/dist/_astro/*.css && grep -qF ':root[data-has-toc]{--sl-mobile-toc-height:3rem;scroll-padding-top:calc(1.5rem + var(--sl-nav-height) + var(--sl-mobile-toc-height))}' site/dist/_astro/*.css && grep -qF '[data-has-sidebar] .sl-container>:not(.sl-markdown-content),[data-has-sidebar] .sl-markdown-content>:not(pre.mermaid,table,.expressive-code){max-width:45rem}' site/dist/_astro/*.css && cd / && rm -rf "$d"
+  - d=$(mktemp -d) && git clone -q . "$d" && cd "$d" && koryph enter && make site-build && p=site/dist/workflow/workflow/index.html && grep -qF '<mobile-starlight-toc' $p && ! grep -qF right-sidebar $p && cd / && rm -rf "$d"
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -58,7 +57,8 @@ flowchart TB
 
 2. **One column** (`site/src/components/TwoColumnContent.astro`, new). Starlight's own puts the
    right sidebar in an aside that takes 300 px or more from 72rem. The site's keeps the slot,
-   whose bar is fixed under the header, and the main pane, with the stacking Starlight's main
+   whose bar is fixed under the header, in a plain block with the aside's `print:hidden`, so a
+   printed page has no bar; and the main pane, with the stacking Starlight's main
    pane has, so content with a `z-index` of its own, such as Expressive Code's copy tooltip
    (`99`), stays under the bar.
 
@@ -70,7 +70,7 @@ flowchart TB
    // One column: On this page is the bar (PageSidebar.astro), so the content takes the width.
    ---
 
-   <slot name="right-sidebar" />
+   {Astro.locals.starlightRoute.toc && <div class="print:hidden"><slot name="right-sidebar" /></div>}
    <div class="main-pane"><slot /></div>
 
    <style>
@@ -120,7 +120,7 @@ flowchart TB
    The first selector of the last rule holds the page title and the footer (its edit link and
    previous and next links) to the measure; the second, each block of the page's Markdown.
 
-5. **Lint**: `make lint` passes.
+5. **Lint**, a regression check: `make lint` passes.
 
 6. **The measurements** (AC8 to AC18), by hand in the preview: `make site` in the plan's
    worktree, a browser at its default 16 px root font, its responsive view at window widths 390,
@@ -138,11 +138,17 @@ flowchart TB
      AC15).
    - **On the ten pages that hold the 15 diagrams** (`user/install`, `user/skills`,
      `user/config`, `user/jobs`, `workflow/workflow`, `workflow/specs`, `workflow/review`,
-     `workflow/compute`, `dev/context`, `dev/architecture`), at each width: how many diagrams are
-     whole, a diagram's block being whole when its `pre.mermaid` has `scrollWidth` equal to
-     `clientWidth`; for each of the four diagrams of the second table, whole or scrolls; and
-     whether the page scrolls sideways, `document.documentElement.scrollWidth` greater than
-     `clientWidth` (AC16 to AC18).
+     `workflow/compute`, `dev/context`, `dev/architecture`), at each width, for each diagram: that
+     its `pre.mermaid` holds a rendered `svg`; the `svg`'s rendered width
+     (`getBoundingClientRect().width`) beside its natural width (`viewBox.baseVal.width`, the
+     spec's list of 15); and whether its block scrolls, `scrollWidth` greater than `clientWidth`.
+     A diagram is whole when it is drawn at its natural width and its block does not scroll, and
+     scrolls when it is drawn at its natural width and its block scrolls; drawn narrower, it is
+     scaled, which fails F12. The implementer reports how many are whole, and for each of the
+     four diagrams of the second table, whole or scrolls (AC16, AC17).
+   - **On every documentation page**, each `index.html` under `site/dist/user`,
+     `site/dist/workflow` and `site/dist/dev`, at each width: whether the page scrolls sideways,
+     `document.documentElement.scrollWidth` greater than `clientWidth` (AC18).
    - **On `workflow/workflow` at 1440 px**: with a heading scrolled to the top of the window, the
      text the bar shows; a click on the bar opens the list of headings over the content, and the
      content's first visible line has not moved (AC12, AC13).
@@ -157,15 +163,22 @@ centred under the bar.
 
 ## How it is verified
 
-- **The page and its stylesheet**, by the second `verify:` command: a clone of the commit, built
-  with `make site-build` as the workflow builds it. `workflow/workflow` has the dropdown and no
-  right sidebar, and the built stylesheet holds the three rules of step 4. On a clone of
-  `9e75e6c` the command fails at the right sidebar, and each of the three rules is absent.
+- **The page**, by the `verify:` command: a clone of the commit, built with `make site-build` as
+  the workflow builds it, in which `workflow/workflow` has the dropdown and no right sidebar.
+  The layout it produces is step 6's.
 - **The measurements**, by step 6: no browser runs in koryph's tests
   ([site](../specs/site.md), before AC8).
-- **This plan, tried**: the four files as written above, built in a throwaway clone and measured
-  in a headless browser at the five widths, gave every number of the spec's two tables, the
-  second `verify:` command passed, and the landing page's boxes were the same as on `9e75e6c`.
+- **The command, run before this commit**, from the dev shell with `mktemp -d` in a throwaway
+  folder:
+  - at `f074c1d` on the main branch it exits 1 after `[build] Complete!`: the built
+    `workflow/workflow` has the dropdown and `right-sidebar` three times;
+  - in a throwaway clone of `f074c1d` with the four files exactly as the steps write them,
+    committed there, it exits 0 and removes its clone.
+- **That build, measured** in a headless browser at the five widths, by step 6's reads, on all
+  25 documentation pages: every number of the spec's two tables; the bar's `summary` 48 px and
+  no right sidebar on any page; each of the 15 diagrams a rendered `svg` drawn at its
+  `viewBox` width, which are the spec's 15 widths, whole 0, 2, 5, 9 and 9 times; no page
+  scrolling sideways. The landing page's boxes measured the same as on `9e75e6c`.
 
 ## Expected size
 
@@ -190,8 +203,6 @@ newest tag in 34 (0102).
   an On this page column it assumes, and from 72rem the header's gaps follow
   `--sl-content-pad-x`, 24 px becoming 16. No criterion covers the header, and the plan leaves
   it.
-- **The verify command reads the minified stylesheet**, so it holds the rules' text to step 4;
-  changing a rule changes the command.
 - **The project has no guide page or linter for CSS, Astro or JavaScript**: a gap the
   implementer reports under `Proposed, not built`.
 - **No open plan lists these files**, and the plan removes no test.
