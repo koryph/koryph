@@ -34,12 +34,18 @@ flowchart LR
 
 ## Steps
 
-1. **The planner's page** (`assets/roles/planner.md`). Step 3 becomes:
+1. **The failing test** (`TestRoleLinks` in `internal/engine/roles_test.go`): one subtest,
+   written as the one on skills is, white space folded: the embedded `roles/planner.md` holds
+   step 2's sentence and the embedded `docs/review.md` step 3's item. Run
+   `go test ./internal/engine -run TestRoleLinks` before editing either page and keep its
+   failing output for the report.
+
+2. **The planner's page** (`assets/roles/planner.md`). Step 3 becomes:
 
    > Argue `size:` from the measured lines of comparable work, and include the structure the
    > language's idiom needs: packages, returned errors, help, diagnostics.
 
-2. **Refinement** (`assets/docs/review.md`). The list gains one item, directly after the one on
+3. **Refinement** (`assets/docs/review.md`). The list gains one item, directly after the one on
    `Over target:`:
 
    > `S` includes the structure the language's idiom needs: packages, returned errors, help,
@@ -47,14 +53,11 @@ flowchart LR
    > debugging are not traded for size, and a line no step or the spec names, or a test that
    > covers nothing required, stays a gating finding ([verdict](#verdict)).
 
-   No other line of the page changes, which is AC32's last clause; the review reads it off the
-   diff.
+4. **The rules against bloat** (AC32's last clause) get no test. The reviewer reads the
+   inserted item beside the page's Concise expectation, the gating kinds 4 and 5 of its Verdict
+   and the other items of Refinement, and confirms that each still applies as it is written.
 
-3. **Test** (`TestRoleLinks` in `internal/engine/roles_test.go`): one subtest, written as the
-   one on skills is, white space folded: the embedded `roles/planner.md` holds step 1's sentence
-   and the embedded `docs/review.md` step 2's item. Seen to fail against the pages as they are.
-
-4. **The spec**: tick AC32.
+5. **The spec**: tick AC32.
 
 ## Expected size
 
