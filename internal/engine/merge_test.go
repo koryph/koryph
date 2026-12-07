@@ -419,7 +419,9 @@ func TestMergeSkills(t *testing.T) {
 		{"lock", []string{".agents/skills.lock"}, func() { r.stage(".agents/skills.lock", "changed\n") }},
 		{"link", []string{".claude/skills"}, func() { r.git("rm", "-q", ".claude/skills") }},
 		{"attributes", []string{".gitattributes"}, func() { r.stage(".gitattributes", "*.png binary\n") }},
-		{"agents-attributes", []string{".agents/.gitattributes"}, func() { r.stage(".agents/.gitattributes", "*.png binary\n") }},
+		{"agents-attributes", []string{".agents/.gitattributes"}, func() {
+			r.stage(".agents/.gitattributes", "*.png binary\n")
+		}},
 	} {
 		r.plan(s.slug, "draft", false, s.files...)
 		t.Run(s.slug+": a delegate's key cannot approve it", func(t *testing.T) {
