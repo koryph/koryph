@@ -24,7 +24,7 @@ it and why it can be trusted.
 flowchart LR
   M[Markdown in the repository:<br/>docs/user, assets/, docs/dev] --> B[site build: Starlight]
   L[landing page] --> B
-  B -->|each push to the main branch| P[GitHub Pages]
+  B -->|each push to the main branch or of a release's tag| P[GitHub Pages]
   P --> V[visitor]
 ```
 
@@ -54,7 +54,7 @@ flowchart LR
 - **Preconditions:** the remote serves the site from its Pages.
 - **Criteria:** AC5, AC6.
 - **Main flow:**
-  1. A push to the main branch starts the build on the remote.
+  1. A push to the main branch, or of a release's tag, starts the build on the remote.
   2. The build publishes the site.
 - **Extensions:**
   - 2a. The build fails: the site stays as it was.
@@ -89,7 +89,8 @@ flowchart LR
 - **F5 Starlight** (UC2, UC3). The site is built with Starlight. Its tools are pinned and
   stay out of the `koryph` package and out of a project's dev shell.
 - **F6 Published from the main branch** (UC2; AC5). The site shows the main branch, which
-  may be ahead of the last release; the landing page names the last release.
+  may be ahead of the last release; the landing page names the last release, the newest release
+  tag in the build's clone.
 - **F7 Address** (UC2). The site is served at `koryph.build`, the project's canonical address.
   The owner points the domain at the remote's Pages.
 
@@ -110,9 +111,9 @@ flowchart LR
 - [x] AC3: the repository tracks no second copy of a documentation page.
 - [x] AC4: in the built site a Mermaid diagram is drawn, and a link from one page to another
   leads to that page on the site.
-- [ ] AC5: a push to the main branch publishes the site; a failing build leaves the
-  published site unchanged.
-  Missing: a failing build seen to leave the site unchanged; a push has published the site.
+- [ ] AC5: a push to the main branch, and the push of a release's tag, publishes the site; a
+  failing build leaves the published site unchanged.
+  Missing: a failing build seen to leave the site unchanged; a tag's push seen to publish the site.
 - [x] AC6: a broken link between pages fails the build.
 - [x] AC7: the preview target serves the site from a checkout.
 
