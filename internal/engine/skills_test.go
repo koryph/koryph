@@ -204,6 +204,16 @@ func TestSkillsHidden(t *testing.T) {
 		}
 	})
 	w.reset()
+	w.git("rm", "-r", "-q", "--cached", ".agents/skills")
+	w.git("update-index", "--add", "--cacheinfo", "160000,"+w.id(t, "HEAD")+",.agents/skills")
+	w.write(".agents/skills/good/run", "#!/bin/sh\n")
+	t.Run("a submodule entry at .agents/skills itself names the entry alone", func(t *testing.T) {
+		line := w.skillsFail(t, `"\.agents/skills" is a submodule entry`)
+		if strings.Contains(line, "script") || strings.Contains(line, ".claude/skills") {
+			t.Errorf("skills: %q", line)
+		}
+	})
+	w.reset()
 	for _, p := range []string{".agents/skills/good/.gitattributes", ".agents/skills/good/references/.gitattributes"} {
 		w.write(p, "*.md diff\n")
 		t.Run("a .gitattributes in the skill at "+p, func(t *testing.T) {

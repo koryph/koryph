@@ -58,7 +58,7 @@ func checkSkills(c config) string {
 	}
 	var found, warnings []string
 	for _, p := range slices.Sorted(maps.Keys(index)) {
-		if index[p] == "160000" && strings.HasPrefix(p, skillsDir) {
+		if index[p] == "160000" && (p == root || strings.HasPrefix(p, skillsDir)) {
 			found = append(found, fmt.Sprintf("%q is a submodule entry", p))
 		}
 	}

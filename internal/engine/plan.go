@@ -141,9 +141,11 @@ func withSigners(allowed string, args ...string) (string, int) {
 
 // protected are the paths only a plan an approver's key signs may change: the policy, the trust
 // lists, the skills and the two attribute files that can change how git shows a skill's files. A
-// path ending in / is a directory.
+// path ending in / is a directory. The skills directory's own entry is listed too: a submodule
+// entry or a file in its place is no path under it.
 var protected = []string{
-	"koryph.toml", "trust/", skillsDir, ".agents/skills.lock", skillsLink, ".gitattributes", ".agents/.gitattributes",
+	"koryph.toml", "trust/", skillsDir, ".agents/skills", ".agents/skills.lock", skillsLink, ".gitattributes",
+	".agents/.gitattributes",
 }
 
 // reachesProtected reports whether glob, by the rules of matches, can match a protected path: a

@@ -137,6 +137,11 @@ func TestDelegate(t *testing.T) {
 }
 
 func TestProtected(t *testing.T) {
+	for _, glob := range []string{".agents/skills", ".agents/skill?"} {
+		if !reachesProtected(glob) {
+			t.Errorf("%s reaches no protected path", glob)
+		}
+	}
 	saved := protected
 	t.Cleanup(func() { protected = saved })
 	all := []string{

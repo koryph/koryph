@@ -387,12 +387,33 @@ func TestMergeDelegate(t *testing.T) {
 }
 
 func TestMergeSkills(t *testing.T) {
-	r := newRepo(t)
-	r.write("note.md", "fine\nFix cycles: 0\n")
-	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
-	r.stage("koryph.toml", "[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: delegate approvals and merges")
+	// delegated is a repository whose delegates may approve and merge.
+	delegated := func() *repo {
+		r := newRepo(t)
+		r.write("note.md", "fine\nFix cycles: 0\n")
+		r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
+		r.stage("koryph.toml", "[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\n")
+		r.git("commit", "-q", "--no-verify", "-m", "chore: delegate approvals and merges")
+		return r
+	}
 	delegate := "PLAN_SIGNING_KEY=" + filepath.Join(keys, "delegate")
+	// guarded runs plan slug in r, listing files and making change, past a delegate's key to an approver's.
+	guarded := func(r *repo, slug string, files []string, change func()) {
+		r.plan(slug, "draft", false, files...)
+		t.Run(slug+": a delegate's key cannot approve it", func(t *testing.T) {
+			r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", slug)...)
+		})
+		r.ok(t, approveAs("key", slug)...)
+		r.git("switch", "-q", "-c", "plan/"+slug)
+		change()
+		r.commit(t)
+		r.git("switch", "-q", "main")
+		t.Run(slug+": a delegate's key cannot merge it", func(t *testing.T) {
+			r.fails(t, "not signed by a key in trust/approvers", refusal, merging(slug, delegate)...)
+		})
+		t.Run(slug+": an approver's key merges it", func(t *testing.T) { r.ok(t, merging(slug)...) })
+	}
+	r := delegated()
 	// A skill written by hand with the link, one placed as a fetch places it, a change, a removal, and
 	// the lock, the link and the two attribute files each on their own.
 	for _, s := range []struct {
@@ -423,19 +444,7 @@ func TestMergeSkills(t *testing.T) {
 			r.stage(".agents/.gitattributes", "*.png binary\n")
 		}},
 	} {
-		r.plan(s.slug, "draft", false, s.files...)
-		t.Run(s.slug+": a delegate's key cannot approve it", func(t *testing.T) {
-			r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", s.slug)...)
-		})
-		r.ok(t, approveAs("key", s.slug)...)
-		r.git("switch", "-q", "-c", "plan/"+s.slug)
-		s.change()
-		r.commit(t)
-		r.git("switch", "-q", "main")
-		t.Run(s.slug+": a delegate's key cannot merge it", func(t *testing.T) {
-			r.fails(t, "not signed by a key in trust/approvers", refusal, merging(s.slug, delegate)...)
-		})
-		t.Run(s.slug+": an approver's key merges it", func(t *testing.T) { r.ok(t, merging(s.slug)...) })
+		guarded(r, s.slug, s.files, s.change)
 	}
 	t.Run("the skills reached main through the plans", func(t *testing.T) {
 		if out := r.ok(t, "ls-tree", "-r", "--name-only", "main", ".agents", ".claude"); out !=
@@ -453,6 +462,10 @@ func TestMergeSkills(t *testing.T) {
 		r.git("switch", "-q", "main")
 		r.ok(t, merging("code", delegate)...)
 	})
+
+	// .agents/skills itself, where main holds no skill that a plan naming only it could not remove.
+	root := delegated()
+	guarded(root, "root", []string{".agents/skills"}, func() { root.stage(".agents/skills", "plain\n") })
 }
 
 func TestMergeIndependence(t *testing.T) {
