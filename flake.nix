@@ -31,6 +31,7 @@
         pkgs.git
         pkgs.gitleaks
         pkgs.openssh
+        pkgs.sqlite
         pkgs.delta
         pkgs.shfmt
         pkgs.nixfmt
