@@ -203,6 +203,7 @@ func doctor() int {
 			}
 			return ""
 		}},
+		{"skills", func() string { return checkSkills(c) }},
 		{"pointer", func() string {
 			if b, _ := os.ReadFile("AGENTS.md"); !strings.Contains(string(b), ".koryph/AGENTS.md") {
 				finding("AGENTS.md does not point at .koryph/AGENTS.md", "add the pointer line", "you")

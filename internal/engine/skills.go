@@ -3,8 +3,299 @@
 
 package engine
 
+import (
+	"bytes"
+	"cmp"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"go.yaml.in/yaml/v3"
+)
+
 // A project's skills are the folders in skillsDir; Claude Code reads them through skillsLink.
 const (
 	skillsDir  = ".agents/skills/"
 	skillsLink = ".claude/skills"
 )
+
+// Claude Code's inline shell in SKILL.md: !` at a line's start or after white space, and a line
+// opening with ``` or more directly followed by ! (its skills page, read 2026-12-06).
+var inlineShell = regexp.MustCompile("(?m)(?:^|\\s)!`|^[ \\t]*`{3,}!")
+
+// skillFile is a regular file of a skill: its path in the checkout and in the skill's folder.
+type skillFile struct {
+	path, rel string
+	data      []byte
+	exec      bool
+}
+
+// checkSkills is doctor's skills check of the working tree, untracked files included: what the
+// contents rule refuses less c's exceptions, hidden content, the format and the link. It names the
+// skills, warns past the format's limits and fails on a finding. It writes nothing.
+func checkSkills(c config) string {
+	root := strings.TrimSuffix(skillsDir, "/")
+	// <mode> <object> <stage>\t<path>; the modes say what a checkout without links or execute bits hides.
+	index := map[string]string{}
+	for _, entry := range strings.Split(must("ls-files", "-s", "-z", "--", root, skillsLink), "\x00") {
+		if meta, p, ok := strings.Cut(entry, "\t"); ok {
+			index[p] = meta[:6]
+		}
+	}
+	var found, warnings []string
+	for _, p := range slices.Sorted(maps.Keys(index)) {
+		if index[p] == "160000" && strings.HasPrefix(p, skillsDir) {
+			found = append(found, p+" is a submodule entry")
+		}
+	}
+	skills, unread := readSkills(root, index)
+	found = append(found, unread...)
+	text := textFiles(skills)
+	names := slices.Sorted(maps.Keys(skills))
+	total := 0
+	for _, name := range names {
+		allowed := func(kind string) bool {
+			for _, a := range c.Skill.Allow {
+				if a.Name == name && slices.Contains(a.May, kind) {
+					return true
+				}
+			}
+			return false
+		}
+		f, description, warning := checkSkill(name, skills[name], text, allowed)
+		found = append(found, f...)
+		total += utf8.RuneCountInString(description)
+		if warning != "" {
+			warnings = append(warnings, warning)
+		}
+	}
+	if total > 8000 {
+		warnings = append(warnings, fmt.Sprintf("the skills' descriptions hold %d characters together, over 8,000", total))
+	}
+	if why := linkFinding(index[skillsLink]); len(names) > 0 && why != "" {
+		found = append(found, why)
+	}
+	if found != nil {
+		finding(
+			strings.Join(found, "; "),
+			"correct the skill through a plan, or ask the owner for an exception in koryph.toml",
+			"you",
+		)
+	}
+	if warnings != nil {
+		panic(warned(strings.Join(warnings, "; ")))
+	}
+	return cmp.Or(strings.Join(names, ", "), "none")
+}
+
+// readSkills walks root, following no link and entering no submodule entry, and returns each
+// skill's regular files, read, and why any path could not be. A folder directly under root is a
+// skill; a file there is in none and is not read.
+func readSkills(root string, index map[string]string) (map[string][]skillFile, []string) {
+	skills := map[string][]skillFile{}
+	var found []string
+	// A directory's SkipDir skips its contents; a file's would skip the rest of its directory.
+	skip := func(d fs.DirEntry) error {
+		if d.IsDir() {
+			return fs.SkipDir
+		}
+		return nil
+	}
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if p != root || !errors.Is(err, fs.ErrNotExist) {
+				found = append(found, "cannot read "+p)
+			}
+			return nil
+		}
+		in, under := strings.CutPrefix(p, skillsDir)
+		skill, rel, nested := strings.Cut(in, "/")
+		switch {
+		case index[p] == "160000":
+			// Reported from the index; what a submodule holds is not the project's.
+			return skip(d)
+		case d.Type()&fs.ModeSymlink != 0 || index[p] == "120000":
+			found = append(found, p+" is a symbolic link")
+			return skip(d)
+		case d.IsDir():
+			if under && !nested {
+				// A skill; the walk visits its files next.
+				skills[skill] = nil
+			}
+		case !d.Type().IsRegular():
+			found = append(found, p+" is not a file, a directory or a link")
+		case under && nested:
+			data, err := os.ReadFile(p)
+			info, infoErr := d.Info()
+			if err != nil || infoErr != nil {
+				found = append(found, "cannot read "+p)
+				return nil
+			}
+			executable := info.Mode()&0o111 != 0 || index[p] == "100755"
+			skills[skill] = append(skills[skill], skillFile{p, rel, data, executable})
+		}
+		return nil
+	})
+	return skills, found
+}
+
+// textFiles reports which of the skills' files git shows as text, as git diff decides: the diff
+// attribute when set or unset, else no NUL among the first 8,000 bytes.
+func textFiles(skills map[string][]skillFile) map[string]bool {
+	var paths strings.Builder
+	for _, files := range skills {
+		for _, f := range files {
+			paths.WriteString(f.path + "\x00")
+		}
+	}
+	cmd := exec.Command("git", "check-attr", "-z", "--stdin", "diff")
+	cmd.Stdin = strings.NewReader(paths.String())
+	out, err := cmd.Output()
+	if err != nil {
+		fail("git check-attr failed: %v", err)
+	}
+	// <path>\0diff\0<value>\0 for each path.
+	attrs := map[string]string{}
+	for f := strings.Split(string(out), "\x00"); len(f) >= 3; f = f[3:] {
+		attrs[f[0]] = f[2]
+	}
+	text := map[string]bool{}
+	for _, files := range skills {
+		for _, f := range files {
+			text[f.path] = attrs[f.path] == "set" ||
+				attrs[f.path] != "unset" && bytes.IndexByte(f.data[:min(len(f.data), 8000)], 0) < 0
+		}
+	}
+	return text
+}
+
+// checkSkill returns the findings in skill name's files, its description and a warning past the
+// format's line limit; allowed reports whether an exception lifts a kind of finding.
+func checkSkill(
+	name string,
+	files []skillFile,
+	text map[string]bool,
+	allowed func(kind string) bool,
+) (found []string, description, warning string) {
+	may := func(kind, why string) {
+		if !allowed(kind) {
+			found = append(found, why)
+		}
+	}
+	var md []byte
+	for _, f := range files {
+		if strings.HasPrefix(f.rel, "scripts/") || f.exec || bytes.HasPrefix(f.data, []byte("#!")) {
+			may("scripts", f.path+" is a script")
+		}
+		if f.rel == "agents/openai.yaml" {
+			may("allowed-tools", f.path+" declares tool dependencies")
+		}
+		if path.Base(f.rel) == ".gitattributes" {
+			found = append(found, f.path+" can change how git shows the skill's files")
+		}
+		if r, ok := hiddenRune(string(f.data)); ok && text[f.path] {
+			found = append(found, fmt.Sprintf("%s holds U+%04X", f.path, r))
+		}
+		if f.rel == "SKILL.md" {
+			md = f.data
+		}
+	}
+	skill := "skill " + name
+	if md == nil {
+		return append(found, skill+" has no SKILL.md"), "", ""
+	}
+	if inlineShell.Match(md) {
+		may("shell", skill+" holds inline shell")
+	}
+	if strings.Count(string(md), "\n") > 500 {
+		warning = skill + "'s SKILL.md is over 500 lines"
+	}
+	front, ok := frontMatter(string(md))
+	if !ok {
+		return append(found, skill+"'s SKILL.md opens with no front matter"), "", warning
+	}
+	var keys map[string]yaml.Node
+	if err := yaml.Unmarshal([]byte(front), &keys); err != nil {
+		return append(found, skill+"'s front matter does not parse"), "", warning
+	}
+	for _, key := range []string{"allowed-tools", "hooks", "shell", "context", "agent", "model"} {
+		// An exception of the same name lifts allowed-tools and hooks; nothing lifts the others.
+		if _, declared := keys[key]; declared && !((key == "allowed-tools" || key == "hooks") && allowed(key)) {
+			found = append(found, skill+" declares "+key)
+		}
+	}
+	str := func(key string) (string, bool) {
+		n := keys[key]
+		return n.Value, n.Kind == yaml.ScalarNode && n.ShortTag() == "!!str"
+	}
+	switch n, ok := str("name"); {
+	case !ok:
+		found = append(found, skill+" has no name that is a string")
+	case !regexp.MustCompile(`^[a-z0-9-]{1,64}$`).MatchString(n):
+		found = append(found, skill+"'s name is not 1 to 64 characters of a-z, 0-9 and -")
+	case n != name:
+		found = append(found, skill+"'s name is "+n+", not its folder's name")
+	}
+	switch d, ok := str("description"); {
+	case !ok:
+		found = append(found, skill+" has no description that is a string")
+	case d == "":
+		found = append(found, skill+"'s description is empty")
+	case utf8.RuneCountInString(d) > 1024:
+		found = append(found, skill+"'s description is over 1,024 characters")
+	default:
+		description = d
+	}
+	return found, description, warning
+}
+
+// hiddenRune is the first character of text a terminal hides or that reorders what it shows: a tag,
+// zero-width or bidirectional-control character, or a control character but a tab, a line feed and
+// a carriage return before a line feed.
+func hiddenRune(text string) (rune, bool) {
+	for i, r := range text {
+		switch {
+		case r >= 0xE0000 && r <= 0xE007F, r == 0x200B, r == 0x200C, r == 0x200D, r == 0xFEFF,
+			unicode.Is(unicode.Bidi_Control, r):
+			return r, true
+		// A lone carriage return returns to the line's start, so what follows hides what came before.
+		case unicode.IsControl(r) && r != '\t' && r != '\n' && (r != '\r' || !strings.HasPrefix(text[i+1:], "\n")):
+			return r, true
+		}
+	}
+	return 0, false
+}
+
+// linkFinding is what is wrong with skillsLink, whose index mode is mode, or "" when it is the
+// tracked relative link to skillsDir.
+func linkFinding(mode string) string {
+	want := "../" + strings.TrimSuffix(skillsDir, "/")
+	info, err := os.Lstat(skillsLink)
+	target, _ := os.Readlink(skillsLink)
+	isLink := err == nil && info.Mode()&fs.ModeSymlink != 0
+	switch {
+	case err != nil:
+		return skillsLink + " is missing: make it with ln -s " + want + " " + skillsLink
+	case info.IsDir():
+		return skillsLink + " is a real directory: move its skills into " + skillsDir + " in a plan"
+	case isLink && target != want:
+		return skillsLink + " links to " + target + ", not " + want
+	case isLink && mode != "120000":
+		return skillsLink + " is not tracked as a symbolic link"
+	case isLink:
+		return ""
+	case mode == "120000":
+		return skillsLink + " is a plain file: the checkout has no symbolic links and is not served"
+	}
+	return skillsLink + " is not a symbolic link"
+}
