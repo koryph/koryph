@@ -2,7 +2,7 @@
 issue: none
 spec: specs/site.md
 status: draft
-size: 25
+size: 28
 files:
   - site/src/pages/index.astro
   - site/release.mjs
@@ -81,17 +81,24 @@ flowchart LR
    not change: its heading `The flake` is the link's target, and its example keeps `<tag>`.
 
 4. **The workflow** (`.github/workflows/site.yml`). `on.push` gains a tag filter beside
-   `branches: [main]`, in which `+` is one or more of the character class before it and `.` is
-   itself, so `vtest` and a pre-release start no run:
+   `branches: [main]`. In it `+` is one or more of the character class before it, `.` is itself,
+   and a pattern that opens with `!` takes back what the patterns above it matched. So `vtest`,
+   a pre-release and a number with a leading zero, in any of the three places, start no run:
 
    ```yaml
-   tags: ['v[0-9]+.[0-9]+.[0-9]+']
+   tags:
+     - 'v[0-9]+.[0-9]+.[0-9]+'
+     - '!v0[0-9]+.[0-9]+.[0-9]+'
+     - '!v[0-9]+.0[0-9]+.[0-9]+'
+     - '!v[0-9]+.[0-9]+.0[0-9]+'
    ```
 
    The checkout step gains two inputs, both in the pinned action's `action.yml`:
 
    - `ref: main`, so a run a tag started still builds the main branch (F6);
-   - `fetch-tags: true`, which fetches the tags and leaves the history at its one commit.
+   - `fetch-tags: true`, which fetches every tag. The fetch stays shallow, at the default depth
+     of 1, and also brings the commit each tag points to, so the checkout holds more than one
+     commit.
 
    A comment on each says so. The file's first comment stays true.
 
@@ -136,13 +143,13 @@ one that keeps a pre-release from starting a run.
 
 ## Expected size
 
-About 25 added lines of product code:
+About 28 added lines of product code:
 
 | File          | Added | What                                                                         |
 | ------------- | ----- | ---------------------------------------------------------------------------- |
 | `release.mjs` | 10    | the licence lines, the comment and `lastRelease`                             |
 | `index.astro` | 9     | the import, the listing, its comment and the paragraph, for about 20 removed |
-| `site.yml`    | 6     | the filter, the two inputs and their comments                                |
+| `site.yml`    | 9     | the filter's four patterns, the two inputs and their comments                |
 
 The audit gave 5 to 10 for the finding and 11 saved by the trim; the module is what the choice
 of tag costs once it is proven without a tag. Measured beside it: the whole site landed in 256
@@ -159,8 +166,6 @@ lines (0083), its address in 2 (0086).
 - **`fetch-tags` beside `ref: main` in a run a tag started is not seen until the release**: if
   the checkout then holds no tag, the build fails with step 1's message and the site stays as
   it was.
-- **The workflow's filter takes `v01.2.3`**, which `lastRelease` passes over: that run
-  publishes the page the main branch already has.
 - **The page names the clone's newest tag**, pushed or not: a local preview after a local tag
   names it. On the remote the clone's tags are the published ones.
 - **A clone without tags does not build**: a shallow clone fetches them first.
