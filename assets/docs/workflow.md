@@ -14,8 +14,11 @@ flowchart LR
   W --> I[implementer<br/>hooks guard commits, local verify]
   I --> V[supervisor runs verify]
   V --> R[independent reviewer]
+  R -->|gating findings: fix cycle, as refinement allows| I
   R --> M[owner or delegate: koryph review, koryph merge<br/>fast-forward, re-verifies if main moved,<br/>plan marked done]
+  M -->|batched: next plan| A
   M -->|koryph push, owner or delegate| O[origin/main]
+  O -->|autonomous: next plan| A
 ```
 
 1. **Spec.** The owner and a planning session write `specs/<slug>.md`: its actors, use cases,
