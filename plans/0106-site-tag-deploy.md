@@ -7,8 +7,7 @@ files:
   - .github/workflows/site.yml
   - specs/site.md
 verify:
-  - make lint
-  - python3 -c "import ruamel.yaml as y; w = y.YAML().load(open('.github/workflows/site.yml')); c = w['jobs']['build']['steps'][0]['with']; assert list(w['on']['push']) == ['branches'] and 'ref' not in c and c['fetch-tags'] is True"
+  - nix develop --command python3 -c "import ruamel.yaml as y; w = y.YAML(typ='safe').load(open('.github/workflows/site.yml')); c = w['jobs']['build']['steps'][0]['with']; assert w['on'] == dict(push=dict(branches=['main'])) and 'ref' not in c and c['fetch-tags'] is True"
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -20,20 +19,20 @@ verify:
 The run that the tag `v0.2.0` started built the main branch with the tag in its clone, and
 `actions/deploy-pages` reported success. The published page kept naming `v0.1.0`: the remote
 had already deployed that commit, from the push to the main branch made before the tag
-existed, and kept that deployment. A tag's run therefore publishes nothing
+existed, and kept that deployment. That run published nothing
 ([site](../specs/site.md) UC2, F6, AC5).
 
-By the owner's ruling the tag's run goes, and the landing page names a new release from the
-next push to the main branch.
+By the owner's ruling the tag's run goes, and the landing page names a new release once a run
+that a push to the main branch started after the tag has published.
 
 ```mermaid
 flowchart LR
   M[push to main: commit C published,<br/>the page names the release before] --> T[tag pushed, naming C:<br/>no run starts]
-  T --> N[next push to main:<br/>the build's clone holds the tag]
+  T --> N[next push to main whose run completes:<br/>the build's clone holds the tag]
   N --> P[the published page<br/>names the new release]
 ```
 
-## Why a tag's run cannot publish
+## Why that run published nothing
 
 Read from each `action.yml` at the commit `site.yml` pins, and from the logs of the two runs of
 2026-12-07:
@@ -49,8 +48,6 @@ Read from each `action.yml` at the commit `site.yml` pins, and from the logs of 
 - Both runs sent `pages_build_version` `1334f56584735bdf04fe9ae81125006be8698c2e` with
   different artifacts, and both logged `Created deployment for 1334f565…, ID: 1334f565…` and
   `Reported success!`. The page's `last-modified` stayed that of the first.
-
-A tag always names a commit that a push to the main branch has deployed.
 
 ## Steps
 
@@ -70,15 +67,21 @@ A tag always names a commit that a push to the main branch has deployed.
    - The diagram's edge: "each push to the main branch".
    - UC2 step 1: "A push to the main branch starts the build on the remote."
    - F6 ends: "the landing page names the last release, the newest release tag in the build's
-     clone, so it names a new release from the first push to the main branch after its tag."
-   - AC5, which stays unticked: "a push to the main branch publishes the site, and the first
-     after a release's tag publishes a landing page naming that release; a failing build
+     clone, so it names a new release once a run that a push to the main branch started after
+     its tag has published."
+   - AC5, which stays unticked: "a run that a push to the main branch starts publishes the
+     commit that push named when it completes successfully, and after a release's tag the
+     first such run to complete publishes a landing page naming that release; a failing build
      leaves the published site unchanged. Missing: a failing build seen to leave the site
-     unchanged."
+     unchanged; a run seen to publish the commit its push named, the landing page naming the
+     newest release tag."
 
-   The clause on the tag is seen: the push of `2caa354` to the main branch, the first after
-   the tag `v0.2.0`, started run 47865261502, and the page it published names `v0.2.0`. No
-   failing build has been seen, so AC5 is not ticked.
+   Run 47865261502, which the push of `2caa354` started, the first after the tag `v0.2.0`,
+   published a page naming `v0.2.0`. It checked out `ref: main`, so it shows the build's
+   choice of tag and not the workflow as this plan leaves it: AC5's second missing clause
+   stays until the check after the merge, below.
+
+3. **Lint**: `make lint` passes.
 
 ## The owner, on the remote
 
@@ -87,16 +90,27 @@ Settings, Environments, `github-pages`, deployment branches and tags: remove the
 
 ## How it is verified
 
-- **The workflow**, by the second `verify:` command: it parses the file, finds `branches` as
-  the only filter under `on.push`, no `ref` in the checkout's inputs and `fetch-tags` still
-  true. It fails on the file as it is today.
+- **The workflow**, by the `verify:` command, run in the dev shell, whose Markdown formatter
+  brings `ruamel.yaml`: the file's `on` is exactly a push to the branch `main`, the checkout
+  has no `ref`, and `fetch-tags` is still true. It fails on the file as it is today. On a
+  scratch copy it passes with the seven lines removed, and fails again with the branch `dev`
+  or with a `workflow_dispatch` trigger added.
+
 - **No command builds the site**: no file the build reads changes.
-- **On the remote, at the first push to the main branch after the merge**: the coordinator
-  records the run's address, that it published, and that the page still names `v0.2.0`, which
-  shows the checkout without `ref` holds the tags.
+
+- **On the remote, at the first push to the main branch after the merge**, within the day the
+  run's artifact is kept. The coordinator records the run's address and checks that:
+
+  - the commit its checkout step logs is the one the push named;
+  - `index.html` in its `github-pages` artifact links
+    `https://github.com/koryph/koryph/releases/tag/v0.2.0`, the newest release tag;
+  - the published page does too.
+
+  The coordinator then removes AC5's second missing clause.
+
 - **On the remote, at the next release**, recorded with that release's provenance: that the
-  tag's push started no site run, and the address of the first run a push to the main branch
-  started after it, with the page naming the new tag.
+  tag's push started no site run, and the address of the first run to complete that a push to
+  the main branch started after it, with the page naming the new tag.
 
 ## Expected size
 
@@ -106,9 +120,11 @@ takes. [0102](0102-site-last-release.md) added nine lines there, of which the tw
 
 ## Risks
 
-- **From a release's tag until the next push to the main branch the page names the release
+- **From a release's tag until a later push's run publishes, the page names the release
   before**: that is the ruling. A push follows every release, the plan that moves the dev
   shell's input ([engine](../specs/engine.md) UC15 step 2).
-- **The second `verify:` command needs `ruamel.yaml`**, which the dev shell's Markdown
-  formatter brings.
+- **The first push after a tag may publish nothing itself.** Its build can fail, which leaves
+  the site as it was; and in the workflow's concurrency group a run waiting behind one in
+  progress is cancelled when a newer push's run arrives (GitHub's documentation of
+  concurrency). The newest run publishes, and its clone holds the tag.
 - **No open plan lists either file**, and the plan removes no test.
