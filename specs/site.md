@@ -6,7 +6,7 @@
 
 Inherits: the Contributor and Maintainer actors and P1 of [project](project.md).
 
-UC4, UC5, F8 to F16 and AC8 to AC56 are **Status:** planned. Each statement in them is the
+UC5, F13 to F16 and AC19 to AC56 are **Status:** planned; UC4, F8 to F12 and AC8 to AC18 are built. Each statement in them is the
 owner's request or answer of 2026-12-07, or an existing contract it cites.
 
 ## Problem
@@ -252,24 +252,24 @@ AC16 and AC18 are checked in windows 390, 1100, 1280, 1440 and 1920 px wide, aga
 table. AC17 is checked at the same five widths, against the second table. AC12 and AC13 are
 checked at 1440 px only.
 
-- [ ] AC8: the menu is as its column says.
-- [ ] AC9: the content column is as wide as its column says.
-- [ ] AC10: the space on each side of the content column is what its column says.
-- [ ] AC11: On this page is a bar 48 px high under the header, and no column stands right of
+- [x] AC8: the menu is as its column says.
+- [x] AC9: the content column is as wide as its column says.
+- [x] AC10: the space on each side of the content column is what its column says.
+- [x] AC11: On this page is a bar 48 px high under the header, and no column stands right of
   the content.
-- [ ] AC12: at 1440 px, with a heading scrolled to the top of the window, the bar names that
+- [x] AC12: at 1440 px, with a heading scrolled to the top of the window, the bar names that
   heading.
-- [ ] AC13: at 1440 px a click on the bar opens the list of headings over the content, which
+- [x] AC13: at 1440 px a click on the bar opens the list of headings over the content, which
   does not move.
-- [ ] AC14: no block of body text is wider than its column says.
-- [ ] AC15: a diagram's block, a table's block and a code block are each as wide as their
+- [x] AC14: no block of body text is wider than its column says.
+- [x] AC15: a diagram's block, a table's block and a code block are each as wide as their
   column says.
-- [ ] AC16: of the 15 diagrams the site holds today, as many are whole as their column says:
+- [x] AC16: of the 15 diagrams the site holds today, as many are whole as their column says:
   those no wider than the content column less the 32 px padding of their block.
-- [ ] AC17: each diagram of the second table is whole, and its block does not scroll
+- [x] AC17: each diagram of the second table is whole, and its block does not scroll
   sideways, or is drawn at its natural width, and its block scrolls sideways, as the table
   says.
-- [ ] AC18: no page scrolls sideways.
+- [x] AC18: no page scrolls sideways.
 
 | Window  | AC8 menu          | AC9 content column | AC10 space on each side      | AC11 On this page  | AC14 widest body text | AC15 widest blocks | AC16 diagrams whole | AC18 page scrolls sideways |
 | ------- | ----------------- | ------------------ | ---------------------------- | ------------------ | --------------------- | ------------------ | ------------------- | -------------------------- |
