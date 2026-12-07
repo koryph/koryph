@@ -83,30 +83,19 @@ against `trust/approvers` alone, and `[autonomy]` has no key for it.
 **Guided** (`approve`, `merge` and `push` all `"owner"`, the default): the owner approves each
 plan, reviews each change before its merge, and pushes.
 
-```mermaid
-flowchart LR
-  A[approve<br/>owner] --> I[implement, verify, review<br/>agents] --> M[merge<br/>owner reviews each change] --> P[push<br/>owner] --> R[release<br/>owner]
-```
-
 **Batched** (`approve = "delegate"`, `merge = "delegate"`, `push = "owner"`): agents approve and
 merge plan after plan; the owner reviews the accumulated changes at the push and at every
 release.
-
-```mermaid
-flowchart LR
-  A[approve<br/>delegate] --> I[implement, verify, review<br/>agents] --> M[merge<br/>delegate]
-  M -->|next plan| A
-  M --> P[push<br/>owner reviews the batch] --> R[release<br/>owner]
-```
 
 **Autonomous** (`approve`, `merge` and `push` all `"delegate"`): agents approve, merge and push;
 the owner releases.
 
 ```mermaid
 flowchart LR
-  A[approve<br/>delegate] --> I[implement, verify, review<br/>agents] --> M[merge<br/>delegate] --> P[push<br/>delegate]
-  P -->|next plan| A
-  P --> R[release<br/>owner]
+  A[approve] --> I[implement, verify, review<br/>agents] --> M[merge<br/>guided: the owner reviews each change]
+  M --> P[push<br/>batched: the owner reviews the batch] --> R[release<br/>the owner, in every mode]
+  M -->|batched: next plan| A
+  P -->|autonomous: next plan| A
 ```
 
 A delegated step changes three things:
