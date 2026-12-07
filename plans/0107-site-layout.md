@@ -9,6 +9,7 @@ files:
   - site/src/components/PageSidebar.astro
   - site/src/components/TwoColumnContent.astro
 verify:
+  - make lint
   - d=$(mktemp -d) && git clone -q . "$d" && cd "$d" && koryph enter && make site-build && p=site/dist/workflow/workflow/index.html && grep -qF '<mobile-starlight-toc' $p && ! grep -qF right-sidebar $p && cd / && rm -rf "$d"
 ---
 
@@ -120,9 +121,7 @@ flowchart TB
    The first selector of the last rule holds the page title and the footer (its edit link and
    previous and next links) to the measure; the second, each block of the page's Markdown.
 
-5. **Lint**, a regression check: `make lint` passes.
-
-6. **The measurements** (AC8 to AC18), by hand in the preview: `make site` in the plan's
+5. **The measurements** (AC8 to AC18), by hand in the preview: `make site` in the plan's
    worktree, a browser at its default 16 px root font, its responsive view at window widths 390,
    1100, 1280, 1440 and 1920 px. Read each width in the inspector's box model or as
    `getBoundingClientRect().width` in its console. The implementer reports, against the spec's
@@ -163,18 +162,18 @@ centred under the bar.
 
 ## How it is verified
 
-- **The page**, by the `verify:` command: a clone of the commit, built with `make site-build` as
+- **The page**, by the second `verify:` command: a clone of the commit, built with `make site-build` as
   the workflow builds it, in which `workflow/workflow` has the dropdown and no right sidebar.
-  The layout it produces is step 6's.
-- **The measurements**, by step 6: no browser runs in koryph's tests
+  The layout it produces is step 5's.
+- **The measurements**, by step 5: no browser runs in koryph's tests
   ([site](../specs/site.md), before AC8).
-- **The command, run before this commit**, from the dev shell with `mktemp -d` in a throwaway
+- **The second command, run before fix cycle 1's commit**, from the dev shell with `mktemp -d` in a throwaway
   folder:
   - at `f074c1d` on the main branch it exits 1 after `[build] Complete!`: the built
     `workflow/workflow` has the dropdown and `right-sidebar` three times;
   - in a throwaway clone of `f074c1d` with the four files exactly as the steps write them,
     committed there, it exits 0 and removes its clone.
-- **That build, measured** in a headless browser at the five widths, by step 6's reads, on all
+- **That build, measured** in a headless browser at the five widths, by step 5's reads, on all
   25 documentation pages: every number of the spec's two tables; the bar's `summary` 48 px and
   no right sidebar on any page; each of the 15 diagrams a rendered `svg` drawn at its
   `viewBox` width, which are the spec's 15 widths, whole 0, 2, 5, 9 and 9 times; no page
