@@ -137,8 +137,12 @@ func TestDelegate(t *testing.T) {
 }
 
 func TestProtected(t *testing.T) {
-	all := protected
-	t.Cleanup(func() { protected = all })
+	saved := protected
+	t.Cleanup(func() { protected = saved })
+	all := []string{
+		"koryph.toml", "trust/", ".agents/skills/", ".agents/skills.lock", ".claude/skills", ".gitattributes",
+		".agents/.gitattributes",
+	}
 	// Each glob and the protected paths it can match; * matches across directories.
 	reaches := map[string][]string{
 		".agents/skills/x/*":    {".agents/skills/"},

@@ -85,40 +85,43 @@ func TestSkills(t *testing.T) {
 		name, kind, why string
 		change          func()
 	}{
-		{"the key allowed-tools", "allowed-tools", "skill good declares allowed-tools", func() {
+		{"the key allowed-tools", "allowed-tools", "skill \"good\" declares allowed-tools", func() {
 			w.write(md, "---\nname: good\ndescription: Good.\nallowed-tools: Bash\n---\n")
 		}},
-		{"the key hooks", "hooks", "skill good declares hooks", func() {
+		{"the key hooks", "hooks", "skill \"good\" declares hooks", func() {
 			w.write(md, "---\nname: good\ndescription: Good.\nhooks: {}\n---\n")
 		}},
-		{"inline shell at a line's start", "shell", "skill good holds inline shell", func() {
+		{"inline shell at a line's start", "shell", "skill \"good\" holds inline shell", func() {
 			w.write(md, skill("good", "Good.", "!`date`\n"))
 		}},
-		{"inline shell after a space", "shell", "skill good holds inline shell", func() {
+		{"inline shell after a space", "shell", "skill \"good\" holds inline shell", func() {
 			w.write(md, skill("good", "Good.", "Today is !`date`\n"))
 		}},
-		{"inline shell after a tab", "shell", "skill good holds inline shell", func() {
+		{"inline shell after a tab", "shell", "skill \"good\" holds inline shell", func() {
 			w.write(md, skill("good", "Good.", "Today:\t!`date\n"))
 		}},
-		{"an indented ```! fence", "shell", "skill good holds inline shell", func() {
+		{"inline shell after a no-break space", "shell", "skill \"good\" holds inline shell", func() {
+			w.write(md, skill("good", "Good.", "Today\u00a0!`date`\n"))
+		}},
+		{"an indented ```! fence", "shell", "skill \"good\" holds inline shell", func() {
 			w.write(md, skill("good", "Good.", "  ```!\n  date\n  ```\n"))
 		}},
-		{"a file under scripts/", "scripts", "scripts/notes.txt is a script", func() {
+		{"a file under scripts/", "scripts", "scripts/notes.txt\" is a script", func() {
 			w.write(".agents/skills/good/scripts/notes.txt", "notes\n")
 		}},
-		{"an untracked file with an execute bit", "scripts", "references/run is a script", func() {
+		{"an untracked file with an execute bit", "scripts", "references/run\" is a script", func() {
 			w.write(".agents/skills/good/references/run", "run\n")
 			if err := os.Chmod(filepath.Join(w.dir, ".agents/skills/good/references/run"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"a file the index holds as 100755", "scripts", "references/guide.md is a script", func() {
+		{"a file the index holds as 100755", "scripts", "references/guide.md\" is a script", func() {
 			w.git("update-index", "--chmod=+x", ".agents/skills/good/references/guide.md")
 		}},
-		{"a first line #!/bin/sh", "scripts", "references/tool.txt is a script", func() {
+		{"a first line #!/bin/sh", "scripts", "references/tool.txt\" is a script", func() {
 			w.write(".agents/skills/good/references/tool.txt", "#!/bin/sh\n")
 		}},
-		{"agents/openai.yaml", "allowed-tools", "agents/openai.yaml declares tool dependencies", func() {
+		{"agents/openai.yaml", "allowed-tools", "agents/openai.yaml\" declares tool dependencies", func() {
 			w.write(".agents/skills/good/agents/openai.yaml", "dependencies: {}\n")
 		}},
 	}
@@ -164,7 +167,7 @@ func TestSkills(t *testing.T) {
 	for _, key := range []string{"shell", "context", "agent", "model"} {
 		w.write(md, "---\nname: good\ndescription: Good.\n"+key+": x\n---\n")
 		t.Run("the key "+key+" fails with every kind allowed", func(t *testing.T) {
-			w.skillsFail(t, "skill good declares "+key)
+			w.skillsFail(t, "skill \"good\" declares "+key)
 		})
 	}
 	c.onMain("koryph.toml", "")
@@ -179,7 +182,7 @@ func TestSkillsHidden(t *testing.T) {
 	t.Run("a link to a file that would fail names the link alone", func(t *testing.T) {
 		if line := w.skillsFail(
 			t,
-			`\.agents/skills/good/references/run is a symbolic link`,
+			`"\.agents/skills/good/references/run" is a symbolic link`,
 		); strings.Contains(
 			line,
 			"script",
@@ -190,13 +193,13 @@ func TestSkillsHidden(t *testing.T) {
 	w.reset()
 	w.link("../../docs", ".agents/skills/linked")
 	t.Run("a link in place of a skill's folder", func(t *testing.T) {
-		w.skillsFail(t, `\.agents/skills/linked is a symbolic link`)
+		w.skillsFail(t, `"\.agents/skills/linked" is a symbolic link`)
 	})
 	w.reset()
 	w.write(".agents/skills/good/sub/run", "#!/bin/sh\n")
 	w.git("update-index", "--add", "--cacheinfo", "160000,"+w.id(t, "HEAD")+",.agents/skills/good/sub")
 	t.Run("a submodule entry names the entry alone", func(t *testing.T) {
-		if line := w.skillsFail(t, `\.agents/skills/good/sub is a submodule entry`); strings.Contains(line, "script") {
+		if line := w.skillsFail(t, `"\.agents/skills/good/sub" is a submodule entry`); strings.Contains(line, "script") {
 			t.Errorf("skills: %q", line)
 		}
 	})
@@ -204,7 +207,7 @@ func TestSkillsHidden(t *testing.T) {
 	for _, p := range []string{".agents/skills/good/.gitattributes", ".agents/skills/good/references/.gitattributes"} {
 		w.write(p, "*.md diff\n")
 		t.Run("a .gitattributes in the skill at "+p, func(t *testing.T) {
-			w.skillsFail(t, regexp.QuoteMeta(p)+" can change how git shows the skill's files")
+			w.skillsFail(t, regexp.QuoteMeta(fmt.Sprintf("%q can change how git shows the skill's files", p)))
 		})
 		w.reset()
 	}
@@ -221,7 +224,7 @@ func TestSkillsHidden(t *testing.T) {
 	} {
 		w.write(guide, h.text)
 		t.Run(h.name+" in a text file", func(t *testing.T) {
-			w.skillsFail(t, regexp.QuoteMeta(guide+" holds U+"+h.code))
+			w.skillsFail(t, regexp.QuoteMeta(fmt.Sprintf("%q holds U+%s", guide, h.code)))
 		})
 	}
 	w.write(guide, "a\tb\r\nc\r\n")
@@ -250,7 +253,7 @@ func TestSkillsHidden(t *testing.T) {
 	w.write(".gitattributes", data+" diff\n")
 	w.write(data, "\x00"+hidden)
 	t.Run("a file with a NUL that the root .gitattributes gives diff is text", func(t *testing.T) {
-		w.skillsFail(t, regexp.QuoteMeta(data+" holds U+0000"))
+		w.skillsFail(t, regexp.QuoteMeta(fmt.Sprintf("%q holds U+0000", data)))
 	})
 	w.reset()
 
@@ -260,7 +263,7 @@ func TestSkillsHidden(t *testing.T) {
 	}
 	// Opening the pipe would block doctor, so a result shows it was not opened.
 	t.Run("a named pipe fails, naming it", func(t *testing.T) {
-		w.skillsFail(t, regexp.QuoteMeta(pipe)+" is not a file, a directory or a link")
+		w.skillsFail(t, regexp.QuoteMeta(fmt.Sprintf("%q is not a file, a directory or a link", pipe)))
 	})
 	w.reset()
 }
@@ -270,18 +273,22 @@ func TestSkillsFormat(t *testing.T) {
 	md := ".agents/skills/good/SKILL.md"
 	long := func(n int, s string) string { return strings.Repeat(s, n) }
 	for _, f := range []struct{ name, folder, content, why string }{
-		{"no SKILL.md", "good", "", "skill good has no SKILL.md"},
-		{"no front matter", "good", "# Good\n", "skill good's SKILL.md opens with no front matter"},
-		{"front matter that is not YAML", "good", "---\nname: good: x\n---\n", "skill good's front matter does not parse"},
+		{"no SKILL.md", "good", "", "skill \"good\" has no SKILL.md"},
+		{"no front matter", "good", "# Good\n", "skill \"good\"'s SKILL.md opens with no front matter"},
+		{"front matter that is not YAML", "good", "---\nname: good: x\n---\n", "skill \"good\"'s front matter does not parse"},
 		{"a duplicated name", "good", "---\nname: good\nname: good\ndescription: Good.\n---\n", "does not parse"},
-		{"no name", "good", "---\ndescription: Good.\n---\n", "skill good has no name that is a string"},
-		{"name: 123 in a folder 123", "123", skill("123", "Good.", ""), "skill 123 has no name that is a string"},
-		{"a name other than the folder's", "good", skill("bad", "Good.", ""), "skill good's name is bad, not its folder's"},
-		{"an upper-case name", "good", skill("Good", "Good.", ""), "skill good's name is not 1 to 64 characters"},
-		{"a name of 65 characters", "good", skill(long(65, "a"), "Good.", ""), "skill good's name is not 1 to 64"},
-		{"no description", "good", "---\nname: good\n---\n", "skill good has no description that is a string"},
-		{"description: true", "good", skill("good", "true", ""), "skill good has no description that is a string"},
-		{"an empty description", "good", skill("good", `""`, ""), "skill good's description is empty"},
+		{
+			"a key that is not a string", "good", "---\nname: good\ndescription: Good.\n123: value\n---\n",
+			"skill \"good\"'s front matter has a key that is not a string",
+		},
+		{"no name", "good", "---\ndescription: Good.\n---\n", "skill \"good\" has no name that is a string"},
+		{"name: 123 in a folder 123", "123", skill("123", "Good.", ""), "skill \"123\" has no name that is a string"},
+		{"a name other than the folder's", "good", skill("bad", "Good.", ""), "skill \"good\"'s name is \"bad\", not its folder's"},
+		{"an upper-case name", "good", skill("Good", "Good.", ""), "skill \"good\"'s name is not 1 to 64 characters"},
+		{"a name of 65 characters", "good", skill(long(65, "a"), "Good.", ""), "skill \"good\"'s name is not 1 to 64"},
+		{"no description", "good", "---\nname: good\n---\n", "skill \"good\" has no description that is a string"},
+		{"description: true", "good", skill("good", "true", ""), "skill \"good\" has no description that is a string"},
+		{"an empty description", "good", skill("good", `""`, ""), "skill \"good\"'s description is empty"},
 		{"a description of 1,025 characters", "good", skill("good", long(1025, "a"), ""), "over 1,024 characters"},
 	} {
 		if f.content == "" {
@@ -304,7 +311,7 @@ func TestSkillsFormat(t *testing.T) {
 	for _, n := range []struct {
 		lines int
 		want  string
-	}{{500, "ok    skills: good"}, {501, "warn  skills: skill good's SKILL.md is over 500 lines"}} {
+	}{{500, "ok    skills: good"}, {501, "warn  skills: skill \"good\"'s SKILL.md is over 500 lines"}} {
 		w.write(md, skill("good", "Good.", long(n.lines-5, "line\n")))
 		t.Run(fmt.Sprintf("a SKILL.md of %d lines", n.lines), func(t *testing.T) {
 			if line := w.skillsLine(t); line != n.want {
@@ -345,11 +352,11 @@ func TestSkillsLink(t *testing.T) {
 			w.remove(".claude/skills")
 			w.write(".claude/skills/good/SKILL.md", skill("good", "Good.", ""))
 		}},
-		{"a link to another directory", `links to \.\./docs, not \.\./\.agents/skills`, func() {
+		{"a link to another directory", `links to "\.\./docs", not \.\./\.agents/skills`, func() {
 			w.remove(".claude/skills")
 			w.link("../docs", ".claude/skills")
 		}},
-		{"a link to the absolute path of .agents/skills", `links to /.*, not \.\./\.agents/skills`, func() {
+		{"a link to the absolute path of .agents/skills", `links to "/.*", not \.\./\.agents/skills`, func() {
 			w.remove(".claude/skills")
 			w.link(filepath.Join(w.dir, ".agents/skills"), ".claude/skills")
 		}},
@@ -417,8 +424,8 @@ func TestSkillsLink(t *testing.T) {
 				if via != direct || direct == "" {
 					t.Errorf(".claude/skills resolves to %q, not %q", via, direct)
 				}
-				files := r.ok(t, "ls-files")
-				if strings.Count(files, ".agents/skills/good/SKILL.md\n") != 1 || strings.Contains(files, ".claude/skills/") {
+				if files := r.ok(t, "ls-files", ".agents", ".claude"); files != ".agents/skills/good/SKILL.md\n"+
+					".agents/skills/good/assets/logo.png\n.agents/skills/good/references/guide.md\n.claude/skills\n" {
 					t.Errorf("ls-files:\n%s", files)
 				}
 				if line := r.skillsLine(t); line != "ok    skills: good" {

@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -29,9 +30,12 @@ const (
 	skillsLink = ".claude/skills"
 )
 
-// Claude Code's inline shell in SKILL.md: !` at a line's start or after white space, and a line
-// opening with ``` or more directly followed by ! (its skills page, read 2026-12-06).
-var inlineShell = regexp.MustCompile("(?m)(?:^|\\s)!`|^[ \\t]*`{3,}!")
+// Claude Code's inline shell in SKILL.md: !` at a line's start or after white space, Unicode's
+// included, and a line opening with ``` or more directly followed by ! (its skills page, read
+// 2026-12-06).
+var inlineShell = regexp.MustCompile("(?m)(?:^|[\\t\\n\\v\\f\\r\\x{85}\\p{Z}])!`|^[ \\t]*`{3,}!")
+
+var skillName = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
 
 // skillFile is a regular file of a skill: its path in the checkout and in the skill's folder.
 type skillFile struct {
@@ -55,12 +59,12 @@ func checkSkills(c config) string {
 	var found, warnings []string
 	for _, p := range slices.Sorted(maps.Keys(index)) {
 		if index[p] == "160000" && strings.HasPrefix(p, skillsDir) {
-			found = append(found, p+" is a submodule entry")
+			found = append(found, fmt.Sprintf("%q is a submodule entry", p))
 		}
 	}
 	skills, unread := readSkills(root, index)
 	found = append(found, unread...)
-	text := textFiles(skills)
+	attrs := diffAttrs(skills)
 	names := slices.Sorted(maps.Keys(skills))
 	total := 0
 	for _, name := range names {
@@ -72,7 +76,7 @@ func checkSkills(c config) string {
 			}
 			return false
 		}
-		f, description, warning := checkSkill(name, skills[name], text, allowed)
+		f, description, warning := checkSkill(name, skills[name], attrs, allowed)
 		found = append(found, f...)
 		total += utf8.RuneCountInString(description)
 		if warning != "" {
@@ -114,7 +118,7 @@ func readSkills(root string, index map[string]string) (map[string][]skillFile, [
 	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if p != root || !errors.Is(err, fs.ErrNotExist) {
-				found = append(found, "cannot read "+p)
+				found = append(found, fmt.Sprintf("cannot read %q", p))
 			}
 			return nil
 		}
@@ -125,20 +129,19 @@ func readSkills(root string, index map[string]string) (map[string][]skillFile, [
 			// Reported from the index; what a submodule holds is not the project's.
 			return skip(d)
 		case d.Type()&fs.ModeSymlink != 0 || index[p] == "120000":
-			found = append(found, p+" is a symbolic link")
+			found = append(found, fmt.Sprintf("%q is a symbolic link", p))
 			return skip(d)
 		case d.IsDir():
 			if under && !nested {
-				// A skill; the walk visits its files next.
 				skills[skill] = nil
 			}
 		case !d.Type().IsRegular():
-			found = append(found, p+" is not a file, a directory or a link")
+			found = append(found, fmt.Sprintf("%q is not a file, a directory or a link", p))
 		case under && nested:
 			data, err := os.ReadFile(p)
 			info, infoErr := d.Info()
 			if err != nil || infoErr != nil {
-				found = append(found, "cannot read "+p)
+				found = append(found, fmt.Sprintf("cannot read %q", p))
 				return nil
 			}
 			executable := info.Mode()&0o111 != 0 || index[p] == "100755"
@@ -149,9 +152,8 @@ func readSkills(root string, index map[string]string) (map[string][]skillFile, [
 	return skills, found
 }
 
-// textFiles reports which of the skills' files git shows as text, as git diff decides: the diff
-// attribute when set or unset, else no NUL among the first 8,000 bytes.
-func textFiles(skills map[string][]skillFile) map[string]bool {
+// diffAttrs is the value of git's diff attribute for each of the skills' files.
+func diffAttrs(skills map[string][]skillFile) map[string]string {
 	var paths strings.Builder
 	for _, files := range skills {
 		for _, f := range files {
@@ -169,22 +171,16 @@ func textFiles(skills map[string][]skillFile) map[string]bool {
 	for f := strings.Split(string(out), "\x00"); len(f) >= 3; f = f[3:] {
 		attrs[f[0]] = f[2]
 	}
-	text := map[string]bool{}
-	for _, files := range skills {
-		for _, f := range files {
-			text[f.path] = attrs[f.path] == "set" ||
-				attrs[f.path] != "unset" && bytes.IndexByte(f.data[:min(len(f.data), 8000)], 0) < 0
-		}
-	}
-	return text
+	return attrs
 }
 
 // checkSkill returns the findings in skill name's files, its description and a warning past the
-// format's line limit; allowed reports whether an exception lifts a kind of finding.
+// format's line limit; attrs holds the files' diff attributes and allowed reports whether an
+// exception lifts a kind of finding.
 func checkSkill(
 	name string,
 	files []skillFile,
-	text map[string]bool,
+	attrs map[string]string,
 	allowed func(kind string) bool,
 ) (found []string, description, warning string) {
 	may := func(kind, why string) {
@@ -195,22 +191,28 @@ func checkSkill(
 	var md []byte
 	for _, f := range files {
 		if strings.HasPrefix(f.rel, "scripts/") || f.exec || bytes.HasPrefix(f.data, []byte("#!")) {
-			may("scripts", f.path+" is a script")
+			may("scripts", fmt.Sprintf("%q is a script", f.path))
 		}
 		if f.rel == "agents/openai.yaml" {
-			may("allowed-tools", f.path+" declares tool dependencies")
+			may("allowed-tools", fmt.Sprintf("%q declares tool dependencies", f.path))
 		}
 		if path.Base(f.rel) == ".gitattributes" {
-			found = append(found, f.path+" can change how git shows the skill's files")
+			found = append(found, fmt.Sprintf("%q can change how git shows the skill's files", f.path))
 		}
-		if r, ok := hiddenRune(string(f.data)); ok && text[f.path] {
-			found = append(found, fmt.Sprintf("%s holds U+%04X", f.path, r))
+		// git diff shows a file as text when its diff attribute is set, as binary when it is unset,
+		// and otherwise as binary when a NUL is among its first 8,000 bytes.
+		text := attrs[f.path] == "set" ||
+			attrs[f.path] != "unset" && bytes.IndexByte(f.data[:min(len(f.data), 8000)], 0) < 0
+		if text {
+			if r, ok := hiddenRune(string(f.data)); ok {
+				found = append(found, fmt.Sprintf("%q holds U+%04X", f.path, r))
+			}
 		}
 		if f.rel == "SKILL.md" {
 			md = f.data
 		}
 	}
-	skill := "skill " + name
+	skill := fmt.Sprintf("skill %q", name)
 	if md == nil {
 		return append(found, skill+" has no SKILL.md"), "", ""
 	}
@@ -224,9 +226,18 @@ func checkSkill(
 	if !ok {
 		return append(found, skill+"'s SKILL.md opens with no front matter"), "", warning
 	}
+	var doc yaml.Node
 	var keys map[string]yaml.Node
-	if err := yaml.Unmarshal([]byte(front), &keys); err != nil {
+	if yaml.Unmarshal([]byte(front), &doc) != nil || doc.Decode(&keys) != nil {
 		return append(found, skill+"'s front matter does not parse"), "", warning
+	}
+	// The map's keys are strings even where YAML's were not, such as 123, so the mapping's tags decide.
+	if len(doc.Content) > 0 {
+		for pair := range slices.Chunk(doc.Content[0].Content, 2) {
+			if pair[0].ShortTag() != "!!str" {
+				found = append(found, skill+"'s front matter has a key that is not a string")
+			}
+		}
 	}
 	for _, key := range []string{"allowed-tools", "hooks", "shell", "context", "agent", "model"} {
 		// An exception of the same name lifts allowed-tools and hooks; nothing lifts the others.
@@ -241,10 +252,10 @@ func checkSkill(
 	switch n, ok := str("name"); {
 	case !ok:
 		found = append(found, skill+" has no name that is a string")
-	case !regexp.MustCompile(`^[a-z0-9-]{1,64}$`).MatchString(n):
+	case !skillName.MatchString(n):
 		found = append(found, skill+"'s name is not 1 to 64 characters of a-z, 0-9 and -")
 	case n != name:
-		found = append(found, skill+"'s name is "+n+", not its folder's name")
+		found = append(found, skill+"'s name is "+strconv.Quote(n)+", not its folder's name")
 	}
 	switch d, ok := str("description"); {
 	case !ok:
@@ -289,7 +300,7 @@ func linkFinding(mode string) string {
 	case info.IsDir():
 		return skillsLink + " is a real directory: move its skills into " + skillsDir + " in a plan"
 	case isLink && target != want:
-		return skillsLink + " links to " + target + ", not " + want
+		return skillsLink + " links to " + strconv.Quote(target) + ", not " + want
 	case isLink && mode != "120000":
 		return skillsLink + " is not tracked as a symbolic link"
 	case isLink:
