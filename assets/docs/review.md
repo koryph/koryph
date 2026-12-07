@@ -49,16 +49,16 @@ Answer each for every change; a "yes" with no reason in the plan is a finding.
 
 Every change is held to these.
 
-| Expectation                       | Checked by                    | Measured                                                                                                                                                                          |
-| --------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Concise                           | merge gate, reviewer, auditor | product lines against `size:`; nothing no step or the spec names; no second copy of logic, configuration or prose; a clear form kept over a shorter one that is harder to read    |
-| Correct                           | reviewer                      | every applicable acceptance criterion met and every `verify:` command passing, shown by the verify output; a non-functional requirement only where it gates ([verdict](#verdict)) |
-| Understandable                    | reviewer                      | a casual reader follows each file; functions do one thing; names say what things are                                                                                              |
-| Briefly and truthfully documented | reviewer                      | no false statement; no sentence that breaks AGENTS.md's Markdown rule or explains what the reader knows                                                                           |
-| Efficient                         | reviewer                      | no repeated work (re-running unchanged checks, polling where an event exists), no unbounded loops or queues                                                                       |
-| Secure                            | hooks, reviewer               | no secrets or bypass flags, nothing exposed beyond loopback, least privilege; a guard fails closed and stops the ordinary form of a mistake                                       |
-| Reusable                          | reviewer, auditor             | other components reached only through their contracts; contract changes in their own plan; no file every feature must edit                                                        |
-| Regression-proof                  | tests, reviewer               | a deterministic test per acceptance criterion ([testing](testing.md)); a fix adds a test only where none exists                                                                   |
+| Expectation                       | Checked by                    | Measured                                                                                                                                                                                            |
+| --------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Concise                           | merge gate, reviewer, auditor | product lines against `size:`; nothing no step or the spec names; no second copy of logic, configuration or prose; a clear form kept over a shorter one that is harder to read                      |
+| Correct                           | reviewer                      | every applicable acceptance criterion met and every `verify:` command passing, shown by the verify output; a non-functional requirement only where it gates ([verdict](#verdict))                   |
+| Understandable                    | reviewer                      | a casual reader follows each file; functions do one thing; names say what things are; the code follows its language's idiom as the plan's guide pages state it, beyond what its tools already check |
+| Briefly and truthfully documented | reviewer                      | no false statement; no sentence that breaks AGENTS.md's Markdown rule or explains what the reader knows                                                                                             |
+| Efficient                         | reviewer                      | no repeated work (re-running unchanged checks, polling where an event exists), no unbounded loops or queues                                                                                         |
+| Secure                            | hooks, reviewer               | no secrets or bypass flags, nothing exposed beyond loopback, least privilege; a guard fails closed and stops the ordinary form of a mistake                                                         |
+| Reusable                          | reviewer, auditor             | other components reached only through their contracts; contract changes in their own plan; no file every feature must edit                                                                          |
+| Regression-proof                  | tests, reviewer               | a deterministic test per acceptance criterion ([testing](testing.md)); a fix adds a test only where none exists                                                                                     |
 
 ## Verdict
 
