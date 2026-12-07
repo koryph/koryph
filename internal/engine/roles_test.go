@@ -451,7 +451,35 @@ func TestRoles(t *testing.T) {
 	c.git("commit", "-q", "--no-verify", "-m", "chore: the project's own auditor")
 	// The line koryph 0.1.0 left, so the files it wrote are ignored ones.
 	c.write(".git/info/exclude", c.read(".git/info/exclude")+"/.claude/agents/koryph-*.md\n")
+	// A contributor's link to the text 0.1.0 wrote.
+	link := "koryph-supervisor.md"
+	c.link("koryph-old/koryph-supervisor.md", ".claude/agents/"+link)
 	c.ok(t, append(env, "koryph", "enter")...)
+	t.Run("entering writes no file and removes none but 0.1.0's", func(t *testing.T) {
+		want := []string{link}
+		for _, a := range agents {
+			if a.kept {
+				want = append(want, a.path)
+			}
+		}
+		var have []string
+		dir := filepath.Join(c.dir, ".claude/agents")
+		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				have = append(have, strings.TrimPrefix(p, dir+"/"))
+			}
+			return err
+		})
+		if slices.Sort(want); !slices.Equal(have, want) {
+			t.Errorf(".claude/agents holds %q, not %q", have, want)
+		}
+	})
+	t.Run("entering keeps "+link+", a link", func(t *testing.T) {
+		if info, err := os.Lstat(filepath.Join(c.dir, ".claude/agents", link)); err != nil ||
+			info.Mode()&fs.ModeSymlink == 0 {
+			t.Errorf("%s: %v", link, err)
+		}
+	})
 	for _, a := range agents {
 		name := "entering removes " + a.path
 		if a.kept {
@@ -462,10 +490,13 @@ func TestRoles(t *testing.T) {
 			if a.kept && string(text) != a.text || !a.kept && !errors.Is(err, fs.ErrNotExist) {
 				t.Errorf("%s (%v):\n%s", a.path, err, text)
 			}
-			if a.kept && a.path != "koryph-auditor.md" {
-				_ = os.Remove(filepath.Join(c.dir, ".claude/agents", a.path))
-			}
 		})
+	}
+	c.remove(".claude/agents/" + link)
+	for _, a := range agents {
+		if a.kept && a.path != "koryph-auditor.md" {
+			c.remove(".claude/agents/" + a.path)
+		}
 	}
 	t.Run("entering changes nothing outside the clone", func(t *testing.T) {
 		if outside() != before {

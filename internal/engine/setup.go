@@ -141,7 +141,8 @@ func enter() {
 	for _, p := range strings.Split(must("ls-files", "-o", "-z", "--", ":(glob).claude/agents/koryph-*.md"), "\x00") {
 		role := strings.TrimSuffix(strings.TrimPrefix(p, ".claude/agents/koryph-"), ".md")
 		description, ok := legacyRoles[role]
-		if !ok {
+		// 0.1.0 wrote regular files; a link is a contributor's, whatever it leads to.
+		if info, err := os.Lstat(p); !ok || err != nil || !info.Mode().IsRegular() {
 			continue
 		}
 		front := "---\nname: koryph-" + role + "\ndescription: " + description + "\n"
@@ -149,7 +150,6 @@ func enter() {
 		if role == "auditor" || role == "reviewer" {
 			rest = "tools: Read, Grep, Glob, Bash\ndisallowedTools: Edit, Write, NotebookEdit\npermissionMode: dontAsk\n" + rest
 		}
-		// The model line held the user's setting, so any model matches.
 		written := regexp.MustCompile(`\A` + regexp.QuoteMeta(front) + "(model: .*\n)?" + regexp.QuoteMeta(rest) + `\z`)
 		if text, _ := os.ReadFile(p); written.Match(text) {
 			wrote(p, os.Remove(p))
