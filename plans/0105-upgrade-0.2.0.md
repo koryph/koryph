@@ -9,13 +9,11 @@ files:
   - .claude/settings.json
   - specs/engine.md
 verify:
-  - nix develop --command make lint
-  - nix develop --command make test
-  - nix develop --command koryph version | grep -qx 'koryph 0.2.0'
-  - nix develop --command koryph version | grep -qx 'commit   1334f56584735bdf04fe9ae81125006be8698c2e'
-  - nix develop --command cat .koryph/VERSION | grep -qx '0.2.0 84fjvnw7s3af'
-  - "nix develop --command koryph doctor | grep -qx 'ok    version: 0.2.0 84fjvnw7s3af'"
-  - nix develop --command koryph doctor | grep -qx 'ok    harness:claude'
+  - nix develop --command koryph version | grep -qxF 'koryph 0.2.0'
+  - nix develop --command koryph version | grep -qxF 'commit   1334f56584735bdf04fe9ae81125006be8698c2e'
+  - nix develop --command cat .koryph/VERSION | grep -qxF '0.2.0 84fjvnw7s3af'
+  - nix develop --command sh -c '! ls .claude/agents/koryph-*.md >/dev/null 2>&1'
+  - "nix develop --command sh -c 'out=$(koryph doctor) && echo \"$out\" | grep -qxF \"ok    version: 0.2.0 84fjvnw7s3af\" && echo \"$out\" | grep -qxF \"ok    harness:claude\"'"
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -31,9 +29,10 @@ AC18).
 
 ```mermaid
 flowchart LR
-  S[.claude/settings.json takes<br/>the setting 0.2.0's baseline adds] --> U[the release's koryph upgrade 0.2.0:<br/>flake.nix and flake.lock, one commit]
-  U --> E[next dev-shell entry:<br/>0.2.0 rewrites .koryph/]
-  E --> D[koryph doctor reports 0.2.0]
+  S[.claude/settings.json takes<br/>the setting 0.2.0's baseline adds] --> B[recorded under 0.1.0:<br/>the stamp, the sub-agent files]
+  B --> U[the release's koryph upgrade 0.2.0:<br/>flake.nix and flake.lock, one commit]
+  U --> E[next dev-shell entry: 0.2.0 rewrites .koryph/<br/>and removes the sub-agent files]
+  E --> D[koryph doctor exits 0<br/>and reports 0.2.0]
   D --> T[specs/engine.md ticks AC5]
   T -->|koryph merge, under 0.1.0's guards| M[main: the primary checkout's<br/>next entry runs 0.2.0]
 ```
@@ -45,13 +44,17 @@ flowchart LR
    did not: the release's binary, run on `main`, prints
 
    ```text
-   FAIL  harness:claude: .claude/settings.json does not set disableSkillShellExecution to true.
+   FAIL  harness:claude: .claude/settings.json does not set disableSkillShellExecution to true. Next: add the rules to .claude/settings.json, or ask the owner to waive them in koryph.toml with a reason (you)
    ```
 
    and names no missing rule, so every permission rule of the baseline is already there. This
    is the plan's first commit, made under 0.1.0, whose doctor does not read the setting.
 
-2. **The upgrade** (`flake.nix`, `flake.lock`). The dev shell's `koryph` is 0.1.0, which has no
+2. **The state before, recorded.** In the worktree's dev shell, still 0.1.0's, the implementer
+   records `.koryph/VERSION`, which is `0.1.0 nazgdhb7a76p`, and the
+   `.claude/agents/koryph-*.md` files 0.1.0's entry wrote there, one for each of the six roles.
+
+3. **The upgrade** (`flake.nix`, `flake.lock`). The dev shell's `koryph` is 0.1.0, which has no
    `upgrade`, so the release's own package runs it, from the worktree's dev shell so that the
    commit's hooks find `koryph`:
 
@@ -64,15 +67,36 @@ flowchart LR
    `upgraded: koryph v0.1.0 to v0.2.0`. Neither file is edited by hand, and nothing else in
    `flake.nix` changes.
 
-3. **The update, observed** (UC2 steps 2 and 3). The next `nix develop` in the worktree runs
-   0.2.0's `koryph enter`. The implementer reports `.koryph/VERSION`, the whole output of
-   `koryph doctor` and of `koryph version`, and which `.claude/agents/koryph-*.md` entry
-   removed there.
+4. **The update, observed** (UC2 steps 2 and 3). The next `nix develop` in the worktree runs
+   0.2.0's `koryph enter`. All three hold before step 5 and before the branch goes to review,
+   and the implementer reports the output that shows each:
 
-4. **`specs/engine.md`** ticks AC5 and drops its `Missing:` line. Step 1 is no part of the
+   - `.koryph/VERSION` is `0.2.0 84fjvnw7s3af`, where step 2 recorded 0.1.0's stamp;
+   - none of the files step 2 recorded exists;
+   - `koryph doctor` exits 0 and prints the lines `ok    version: 0.2.0 84fjvnw7s3af` and
+     `ok    harness:claude`.
+
+5. **`specs/engine.md`** ticks AC5 and drops its `Missing:` line. Step 1 is no part of the
    update AC5 describes: the setting is what 0.2.0's baseline asks of the project, and doctor
    names it. No other line of the spec changes: AC18 is ticked, and its record for this
    release is below.
+
+6. **Regression checks**, run in the worktree after step 5 and reported:
+   `nix develop --command make lint` and `nix develop --command make test` pass. Neither
+   asserts this plan's change, so neither is a `verify:` command. `koryph lint` of the
+   release's binary passes on `main` today.
+
+## How it is verified
+
+Each `verify:` command fails on `main` today, where the dev shell runs 0.1.0 and the primary
+checkout holds 0.1.0's six sub-agent files.
+
+| Command                  | Asserts                                                                    | In a scratch clone with the input moved to `v0.2.0`                                      |
+| ------------------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| the two `koryph version` | the dev shell's `koryph` is 0.2.0, built from the tagged commit            | pass                                                                                     |
+| `.koryph/VERSION`        | entry rewrote `.koryph/` (AC5)                                             | passes                                                                                   |
+| `ls`                     | entry removed 0.1.0's sub-agent files (AC11)                               | passes, after 0.1.0's entry wrote the six                                                |
+| `koryph doctor`          | doctor exits 0 and prints the version line (AC5) and the Claude line whole | cannot pass, a clone having no hooks; with step 1's line doctor printed both lines there |
 
 ## The release's provenance (AC18)
 
@@ -110,14 +134,15 @@ The tag `v0.2.0` on `origin` names that commit, and the package built from
 
 ## After the merge, the coordinator checks by hand
 
-This merge is the first use of 0.2.0. Nothing is built for these checks; a failure is a finding
-against the release.
+The merge brings the primary checkout's first entry on 0.2.0; the worktree's was step 4.
+Nothing is built for these checks; a failure is a finding against the release.
 
 1. **The entry.** A new dev-shell entry in the primary checkout on `main`: `koryph version`
    prints the block above, `.koryph/VERSION` is `0.2.0 84fjvnw7s3af`, the six
    `.claude/agents/koryph-*.md` are gone and `git status` is clean.
-2. **Doctor is clean.** `koryph doctor` prints no `FAIL` line and ends `installation OK`, with
-   `ok    version: 0.2.0 84fjvnw7s3af`, `ok    skills: none` and `ok    harness:claude`.
+2. **Doctor is clean.** `koryph doctor` exits 0, prints no `FAIL` line, prints the lines
+   `ok    version: 0.2.0 84fjvnw7s3af`, `ok    skills: none` and `ok    harness:claude`, and
+   ends `installation OK: a refusal is policy, not breakage`.
 3. **A plan is approved and a role is started for it.** The next plan the owner approves is
    approved with 0.2.0's `koryph approve`. `koryph brief supervisor <plan>` prints the
    instructions and the task, and `koryph role supervisor <plan>` starts its harness: the
@@ -137,14 +162,14 @@ the spec loses a line.
 ## Risks
 
 - **Every `verify:` command enters the worktree's dev shell itself**, because the shell that
-  starts it, the supervisor's or `koryph merge`'s, still has 0.1.0. `koryph lint` of the
-  release's binary passes on `main` today.
+  starts it, the supervisor's or `koryph merge`'s, still has 0.1.0.
 - **The merge itself runs under 0.1.0** (UC15 step 1): the primary checkout moves at its next
   entry after the merge.
 - **Editing `.claude/settings.json` asks the owner**, by the project's own rule for harness
   settings.
-- **The two doctor lines of `verify:` are the implementing user's**: `harness:claude` is
-  printed only for a user who lists `claude`, as the owner's settings do.
+- **The doctor command of `verify:` is the implementing user's and this clone's**:
+  `harness:claude` is printed only for a user who lists `claude`, as the owner's settings do,
+  and doctor exits 0 only while the primary checkout is on `main` with nothing uncommitted.
 - **A worktree made before the merge keeps 0.1.0** in its dev shell until its branch holds
   the new input: 0104's, if it is not merged first. `koryph merge` then runs 0.2.0 over a
   branch built under 0.1.0.
