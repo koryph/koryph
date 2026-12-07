@@ -69,8 +69,10 @@ flowchart LR
    `koryph doctor` and of `koryph version`, and which `.claude/agents/koryph-*.md` entry
    removed there.
 
-4. **`specs/engine.md`** ticks AC5 and drops its `Missing:` line. No other line of the spec
-   changes: AC18 is ticked, and its record for this release is below.
+4. **`specs/engine.md`** ticks AC5 and drops its `Missing:` line. Step 1 is no part of the
+   update AC5 describes: the setting is what 0.2.0's baseline asks of the project, and doctor
+   names it. No other line of the spec changes: AC18 is ticked, and its record for this
+   release is below.
 
 ## The release's provenance (AC18)
 
@@ -116,12 +118,12 @@ against the release.
    `.claude/agents/koryph-*.md` are gone and `git status` is clean.
 2. **Doctor is clean.** `koryph doctor` prints no `FAIL` line and ends `installation OK`, with
    `ok    version: 0.2.0 84fjvnw7s3af`, `ok    skills: none` and `ok    harness:claude`.
-3. **A role is started.** `koryph brief supervisor <plan>` prints the instructions and the task
-   of the next approved plan, and `koryph role supervisor <plan>` starts its harness: the
+3. **A plan is approved and a role is started for it.** The next plan the owner approves is
+   approved with 0.2.0's `koryph approve`. `koryph brief supervisor <plan>` prints the
+   instructions and the task, and `koryph role supervisor <plan>` starts its harness: the
    session follows the role with no file under `.claude/agents/`, and it starts the plan's
    implementer and reviewer.
-4. **A plan goes through approve and merge.** The next plan the owner approves is approved
-   with 0.2.0's `koryph approve`, built in a worktree made after this merge, and merged and
+4. **That plan is merged.** It is built in a worktree made after this merge, and merged and
    pushed with 0.2.0's `koryph merge` and `koryph push`. The coordinator records the approval
    and done commits and the done commit's trailers.
 
@@ -139,14 +141,11 @@ the spec loses a line.
   release's binary passes on `main` today.
 - **The merge itself runs under 0.1.0** (UC15 step 1): the primary checkout moves at its next
   entry after the merge.
-- **AC5 ends "nothing else is needed to update"**, and step 1 is needed for a clean doctor.
-  The plan reads it as what the new baseline asks of the project, which doctor names, and
-  not as part of the update; the owner may leave AC5 open instead.
 - **Editing `.claude/settings.json` asks the owner**, by the project's own rule for harness
   settings.
 - **The two doctor lines of `verify:` are the implementing user's**: `harness:claude` is
   printed only for a user who lists `claude`, as the owner's settings do.
 - **A worktree made before the merge keeps 0.1.0** in its dev shell until its branch holds
-  the new input: 0103's and 0104's, if they are not merged first. `koryph merge` then runs
-  0.2.0 over a branch built under 0.1.0.
+  the new input: 0104's, if it is not merged first. `koryph merge` then runs 0.2.0 over a
+  branch built under 0.1.0.
 - **The drafts 0018 and 0093 also list `.claude/settings.json`**; neither is approved.
