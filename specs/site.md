@@ -6,8 +6,8 @@
 
 Inherits: the Contributor and Maintainer actors and P1 of [project](project.md).
 
-UC4, UC5, F8 to F15 and AC8 to AC17 are **Status:** planned. Each statement in them is the
-owner's request of 2026-12-07 or an existing contract it cites, or is marked `(unconfirmed)`.
+UC4, UC5, F8 to F16 and AC8 to AC17 are **Status:** planned. Each statement in them is the
+owner's request or answer of 2026-12-07, or an existing contract it cites.
 
 ## Problem
 
@@ -25,7 +25,7 @@ are wider than it leaves them.
 Measured in the built site at a 16 px root font. The site sets none of Starlight 0.43.2's
 layout properties, so these are its defaults. A diagram fits when it is no wider than the
 column less the 32 px padding of its block; the 15 diagrams are 584, 620, 744, 769, 899, 949,
-953, 986, 997, 1107, 1151, 1265, 1563, 1590 and 1959 px wide at their natural size.
+953, 986, 997, 1107, 1151, 1265, 1563, 1590 and 2007 px wide at their natural size.
 
 | Window         | Menu            | Gutter | Content column           | Gutter | On this page                   | Diagrams that fit |
 | -------------- | --------------- | ------ | ------------------------ | ------ | ------------------------------ | ----------------- |
@@ -116,14 +116,14 @@ flowchart LR
 - **Criteria:** AC8 to AC10, AC17.
 - **Main flow:**
   1. The reader opens a documentation page that has a diagram.
-  2. The content column takes the width the menu, On this page and the gutters leave (F8 to
-     F10).
-  3. The diagram is drawn whole, at its natural size.
+  2. The content column takes the width the menu and the gutters leave, up to its stop; On
+     this page is a bar under the header (F8, F10, F11).
+  3. Text keeps today's line length (F9). The diagram is drawn whole, at its natural size, in
+     a block as wide as the column.
 - **Extensions:**
-  - 2a. The window is narrower than 800 px: the menu stays behind its button and On this page
-    stays the dropdown, as today.
+  - 2a. The window is narrower than 800 px: the menu stays behind its button, as today.
   - 3a. The diagram is wider than the column: it keeps its natural size and scrolls sideways
-    in its block, as today (F11), and the reader enlarges it (UC5).
+    in its block, as today (F12), and the reader enlarges it (UC5).
 
 ### UC5 Explore a diagram enlarged
 
@@ -135,24 +135,22 @@ flowchart LR
 - **Main flow:**
   1. The reader clicks a diagram, or moves the focus to it with the keyboard and presses
      Enter.
-  2. The diagram opens in an overlay over the page that covers the window.
-  3. The wheel or a pinch zooms the diagram; a drag pans it.
-  4. Esc, or a click outside the diagram, closes the overlay. The focus returns to the
-     diagram in the page, and the page is where the reader left it.
+  2. The diagram opens in an overlay over the page that covers the window, with the whole
+     diagram in view, scaled down when it is larger than the window.
+  3. The wheel, a pinch, or `+` and `-` zoom the diagram; a drag or the arrow keys pan it.
+  4. Esc, a click outside the diagram or the close button closes the overlay. The focus
+     returns to the diagram in the page, and the page is where the reader left it.
 - **Extensions:**
   - 1a. The reader has switched the theme, which draws every diagram again: the diagram
     still opens.
-  - 2a. The overlay opens with the whole diagram in view, scaled down when it is larger than
-    the window. (unconfirmed)
-  - 3a. With a keyboard alone (N2): `+` and `-` zoom and the arrow keys pan. (unconfirmed)
-  - 3b. While the overlay is open, the page behind it neither scrolls nor takes a click.
-  - 4a. A touch screen has no Esc, and a zoomed diagram leaves no place outside it to tap: a
-    close button that stays in view closes the overlay. (unconfirmed)
+  - 3a. While the overlay is open, the page behind it neither scrolls nor takes a click.
+  - 4a. A touch screen has no Esc, and a zoomed diagram leaves no place outside it to tap:
+    the close button stays in view.
 
 ```mermaid
 flowchart LR
-  D[diagram in the page] -->|click, or Enter when focused| O[overlay over the page:<br/>wheel or pinch zooms,<br/>drag pans]
-  O -->|Esc, or a click outside the diagram:<br/>the focus returns| D
+  D[diagram in the page] -->|click, or Enter when focused| O[overlay over the page:<br/>wheel, pinch, + and - zoom;<br/>drag and arrow keys pan]
+  O -->|Esc, a click outside the diagram<br/>or the close button: the focus returns| D
 ```
 
 ## Functional requirements
@@ -181,30 +179,32 @@ flowchart LR
 
 ### Layout
 
-- **F8 Content width** (UC4; AC8, AC9, AC17). The content column is as wide as the window less the
-  menu, On this page and the gutters; it no longer stops at 720 px. It stops at 1080 px
-  (67.5rem), the width Starlight gives a page without a menu. (unconfirmed)
-- **F9 Gutters** (UC4; AC8). Where the menu is a column, the gutter on each side of the
-  content column is narrower than today. It is 16 px, the gutter Starlight uses under
-  1152 px. (unconfirmed)
-- **F10 On this page** (UC4; AC8, AC9). On this page gives its width to the content column,
-  in the way the owner chooses under [open questions](#open-questions): a narrower column, or
-  the dropdown at every window width. The menu keeps its 300 px. The narrower column is
-  200 px. (unconfirmed)
-- **F11 Natural size** (UC4; AC10). A diagram is drawn at its natural size at every column
+- **F8 Content width** (UC4; AC8, AC9, AC17). The content column is as wide as the window
+  less the menu and the gutters, up to 1080 px (67.5rem); it no longer stops at 720 px.
+  Diagrams, tables and code blocks use the full column.
+- **F9 Text measure** (UC4; AC8, AC9). Body text keeps today's measure: no line of it is
+  longer than 720 px (45rem).
+- **F10 Gutters** (UC4; AC9). Where the menu is a column, the gutter on each side of the
+  content column is 16 px; past the column's stop it is 16 px or more.
+- **F11 On this page** (UC4; AC8, AC9). On this page is the dropdown at every window width:
+  a 48 px bar under the header that names the heading being read and opens the list over
+  the content. No window width gives it a column. The menu keeps its 300 px.
+- **F12 Natural size** (UC4; AC10). A diagram is drawn at its natural size at every column
   width and is never scaled to the column; one wider than the column scrolls sideways in its
   block.
 
 ### Enlarged diagram
 
-- **F12 Open** (UC5; AC11, AC12). Every diagram of a documentation page opens enlarged on a
+- **F13 Open** (UC5; AC11, AC12). Every diagram of a documentation page opens enlarged on a
   click, and on Enter when it has the focus. Tab reaches each diagram and the focused one is
-  marked (N2). A page added later needs no change for it (N1).
-- **F13 Zoom and pan** (UC5; AC13, AC14, AC17). The overlay covers the window, over the page. The
-  wheel or a pinch zooms the diagram and a drag pans it.
-- **F14 Close** (UC5; AC15). Esc, or a click outside the diagram, closes the overlay. The
-  focus returns to the diagram that was opened and the page has not scrolled.
-- **F15 The site's own script** (UC5; AC16). The overlay is a small script of the site's
+  marked (N2). The overlay covers the window, over the page, and opens with the whole
+  diagram in view. A page added later needs no change for it (N1).
+- **F14 Zoom and pan** (UC5; AC13, AC14, AC17). The wheel, a pinch, or `+` and `-` zoom the
+  diagram; a drag or the arrow keys pan it (N2).
+- **F15 Close** (UC5; AC15). Esc, a click outside the diagram or a close button that stays
+  in view closes the overlay. The focus returns to the diagram that was opened and the page
+  has not scrolled.
+- **F16 The site's own script** (UC5; AC16). The overlay is a small script of the site's
   own; the site takes no new package for it.
 
 ## Non-functional requirements
@@ -231,76 +231,43 @@ flowchart LR
 - [x] AC7: the preview target serves the site from a checkout.
 
 AC8 to AC15 are read in a built documentation page with a 16 px root font, in a window 1440 px
-wide unless one names another width. The widths of AC8 and AC9 follow the 1080 px, 16 px and
-200 px of F8 to F10 and change with the owner's answers. (unconfirmed)
+wide unless one names another width. No browser runs in koryph's tests
+([test tiers](test-tiers.md) is planned): the implementer checks AC11 to AC15 by hand in the
+preview (UC3) and reports what was seen, the owner checks AC17, and AC11 to AC15 become
+browser tests when that tier exists.
 
-- [ ] AC8: the menu is 300 px wide and each gutter beside the content column is 16 px. The
-  content column is 908 px beside a 200 px On this page column, or 1080 px under the 48 px
-  dropdown bar, by the owner's choice of F10.
-- [ ] AC9: in a window 1100 px wide the content column is 768 px and On this page is the
-  dropdown; in one 1920 px wide the content column is 1080 px.
+- [ ] AC8: the menu is 300 px wide and the content column 1080 px. On this page is a 48 px
+  bar under the header that names the heading being read and opens the list over the
+  content; no column stands right of the content. A diagram's block, a table and a code
+  block are as wide as the column, and no paragraph is wider than 720 px.
+- [ ] AC9: the content column is 768 px in a window 1100 px wide, 948 px in one 1280 px wide
+  and 1080 px in one 1920 px wide. At 1100 px and 1280 px the gutter on each side of it is
+  16 px. At each width On this page is the bar and no paragraph is wider than 720 px.
 - [ ] AC10: no page scrolls sideways. A diagram no wider than the content column less 32 px
-  is whole and its block does not scroll sideways: both diagrams of `user/skills`. A wider
-  one is drawn at its natural width and its block scrolls: the first of `workflow/workflow`.
-- [ ] AC11: a click on a diagram opens the overlay, which covers the window. The whole
-  diagram is in view. (unconfirmed)
+  is whole and its block does not scroll sideways; a wider one is drawn at its natural width
+  and its block scrolls. At 1440 px, 9 of today's 15 diagrams are whole, among them both of
+  `user/skills` and the second of `workflow/workflow`, whose first scrolls. At 1100 px, 2
+  are whole, among them the first of `user/skills`, whose second scrolls as both of
+  `workflow/workflow` do.
+- [ ] AC11: a click on a diagram opens the overlay, which covers the window with the whole
+  diagram in view.
 - [ ] AC12: Tab reaches each diagram and marks the focused one; Enter on it opens the
   overlay. Both hold after the theme is switched.
 - [ ] AC13: in the overlay the wheel one way enlarges the diagram and the other way shrinks
-  it, and a pinch does the same; the page behind does not scroll. `+` and `-` zoom.
-  (unconfirmed)
-- [ ] AC14: in the overlay a drag moves the diagram with the pointer. The arrow keys move it.
-  (unconfirmed)
-- [ ] AC15: Esc closes the overlay, and so does a click outside the diagram; after each, the
-  focus is on the diagram that was opened and the page is scrolled where it was. The close
-  button closes it the same way. (unconfirmed)
+  it; a pinch does the same, and so do `+` and `-`. The page behind does not scroll.
+- [ ] AC14: in the overlay a drag moves the diagram with the pointer, and the arrow keys
+  move it.
+- [ ] AC15: Esc closes the overlay, and so do a click outside the diagram and the close
+  button; after each, the focus is on the diagram that was opened and the page is scrolled
+  where it was.
 - [ ] AC16: `site/package.json` names the packages it named before, and no other.
 - [ ] AC17: the owner, in their own browser on the previewed site (UC3), reads
   `workflow/workflow` and `workflow/specs`, opens the widest diagram of each, zooms, pans
   and closes it, and finds each as this spec says.
 
-## Open questions
-
-- **How does On this page give up its width?** The owner named both ways. Both are possible
-  with Starlight as it is. Measured with the 16 px gutters of F9 and the 1080 px stop of F8:
-
-  | In a 1440 px window           | Today          | A: a 200 px column          | B: the dropdown at every width            |
-  | ----------------------------- | -------------- | --------------------------- | ----------------------------------------- |
-  | Content column                | 720 px         | 908 px                      | 1080 px                                   |
-  | Diagrams that fit, of 15      | 2              | 4                           | 9                                         |
-  | Characters in a line of text  | about 100      | about 125                   | about 150                                 |
-  | On this page                  | 265 px list    | 168 px list, always in view | one click away; the bar names the heading |
-  | Height taken under the header | none           | none                        | 48 px, at every width                     |
-  | Content column at 1280 px     | 632 px, 1 fits | 748 px, 2 fit               | 948 px, 5 fit                             |
-  | Content column at 1152 px     | 504 px, 0 fit  | 620 px, 1 fits              | 820 px, 4 fit                             |
-  | Content column at 1920 px     | 720 px, 2 fit  | 1080 px, 9 fit              | 1080 px, 9 fit                            |
-
-  Under A the content column still narrows when the window passes 1152 px, from 819 px to
-  620 px, as it does today; under B it never narrows as the window widens. Under either, 6 of
-  the 15 diagrams are wider than a 1440 px window leaves beside the menu, and are read
-  enlarged (UC5). Suggested default: B.
-
-- **Where does the content column stop on a wide window?** Without a stop, B gives a 1588 px
-  column in a 1920 px window: 12 of 15 diagrams fit and a line of text holds about 220
-  characters. Suggested default: 1080 px (F8).
-
-- **Does text widen with the column?** The owner asked for a wider main body, so a line of
-  text lengthens as the table shows. The other way keeps text at today's 720 px and gives
-  the full column to diagrams alone. Suggested default: text widens, as asked.
-
-- **What the owner did not say of the overlay.** Suggested defaults: it opens with the whole
-  diagram in view (UC5 2a); `+`, `-` and the arrow keys zoom and pan, for N2 (UC5 3a); a
-  close button serves a touch screen (UC5 4a).
-
-- **Who checks AC11 to AC15?** They need a browser driven by pointer and keyboard, and
-  koryph's tests drive none ([test tiers](test-tiers.md) is planned). Suggested default: the
-  implementer checks them by hand in the preview and reports what was seen, the owner checks
-  AC17, and they become browser tests when that tier exists.
-
 ## Order of building
 
-Two plans, the second drafted after the first merges. Neither needs the other, so the
-enlarged diagram can go first while the layout's questions are open.
+Two plans, the second drafted after the first merges. Neither needs the other.
 
 ```mermaid
 flowchart LR
@@ -313,10 +280,10 @@ it. The site's stylesheets, scripts and components count as product, a test of t
 of the site's files `[refinement]` of `koryph.toml` leaves out only `site/package-lock.json`,
 and its test glob is `*_test.go`.
 
-| #   | Plan                                        | Parts                                                                                                                                           | `size:`                                |
-| --- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| 1   | Layout (F8 to F11; AC8 to AC10)             | The width, its stop and the gutters: 8. On this page: 5 as a 200 px column, or 20 as the dropdown at every width                                | 15 to 20 (column), 30 to 40 (dropdown) |
-| 2   | Enlarged diagram (F12 to F15; AC11 to AC17) | Each diagram focusable, also after it is drawn again: 15. Open and close: 25. Zoom by wheel, pinch and keys: 40. Pan: 20. Styles: 25. Wiring: 5 | 130 to 180                             |
+| #   | Plan                                        | Parts                                                                                                                                           | `size:`    |
+| --- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| 1   | Layout (F8 to F12; AC8 to AC10)             | The width, its stop and the gutters: 10. The text measure: 5. On this page as the dropdown at every width: 20                                   | 35 to 50   |
+| 2   | Enlarged diagram (F13 to F16; AC11 to AC17) | Each diagram focusable, also after it is drawn again: 15. Open and close: 25. Zoom by wheel, pinch and keys: 40. Pan: 20. Styles: 25. Wiring: 5 | 130 to 180 |
 
 The two site plans that added code landed at 1.3 to 1.4 times their `size:`: `0083-site`,
 200, added 287; `0102-site-last-release`, 28, added 36.
