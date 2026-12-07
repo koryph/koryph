@@ -106,6 +106,10 @@ flowchart LR
   the `refinement.uncounted`, `tests` and `docs` globs it matches; `plans/` is never counted.
 - Over `S` product lines the merge requires a line `Over target: <reason>` in the note, saying what
   the extra lines are for.
+- `S` includes the structure the language's idiom needs: packages, returned errors, help,
+  diagnostics. An overrun is judged by what its lines are for: readability and ease of debugging
+  are not traded for size, and a line no step or the spec names, or a test that covers nothing
+  required, stays a gating finding ([verdict](#verdict)).
 - Over `size_cap × S` product lines (default 2) the work stops for a scope review: a
   planning-tier read of every product line against the plan and the spec, at the project's
   review [independence](#independence). What is still over goes to the owner: `koryph merge`
