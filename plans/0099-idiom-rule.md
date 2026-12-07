@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/language-guides.md
-status: approved
+status: done
 size: 1
 files:
   - assets/AGENTS.md
