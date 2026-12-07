@@ -43,6 +43,7 @@ Any other stop ends with `Next: koryph doctor` (exit status 4). When
 | `trust`           | `trust/approvers` and `trust/authors` are on `main`, each entry of those and `trust/delegates` reads as OpenSSH reads it, and your author email is listed |
 | `plan`            | On `plan/<slug>`: the plan is on `main`, approved, and its approval is signed by a key that counts                                                        |
 | `primary`         | The primary checkout is on `main` and has no uncommitted or untracked changes                                                                             |
+| `skills`          | Every skill in `.agents/skills/` holds what [skills](skills.md#what-doctor-checks) allows; names them; `warn` past a limit                                |
 | `pointer`         | `AGENTS.md` contains the literal text `.koryph/AGENTS.md`                                                                                                 |
 | `harnesses`       | Your settings file reads; shows its harnesses and warnings, or `skip` when you list no known harness                                                      |
 | `harness:claude`  | With `claude` listed: `.claude/settings.json` holds every baseline rule not waived, or lifted by `[autonomy]`; `skip` lists the waived ones               |
