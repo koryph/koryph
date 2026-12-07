@@ -60,15 +60,15 @@ flowchart LR
 - **Goal:** one screen gives the version, the lines, the plans, the release state and the
   branches and worktrees.
 - **Preconditions:** a clone with a main branch ([engine](engine.md) F5).
-- **Criteria:** AC1, AC2, AC4 to AC10.
+- **Criteria:** AC1, AC2, AC5 to AC28, AC30.
 - **Main flow:**
   1. The person runs `koryph stats`.
   2. koryph reads the clone through git, asks koryph's repository for its release tags, and
      prints each group of figures as aligned text (F4 to F8).
   3. It exits 0, having changed nothing (F1).
 - **Extensions:**
-  - 1a. There is no clone or no main branch: refused, as every command that reads
-    `koryph.toml` is.
+  - 1a. Outside a clone, or in one with no main branch: refused, in the form of N5.
+  - 1b. A word that starts with `-` and is not `--json`: a usage error (F3).
   - 2a. One figure cannot be read: its line says why, every other figure is printed, and the
     exit status is still 0.
   - 2b. The product total is over `refinement.ceiling`: its line warns, as
@@ -87,7 +87,7 @@ flowchart LR
 - **Actor:** agent.
 - **Goal:** the agent holds every figure of UC1 without parsing text meant for people.
 - **Preconditions:** as UC1.
-- **Criteria:** AC3, AC9.
+- **Criteria:** AC3, AC4, AC20, AC21, AC23, AC29.
 - **Main flow:**
   1. The agent runs `koryph stats --json`.
   2. koryph prints one JSON object that holds every figure of UC1, and nothing else on
@@ -95,7 +95,7 @@ flowchart LR
 - **Extensions:**
   - 2a. A figure cannot be read: it is present with the reason, never left out, so an agent
     tells "none" from "unknown".
-  - The refusals and the exit statuses are UC1's.
+  - The refusal, the usage error and the exit statuses are UC1's.
 
 ### UC3 Run it from make
 
@@ -103,7 +103,7 @@ flowchart LR
 - **Goal:** the figures sit beside the project's other targets, as the owner asked.
 - **Preconditions:** the project's `Makefile` includes `.koryph/koryph.mk`
   ([engine](engine.md) UC12).
-- **Criteria:** AC11.
+- **Criteria:** AC31.
 - **Main flow:**
   1. `make stats` runs `koryph stats`.
 - **Extensions:**
@@ -116,41 +116,49 @@ flowchart LR
 - **F1 Reads, never writes** (UC1 to UC3; AC1). `koryph stats` works in every project
   (P1) and changes nothing: no file, ref or setting of the clone and nothing on a remote. It
   fetches nothing.
-- **F2 Text for people** (UC1; AC2). Without a flag the figures are aligned text, one group
-  for each of F4 to F8.
-- **F3 JSON for agents** (UC2; AC3). With `--json`, its only flag, the same figures are one
-  JSON object. The command's help owns the names ([go structure](go-structure.md) F14).
+- **F2 Text for people** (UC1; AC2, AC28, AC30). Without a flag the figures are aligned text, one
+  group for each of F4 to F8.
+- **F3 JSON for agents** (UC2; AC3, AC4, AC29). With `--json` the same figures are one JSON
+  object. It is the only flag: any other word that starts with `-` is a usage error, exit
+  status 2, as [go structure](go-structure.md) F16 sets for every command. The command's
+  help owns the names (go structure F14).
 
 ### The figures
 
-- **F4 Version** (UC1; AC4). Always shown, on one line: the project's version and the
+- **F4 Version** (UC1; AC5). Always shown, on one line: the project's version and the
   running koryph's. The project's is its `VERSION` file on the main branch, else its last
-  release tag, else none.
-- **F5 Lines** (UC1; AC5). koryph's own split, not `cloc`'s: the product, test and doc
-  lines the tracked files hold, each path classified as [engine](engine.md) F16 and F23
-  classify it (the `[refinement]` globs of `koryph.toml`, its `uncounted` list, `plans/` left
-  out). The product total is shown against `refinement.ceiling` and is the number
-  `koryph doctor`, the review card and the merge record give for the same commit. The
-  commit counted is the one checked out, as `koryph doctor` counts, and the line names it.
-- **F6 Plans** (UC1; AC6). The count of plans by status (`draft`, `approved`, `done`) as
-  `koryph status` reads them on the main branch, and each approved plan by name with
-  whether its branch `plan/<slug>` exists.
-- **F7 Release state** (UC1; AC7 to AC9).
-  - The last release tag ([releases](releases.md) F1) and the commits on the main branch
-    since it.
+  release tag (F7), else none.
+- **F5 Lines** (UC1; AC6 to AC11). koryph's own split, not `cloc`'s: the product, test and
+  doc lines the tracked files hold, each path classified as [engine](engine.md) F16 and F23
+  classify it (the `[refinement]` globs of `koryph.toml` on the main branch, its `uncounted`
+  list, `plans/` left out).
+  - The commit counted is the one checked out, as `koryph doctor` counts, and the line names
+    it.
+  - The product total is shown against `refinement.ceiling`.
+  - For one commit and one set of `[refinement]` settings the product total is
+    `koryph doctor`'s. A merge record's `Total:` was counted under the settings the main
+    branch held when that merge began, and is the same number only under those settings.
+- **F6 Plans** (UC1; AC12 to AC14). The count of plans by status (`draft`, `approved`,
+  `done`) as `koryph status` reads them on the main branch, and each approved plan by name
+  with whether its branch `plan/<slug>` exists.
+- **F7 Release state** (UC1, UC2; AC15 to AC23).
+  - The project's last release tag and the commits on the main branch since it. The last
+    release is the newest release tag merged into the main branch, a pre-release included:
+    what [releases](releases.md) F1 calls the last release, and not its last release that is
+    not a pre-release, from which `koryph release next` counts.
   - Whether the main branch equals origin's, read from the clone's copy of origin's branch
     without the network; the line says it is as last fetched.
   - The newest koryph release and whether it is newer than the koryph that runs, as
-    `koryph outdated` gives them ([releases](releases.md) UC4, F7). `koryph stats` always
-    asks koryph's repository, through `git`; where `koryph outdated` refuses because the
-    repository cannot be reached, `koryph stats` says so on that line and refuses nothing.
-- **F8 Branches and worktrees** (UC1; AC10). The open plan branches and the worktrees that
+    `koryph outdated` gives them ([releases](releases.md) UC4, F7). `koryph stats` asks
+    koryph's repository at every run, through `git`, and keeps no answer; where
+    `koryph outdated` refuses because the repository cannot be reached, `koryph stats` says so
+    on that line and refuses nothing.
+- **F8 Branches and worktrees** (UC1; AC24 to AC27). The open plan branches and the worktrees that
   hold them, and the merged ones not yet deleted. A plan branch is merged when its plan is
-  `done` on the main branch; git cannot tell, because the main branch holds rebased copies.
-  `koryph merge` leaves such a branch when a worktree has it checked out or it has moved
-  ([workflow](../assets/docs/workflow.md)). Branches that are not `plan/*`, and worktrees on
-  them, are left out.
-- **F9 Make target** (UC3; AC11). The make include gains `stats`, a one-line call to
+  `done` on the main branch. `koryph merge` leaves such a branch when a worktree has it
+  checked out or it has moved ([workflow](../assets/docs/workflow.md)). Branches that are
+  not `plan/*`, and worktrees on them, are left out.
+- **F9 Make target** (UC3; AC31). The make include gains `stats`, a one-line call to
   `koryph stats` with no variable ([engine](engine.md) F6).
 
 ## Non-functional requirements
@@ -163,8 +171,11 @@ Beyond those of [project](project.md). The owner marked no gate.
 
 ## What changes elsewhere
 
+Each is edited by the plan that exposes the command, row 3 of the
+[order](#order-of-building), and by no earlier one.
+
 - [engine](engine.md) F9 and AC7: `koryph stats` joins the commands that run `git` against
-  another machine.
+  another machine. N6 stands.
 - [releases](releases.md) F7: `koryph stats` learns koryph's releases as `koryph outdated`
   does. Its Out of scope stands: a person who runs `koryph stats` has asked.
 - [engine](engine.md) F6 and AC20: the include has a `stats` target.
@@ -174,56 +185,95 @@ Beyond those of [project](project.md). The owner marked no gate.
 
 ## Order of building
 
-Each row is one plan, usable when it merges and drafted after the one before it merges,
-against the layout the main branch then holds: a move of [go structure](go-structure.md) is
-built only when no other plan is open, so each stats plan goes in a gap the owner picks. Sizes
-are rough targets in added product lines and include the returned errors, the help entry and
-the package structure go structure asks of new code. Measured for comparison:
-`koryph doctor` is 357 lines, the review card with the line counts 190 and `koryph outdated`
-92 lines.
+`koryph stats` and `make stats` exist only once every figure of F4 to F8 works, the newest
+koryph release included. Rows 1 and 2 therefore add no command, no target and no network
+call: their code is reached by their tests alone until row 3 exposes it. Each row is one plan,
+drafted after the one before it merges, against the layout the main branch then holds: a move
+of [go structure](go-structure.md) is built only when no other plan is open, so each stats
+plan goes in a gap the owner picks.
 
 ```mermaid
 flowchart LR
-  A[1 the command:<br/>version, lines, plans] --> B[2 release state from the clone,<br/>branches and worktrees]
-  B --> C[3 the newest koryph release]
+  A[1 version, lines, plans:<br/>collected, no command] --> B[2 release state from the clone,<br/>branches and worktrees:<br/>collected, no command]
+  B --> C[3 the newest koryph release,<br/>the command, text and JSON,<br/>the make target, the spec edits]
 ```
 
-| #   | Plan                                                                                                                | `size:`    |
-| --- | ------------------------------------------------------------------------------------------------------------------- | ---------- |
-| 1   | The command, its text and `--json`, the make target and the user page, with version, lines and plans (F1 to F6, F9) | 200 to 260 |
-| 2   | The last release, the commits since it, the main branch against origin's, branches and worktrees (F7 in part, F8)   | 130 to 180 |
-| 3   | The newest koryph release (the rest of F7), with the edits to engine F9 and AC7                                     | 30 to 60   |
+Sizes are rough targets in added product lines, by part. Shared contract is what existing
+code gives up so that `stats` reuses it; figures is reading each one into a value; wiring is
+the command, its flag and the target; output is the text and the JSON; errors is a figure's
+reason, the refusal and the usage error.
+
+| #   | Plan                                                                                                                                                               | Shared contract                                                                                   | Figures | Wiring | Output | Errors | `size:`    |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ------- | ------ | ------ | ------ | ---------- |
+| 1   | Version, lines and plans as one value with its JSON names, tested, with no command (F4 to F6)                                                                      | 25: test and doc totals beside the product total; the plans as values                             | 85      | 0      | 0      | 25     | 120 to 150 |
+| 2   | The last release, the commits since it, the main branch against origin's, branches and worktrees, with no command (F7 in part, F8)                                 | 15: the release tags merged into the main branch, read once for `stats` and `koryph release next` | 80      | 0      | 0      | 15     | 100 to 130 |
+| 3   | The newest koryph release, then the command, `--json`, the make target and the user page, with every edit of What changes elsewhere (F1 to F3, the rest of F7, F9) | 20: the release check gives "unreachable" back where `stats` asks                                 | 10      | 25     | 75     | 20     | 140 to 170 |
+
+Measured from the plans that added comparable code, as product lines their merge records
+give, or `git log --numstat` between a plan's approval and its done commit where the record
+has none:
+
+| Plan                           | Comparable to                                             | Its `size:` | Product lines added |
+| ------------------------------ | --------------------------------------------------------- | ----------- | ------------------- |
+| `0082-outdated`                | Row 3's lookup and wiring: one check, a command, a target | 45          | 67                  |
+| `0045-engine-doctor`           | Row 3's output: a line for each check, text alone         | 280         | 208                 |
+| `0041-engine-review`           | Row 1: the card and the line count                        | 230         | 125                 |
+| `0072-product-ceiling-warning` | Row 1's shared contract: the total, in three places       | 20          | 41                  |
+| `0087-release-next`            | Row 2: release tags and the commits since one             | 100         | 141                 |
+
+The two oldest landed under their `size:` and the three newest at 1.4 to 2.1 times it; each
+row's range allows for the second.
 
 ## Acceptance criteria
 
 - [ ] AC1: after `koryph stats`, with and without `--json`, `git status`, every ref and every
   worktree of the clone are as before.
-- [ ] AC2: `koryph stats` prints one group for each figure built, its labels aligned, and
+- [ ] AC2: `koryph stats` prints one group for each of F4 to F8, its labels aligned, and
   exits 0.
 - [ ] AC3: `koryph stats --json` prints one JSON object and nothing else on standard output,
   and it holds every figure the text shows, with the same values.
-- [ ] AC4: the version line gives the project's version and the running koryph's: the
-  `VERSION` file on the main branch, without one the last release tag, and without either
-  none.
-- [ ] AC5: the product total equals `koryph doctor`'s for the same commit, and the line names
-  the commit; a file matching a `tests` glob counts as tests, a `docs` glob as docs, an
-  `uncounted` glob and `plans/` as nothing, and an untracked file as nothing; over the ceiling
-  the line warns and the exit status is 0.
-- [ ] AC6: the plan counts equal the lines of `koryph status` by status, a status that is none
-  of the three is counted as `other` and named, and each approved plan is listed with or
-  without its branch, as the clone holds it.
-- [ ] AC7: the last release tag and the count of commits since it are those of the main
-  branch; with no release tag the line says so and counts every commit of the main branch.
-- [ ] AC8: the main branch is reported equal to the clone's copy of origin's or not, as last
-  fetched, with no `git` run against another machine for it; with no `origin` or no copy the
-  line says so.
-- [ ] AC9: the newest koryph release and whether it is newer are `koryph outdated`'s; with
-  koryph's repository unreachable that line says so, in the text and in the JSON object, every
-  other figure is given and the exit status is 0.
-- [ ] AC10: a branch of a plan that is not `done` is listed as open, with its worktree when one
-  holds it; a branch of a plan that is `done` as merged and not deleted; a `plan/*` branch
-  with no plan as such; a branch that is not `plan/*` not at all.
-- [ ] AC11: in a project whose `Makefile` includes `.koryph/koryph.mk`, `make stats` prints
+- [ ] AC4: `koryph stats` with a word that starts with `-` and is not `--json` exits 2 and
+  prints no figure.
+- [ ] AC5: the version line gives the running koryph's version and the project's, which is
+  the first of: the `VERSION` file on the main branch, the last release tag, none.
+- [ ] AC6: for one commit and one set of `[refinement]` settings, the product total equals
+  `koryph doctor`'s.
+- [ ] AC7: at a plan's done commit, under the `[refinement]` settings the main branch held
+  when that merge began, the product total equals the record's `Total:`.
+- [ ] AC8: a file matching a `tests` glob counts as tests, a `docs` glob as docs, an
+  `uncounted` glob and `plans/` as nothing, and an untracked file as nothing.
+- [ ] AC9: the lines name the commit counted, which is the one checked out.
+- [ ] AC10: over `refinement.ceiling` the product line warns and the exit status is 0.
+- [ ] AC11: with no ceiling the product total stands alone.
+- [ ] AC12: the plan counts equal the lines of `koryph status` by status.
+- [ ] AC13: a plan whose status is none of the three is counted as `other` and named.
+- [ ] AC14: each approved plan is listed with or without its branch, as the clone holds it.
+- [ ] AC15: the last release tag is the newest release tag merged into the main branch, a
+  pre-release included, and the commits counted are the main branch's since it.
+- [ ] AC16: with no release tag the line says so and counts every commit of the main branch.
+- [ ] AC17: the main branch is reported equal to the clone's copy of origin's or not, as last
+  fetched, with no `git` run against another machine for it.
+- [ ] AC18: with no `origin`, or no copy of origin's main branch, that line says so.
+- [ ] AC19: with koryph's repository a local git repository, the text gives its newest
+  release and whether it is newer, as `koryph outdated` does for the same repository.
+- [ ] AC20: the same, in the JSON object.
+- [ ] AC21: a release tagged in that repository between two runs is the newest in the second,
+  in the text and in the JSON object.
+- [ ] AC22: with koryph's repository unreachable, the text says so on that line, every other
+  figure is given and the exit status is 0.
+- [ ] AC23: the same, in the JSON object: the figure is present with the reason.
+- [ ] AC24: a branch of a plan that is not `done` is listed as open, with its worktree when one
+  holds it.
+- [ ] AC25: a branch of a plan that is `done` is listed as merged and not deleted, with its
+  worktree when one holds it.
+- [ ] AC26: a `plan/*` branch with no plan on the main branch is listed as such.
+- [ ] AC27: a branch that is not `plan/*`, and a worktree on it, are not listed.
+- [ ] AC28: with a plan on the main branch whose front matter does not parse, the plans group
+  gives the reason in the text, every other figure is given and the exit status is 0.
+- [ ] AC29: the same, in the JSON object: the figure is present with the reason.
+- [ ] AC30: outside a clone, or in one with no main branch, `koryph stats` is refused and
+  prints no figure.
+- [ ] AC31: in a project whose `Makefile` includes `.koryph/koryph.mk`, `make stats` prints
   what `koryph stats` prints.
 
 ## Out of scope
