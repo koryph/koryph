@@ -245,9 +245,10 @@ preview (UC3) and becomes a browser test when that tier exists.
 
 ### Layout: the layout plan
 
-The implementer measures each in windows 390, 1100, 1280, 1440 and 1920 px wide and reports
-the number or what was seen. The first table gives what each criterion expects at each
-width.
+The implementer measures each and reports the number or what was seen. AC8 to AC11, AC14 to
+AC16 and AC18 are checked in windows 390, 1100, 1280, 1440 and 1920 px wide, against the first
+table. AC17 is checked at the same five widths, against the second table. AC12 and AC13 are
+checked at 1440 px only.
 
 - [ ] AC8: the menu is as its column says.
 - [ ] AC9: the content column is as wide as its column says.
