@@ -1,0 +1,16 @@
+---
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+// One column: On this page is the bar (PageSidebar.astro), so the content takes the width.
+---
+
+{Astro.locals.starlightRoute.toc && <div class="print:hidden"><slot name="right-sidebar" /></div>}
+<div class="main-pane"><slot /></div>
+
+<style>
+  /* Keeps the content's own stacking under the bar, as Starlight's main pane does. */
+  .main-pane {
+    isolation: isolate;
+  }
+</style>

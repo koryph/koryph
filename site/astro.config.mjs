@@ -18,6 +18,10 @@ export default defineConfig({
     starlight({
       title: 'koryph',
       customCss: ['./src/site.css'],
+      components: {
+        PageSidebar: './src/components/PageSidebar.astro',
+        TwoColumnContent: './src/components/TwoColumnContent.astro',
+      },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/koryph/koryph' }],
       markdown: { processedDirs: ['../docs', '../assets'] },
       sidebar: [
