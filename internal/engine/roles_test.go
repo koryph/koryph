@@ -679,6 +679,21 @@ func TestRoleLinks(t *testing.T) {
 			t.Error("docs/workflow.md has no Autonomy heading for the shared rules' link")
 		}
 	})
+	t.Run("the planner and the refinement rules say a plan's size includes what the idiom needs", func(t *testing.T) {
+		for page, want := range map[string]string{
+			"roles/planner.md": "Argue `size:` from the measured lines of comparable work, and include the structure " +
+				"the language's idiom needs: packages, returned errors, help, diagnostics.",
+			"docs/review.md": "`S` includes the structure the language's idiom needs: packages, returned errors, help, " +
+				"diagnostics. An overrun is judged by what its lines are for: readability and ease of debugging are " +
+				"not traded for size, and a line no step or the spec names, or a test that covers nothing required, " +
+				"stays a gating finding ([verdict](#verdict)).",
+		} {
+			text, _ := fs.ReadFile(assets.FS, page)
+			if !strings.Contains(strings.Join(strings.Fields(string(text)), " "), want) {
+				t.Errorf("%s does not say %q", page, want)
+			}
+		}
+	})
 	t.Run("each role page lists what it reads between its opening sentence and its own instructions", func(t *testing.T) {
 		for r, docs := range reads {
 			want := []string{"The project's `AGENTS.md`", "[`.koryph/AGENTS.md`](../AGENTS.md)"}
