@@ -694,6 +694,30 @@ func TestRoleLinks(t *testing.T) {
 			}
 		}
 	})
+	t.Run("the shared rules, the implementer and the review ask for the language's idiom", func(t *testing.T) {
+		for page, want := range map[string]string{
+			"AGENTS.md": "Write each language the way its own maintainers do: follow its authoritative style guide, " +
+				"its standard formatter, linters and fixers, and the guide pages the plan names, with the " +
+				"project's own pages winning where they differ. Read the toolchain version the project declares " +
+				"and use the idioms that version allows, not older ones. In code a step changes, prefer the idiom " +
+				"to an older pattern nearby; leave code no step names alone. A language or SDK the project uses " +
+				"with no guide page or linter is a gap to report under `Proposed, not built`.",
+			"roles/implementer.md": "Prefer the language's idiom to a habit from another language, and run the " +
+				"fixers and checks the plan's guides name before reporting.",
+		} {
+			text, _ := fs.ReadFile(assets.FS, page)
+			if !strings.Contains(strings.Join(strings.Fields(string(text)), " "), want) {
+				t.Errorf("%s does not say %q", page, want)
+			}
+		}
+		review, _ := fs.ReadFile(assets.FS, "docs/review.md")
+		row := regexp.MustCompile(`(?m)^\| Understandable.*$`).Find(review)
+		want := "; the code follows its language's idiom as the plan's guide pages state it, beyond what its " +
+			"tools already check"
+		if !strings.Contains(strings.Join(strings.Fields(string(row)), " "), want) {
+			t.Errorf("docs/review.md's Understandable row does not say %q", want)
+		}
+	})
 	t.Run("each role page lists what it reads between its opening sentence and its own instructions", func(t *testing.T) {
 		for r, docs := range reads {
 			want := []string{"The project's `AGENTS.md`", "[`.koryph/AGENTS.md`](../AGENTS.md)"}
