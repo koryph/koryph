@@ -241,9 +241,7 @@ func commitStatus(step, slug, status, message, key, reset string, files []string
 
 func status() {
 	loadConfig()
-	for _, f := range strings.Split(must("ls-tree", "-z", "--name-only", mainID, "plans/"), "\x00") {
-		if slug, ok := strings.CutSuffix(strings.TrimPrefix(f, "plans/"), ".md"); ok && slug != "README" {
-			fmt.Printf("%-10s %s\n", readPlan(slug).Status, f)
-		}
+	for _, slug := range planSlugs() {
+		fmt.Printf("%-10s plans/%s.md\n", readPlan(slug).Status, slug)
 	}
 }

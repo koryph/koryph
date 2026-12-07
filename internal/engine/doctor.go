@@ -135,7 +135,7 @@ func doctor() int {
 			if loadErr != nil {
 				panic(skipped("koryph.toml did not load, so no total is counted"))
 			}
-			n := total(c, "HEAD")
+			n := total(c, "HEAD").product
 			if c.Refinement.Ceiling > 0 && n > c.Refinement.Ceiling {
 				panic(warned(fmt.Sprintf("HEAD holds %d product lines, over refinement.ceiling: %d", n, c.Refinement.Ceiling)))
 			}

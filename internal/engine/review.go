@@ -72,7 +72,7 @@ func card(c config, slug, tip, main, note, level string) (count, int, string, in
 	}
 	base := strings.TrimSpace(out)
 	n := lines(c, base, tip)
-	all := total(c, tip)
+	all := total(c, tip).product
 	ratio := "plans/" + slug + ".md states no size"
 	if size := p.size(); size > 0 {
 		ratio = fmt.Sprintf("%.2fx of the expected %d", float64(n.product)/float64(size), size)
@@ -173,10 +173,11 @@ func lines(c config, base, tip string) (n count) {
 	return n
 }
 
-func total(c config, tip string) int {
+// total is every line tip holds, counted as lines counts them.
+func total(c config, tip string) count {
 	// Asked of git, not written out: the empty tree's id depends on the repository's hash format.
 	empty := strings.TrimSpace(must("hash-object", "-t", "tree", "/dev/null"))
-	return lines(c, empty, tip).product
+	return lines(c, empty, tip)
 }
 
 // printable drops control characters but keep's: one could redraw or forge a row of the card.

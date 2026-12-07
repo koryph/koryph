@@ -44,17 +44,36 @@ func (p plan) size() int {
 	return n
 }
 
-func readPlan(slug string) plan {
+func readPlan(slug string) plan { return planOnMain(slug, false) }
+
+// planOnMain reads plans/<slug>.md on main. A text without front matter is a plan with no fields
+// unless strict, which also fails one that opens its front matter and never closes it.
+func planOnMain(slug string, strict bool) plan {
 	text, ok := onMain("plans/" + slug + ".md")
 	if !ok {
 		refuse("work on plan/"+slug, "there is no plans/"+slug+".md on "+mainBranch(),
 			"the owner commits the plan on "+mainBranch()+" and runs koryph approve "+slug, "owner")
 	}
 	var p plan
-	if front, ok := frontMatter(text); ok && yaml.Unmarshal([]byte(front), &p) != nil {
+	front, ok := frontMatter(text)
+	if ok && yaml.Unmarshal([]byte(front), &p) != nil {
 		fail("plans/%s.md on %s does not parse", slug, mainBranch())
 	}
+	if strict && !ok && strings.HasPrefix(text, "---\n") {
+		fail("plans/%s.md on %s opens its front matter and never closes it", slug, mainBranch())
+	}
 	return p
+}
+
+// planSlugs are the slugs of the plans on main, README left out, in git's order.
+func planSlugs() []string {
+	var slugs []string
+	for _, f := range strings.Split(must("ls-tree", "-z", "--name-only", mainID, "plans/"), "\x00") {
+		if slug, ok := strings.CutSuffix(strings.TrimPrefix(f, "plans/"), ".md"); ok && slug != "README" {
+			slugs = append(slugs, slug)
+		}
+	}
+	return slugs
 }
 
 // frontMatter is the text between a first line --- and the next line ---, and whether text opens with both.
