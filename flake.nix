@@ -6,7 +6,7 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   # The dev shell runs koryph's last release, with the nixpkgs it was released with.
-  inputs.release.url = "github:koryph/koryph/v0.1.0";
+  inputs.release.url = "github:koryph/koryph/v0.2.0";
 
   outputs =
     { self, nixpkgs, ... }:
