@@ -6,7 +6,7 @@
 
 Inherits: the Contributor and Maintainer actors and P1 of [project](project.md).
 
-UC4, UC5, F8 to F16 and AC8 to AC17 are **Status:** planned. Each statement in them is the
+UC4, UC5, F8 to F16 and AC8 to AC73 are **Status:** planned. Each statement in them is the
 owner's request or answer of 2026-12-07, or an existing contract it cites.
 
 ## Problem
@@ -27,20 +27,26 @@ layout properties, so these are its defaults. A diagram fits when it is no wider
 column less the 32 px padding of its block; the 15 diagrams are 584, 620, 744, 769, 899, 949,
 953, 986, 997, 1107, 1151, 1265, 1563, 1590 and 2007 px wide at their natural size.
 
-| Window         | Menu            | Gutter | Content column           | Gutter | On this page                   | Diagrams that fit |
-| -------------- | --------------- | ------ | ------------------------ | ------ | ------------------------------ | ----------------- |
-| under 800 px   | behind a button | 16 px  | the rest, 720 px at most | 16 px  | dropdown bar under the header  |                   |
-| 800 to 1151 px | 300 px column   | 16 px  | the rest, 720 px at most | 16 px  | dropdown bar under the header  | 2 at 1100 px      |
-| 1152 px        | 300 px column   | 24 px  | 504 px                   | 24 px  | 300 px column, its list 193 px | 0                 |
-| 1280 px        | 300 px column   | 24 px  | 632 px                   | 24 px  | 300 px column, its list 225 px | 1                 |
-| 1440 px        | 300 px column   | 36 px  | 720 px                   | 24 px  | 360 px column, its list 265 px | 2                 |
-| 1920 px        | 300 px column   | 276 px | 720 px                   | 24 px  | 600 px column, its list 268 px | 2                 |
+| Window  | Menu            | Panel padding | Left of the column | Content column | Right of the column | On this page                   | Diagrams that fit |
+| ------- | --------------- | ------------- | ------------------ | -------------- | ------------------- | ------------------------------ | ----------------- |
+| 390 px  | behind a button | 16 px         | 16 px              | 358 px         | 16 px               | dropdown bar under the header  | 0                 |
+| 1100 px | 300 px column   | 16 px         | 16 px              | 720 px         | 64 px               | dropdown bar under the header  | 2                 |
+| 1152 px | 300 px column   | 24 px         | 24 px              | 504 px         | 24 px               | 300 px column, its list 193 px | 0                 |
+| 1280 px | 300 px column   | 24 px         | 24 px              | 632 px         | 24 px               | 300 px column, its list 225 px | 1                 |
+| 1440 px | 300 px column   | 24 px         | 36 px              | 720 px         | 24 px               | 360 px column, its list 265 px | 2                 |
+| 1920 px | 300 px column   | 24 px         | 276 px             | 720 px         | 24 px               | 600 px column, its list 268 px | 2                 |
+
+Panel padding is what Starlight puts on each side of the content: 16 px under 1152 px and
+24 px from there. Left and right of the column is the space measured, from the menu or the
+window's edge to the column and from the column to On this page or the window's edge: the
+padding, and whatever the column leaves once it stops at 720 px. The menu is a column from
+800 px (50rem) and On this page from 1152 px (72rem).
 
 What exists already:
 
 - Starlight's stylesheet properties, which the site's own stylesheet can set: the content
   column's greatest width (`--sl-content-width`, 45rem), the one width the menu and the On
-  this page column share (`--sl-sidebar-width`, 18.75rem) and the gutter
+  this page column share (`--sl-sidebar-width`, 18.75rem) and the panel padding
   (`--sl-content-pad-x`, 1rem, and 1.5rem from 72rem).
 - Starlight's On this page dropdown, shown under 72rem (1152 px): a 48 px bar under the
   header that names the heading being read and opens the list over the content; a link, a
@@ -113,7 +119,7 @@ flowchart LR
 - **Goal:** a diagram that fits the widened content column is whole in the page, with no
   sideways scrolling.
 - **Preconditions:** UC1.
-- **Criteria:** AC8 to AC10, AC17.
+- **Criteria:** AC8 to AC36, AC63 to AC65.
 - **Main flow:**
   1. The reader opens a documentation page that has a diagram.
   2. The content column takes the width the menu and the gutters leave, up to its stop; On
@@ -131,7 +137,7 @@ flowchart LR
 - **Goal:** the diagram is over the page at the size of the window, and the reader zooms and
   pans it.
 - **Preconditions:** UC1; the diagram is drawn.
-- **Criteria:** AC11 to AC17.
+- **Criteria:** AC37 to AC62, AC66 to AC73.
 - **Main flow:**
   1. The reader clicks a diagram, or moves the focus to it with the keyboard and presses
      Enter.
@@ -179,33 +185,36 @@ flowchart LR
 
 ### Layout
 
-- **F8 Content width** (UC4; AC8, AC9, AC17). The content column is as wide as the window
-  less the menu and the gutters, up to 1080 px (67.5rem); it no longer stops at 720 px.
-  Diagrams, tables and code blocks use the full column.
-- **F9 Text measure** (UC4; AC8, AC9). Body text keeps today's measure: no line of it is
-  longer than 720 px (45rem).
-- **F10 Gutters** (UC4; AC9). Where the menu is a column, the gutter on each side of the
-  content column is 16 px; past the column's stop it is 16 px or more.
-- **F11 On this page** (UC4; AC8, AC9). On this page is the dropdown at every window width:
-  a 48 px bar under the header that names the heading being read and opens the list over
-  the content. No window width gives it a column. The menu keeps its 300 px.
-- **F12 Natural size** (UC4; AC10). A diagram is drawn at its natural size at every column
-  width and is never scaled to the column; one wider than the column scrolls sideways in its
-  block.
+- **F8 Content width** (UC4; AC10 to AC14, AC26 to AC28). The content column is as wide as
+  the window less the menu and the space of F10, up to 1080 px (67.5rem); it no longer stops
+  at 720 px. Diagrams, tables and code blocks use the full column.
+- **F9 Text measure** (UC4; AC23 to AC25, AC64). Body text keeps today's measure: no block
+  of it is wider than 720 px (45rem). Body text is every block of a page's content that is
+  not a diagram, a table or a code block: headings, paragraphs and lists among them.
+- **F10 Gutters** (UC4; AC15 to AC17). The space on each side of the content column, to the
+  menu or the window's edge, is 16 px until the column reaches its stop, and 16 px or more
+  past it.
+- **F11 On this page** (UC4; AC8, AC9, AC18 to AC22, AC63). On this page is the dropdown at
+  every window width: a 48 px bar under the header that names the heading being read and
+  opens the list over the content. No window width gives it a column. The menu keeps its
+  300 px, and stays behind its button under 800 px.
+- **F12 Natural size** (UC4; AC29 to AC36, AC65). A diagram is drawn at its natural size at
+  every column width and is never scaled to the column; one wider than the column scrolls
+  sideways in its block, and the page never scrolls sideways.
 
 ### Enlarged diagram
 
-- **F13 Open** (UC5; AC11, AC12). Every diagram of a documentation page opens enlarged on a
+- **F13 Open** (UC5; AC37 to AC44, AC66, AC72). Every diagram of a documentation page opens enlarged on a
   click, and on Enter when it has the focus. Tab reaches each diagram and the focused one is
   marked (N2). The overlay covers the window, over the page, and opens with the whole
   diagram in view. A page added later needs no change for it (N1).
-- **F14 Zoom and pan** (UC5; AC13, AC14, AC17). The wheel, a pinch, or `+` and `-` zoom the
+- **F14 Zoom and pan** (UC5; AC45 to AC53, AC67, AC68, AC73). The wheel, a pinch, or `+` and `-` zoom the
   diagram; a drag or the arrow keys pan it (N2).
-- **F15 Close** (UC5; AC15). Esc, a click outside the diagram or a close button that stays
+- **F15 Close** (UC5; AC54 to AC60, AC69 to AC71). Esc, a click outside the diagram or a close button that stays
   in view closes the overlay. The focus returns to the diagram that was opened and the page
   has not scrolled.
-- **F16 The site's own script** (UC5; AC16). The overlay is a small script of the site's
-  own; the site takes no new package for it.
+- **F16 The site's own script** (UC5; AC61, AC62). The overlay is a small script of the site's
+  own, in the site's own files; the site takes no new package for it.
 
 ## Non-functional requirements
 
@@ -230,63 +239,132 @@ flowchart LR
 - [x] AC6: a broken link between pages fails the build.
 - [x] AC7: the preview target serves the site from a checkout.
 
-AC8 to AC15 are read in a built documentation page with a 16 px root font, in a window 1440 px
-wide unless one names another width. No browser runs in koryph's tests
-([test tiers](test-tiers.md) is planned): the implementer checks AC11 to AC15 by hand in the
-preview (UC3) and reports what was seen, the owner checks AC17, and AC11 to AC15 become
-browser tests when that tier exists.
+AC8 to AC73 are read in a built documentation page with a 16 px root font, each in a window
+of the width it names. No browser runs in koryph's tests ([test tiers](test-tiers.md) is
+planned), so each is checked by hand in the preview (UC3) and becomes a browser test when
+that tier exists.
 
-- [ ] AC8: the menu is 300 px wide and the content column 1080 px. On this page is a 48 px
-  bar under the header that names the heading being read and opens the list over the
-  content; no column stands right of the content. A diagram's block, a table and a code
-  block are as wide as the column, and no paragraph is wider than 720 px.
-- [ ] AC9: the content column is 768 px in a window 1100 px wide, 948 px in one 1280 px wide
-  and 1080 px in one 1920 px wide. At 1100 px and 1280 px the gutter on each side of it is
-  16 px. At each width On this page is the bar and no paragraph is wider than 720 px.
-- [ ] AC10: no page scrolls sideways. A diagram no wider than the content column less 32 px
-  is whole and its block does not scroll sideways; a wider one is drawn at its natural width
-  and its block scrolls. At 1440 px, 9 of today's 15 diagrams are whole, among them both of
-  `user/skills` and the second of `workflow/workflow`, whose first scrolls. At 1100 px, 2
-  are whole, among them the first of `user/skills`, whose second scrolls as both of
-  `workflow/workflow` do.
-- [ ] AC11: a click on a diagram opens the overlay, which covers the window with the whole
-  diagram in view.
-- [ ] AC12: Tab reaches each diagram and marks the focused one; Enter on it opens the
-  overlay. Both hold after the theme is switched.
-- [ ] AC13: in the overlay the wheel one way enlarges the diagram and the other way shrinks
-  it; a pinch does the same, and so do `+` and `-`. The page behind does not scroll.
-- [ ] AC14: in the overlay a drag moves the diagram with the pointer, and the arrow keys
-  move it.
-- [ ] AC15: Esc closes the overlay, and so do a click outside the diagram and the close
-  button; after each, the focus is on the diagram that was opened and the page is scrolled
-  where it was.
-- [ ] AC16: `site/package.json` names the packages it named before, and no other.
-- [ ] AC17: the owner, in their own browser on the previewed site (UC3), reads
-  `workflow/workflow` and `workflow/specs`, opens the widest diagram of each, zooms, pans
-  and closes it, and finds each as this spec says.
+### Layout: the layout plan
+
+The implementer measures each and reports the number or what was seen.
+
+- [ ] AC8: at 1440 px the menu is a column 300 px wide.
+- [ ] AC9: at 390 px the menu is behind its button.
+- [ ] AC10: at 1440 px the content column is 1080 px wide.
+- [ ] AC11: at 1920 px the content column is 1080 px wide.
+- [ ] AC12: at 1280 px the content column is 948 px wide.
+- [ ] AC13: at 1100 px the content column is 768 px wide.
+- [ ] AC14: at 390 px the content column is 358 px wide.
+- [ ] AC15: at 1280 px the space on each side of the content column is 16 px.
+- [ ] AC16: at 1100 px the space on each side of the content column is 16 px.
+- [ ] AC17: at 390 px the space on each side of the content column is 16 px.
+- [ ] AC18: at 1440 px On this page is a bar 48 px high under the header, and no column
+  stands right of the content.
+- [ ] AC19: at 1100 px On this page is the same bar.
+- [ ] AC20: at 390 px On this page is the same bar.
+- [ ] AC21: at 1440 px, with a heading scrolled to the top of the window, the bar names that
+  heading.
+- [ ] AC22: at 1440 px a click on the bar opens the list of headings over the content, which
+  does not move.
+- [ ] AC23: at 1440 px no block of body text is wider than 720 px.
+- [ ] AC24: at 1100 px no block of body text is wider than 720 px.
+- [ ] AC25: at 390 px no block of body text is wider than the 358 px column.
+- [ ] AC26: at 1440 px a diagram's block is 1080 px wide.
+- [ ] AC27: at 1440 px a table's block is 1080 px wide.
+- [ ] AC28: at 1440 px a code block is 1080 px wide.
+- [ ] AC29: at 1440 px no page scrolls sideways.
+- [ ] AC30: at 390 px no page scrolls sideways.
+- [ ] AC31: at 1440 px both diagrams of `user/skills` are whole and their blocks do not
+  scroll sideways.
+- [ ] AC32: at 1440 px the first diagram of `workflow/workflow` is drawn at its natural
+  width, wider than the column, and its block scrolls sideways.
+- [ ] AC33: at 1100 px the first diagram of `user/skills` is whole and its block does not
+  scroll sideways.
+- [ ] AC34: at 1100 px the second diagram of `user/skills` is drawn at its natural width and
+  its block scrolls sideways.
+- [ ] AC35: at 390 px both diagrams of `user/skills` are drawn at their natural width and
+  their blocks scroll sideways.
+- [ ] AC36: at 1440 px, 9 of the 15 diagrams the site holds today are whole: those no wider
+  than the column less the 32 px padding of their block.
+
+### Enlarged diagram: the overlay plan
+
+The implementer checks AC37 to AC60 by hand and reports what was seen; AC61 and AC62 are read
+in the repository and in a built page. Each is at 1440 px.
+
+- [ ] AC37: a click on a diagram opens the overlay.
+- [ ] AC38: the open overlay covers the whole window, over the page.
+- [ ] AC39: the first diagram of `workflow/workflow`, which is wider than the window, opens
+  with the whole diagram in view, scaled down.
+- [ ] AC40: Tab reaches each diagram of a page.
+- [ ] AC41: the diagram that has the focus is marked.
+- [ ] AC42: Enter on the focused diagram opens the overlay.
+- [ ] AC43: after the theme is switched, a click on a diagram opens the overlay.
+- [ ] AC44: after the theme is switched, Tab reaches a diagram and Enter opens the overlay.
+- [ ] AC45: in the overlay the wheel turned one way enlarges the diagram.
+- [ ] AC46: in the overlay the wheel turned the other way shrinks the diagram.
+- [ ] AC47: in the overlay a pinch apart enlarges the diagram.
+- [ ] AC48: in the overlay a pinch together shrinks the diagram.
+- [ ] AC49: in the overlay `+` enlarges the diagram.
+- [ ] AC50: in the overlay `-` shrinks the diagram.
+- [ ] AC51: a turn of the wheel in the overlay does not scroll the page behind.
+- [ ] AC52: in the overlay a drag moves the diagram with the pointer.
+- [ ] AC53: in the overlay each of the four arrow keys moves the diagram.
+- [ ] AC54: with the diagram enlarged past the size of the window, the close button is in
+  view.
+- [ ] AC55: Esc closes the overlay.
+- [ ] AC56: a click outside the diagram closes the overlay.
+- [ ] AC57: that click does nothing on the page behind: over a link of the page, the page
+  does not follow the link.
+- [ ] AC58: the close button closes the overlay.
+- [ ] AC59: after each of AC55, AC56 and AC58 the focus is on the diagram that was opened.
+- [ ] AC60: after each of AC55, AC56 and AC58 the page is scrolled where it was.
+- [ ] AC61: `site/package.json` names no package it did not name before.
+- [ ] AC62: the overlay's code is in the site's own files: its source is tracked under
+  `site/`, and a built page loads it from the site and from no other host.
+
+### The owner's browser check: after both plans
+
+The owner, in their own browser on the preview, in a window 1152 px wide or wider.
+
+- [ ] AC63: on `workflow/workflow` On this page is a bar under the header, and a click on it
+  opens its list.
+- [ ] AC64: on `workflow/workflow` text reads at today's line length and the diagrams'
+  blocks are wider than the text.
+- [ ] AC65: both diagrams of `user/skills` are whole, with no sideways scrolling.
+- [ ] AC66: a click on the first diagram of `workflow/workflow` opens it over the page with
+  the whole diagram in view.
+- [ ] AC67: the wheel, or a pinch on the trackpad, zooms that diagram.
+- [ ] AC68: a drag pans that diagram.
+- [ ] AC69: Esc closes it, and the page is where it was.
+- [ ] AC70: opened again, a click outside the diagram closes it.
+- [ ] AC71: opened again, the close button closes it.
+- [ ] AC72: on `workflow/specs`, Tab reaches the second diagram and Enter opens it.
+- [ ] AC73: `+`, `-` and the arrow keys zoom and pan that diagram.
 
 ## Order of building
 
-Two plans, the second drafted after the first merges. Neither needs the other.
+Two plans that land independently: each merges on its own criteria, neither needs the
+other's code, and either can go first. The owner's browser check comes after both.
 
 ```mermaid
 flowchart LR
-  A[1 layout:<br/>content width, gutters,<br/>On this page] --> B[2 enlarged diagram:<br/>open, zoom, pan, close]
-  B --> C[the owner's browser check]
+  A[layout plan:<br/>content width, text measure,<br/>gutters, On this page] --> C[the owner's browser check]
+  B[overlay plan:<br/>open, zoom, pan, close] --> C
 ```
 
-Sizes are targets in added product lines, each range from the sum of its parts to 1.4 times
-it. The site's stylesheets, scripts and components count as product, a test of them included:
-of the site's files `[refinement]` of `koryph.toml` leaves out only `site/package-lock.json`,
-and its test glob is `*_test.go`.
+Each `size:` is an estimate in added product lines: the sum of its parts times 1.28. The two
+site plans that added code landed over their `size:` by that much or less, by their merge
+records: `0083-site` added 256 against 200, 1.28 times; `0102-site-last-release` added 34
+against 28, 1.21 times. The site's stylesheets, scripts and components count as product, a
+test of them included: of the site's files `[refinement]` of `koryph.toml` leaves out only
+`site/package-lock.json`, and its test glob is `*_test.go`.
 
-| #   | Plan                                        | Parts                                                                                                                                           | `size:`    |
-| --- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| 1   | Layout (F8 to F12; AC8 to AC10)             | The width, its stop and the gutters: 10. The text measure: 5. On this page as the dropdown at every width: 20                                   | 35 to 50   |
-| 2   | Enlarged diagram (F13 to F16; AC11 to AC17) | Each diagram focusable, also after it is drawn again: 15. Open and close: 25. Zoom by wheel, pinch and keys: 40. Pan: 20. Styles: 25. Wiring: 5 | 130 to 180 |
-
-The two site plans that added code landed at 1.3 to 1.4 times their `size:`: `0083-site`,
-200, added 287; `0102-site-last-release`, 28, added 36.
+| Plan                               | Criteria     | Parts                                                                                                                                           | `size:`, an estimate |
+| ---------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| Layout (F8 to F12)                 | AC8 to AC36  | The width, its stop and the gutters: 10. The text measure: 5. On this page as the dropdown at every width: 20                                   | 45                   |
+| Overlay (F13 to F16)               | AC37 to AC62 | Each diagram focusable, also after it is drawn again: 15. Open and close: 25. Zoom by wheel, pinch and keys: 40. Pan: 20. Styles: 25. Wiring: 5 | 166                  |
+| Neither: the owner's browser check | AC63 to AC73 |                                                                                                                                                 |                      |
 
 ## Out of scope
 
