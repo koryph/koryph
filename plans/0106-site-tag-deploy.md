@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/site.md
-status: approved
+status: done
 size: 1
 files:
   - .github/workflows/site.yml
