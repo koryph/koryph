@@ -110,9 +110,11 @@ flowchart LR
        `Tag` empty and `Commits` equal to `git rev-list --count main`.
      - AC5: with no `VERSION`, `Project` is `v0.2.0`; with `VERSION` on main it is that
        file's.
-     - The last release unread: with no `VERSION`, a tag `v0.1.0` on main and the loose object
-       of `newRepo`'s first commit removed from `.git/objects`, so the walk from main fails
-       while main's tree still reads, a JSON literal pins `release.last` as
+     - The last release unread: a `newRepo` of its own, so its own object store, with no tag
+       and no `VERSION` and one commit on main past the first, whose loose object is removed
+       from `.git/objects`. Before reading the figures the test asserts that the object file
+       is gone, that `git rev-list --count main` fails and that `git ls-tree main` succeeds;
+       then a JSON literal pins `release.last` as
        `{"tag":"","commits":0,"error":"<the reason>"}` and `version` as
        `{"project":"","koryph":"","error":"<the same reason>"}`, with the lines read.
      - AC17: an `origin` whose URL is a path that does not exist, and
