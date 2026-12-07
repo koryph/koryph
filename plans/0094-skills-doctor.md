@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/skills.md
-status: draft
+status: approved
 size: 280
 files:
   - internal/engine/skills.go
