@@ -480,7 +480,7 @@ rough targets in product lines; an independent review put the first two together
   entry with the fields of F14 and commits those paths alone. On the main branch, and under a
   plan that is not approved or carries no pin, it is refused and nothing is placed.
 
-- [ ] AC4: with `approve` and `merge` set to `delegate`, a plan whose `files:` could match
+- [x] AC4: with `approve` and `merge` set to `delegate`, a plan whose `files:` could match
   `.agents/skills/`, the lock, `.claude/skills`, `.gitattributes` or `.agents/.gitattributes`
   is refused a delegate's key at the approval
   and at the merge, and an approver's key completes both: for a fetched skill, a skill written
@@ -501,7 +501,7 @@ rough targets in product lines; an independent review put the first two together
   1,024 characters, is refused when fetched; a `SKILL.md` over 500 lines and descriptions over
   8,000 characters together are warnings that fail nothing.
 
-- [ ] AC8: a skill written by hand into `.agents/skills/`, with no lock entry and no command
+- [x] AC8: a skill written by hand into `.agents/skills/`, with no lock entry and no command
   run, passes `koryph doctor`; one that declares `allowed-tools` or hooks, holds inline shell
   or bundles a script without an exception fails it, named.
 
@@ -521,7 +521,7 @@ rough targets in product lines; an independent review put the first two together
   on and report a missing one, never to fetch one outside koryph and never to read waiting
   content; no message of koryph about a skill that passed its checks says the skill is safe.
 
-- [ ] AC13: in a clone and in a new worktree of a project with one skill, `.claude/skills` is
+- [x] AC13: in a clone and in a new worktree of a project with one skill, `.claude/skills` is
   a tracked symbolic link that resolves to `.agents/skills`, and git tracks each of the skill's
   files once; in a checkout without symbolic links `koryph doctor` fails and says so.
 
@@ -549,7 +549,7 @@ rough targets in product lines; an independent review put the first two together
   a submodule entry, with a control character other than tab and line ends in a text file, or
   with the front-matter key `shell`, `context`, `agent` or `model` is refused.
 
-- [ ] AC20: the `claude` harness baseline sets `disableSkillShellExecution`.
+- [x] AC20: the `claude` harness baseline sets `disableSkillShellExecution`.
 
 - [ ] AC21: `koryph skill check` does not report a skill whose source changed outside the
   skill's folder, and reports a source that cannot be reached as one line.

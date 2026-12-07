@@ -182,9 +182,9 @@ acceptance criteria that check the use case.
 - **Main flow:**
   1. `koryph doctor` prints one line for each check: the version in use, the hooks, the
      main branch and where its name came from (F5), the trust lists, `koryph.toml`, the
-     project's pointer to the shared rules, the harness baseline rules (F15), the review
-     level the user reaches (F13), the product total (F23) and, with `orca.enabled` on, the
-     user's Orca ([orca](orca.md) F15).
+     project's pointer to the shared rules, the project's skills ([skills](skills.md) F15), the
+     harness baseline rules (F15), the review level the user reaches (F13), the product total
+     (F23) and, with `orca.enabled` on, the user's Orca ([orca](orca.md) F15).
   2. Its verdict and exit status agree. It changes nothing; with Orca on it runs `orca`,
      `sqlite3` and `ps`, all on this machine.
   3. `koryph version` says where the binary came from (F4).
@@ -408,7 +408,8 @@ acceptance criteria that check the use case.
 - **F15 Autonomy** (UC4, UC6, UC7, UC9, UC11, UC12; AC14, AC20). `[autonomy]` in `koryph.toml` on the main branch sets
   `approve`, `merge` and `push` to `owner` (the default) or `delegate`. A plan whose `files:`
   could match a protected path takes an approver's key in either mode: `koryph.toml`,
-  `.agents/skills.lock`, `.claude/skills` and the paths under `trust/` and `.agents/skills/`. No
+  `.agents/skills.lock`, `.claude/skills`, `.gitattributes`, `.agents/.gitattributes` and the
+  paths under `trust/` and `.agents/skills/`. No
   protected path may change directly on the main branch, whatever `workflow.direct_on_main`
   lists. The harness baseline
   denies an agent `koryph approve`, `merge` and `push` and the make include's targets for
