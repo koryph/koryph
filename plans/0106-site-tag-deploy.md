@@ -23,12 +23,12 @@ existed, and kept that deployment. That run published nothing
 ([site](../specs/site.md) UC2, F6, AC5).
 
 By the owner's ruling the tag's run goes, and the landing page names a new release once a run
-that a push to the main branch started after the tag has published.
+that a push to the main branch started after the tag has succeeded.
 
 ```mermaid
 flowchart LR
   M[push to main: commit C published,<br/>the page names the release before] --> T[tag pushed, naming C:<br/>no run starts]
-  T --> N[next push to main whose run completes:<br/>the build's clone holds the tag]
+  T --> N[next push to main whose run succeeds:<br/>the build's clone holds the tag]
   N --> P[the published page<br/>names the new release]
 ```
 
@@ -68,13 +68,13 @@ Read from each `action.yml` at the commit `site.yml` pins, and from the logs of 
    - UC2 step 1: "A push to the main branch starts the build on the remote."
    - F6 ends: "the landing page names the last release, the newest release tag in the build's
      clone, so it names a new release once a run that a push to the main branch started after
-     its tag has published."
+     its tag has succeeded."
    - AC5, which stays unticked: "a run that a push to the main branch starts publishes the
-     commit that push named when it completes successfully, and after a release's tag the
-     first such run to complete publishes a landing page naming that release; a failing build
-     leaves the published site unchanged. Missing: a failing build seen to leave the site
-     unchanged; a run seen to publish the commit its push named, the landing page naming the
-     newest release tag."
+     commit that push named if it succeeds, and after a release's tag the first such run to
+     succeed publishes a landing page naming that release; a failing build leaves the
+     published site unchanged. Missing: a failing build seen to leave the site unchanged; a
+     run seen to publish the commit its push named, the landing page naming the newest
+     release tag."
 
    Run 47865261502, which the push of `2caa354` started, the first after the tag `v0.2.0`,
    published a page naming `v0.2.0`. It checked out `ref: main`, so it shows the build's
@@ -99,18 +99,35 @@ Settings, Environments, `github-pages`, deployment branches and tags: remove the
 - **No command builds the site**: no file the build reads changes.
 
 - **On the remote, at the first push to the main branch after the merge**, within the day the
-  run's artifact is kept. The coordinator records the run's address and checks that:
+  run's artifact is kept. The page published before already names `v0.2.0`, so the page alone
+  shows nothing. With `<sha>` the commit the push named and `<run>` its run, which succeeded,
+  the coordinator records the run's address and the output of each check:
 
-  - the commit its checkout step logs is the one the push named;
-  - `index.html` in its `github-pages` artifact links
+  - the commit the run's checkout step logs is `<sha>`;
+
+  - `index.html` in the run's `github-pages` artifact links
     `https://github.com/koryph/koryph/releases/tag/v0.2.0`, the newest release tag;
-  - the published page does too.
+
+  - the newest deployment of the `github-pages` environment is of `<sha>` and is the active
+    one, its newest status `success` and not `inactive`:
+
+    ```sh
+    gh api 'repos/koryph/koryph/deployments?environment=github-pages&per_page=1' --jq '.[0] | .sha, .id'
+    gh api repos/koryph/koryph/deployments/<id>/statuses --jq '.[0].state'
+    ```
+
+  - the published page is that deployment's: its `last-modified` is later than the run's
+    start, and it links the same release:
+
+    ```sh
+    curl -fsS -D - 'https://koryph.build/?run=<run>' | grep -oiE '^last-modified.*|releases/tag/[^"]*'
+    ```
 
   The coordinator then removes AC5's second missing clause.
 
 - **On the remote, at the next release**, recorded with that release's provenance: that the
-  tag's push started no site run, and the address of the first run to complete that a push to
-  the main branch started after it, with the page naming the new tag.
+  tag's push started no site run, and the address of the first run to succeed that a push to
+  the main branch started after it, with the same four checks and the page naming the new tag.
 
 ## Expected size
 
@@ -120,11 +137,11 @@ takes. [0102](0102-site-last-release.md) added nine lines there, of which the tw
 
 ## Risks
 
-- **From a release's tag until a later push's run publishes, the page names the release
+- **From a release's tag until a later push's run succeeds, the page names the release
   before**: that is the ruling. A push follows every release, the plan that moves the dev
   shell's input ([engine](../specs/engine.md) UC15 step 2).
 - **The first push after a tag may publish nothing itself.** Its build can fail, which leaves
   the site as it was; and in the workflow's concurrency group a run waiting behind one in
   progress is cancelled when a newer push's run arrives (GitHub's documentation of
-  concurrency). The newest run publishes, and its clone holds the tag.
+  concurrency). The newest run publishes if it succeeds, and its clone holds the tag.
 - **No open plan lists either file**, and the plan removes no test.
