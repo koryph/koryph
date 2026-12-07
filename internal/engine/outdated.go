@@ -83,10 +83,7 @@ func checkRelease() {
 	fmt.Printf("running  %s\nnewest   %s\n", cmp.Or(Release, "development build, no release to compare"),
 		cmp.Or(newest, "none, the repository has no release"))
 	if Release != "" {
-		// A running pre-release (1.2.0-rc.1) is older than the release of the same number.
-		number, _, _ := strings.Cut(Release, "-")
-		c := compareVersions(newest, number)
-		newer := newest != "" && (c > 0 || c == 0 && number != Release)
+		newer := newest != "" && compareVersions(newest, Release) > 0
 		fmt.Printf("newer    %s\n", map[bool]string{true: "yes", false: "no"}[newer])
 	}
 }
