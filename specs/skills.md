@@ -337,7 +337,7 @@ flowchart TB
   waives the baseline setting of F10 with a reasoned `[[harness.waive]]`; without that the
   exception has no effect in Claude Code.
 - **F12 Hidden content** (UC2; AC6, AC19). Refused: a symbolic link or a submodule entry
-  inside a skill's folder or in place of `.agents/skills` itself; a `.gitattributes` anywhere inside a skill; in a file git treats as text, hidden Unicode, which is a tag,
+  at `.agents/skills` itself or anywhere under it; a `.gitattributes` anywhere inside a skill; in a file git treats as text, hidden Unicode, which is a tag,
   zero-width or bidirectional-control character, and any control character but tab and line
   ends, so that a terminal hides nothing of what git prints; a name already
   installed; Codex's side file `agents/openai.yaml`, which declares tool dependencies (read),
