@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/orca.md
-status: approved
+status: done
 size: 220
 files:
   - internal/engine/doctor.go
