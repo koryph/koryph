@@ -10,3 +10,22 @@
   max-width: none;
   flex-shrink: 0;
 }
+
+/* The documentation's layout, on pages with the menu. On this page is a bar at every width
+   (components/PageSidebar.astro), so the content column takes the window less the menu and 16 px
+   on each side, up to 1080 px; past that Starlight centres it. */
+:root[data-has-sidebar] {
+  --sl-content-width: 67.5rem;
+  --sl-content-pad-x: 1rem;
+}
+/* Starlight drops the bar's height, and its room in the scroll padding, from 72rem, where it drew
+   a column instead. */
+:root[data-has-toc] {
+  --sl-mobile-toc-height: 3rem;
+  scroll-padding-top: calc(1.5rem + var(--sl-nav-height) + var(--sl-mobile-toc-height));
+}
+/* Body text keeps its 720 px measure; diagrams, tables and code blocks take the whole column. */
+[data-has-sidebar] .sl-container > :not(.sl-markdown-content),
+[data-has-sidebar] .sl-markdown-content > :not(pre.mermaid, table, .expressive-code) {
+  max-width: 45rem;
+}
