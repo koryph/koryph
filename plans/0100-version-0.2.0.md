@@ -29,7 +29,8 @@ No other file states 0.1.0 as the running version, so none is added:
 
 - `README.md` calls `v0.1.0` the first release, and `docs/user/install.md`, `specs/engine.md` and
   `internal/engine/setup.go` name the sub-agent files koryph 0.1.0 wrote. Both stay true.
-- `site/src/pages/index.astro` reads `VERSION`.
+- `site/src/pages/index.astro` names the newest release tag, not `VERSION`
+  ([0102](0102-site-last-release.md)).
 - `flake.nix` and `flake.lock` pin the last release, which is `v0.1.0` until the owner tags.
 - `internal/engine/releasenext_test.go` uses `0.1.0` as a fixture.
 
@@ -44,5 +45,6 @@ the install page.
 
 - **The tag is the owner's.** After this plan is merged and pushed the owner runs
   `koryph release 0.2.0`, and only once the release's audit has no open gating finding (UC16).
-- **The site names a tag that does not exist yet.** It is published on each push to `main` and
-  links `v0.2.0` as the last release from the push until the owner tags.
+- **This plan is pushed only after [0102](0102-site-last-release.md) is merged and pushed.**
+  Before it the landing page reads `VERSION` and would link `v0.2.0` as the last release from
+  the push until the owner tags; after it the page names `v0.1.0` until the tag exists.
