@@ -24,11 +24,13 @@ import (
 )
 
 // settings is the user's tiers.toml: the harnesses they have, the model each tier means in each, the harness that runs
-// each role (the first known listed one when its own is not), and the warnings for what was left out.
+// each role (the first known listed one when its own is not), whether doctor checks their Orca, and the warnings for
+// what was left out.
 type settings struct {
 	Harnesses           []string
 	Claude, Codex, Grok map[string]string
 	Roles               map[string]string
+	Orca                struct{ Enabled bool }
 	file                string
 	warnings            []string
 }
@@ -84,7 +86,7 @@ func userSettings() settings {
 		}
 	}
 	if len(s.Harnesses) == 0 {
-		return settings{file: s.file, warnings: s.warnings}
+		return settings{Orca: s.Orca, file: s.file, warnings: s.warnings}
 	}
 	resolved, unset := map[string]string{}, []string{}
 	for _, r := range slices.Sorted(maps.Keys(pages)) {

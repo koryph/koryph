@@ -180,8 +180,7 @@ func doctor() int {
 			return ""
 		}},
 		{"primary", func() string {
-			first, _, _ := strings.Cut(must("worktree", "list", "--porcelain"), "\n\n")
-			path, _, _ := strings.Cut(strings.TrimPrefix(first, "worktree "), "\n")
+			path, first := primaryCheckout()
 			b := "(detached)"
 			if m := regexp.MustCompile(`(?m)^branch refs/heads/(.*)$`).FindStringSubmatch(first); m != nil {
 				b = m[1]
@@ -290,6 +289,9 @@ func doctor() int {
 			return ""
 		}})
 	}
+	if u.Orca.Enabled {
+		checks = append(checks, orcaChecks(u.file)...)
+	}
 	checks = append(checks, check{"review", func() string {
 		if userErr != nil {
 			panic(userErr)
@@ -310,6 +312,13 @@ func doctor() int {
 	}
 	fmt.Println("installation OK: a refusal is policy, not breakage")
 	return 0
+}
+
+// primaryCheckout is the primary checkout's path and its entry in git worktree list --porcelain.
+func primaryCheckout() (path, entry string) {
+	entry, _, _ = strings.Cut(must("worktree", "list", "--porcelain"), "\n\n")
+	path, _, _ = strings.Cut(strings.TrimPrefix(entry, "worktree "), "\n")
+	return path, entry
 }
 
 // say prints a check's line; a text holding line breaks stays on that one line.

@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+# SPDX-License-Identifier: Apache-2.0
+#
+# The Orca versions this koryph works with: the lowest, and the highest a recorded run passed on once one is stated.
+
+minimum = "1.4.291"

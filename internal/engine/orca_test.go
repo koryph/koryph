@@ -1,0 +1,472 @@
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+package engine
+
+import (
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/BurntSushi/toml"
+)
+
+// orcaDB is where doctor reads Orca's settings, under the home folder.
+const orcaDB = "Library/Application Support/Orca/profiles/local-default/profile-state.db"
+
+// orcaRig is a doctored clone and what each of its doctor runs gets: a home folder, a settings folder, an empty
+// temporary folder, and a PATH of one folder that links git, gitleaks and ssh-keygen beside the stand-ins.
+type orcaRig struct {
+	c                            *repo
+	bin, home, config, tmp, file string
+	clone, sqlite                string
+}
+
+func newOrcaRig(t *testing.T) *orcaRig {
+	r := &orcaRig{c: doctored(t), bin: t.TempDir(), home: t.TempDir(), config: t.TempDir(), tmp: t.TempDir()}
+	r.file = filepath.Join(r.config, "koryph", "tiers.toml")
+	for _, p := range []string{"git", "gitleaks", "ssh-keygen", "sqlite3"} {
+		target, err := exec.LookPath(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if p == "sqlite3" {
+			r.sqlite = target
+		} else if err := os.Symlink(target, filepath.Join(r.bin, p)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, _, _ := strings.Cut(r.c.ok(t, "worktree", "list", "--porcelain"), "\n")
+	r.clone = strings.TrimPrefix(first, "worktree ")
+	r.settings(t, "[orca]\nenabled = true\n")
+	r.standIn(t, "orca", r.status("", "ready", r.listed("show")), 0)
+	r.standIn(t, "sqlite3", orcaPayload, 0)
+	r.standIn(t, "ps", "", 0)
+	(&repo{t, r.home}).write(orcaDB, "the database\n")
+	(&repo{t, r.home}).write(orcaDB+"-wal", "its log\n")
+	return r
+}
+
+func (r *orcaRig) settings(t *testing.T, text string) {
+	(&repo{t, r.config}).write("koryph/tiers.toml", text)
+}
+
+// standIn makes name in the rig's PATH a sh script of builtins that appends its arguments to "$0.args", one call to a
+// line, prints out and exits with status.
+func (r *orcaRig) standIn(t *testing.T, name, out string, status int) {
+	script := "#!/bin/sh\n{ printf '%s\\0' \"$@\"; echo; } >>\"$0.args\"\nprintf '%s' '" +
+		strings.ReplaceAll(out, "'", `'\''`) + "'\nexit " + strconv.Itoa(status) + "\n"
+	if err := os.WriteFile(filepath.Join(r.bin, name), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// calls are the argument lists name was run with since the last doctor run began.
+func (r *orcaRig) calls(name string) [][]string {
+	b, _ := os.ReadFile(filepath.Join(r.bin, name+".args"))
+	var calls [][]string
+	for _, line := range strings.Split(strings.TrimSuffix(string(b), "\n"), "\n") {
+		if line != "" {
+			calls = append(calls, strings.Split(strings.TrimSuffix(line, "\x00"), "\x00"))
+		}
+	}
+	return calls
+}
+
+// status is orca's output: a status whose runtime holds version (the repository's minimum when empty) and state, and
+// the repository list repos.
+func (r *orcaRig) status(version, state, repos string) string {
+	if version == "" {
+		version = orcaMinimum
+	}
+	return `{"result":{"runtime":{"appVersion":"` + version + `","state":"` + state + `"},"repos":[` + repos + `]}}`
+}
+
+// listed is the clone's entry in Orca's repository list with its visibility, none when empty.
+func (r *orcaRig) listed(visibility string) string {
+	entry := `{"id":"r7","path":"` + r.clone + `"`
+	if visibility != "" {
+		entry += `,"externalWorktreeVisibility":"` + visibility + `"`
+	}
+	return `{"id":"r1","path":"/elsewhere"},` + entry + "}"
+}
+
+// doctor runs koryph doctor in dir, the clone when empty, with the rig's environment and env, after forgetting the
+// stand-ins' calls, and returns its output.
+func (r *orcaRig) doctor(t *testing.T, dir string, env ...string) string {
+	for _, n := range []string{"orca", "sqlite3", "ps"} {
+		_ = os.Remove(filepath.Join(r.bin, n+".args"))
+	}
+	run := r.c
+	if dir != "" {
+		run = &repo{t, dir}
+	}
+	out, _ := run.try(append([]string{"HOME=" + r.home, "XDG_CONFIG_HOME=" + r.config, "TMPDIR=" + r.tmp,
+		"PATH=" + r.bin}, append(env, "koryph", "doctor")...)...)
+	return out
+}
+
+// has fails t unless out holds a whole line matching each pattern.
+func has(t *testing.T, out string, patterns ...string) {
+	t.Helper()
+	for _, p := range patterns {
+		if !regexp.MustCompile(`(?m)^` + p + `$`).MatchString(out) {
+			t.Errorf("no line /%s/ in doctor's output:\n%s", p, out)
+		}
+	}
+}
+
+// orcaMinimum is the minimum the repository's range file names.
+var orcaMinimum = func() string {
+	var r struct{ Minimum string }
+	_, _ = toml.DecodeFile("orca-versions.toml", &r)
+	return r.Minimum
+}()
+
+// orcaPayload is a settings document that passes, with keys doctor does not print.
+const orcaPayload = `{"agentPermissionDefault":"own","agentPermissionOverrides":{"grok":"own","claude":"ask"},` +
+	`"telemetry":{"optedIn":false,"installId":"id-7f3a"},"automaticUpdates":false,` +
+	`"orchestrationCoordinatorApprovalsEnabled":true,"theme":"solarized"}`
+
+func TestOrcaOff(t *testing.T) {
+	r := newOrcaRig(t)
+	for _, text := range []string{"", "[orca]\nenabled = false\n"} {
+		r.settings(t, text)
+		t.Run("with "+strconv.Quote(text)+" no line names orca and no stand-in runs", func(t *testing.T) {
+			if out := r.doctor(t, ""); regexp.MustCompile(`(?m)^\S+ +orca`).MatchString(out) {
+				t.Errorf("doctor:\n%s", out)
+			}
+			for _, n := range []string{"orca", "sqlite3", "ps"} {
+				if calls := r.calls(n); calls != nil {
+					t.Errorf("%s ran: %q", n, calls)
+				}
+			}
+		})
+	}
+	r.settings(t, "[orca]\nenabled = true\nother = 1\n")
+	t.Run("[orca] with another key is refused, naming it", func(t *testing.T) {
+		has(t, r.doctor(t, ""), `FAIL  harnesses: refused to use .*: it has keys koryph does not read: orca\.other\..*`)
+	})
+}
+
+func TestOrcaVersion(t *testing.T) {
+	r := newOrcaRig(t)
+	minimum := regexp.QuoteMeta(orcaMinimum)
+	c := r.c
+	snapshot := func() string {
+		return c.state(".git/config", ".git/index", ".git/hooks", ".koryph") +
+			c.ok(t, "--no-optional-locks", "status", "--porcelain") + c.ok(t, "for-each-ref")
+	}
+	before := snapshot()
+	t.Run("at the minimum, with no harness listed, every Orca line is ok", func(t *testing.T) {
+		out := r.doctor(t, "")
+		has(
+			t,
+			out,
+			"ok    orca: "+minimum+", minimum "+minimum+"; runtime ready",
+			"ok    orca:settings: .*",
+			"ok    orca:processes",
+			"ok    orca:clone: .* is listed, with the worktrees git made shown",
+			"installation OK: a refusal is policy, not breakage",
+		)
+		if calls := r.calls("orca"); len(calls) != 2 || strings.Join(calls[0], " ") != "status --json" ||
+			strings.Join(calls[1], " ") != "repo list --json" {
+			t.Errorf("orca ran: %q", calls)
+		}
+	})
+	t.Run("doctor changed no file, index, ref or git config of the clone", func(t *testing.T) {
+		if after := snapshot(); after != before {
+			t.Errorf("before:\n%s\nafter:\n%s", before, after)
+		}
+	})
+	numbers := strings.Split(orcaMinimum, ".")
+	patch, _ := strconv.Atoi(numbers[2])
+	below := numbers[0] + "." + numbers[1] + "." + strconv.Itoa(patch-1)
+	r.standIn(t, "orca", r.status(below, "ready", r.listed("show")), 0)
+	t.Run("one patch below the minimum is FAIL and names both", func(t *testing.T) {
+		has(t, r.doctor(t, ""), "FAIL  orca: "+regexp.QuoteMeta(below)+", minimum "+minimum+
+			`: Orca is below the minimum\. Next: install an Orca within the range \(you\)`)
+	})
+	r.standIn(t, "orca", r.status("", "stopped", r.listed("show")), 0)
+	t.Run("a runtime that is not ready is FAIL, names starting Orca, and skips the clone", func(t *testing.T) {
+		has(t, r.doctor(t, ""), "FAIL  orca: "+minimum+", minimum "+minimum+
+			`: Orca's runtime is 'stopped', not ready\. Next: start Orca \(you\)`,
+			"skip  orca:clone: Orca's runtime is not ready")
+		if calls := r.calls("orca"); len(calls) != 1 {
+			t.Errorf("orca ran: %q", calls)
+		}
+	})
+	r.standIn(t, "orca", "no status", 3)
+	t.Run("a status that fails is FAIL and names starting Orca", func(t *testing.T) {
+		has(t, r.doctor(t, ""), `FAIL  orca: orca status --json gave no status \(exit status 3\)\. Next: start Orca \(you\)`)
+	})
+	_ = os.Remove(filepath.Join(r.bin, "orca"))
+	t.Run("without orca on PATH it is FAIL and names installing Orca or turning it off", func(t *testing.T) {
+		has(t, r.doctor(t, ""), `FAIL  orca: orca is not on PATH\. Next: install Orca and launch it once, `+
+			`or turn orca\.enabled off in `+regexp.QuoteMeta(r.file)+` \(you\)`, "skip  orca:clone: .*")
+		if _, err := os.Stat(filepath.Join(r.bin, "orca.args")); err == nil {
+			t.Error("orca ran")
+		}
+	})
+}
+
+func TestOrcaRange(t *testing.T) {
+	for _, c := range []struct {
+		text, version, line string
+		low, high           bool
+	}{
+		{"minimum = \"1.2.0\"\nmaximum = \"1.4.0\"\n", "1.4.1", "1.4.1, minimum 1.2.0, maximum 1.4.0", false, true},
+		{"minimum = \"1.2.0\"\nmaximum = \"1.4.0\"\n", "1.4.0", "1.4.0, minimum 1.2.0, maximum 1.4.0", false, false},
+		{"minimum = \"1.2.0\"\nmaximum = \"1.4.0\"\n", "1.1.9", "1.1.9, minimum 1.2.0, maximum 1.4.0", true, false},
+		{"minimum = \"1.2.0\"\n", "99.0.0", "99.0.0, minimum 1.2.0", false, false},
+	} {
+		if line, low, high := orcaRange(c.text, c.version); line != c.line || low != c.low || high != c.high {
+			t.Errorf("orcaRange(%q, %s) = %q, %v, %v", c.text, c.version, line, low, high)
+		}
+	}
+}
+
+func TestOrcaClone(t *testing.T) {
+	r := newOrcaRig(t)
+	clone := regexp.QuoteMeta(r.clone)
+	r.standIn(t, "orca", r.status("", "ready", `{"id":"r1","path":"/elsewhere"}`), 0)
+	t.Run("a list without the clone is warn naming repo add", func(t *testing.T) {
+		has(t, r.doctor(t, ""), "warn  orca:clone: Orca does not list "+clone+"; to list it: orca repo add --path "+
+			clone+" --json")
+	})
+	for _, v := range []string{"hide", ""} {
+		r.standIn(t, "orca", r.status("", "ready", r.listed(v)), 0)
+		t.Run("the clone listed with visibility '"+v+"' is warn naming repo set and its id", func(t *testing.T) {
+			has(t, r.doctor(t, ""), "warn  orca:clone: Orca hides the worktrees git made in "+clone+
+				"; to show them: orca repo set --repo id:r7 --external-worktree-visibility show")
+		})
+	}
+	r.standIn(t, "orca", r.status("", "ready", r.listed("show")), 0)
+	w := &repo{t, filepath.Join(t.TempDir(), "wt")}
+	r.c.git("worktree", "add", "-q", "--detach", w.dir)
+	w.git("koryph", "enter")
+	t.Run("at show it is ok, also in a linked worktree", func(t *testing.T) {
+		has(t, r.doctor(t, w.dir), "ok    orca:clone: "+clone+" is listed, with the worktrees git made shown")
+	})
+	r.c.onMain("koryph.toml", "[[doctor.skip]]\ncheck = \"orca\"\nreason = \"testing\"\n")
+	t.Run("with orca skipped by [[doctor.skip]] the status is read once and the clone's line printed", func(t *testing.T) {
+		has(t, r.doctor(t, ""), "skip  orca: testing", "ok    orca:clone: .*")
+		if calls := r.calls("orca"); len(calls) != 2 || calls[0][0] != "status" {
+			t.Errorf("orca ran: %q", calls)
+		}
+	})
+}
+
+func TestOrcaSettings(t *testing.T) {
+	r := newOrcaRig(t)
+	home := &repo{t, r.home}
+	tree := home.state(".")
+	// after checks what every run leaves: the home folder as it was, an empty TMPDIR, and sqlite3 given a path
+	// outside the home folder.
+	after := func(t *testing.T) {
+		if now := home.state("."); now != tree {
+			t.Errorf("the home folder changed:\n%s\n%s", tree, now)
+		}
+		if left, _ := os.ReadDir(r.tmp); len(left) > 0 {
+			t.Errorf("TMPDIR holds %v", left)
+		}
+		for _, call := range r.calls("sqlite3") {
+			if strings.HasPrefix(call[0], r.home) || !strings.HasPrefix(call[0], r.tmp) {
+				t.Errorf("sqlite3 got %s", call[0])
+			}
+		}
+	}
+	keys := `agentPermissionDefault="own" agentPermissionOverrides={"claude":"ask","grok":"own"} ` +
+		`telemetry.optedIn=false automaticUpdates=false artifactSharingEnabled=missing ` +
+		`orchestrationCoordinatorApprovalsEnabled=true`
+	t.Run("the line holds the six keys and no other part of the document", func(t *testing.T) {
+		out := r.doctor(t, "")
+		has(t, out, "ok    orca:settings: "+regexp.QuoteMeta(keys))
+		for _, other := range []string{"installId", "id-7f3a", "theme", "solarized"} {
+			if strings.Contains(out, other) {
+				t.Errorf("doctor printed %s:\n%s", other, out)
+			}
+		}
+		if len(r.calls("sqlite3")) != 1 {
+			t.Errorf("sqlite3 ran: %q", r.calls("sqlite3"))
+		}
+		after(t)
+	})
+	set := func(from, to string) string { return strings.Replace(orcaPayload, from, to, 1) }
+	overrides := `{"grok":"own","claude":"ask"}`
+	// Each case's line is FAIL with why and a next step, or warn ending in why.
+	for _, c := range []struct{ name, payload, label, why string }{
+		{"full-access as the default", set(`"own",`, `"full-access",`), "FAIL", `agentPermissionDefault is full-access`},
+		{"claude at full-access", set(`"claude":"ask"`, `"claude":"full-access"`), "FAIL", `claude is at full-access`},
+		{"codex at full-access", set(`"claude":"ask"`, `"codex":"full-access"`), "FAIL", `codex is at full-access`},
+		{"grok at full-access", set(`"grok":"own"`, `"grok":"full-access"`), "FAIL", `grok is at full-access`},
+		{"another agent at full-access", set(`"grok":"own"`, `"gemini":"full-access"`), "warn", `gemini is at full-access`},
+		{"telemetry on", set(`"optedIn":false`, `"optedIn":true`), "warn", `telemetry\.optedIn is on`},
+		{"artifact sharing on", set(`"theme"`, `"artifactSharingEnabled":true,"theme"`), "warn",
+			`artifactSharingEnabled is on`},
+		{"automatic updates on", set(`"automaticUpdates":false`, `"automaticUpdates":true`), "warn",
+			`automaticUpdates is on`},
+		{"no row", "", "FAIL", ` holds no settings document`},
+		{"text that is no JSON", "not json", "FAIL", ` holds no settings document`},
+		{"the default missing", set(`"agentPermissionDefault":"own",`, ``), "FAIL", `agentPermissionDefault is no string`},
+		{"the default null", set(`"own",`, `null,`), "FAIL", `agentPermissionDefault is no string`},
+		{"the default a number", set(`"own",`, `3,`), "FAIL", `agentPermissionDefault is no string`},
+		{"the overrides missing", set(`"agentPermissionOverrides":`+overrides+`,`, ``), "FAIL",
+			`agentPermissionOverrides is no object`},
+		{"the overrides null", set(overrides, `null`), "FAIL", `agentPermissionOverrides is no object`},
+		{"the overrides a string", set(overrides, `"own"`), "FAIL", `agentPermissionOverrides is no object`},
+		{"an override no string", set(`"claude":"ask"`, `"claude":1`), "FAIL", `the override of claude is no string`},
+	} {
+		r.standIn(t, "sqlite3", c.payload, 0)
+		t.Run(c.name, func(t *testing.T) {
+			out := r.doctor(t, "")
+			if c.label == "FAIL" {
+				has(t, out, `FAIL  orca:settings: .*`+c.why+`\. Next: .*`)
+				if regexp.MustCompile(`(?m)^ok    orca:settings`).MatchString(out) {
+					t.Errorf("doctor:\n%s", out)
+				}
+			} else {
+				has(t, out, `warn  orca:settings: .*; `+c.why)
+			}
+			after(t)
+		})
+	}
+	r.standIn(t, "sqlite3", orcaPayload, 0)
+	_ = os.Remove(filepath.Join(r.bin, "sqlite3"))
+	t.Run("no sqlite3 on PATH", func(t *testing.T) {
+		has(t, r.doctor(t, ""), `FAIL  orca:settings: sqlite3 cannot read a copy of .*\. Next: enter the dev shell, `+
+			`which has sqlite3 \(you\)`)
+		if calls := r.calls("sqlite3"); calls != nil {
+			t.Errorf("sqlite3 ran: %q", calls)
+		}
+		after(t)
+	})
+	r.standIn(t, "sqlite3", orcaPayload, 0)
+	_ = os.Rename(filepath.Join(r.home, orcaDB), filepath.Join(r.home, "db"))
+	tree = home.state(".")
+	t.Run("no database", func(t *testing.T) {
+		has(t, r.doctor(t, ""), `FAIL  orca:settings: Orca's settings cannot be read \(.*\)\. Next: launch Orca once, `+
+			`or turn orca\.enabled off in `+regexp.QuoteMeta(r.file)+` \(you\)`)
+		if calls := r.calls("sqlite3"); calls != nil {
+			t.Errorf("sqlite3 ran: %q", calls)
+		}
+		after(t)
+	})
+
+	// The dev shell's own sqlite3 reads a database whose update is only in its -wal.
+	_ = os.Remove(filepath.Join(r.home, "db"))
+	_ = os.Remove(filepath.Join(r.home, orcaDB+"-wal"))
+	_ = os.Remove(filepath.Join(r.bin, "sqlite3"))
+	if err := os.Symlink(r.sqlite, filepath.Join(r.bin, "sqlite3")); err != nil {
+		t.Fatal(err)
+	}
+	db := filepath.Join(r.home, orcaDB)
+	cmd := exec.Command(r.sqlite, db)
+	cmd.Env = append(os.Environ(), "HOME="+t.TempDir())
+	cmd.Stdin = strings.NewReader(".dbconfig no_ckpt_on_close on\nPRAGMA journal_mode=WAL;\n" +
+		"CREATE TABLE profile_state_documents(domain TEXT PRIMARY KEY, payload TEXT);\n" +
+		`INSERT INTO profile_state_documents VALUES('settings', '{"agentPermissionDefault":"own",` +
+		`"agentPermissionOverrides":{}}');` + "\nPRAGMA wal_checkpoint(TRUNCATE);\n" +
+		`UPDATE profile_state_documents SET payload = '{"agentPermissionDefault":"full-access",` +
+		`"agentPermissionOverrides":{}}';` + "\n")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	_ = os.Remove(db + "-shm")
+	file, _ := os.ReadFile(db)
+	wal, _ := os.ReadFile(db + "-wal")
+	if !strings.Contains(string(file), `"own"`) || strings.Contains(string(file), "full-access") ||
+		!strings.Contains(string(wal), "full-access") {
+		t.Fatal("the database does not hold own with full-access only in its -wal")
+	}
+	tree = home.state(".")
+	t.Run("the real sqlite3 reads the update in the -wal and leaves both files as they were", func(t *testing.T) {
+		has(t, r.doctor(t, ""), `FAIL  orca:settings: agentPermissionDefault="full-access" .*; `+
+			`agentPermissionDefault is full-access\. Next: .*`)
+		if _, err := os.Stat(db + "-shm"); err == nil {
+			t.Error("a -shm is beside the database")
+		}
+		after(t)
+	})
+}
+
+func TestOrcaProcesses(t *testing.T) {
+	r := newOrcaRig(t)
+	for _, h := range slices.Sorted(maps.Keys(bypass)) {
+		for _, s := range bypass[h] {
+			r.standIn(t, "ps", "    1 /sbin/init\n 4242 /opt/bin/"+h+" --model m "+s+" -p secret-prompt\n", 0)
+			t.Run(h+" carrying "+s+" is FAIL naming the process", func(t *testing.T) {
+				out := r.doctor(t, "")
+				has(t, out, `FAIL  orca:processes: process 4242 \(`+h+`\) carries `+regexp.QuoteMeta(s)+`\. Next: .*`)
+				if strings.Contains(out, "secret-prompt") {
+					t.Errorf("doctor printed another argument:\n%s", out)
+				}
+			})
+		}
+	}
+	r.standIn(t, "ps", "   10 /usr/bin/codex --sandbox read-only\n   11 grok --sandbox enabled\n"+
+		"   12 /x/claude --permission-mode acceptEdits\n   13 /usr/bin/vim --dangerously-skip-permissions\n"+
+		"   14 claude -p never pass--dangerously-skip-permissions or-the --yolo-flag\n", 0)
+	t.Run("harnesses without a bypass flag pass", func(t *testing.T) {
+		has(t, r.doctor(t, ""), "ok    orca:processes")
+		if calls := r.calls("ps"); len(calls) != 1 || strings.Join(calls[0], " ") != "-A -ww -o pid= -o args=" {
+			t.Errorf("ps ran: %q", calls)
+		}
+	})
+	r.standIn(t, "ps", "", 1)
+	t.Run("ps failing is FAIL", func(t *testing.T) {
+		has(t, r.doctor(t, ""), `FAIL  orca:processes: ps failed \(exit status 1\)\. Next: .*`)
+	})
+}
+
+func TestSteady(t *testing.T) {
+	dir := t.TempDir()
+	db, wal, then := filepath.Join(dir, "x.db"), filepath.Join(dir, "x.db-wal"), time.Unix(2e9, 0)
+	// reset writes the database, and its -wal when withWal, both last modified at then.
+	reset := func(withWal bool) {
+		_ = os.Remove(wal)
+		for _, f := range []string{db, wal}[:map[bool]int{false: 1, true: 2}[withWal]] {
+			if os.WriteFile(f, []byte(f), 0o644) != nil || os.Chtimes(f, then, then) != nil {
+				t.Fatal(f)
+			}
+		}
+	}
+	copyTo := t.TempDir()
+	for _, c := range []struct {
+		name    string
+		withWal bool
+		step    func()
+		same    bool
+	}{
+		{"a step that copies, then lengthens the -wal", true, func() {
+			_ = copyFiles(copyTo, db, wal)
+			f, _ := os.OpenFile(wal, os.O_APPEND|os.O_WRONLY, 0)
+			_, _ = f.WriteString("more")
+			_ = f.Close()
+			_ = os.Chtimes(wal, then, then)
+		}, false},
+		{"a step that sets the database's modification time", true, func() {
+			_ = os.Chtimes(db, time.Unix(1e9, 0), time.Unix(1e9, 0))
+		}, false},
+		{"a step that creates a -wal where there was none", false, func() { _ = os.WriteFile(wal, nil, 0o644) }, false},
+		{"the real step, with nothing changed", true, func() {
+			if err := copyFiles(copyTo, db, wal); err != nil {
+				t.Error(err)
+			}
+		}, true},
+	} {
+		reset(c.withWal)
+		t.Run(c.name, func(t *testing.T) {
+			if same := steady(c.step, db, wal); same != c.same {
+				t.Errorf("steady = %v", same)
+			}
+		})
+	}
+}
