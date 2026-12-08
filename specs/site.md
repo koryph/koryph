@@ -6,7 +6,7 @@
 
 Inherits: the Contributor and Maintainer actors and P1 of [project](project.md).
 
-UC5, F13 to F16 and AC19 to AC56 are **Status:** planned; UC4, F8 to F12 and AC8 to AC18 are built. Each statement in them is the
+AC46 to AC56 are **Status:** planned; UC4, UC5, F8 to F16 and AC8 to AC45 are built. Each statement in them is the
 owner's request or answer of 2026-12-07, or an existing contract it cites.
 
 ## Problem
@@ -291,37 +291,37 @@ checked at 1440 px only.
 The implementer checks AC19 to AC43 by hand and reports what was seen; AC44 and AC45 are read
 in the repository and in a built page. Each is at 1440 px.
 
-- [ ] AC19: a click on a diagram opens the overlay.
-- [ ] AC20: the open overlay covers the whole window, over the page.
-- [ ] AC21: the first diagram of `workflow/workflow`, which is wider than the window, opens
+- [x] AC19: a click on a diagram opens the overlay.
+- [x] AC20: the open overlay covers the whole window, over the page.
+- [x] AC21: the first diagram of `workflow/workflow`, which is wider than the window, opens
   with the whole diagram in view, scaled down.
-- [ ] AC22: Tab reaches each diagram of a page.
-- [ ] AC23: the diagram that has the focus is marked.
-- [ ] AC24: Enter on the focused diagram opens the overlay.
-- [ ] AC25: after the theme is switched, a click on a diagram opens the overlay.
-- [ ] AC26: after the theme is switched, Tab reaches a diagram and the focused diagram is
+- [x] AC22: Tab reaches each diagram of a page.
+- [x] AC23: the diagram that has the focus is marked.
+- [x] AC24: Enter on the focused diagram opens the overlay.
+- [x] AC25: after the theme is switched, a click on a diagram opens the overlay.
+- [x] AC26: after the theme is switched, Tab reaches a diagram and the focused diagram is
   marked.
-- [ ] AC27: after the theme is switched, Enter on the focused diagram opens the overlay.
-- [ ] AC28: in the overlay the wheel turned one way enlarges the diagram.
-- [ ] AC29: in the overlay the wheel turned the other way shrinks the diagram.
-- [ ] AC30: in the overlay a pinch apart enlarges the diagram.
-- [ ] AC31: in the overlay a pinch together shrinks the diagram.
-- [ ] AC32: in the overlay `+` enlarges the diagram.
-- [ ] AC33: in the overlay `-` shrinks the diagram.
-- [ ] AC34: a turn of the wheel in the overlay does not scroll the page behind.
-- [ ] AC35: in the overlay a drag moves the diagram with the pointer.
-- [ ] AC36: in the overlay each of the four arrow keys moves the diagram.
-- [ ] AC37: with the diagram enlarged past the size of the window, the close button is in
+- [x] AC27: after the theme is switched, Enter on the focused diagram opens the overlay.
+- [x] AC28: in the overlay the wheel turned one way enlarges the diagram.
+- [x] AC29: in the overlay the wheel turned the other way shrinks the diagram.
+- [x] AC30: in the overlay a pinch apart enlarges the diagram.
+- [x] AC31: in the overlay a pinch together shrinks the diagram.
+- [x] AC32: in the overlay `+` enlarges the diagram.
+- [x] AC33: in the overlay `-` shrinks the diagram.
+- [x] AC34: a turn of the wheel in the overlay does not scroll the page behind.
+- [x] AC35: in the overlay a drag moves the diagram with the pointer.
+- [x] AC36: in the overlay each of the four arrow keys moves the diagram.
+- [x] AC37: with the diagram enlarged past the size of the window, the close button is in
   view.
-- [ ] AC38: Esc closes the overlay.
-- [ ] AC39: a click outside the diagram closes the overlay.
-- [ ] AC40: that click does nothing on the page behind: over a link of the page, the page
+- [x] AC38: Esc closes the overlay.
+- [x] AC39: a click outside the diagram closes the overlay.
+- [x] AC40: that click does nothing on the page behind: over a link of the page, the page
   does not follow the link.
-- [ ] AC41: the close button closes the overlay.
-- [ ] AC42: after each of AC38, AC39 and AC41 the focus is on the diagram that was opened.
-- [ ] AC43: after each of AC38, AC39 and AC41 the page is scrolled where it was.
-- [ ] AC44: `site/package.json` names the same packages as before: none added, none removed.
-- [ ] AC45: the overlay's code is in the site's own files: its source is tracked under
+- [x] AC41: the close button closes the overlay.
+- [x] AC42: after each of AC38, AC39 and AC41 the focus is on the diagram that was opened.
+- [x] AC43: after each of AC38, AC39 and AC41 the page is scrolled where it was.
+- [x] AC44: `site/package.json` names the same packages as before: none added, none removed.
+- [x] AC45: the overlay's code is in the site's own files: its source is tracked under
   `site/`, and a built page loads it from the site and from no other host.
 
 ### The owner's browser check: after both plans
