@@ -57,25 +57,39 @@ func compareVersions(a, b string) int {
 	})
 }
 
-// releaseTags reads the release tags of koryph's repository for command, refused as what; it returns the newest
-// release, empty when there is none, and every release.
-func releaseTags(what, command string) (string, []string) {
+// koryphReleases reads the release tags of koryph's repository, refused as what when this build names none; it
+// returns the newest release, empty when there is none, every release, and whether the repository was reached.
+func koryphReleases(what string) (newest string, all []string, reached bool) {
 	if Repository == "" {
 		refuse(what, "this build names no repository", "use a koryph built by its flake", "you")
 	}
 	out, code := git("ls-remote", "--refs", "--tags", Repository)
 	if code != 0 {
-		refuse(what, "koryph's repository "+Repository+" cannot be reached",
-			"check the network, then koryph "+command+" again", "you")
+		return "", nil, false
 	}
-	newest, all := "", []string{}
+	all = []string{}
 	for _, m := range releaseTag.FindAllStringSubmatch(out, -1) {
 		all = append(all, m[1])
 		if newest == "" || compareVersions(m[1], newest) > 0 {
 			newest = m[1]
 		}
 	}
+	return newest, all, true
+}
+
+// releaseTags is koryphReleases for command, refused as what when the repository cannot be reached.
+func releaseTags(what, command string) (string, []string) {
+	newest, all, reached := koryphReleases(what)
+	if !reached {
+		refuse(what, "koryph's repository "+Repository+" cannot be reached",
+			"check the network, then koryph "+command+" again", "you")
+	}
 	return newest, all
+}
+
+// newerRelease is whether newest is a release newer than the running koryph's; never in a development build.
+func newerRelease(newest string) bool {
+	return Release != "" && newest != "" && compareVersions(newest, Release) > 0
 }
 
 func checkRelease() {
@@ -83,7 +97,6 @@ func checkRelease() {
 	fmt.Printf("running  %s\nnewest   %s\n", cmp.Or(Release, "development build, no release to compare"),
 		cmp.Or(newest, "none, the repository has no release"))
 	if Release != "" {
-		newer := newest != "" && compareVersions(newest, Release) > 0
-		fmt.Printf("newer    %s\n", map[bool]string{true: "yes", false: "no"}[newer])
+		fmt.Printf("newer    %s\n", map[bool]string{true: "yes", false: "no"}[newerRelease(newest)])
 	}
 }
