@@ -4,8 +4,6 @@
 
 # Stats: the state of a project in one command
 
-**Status:** planned
-
 Inherits: the Owner, Contributor, Agent and Project actors, P1 and N1 to N5 of
 [project](project.md); the main branch (F5), the make include (UC12, F6), the network rule (F9,
 N6, AC7) and the line counts (F16, F23) of [engine](engine.md); the last release that is not
@@ -232,60 +230,60 @@ row's range allows for the second.
 
 ## Acceptance criteria
 
-- [ ] AC1: after `koryph stats`, with and without `--json`, `git status`, every ref and every
+- [x] AC1: after `koryph stats`, with and without `--json`, `git status`, every ref and every
   worktree of the clone are as before.
-- [ ] AC2: `koryph stats` prints one group for each of F4 to F8, its labels aligned, and
+- [x] AC2: `koryph stats` prints one group for each of F4 to F8, its labels aligned, and
   exits 0.
-- [ ] AC3: `koryph stats --json` prints one JSON object and nothing else on standard output,
+- [x] AC3: `koryph stats --json` prints one JSON object and nothing else on standard output,
   and it holds every figure the text shows, with the same values.
-- [ ] AC4: `koryph stats` with a word that starts with `-`, stands before the first operand
+- [x] AC4: `koryph stats` with a word that starts with `-`, stands before the first operand
   and is neither `--json` nor the help flag exits 2 and prints no figure.
-- [ ] AC5: the version line gives the running koryph's version and the project's, which is
+- [x] AC5: the version line gives the running koryph's version and the project's, which is
   the first of: the `VERSION` file on the main branch, the last release tag as F7 defines it,
   none.
-- [ ] AC6: for one commit, the product total equals `koryph doctor`'s.
-- [ ] AC7: at a plan's done commit, with the `tests`, `docs` and `uncounted` globs the main
+- [x] AC6: for one commit, the product total equals `koryph doctor`'s.
+- [x] AC7: at a plan's done commit, with the `tests`, `docs` and `uncounted` globs the main
   branch held when that merge began, the product total equals the record's `Total:`, whatever
   the ceiling.
-- [ ] AC8: a file matching a `tests` glob counts as tests, a `docs` glob as docs, an
+- [x] AC8: a file matching a `tests` glob counts as tests, a `docs` glob as docs, an
   `uncounted` glob and `plans/` as nothing, and an untracked file as nothing.
-- [ ] AC9: the lines name the commit counted, which is the one checked out.
-- [ ] AC10: over `refinement.ceiling` the product line warns and the exit status is 0.
-- [ ] AC11: with no ceiling the product total stands alone.
-- [ ] AC12: the plan counts equal the lines of `koryph status` by status.
-- [ ] AC13: a plan whose status is none of the three is counted as `other` and named.
-- [ ] AC14: each approved plan is listed with or without its branch, as the clone holds it.
-- [ ] AC15: the last release tag is the newest stable release tag merged into the main
+- [x] AC9: the lines name the commit counted, which is the one checked out.
+- [x] AC10: over `refinement.ceiling` the product line warns and the exit status is 0.
+- [x] AC11: with no ceiling the product total stands alone.
+- [x] AC12: the plan counts equal the lines of `koryph status` by status.
+- [x] AC13: a plan whose status is none of the three is counted as `other` and named.
+- [x] AC14: each approved plan is listed with or without its branch, as the clone holds it.
+- [x] AC15: the last release tag is the newest stable release tag merged into the main
   branch, and the commits counted are the main branch's since it.
-- [ ] AC16: with no stable release tag merged into the main branch, whether the project has
+- [x] AC16: with no stable release tag merged into the main branch, whether the project has
   no release tag, only pre-releases or only tags outside the main branch, the line says so
   and counts every commit of the main branch.
-- [ ] AC17: the main branch is reported equal to the clone's copy of origin's or not, as last
+- [x] AC17: the main branch is reported equal to the clone's copy of origin's or not, as last
   fetched, with no `git` run against another machine for it.
-- [ ] AC18: with no `origin`, or no copy of origin's main branch, that line says so.
-- [ ] AC19: with koryph's repository a local git repository, the text gives its newest
+- [x] AC18: with no `origin`, or no copy of origin's main branch, that line says so.
+- [x] AC19: with koryph's repository a local git repository, the text gives its newest
   release and whether it is newer, as `koryph outdated` does for the same repository.
-- [ ] AC20: the same, in the JSON object.
-- [ ] AC21: a stable release tagged in that repository between two runs is the newest in the
+- [x] AC20: the same, in the JSON object.
+- [x] AC21: a stable release tagged in that repository between two runs is the newest in the
   second, in the text and in the JSON object.
-- [ ] AC22: with koryph's repository unreachable, the text says so on that line, every other
+- [x] AC22: with koryph's repository unreachable, the text says so on that line, every other
   figure is given and the exit status is 0.
-- [ ] AC23: the same, in the JSON object: the figure is present with the reason.
-- [ ] AC24: a branch of a plan that is not `done` is listed as open, with its worktree when one
+- [x] AC23: the same, in the JSON object: the figure is present with the reason.
+- [x] AC24: a branch of a plan that is not `done` is listed as open, with its worktree when one
   holds it.
-- [ ] AC25: a branch of a plan that is `done` is listed as merged and not deleted, with its
+- [x] AC25: a branch of a plan that is `done` is listed as merged and not deleted, with its
   worktree when one holds it.
-- [ ] AC26: a `plan/*` branch with no plan on the main branch is listed as such.
-- [ ] AC27: a branch that is not `plan/*`, and a worktree on it, are not listed.
-- [ ] AC28: with a plan on the main branch whose front matter does not parse, the plans group
+- [x] AC26: a `plan/*` branch with no plan on the main branch is listed as such.
+- [x] AC27: a branch that is not `plan/*`, and a worktree on it, are not listed.
+- [x] AC28: with a plan on the main branch whose front matter does not parse, the plans group
   gives the reason in the text, every other figure is given and the exit status is 0.
-- [ ] AC29: the same, in the JSON object: the figure is present with the reason.
-- [ ] AC30: outside a clone, or in one with no main branch, `koryph stats` is refused and
+- [x] AC29: the same, in the JSON object: the figure is present with the reason.
+- [x] AC30: outside a clone, or in one with no main branch, `koryph stats` is refused and
   prints no figure.
-- [ ] AC31: in a project whose `Makefile` includes `.koryph/koryph.mk`, `make stats` prints
+- [x] AC31: in a project whose `Makefile` includes `.koryph/koryph.mk`, `make stats` prints
   what `koryph stats` prints.
-- [ ] AC32: a pre-release tag newer than the last stable one is not the last release.
-- [ ] AC33: a stable release tag not merged into the main branch is not the last release.
+- [x] AC32: a pre-release tag newer than the last stable one is not the last release.
+- [x] AC33: a stable release tag not merged into the main branch is not the last release.
 
 ## Out of scope
 
