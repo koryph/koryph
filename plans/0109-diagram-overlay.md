@@ -2,7 +2,7 @@
 issue: none
 spec: specs/site.md
 status: draft
-size: 173
+size: 184
 files:
   - site/public/diagram-overlay.js
   - site/src/site.css
@@ -33,9 +33,11 @@ itself is never replaced, so its `tabindex` survives a redraw, and the overlay t
 `svg` is in the `pre` when it opens (AC25 to AC27).
 
 The `svg` moves into the overlay, so each id stays once in the document, and a block of its size
-holds its place in the `pre`, so the page does not move. On close the `svg` goes back in that
-block's place; if a theme switch drew the diagram again while the overlay was open, the block is
-gone and the new drawing stays.
+holds its place in the `pre`, so the page does not move. When the dialog has closed, the `svg`
+goes back in that block's place. If a theme switch drew the diagram again while the overlay was
+open, the new drawing has replaced the block: the old `svg` is removed, so the closed dialog holds
+none. A reopening that comes before the queued `close` event does that first, and the late event
+then finds the dialog open and leaves it alone.
 
 ```mermaid
 flowchart LR
@@ -44,7 +46,9 @@ flowchart LR
   F -->|click, or Enter when focused:<br/>the svg moves, a block holds its place| O[dialog over the page,<br/>the svg fitted]
   O -->|wheel, pinch, + and -| O
   O -->|drag, arrow keys| O
-  O -->|Esc, a click outside the svg,<br/>the close button: the svg goes back| F
+  O -->|Esc, a click outside the svg,<br/>the close button| C{the block still<br/>in the pre?}
+  C -->|yes: the svg goes back in its place| F
+  C -->|no, drawn again: the old svg is removed| F
 ```
 
 The overlay is a modal `<dialog>` (`showModal()`): it sits in the top layer over the page, the
@@ -72,8 +76,7 @@ returns the focus to the element that had it without scrolling the viewport (AC3
    const steps = { ArrowLeft: [-40, 0], ArrowRight: [40, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] };
    const pointers = new Map();
    const placeholder = document.createElement('div');
-   let svg, scale, x, y;
-   let travel = 0;
+   let svg, scale, x, y, moved;
 
    function place() {
      svg.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
@@ -87,7 +90,18 @@ returns the focus to the element that had it without scrolling the viewport (AC3
      place();
    }
 
+   // Puts the svg back in the page, or drops it when a theme switch drew the page's diagram again meanwhile.
+   function restore() {
+     pointers.clear();
+     svg.style.transform = '';
+     if (placeholder.isConnected) placeholder.replaceWith(svg);
+     else svg.remove();
+     svg = null;
+   }
+
    function open(pre) {
+     // A reopening can come before the close event of the last opening has run.
+     if (svg) restore();
      svg = pre.querySelector('svg');
      if (!svg) return; // not drawn yet, or drawn as an error message
      const { width, height } = svg.viewBox.baseVal;
@@ -144,7 +158,7 @@ returns the focus to the element that had it without scrolling the viewport (AC3
    );
 
    dialog.addEventListener('pointerdown', (event) => {
-     if (pointers.size === 0) travel = 0;
+     if (pointers.size === 0) moved = false;
      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
    });
 
@@ -152,7 +166,10 @@ returns the focus to the element that had it without scrolling the viewport (AC3
      const last = pointers.get(event.pointerId);
      if (!last) return;
      const now = { x: event.clientX, y: event.clientY };
-     travel += Math.hypot(now.x - last.x, now.y - last.y);
+     // A hand's jitter during a click stays within 5 px of where it pressed, about where browsers start a
+     // drag; until the gesture goes farther it moves nothing, and a click ending it still closes the overlay.
+     if (!moved && Math.hypot(now.x - last.x, now.y - last.y) < 5) return;
+     moved = true;
      const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
      if (other) {
        const before = Math.max(1, Math.hypot(last.x - other.x, last.y - other.y));
@@ -172,23 +189,22 @@ returns the focus to the element that had it without scrolling the viewport (AC3
 
    // A click outside the diagram closes the overlay; one that ends a drag or a pinch does not.
    dialog.addEventListener('click', (event) => {
-     if (event.target === closeButton || (!svg.contains(event.target) && travel < 5)) dialog.close();
+     if (event.target === closeButton || (!svg.contains(event.target) && !moved)) dialog.close();
    });
 
+   // The event is queued: by the time it runs, a reopening may have restored the svg and opened the dialog again.
    dialog.addEventListener('close', () => {
-     pointers.clear();
-     svg.style.transform = '';
-     // A theme switch while the overlay was open drew the page's diagram again in the placeholder's place.
-     if (placeholder.isConnected) placeholder.replaceWith(svg);
+     if (!dialog.open && svg) restore();
    });
    ```
 
    No pointer capture: it would make the dialog the target of every click and hide whether the
-   click was on the diagram. The dialog covers the window, so a drag stays over it. `travel` is
-   the path of the whole gesture, so a drag that comes back to where it started does not close
-   the overlay (AC39), and `close` forgets the pointers, so one pressed when Esc closed it does
-   not pan the next diagram opened. A pinch's distances are at least 1 px, so two touches at one
-   point never make the scale 0 or `NaN`.
+   click was on the diagram. The dialog covers the window, so a drag stays over it. A gesture
+   moves the diagram only once a pointer goes 5 px from where it pressed, and `moved` then
+   records it: a click whose hand jitters within those 5 px still closes the overlay (AC39), and
+   a drag that comes back to where it started does not. `restore()` forgets the pointers, so one
+   pressed when Esc closed the overlay does not pan the next diagram opened. A pinch's distances
+   are at least 1 px, so two touches at one point never make the scale 0 or `NaN`.
 
 2. **The styles** (`site/src/site.css`), appended after the layout rules, which stay. In the
    overlay the `svg` is outside `.sl-markdown-content` and `pre.mermaid`, so neither Starlight's
@@ -279,22 +295,26 @@ returns the focus to the element that had it without scrolling the viewport (AC3
      trackpad pinch, a touch pinch each way, `+` and `-` change the scale the way the criterion
      says, with `scrollY` unchanged (AC28 to AC34); a touch pinch from one point leaves a finite
      scale; a drag moves the `svg` by the drag (AC35); a drag outside the `svg` that returns to
-     its start leaves the overlay open; each arrow key moves the `svg` (AC36); zoomed with `+`
+     its start leaves the overlay open, and a click outside it whose pointer jitters within 4 px of
+     its press closes it; each arrow key moves the `svg` (AC36); zoomed with `+`
      eight times, the close button's rectangle is inside the window (AC37) and a click on it
      closes the overlay (AC41).
    - **Closing**: Esc (AC38); a click outside the `svg` over a link of the page, `location`
      unchanged (AC39, AC40); the close button (AC41). After each, the active element is the
      `pre` that was opened (AC42), `scrollY` is what it was before the overlay opened (AC43), the
      `pre` holds its `svg` with the same id, and no id is repeated. Esc in the middle of a drag,
-     then reopening and moving the pointer with no button: the `svg` does not move.
+     then reopening and moving the pointer with no button: the `svg` does not move. In one task,
+     from the console, `close()` on the dialog then a click on the same diagram, and on the other
+     diagram: the overlay is open with the diagram last clicked, and the other `pre` holds its
+     `svg`.
    - **The keyboard**: Tab reaches each diagram of the page in turn (AC22), and the focused one
      matches `:focus-visible` with the 2 px outline (AC23); Enter on it opens the overlay, which
      stays open (AC24).
    - **After a theme switch** (`data-theme` set on `<html>`, as Starlight's theme select does),
      once every `pre.mermaid` is `data-processed` again: the `pre`'s `svg` has a new id, and a
      click opens the overlay with that `svg` (AC25); Tab and Enter again (AC26, AC27). A theme
-     switch while the overlay is open, then Esc: each `pre` holds one newly drawn `svg` and no id
-     is repeated.
+     switch while the overlay is open, then Esc: each `pre` holds one newly drawn `svg`, the
+     dialog holds no `svg`, and no id is repeated.
 
    A criterion not met on the plan's branch is a failed criterion: the implementer stops and
    says so. AC44 and AC45 are the second `verify:` command.
@@ -314,7 +334,7 @@ returns the focus to the element that had it without scrolling the viewport (AC3
 
   - at `66500d4` on the main branch it exits 1 after `[build] Complete!`: the built
     `workflow/workflow` has no script element naming the overlay;
-  - in a throwaway clone of `c2bb3c3` with the three files exactly as the steps write them,
+  - in a throwaway clone of `1706217` with the three files exactly as the steps write them,
     committed there, it exits 0 and removes its clone.
 
 - **Step 4, run in drafting this plan** on `workflow/workflow`, each build served from a
@@ -331,29 +351,33 @@ returns the focus to the element that had it without scrolling the viewport (AC3
   | AC36: each arrow key                                          | the page scrolls on up and down                                                                      | the `svg` moves 40 px left, right, up, down                                                 |
   | AC35: drag by (+100, +50)                                     | nothing                                                                                              | the `svg` moves by (+100, +50)                                                              |
   | Drag outside the `svg` and back to its start                  | nothing                                                                                              | stays open                                                                                  |
+  | AC39: click outside, the pointer jittering within 4 px        | no overlay to close                                                                                  | closes (the path about 25 px)                                                               |
   | AC37, AC41: `+` eight times, then a click on the close button | nothing                                                                                              | scale 4.88; button at (1376, 16) to (1424, 64); the click closes                            |
   | AC38: Esc                                                     | nothing                                                                                              | closes                                                                                      |
   | AC39, AC40: click outside over the link to `/workflow/specs/` | no overlay to close                                                                                  | closes; `location` unchanged                                                                |
   | AC42, AC43: after each close                                  | none                                                                                                 | focus on the opened `pre`; `scrollY` 139 as before; its `svg` back, same id; no repeated id |
   | Esc mid-drag, reopen, move with no button                     | none                                                                                                 | the `svg` does not move                                                                     |
+  | `close()` and a click on the same diagram in one task         | none                                                                                                 | open with that diagram; its `pre` holds the block; no repeated id                           |
+  | `close()` and a click on the other diagram in one task        | none                                                                                                 | open with the second; the first `pre` holds its `svg` again; after Esc both do              |
   | AC22, AC23: Tab                                               | reaches only the first diagram, which scrolls sideways, with Chrome's 1 px outline; never the second | reaches the second, then the first; `:focus-visible`, 2 px solid outline                    |
   | AC24: Enter on the focused diagram                            | nothing                                                                                              | opens and stays open; after Esc `scrollY` unchanged, focus on the `pre`                     |
   | AC25: theme switch, then click                                | the `svg` drawn again with a new id; nothing opens                                                   | the `svg` drawn again with a new id; the overlay shows that `svg`                           |
   | AC26, AC27: Tab and Enter after the switch                    | as AC22 and AC24                                                                                     | reaches a diagram, `:focus-visible`; Enter opens                                            |
-  | Theme switch while open, then Esc                             | none                                                                                                 | each `pre` holds one newly drawn `svg`; no repeated id                                      |
+  | Theme switch while open, then Esc                             | none                                                                                                 | each `pre` holds one newly drawn `svg`; the dialog holds none; no repeated id               |
 
 ## Expected size
 
-173 added lines of product code, the count of the three files as tried:
+184 added lines of product code, the count of the three files as tried:
 
-| File                 | Added | What                                                                                     |
-| -------------------- | ----- | ---------------------------------------------------------------------------------------- |
-| `diagram-overlay.js` | 124   | the dialog, its state, placing and zoom, opening, the keys, the wheel, pointers, closing |
-| `site.css`           | 48    | the six rules and their comment                                                          |
-| `astro.config.mjs`   | 1     | the head entry                                                                           |
+| File                 | Added | What                                                                                                |
+| -------------------- | ----- | --------------------------------------------------------------------------------------------------- |
+| `diagram-overlay.js` | 135   | the dialog, its state, placing and zoom, restoring, opening, the keys, the wheel, pointers, closing |
+| `site.css`           | 48    | the six rules and their comment                                                                     |
+| `astro.config.mjs`   | 1     | the head entry                                                                                      |
 
-The spec estimated 166: its parts times 1.28. The script, 124, is under its parts' 128 (100
-times 1.28), since the `<dialog>` brings Esc, the inert page and the focus's return; the styles,
+The spec estimated 166: its parts times 1.28. The script, 135, is near its parts' 128 (100
+times 1.28): the `<dialog>` brings Esc, the inert page and the focus's return, and moving the
+`svg` back after a close, or a reopening, costs about what they save; the styles,
 48, are over their 32, since a dialog's defaults (its size, margin, padding and border) each
 take a line. Beside it: the whole site landed in 256 lines (0083), the layout in 48 (0107).
 
