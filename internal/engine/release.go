@@ -13,10 +13,10 @@ import (
 
 func release(v string) {
 	loadConfig()
-	if !regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`).MatchString(v) {
+	if !regexp.MustCompile(`^` + versionNumber + preRelease + `$`).MatchString(v) {
 		refuse(
 			"the release",
-			"'"+v+"' is not a version MAJOR.MINOR.PATCH with an optional -suffix",
+			"'"+v+"' is not a version MAJOR.MINOR.PATCH with an optional -pre.release part",
 			"koryph release <version>",
 			"owner",
 		)
