@@ -31,10 +31,13 @@ No other file states 0.2.0 as the running version, so none is added:
 - `internal/engine/releasenext_test.go` and `internal/engine/stats_test.go` use `0.2.0` and
   `v0.2.0` as fixtures.
 - `plans/0013-release.md`, `0014-self-host.md`, `0016-ci-recheck.md`, `0025-cli-update.md`,
-  `0031-release-0.3.0.md`, `0032-update-0.3.0.md`, `0100-version-0.2.0.md`,
-  `0101-release-fixes.md`, `0103-release-trims.md`, `0105-upgrade-0.2.0.md`,
-  `0106-site-tag-deploy.md` and `0110-stats-release.md` record what was true when each was
-  written.
+  `0100-version-0.2.0.md`, `0101-release-fixes.md`, `0103-release-trims.md`,
+  `0105-upgrade-0.2.0.md`, `0106-site-tag-deploy.md` and `0110-stats-release.md` record what
+  was true when each was written.
+- `plans/0031-release-0.3.0.md` predates the release tags; the 0.3.0 release it planned was
+  never tagged.
+- `plans/0032-update-0.3.0.md` predates the release tags; the 0.3.0 it planned an upgrade to was
+  never tagged.
 - `site/package-lock.json` names npm packages at their own `0.2.0`, not koryph.
 
 Left to a later plan: moving the flake input to `v0.3.0` once the tag exists (UC15 step 2).
@@ -46,6 +49,6 @@ the install page.
 
 ## Risks
 
-- **The tag is the owner's.** After this plan is merged and pushed the owner runs
-  `koryph release 0.3.0`, and only once the release's audit, running now, has no open gating
-  finding (UC16).
+- **The tag is the owner's.** After this plan is merged and pushed the owner tags with
+  `koryph release 0.3.0` (UC8). The owner's practice, as for 0.2.0, is to tag only once the
+  release's audit has no open gating finding (UC16).
