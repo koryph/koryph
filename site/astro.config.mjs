@@ -18,6 +18,7 @@ export default defineConfig({
     starlight({
       title: 'koryph',
       customCss: ['./src/site.css'],
+      head: [{ tag: 'script', attrs: { src: '/diagram-overlay.js', type: 'module' } }],
       components: {
         PageSidebar: './src/components/PageSidebar.astro',
         TwoColumnContent: './src/components/TwoColumnContent.astro',
