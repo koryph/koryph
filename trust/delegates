@@ -1,0 +1,4 @@
+# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+# SPDX-License-Identifier: Apache-2.0
+# Keys that sign a step [autonomy] delegates.
+mccodeman@proton.me ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBnkgwNinXyKcLttj8nmghDxhmKUJgVbkGzk2xjNf2hm
