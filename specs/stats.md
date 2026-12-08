@@ -15,8 +15,6 @@ of [releases](releases.md). It changes requirements of
 Every statement is the owner's request or decision of 2026-12-07, or an existing contract it
 cites.
 
-AC34, the sentence of F8 on a plan that does not parse, and AC12 for a plan whose front matter closes on its last line with no newline are **Status:** planned.
-
 ## Problem
 
 The owner asked for "a make target for creating statistics about the repo (version, cloc, open
@@ -61,7 +59,7 @@ flowchart LR
 - **Goal:** one screen gives the version, the lines, the plans, the release state and the
   branches and worktrees.
 - **Preconditions:** a clone with a main branch ([engine](engine.md) F5).
-- **Criteria:** AC1, AC2, AC5 to AC28, AC30, AC32, AC33.
+- **Criteria:** AC1, AC2, AC5 to AC28, AC30, AC32 to AC34.
 - **Main flow:**
   1. The person runs `koryph stats`.
   2. koryph reads the clone through git, asks koryph's repository for its release tags, and
@@ -254,7 +252,7 @@ row's range allows for the second.
 - [x] AC9: the lines name the commit counted, which is the one checked out.
 - [x] AC10: over `refinement.ceiling` the product line warns and the exit status is 0.
 - [x] AC11: with no ceiling the product total stands alone.
-- [ ] AC12: the plan counts equal the lines of `koryph status` by status.
+- [x] AC12: the plan counts equal the lines of `koryph status` by status.
 - [x] AC13: a plan whose status is none of the three is counted as `other` and named.
 - [x] AC14: each approved plan is listed with or without its branch, as the clone holds it.
 - [x] AC15: the last release tag is the newest stable release tag merged into the main
@@ -279,7 +277,7 @@ row's range allows for the second.
   worktree when one holds it.
 - [x] AC26: a `plan/*` branch with no plan on the main branch is listed as such.
 - [x] AC27: a branch that is not `plan/*`, and a worktree on it, are not listed.
-- [ ] AC34: with a plan on the main branch whose front matter does not parse, every other plan
+- [x] AC34: with a plan on the main branch whose front matter does not parse, every other plan
   branch is listed by its state, and that plan's branch is listed as unknown with the reason.
 - [x] AC28: with a plan on the main branch whose front matter does not parse, the plans group
   gives the reason in the text, every other figure is given and the exit status is 0.
