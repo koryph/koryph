@@ -243,7 +243,7 @@ func TestStatsRelease(t *testing.T) {
 		"the last release is the newest stable tag merged into main, and the commits since it count",
 		func(t *testing.T) {
 			r := history(t, "feat: a", "v0.1.0", "feat: b", "v0.2.0", "fix: c", "fix: d", "v0.3.0-rc.1", "fix: e")
-			r.git("tag", "v0.4.0", r.offMain(t, "main"))
+			r.git("tag", "v0.4.0", r.offMain(t, "main~1"))
 			r.git("switch", "-q", "-c", "plan/x", r.offMain(t, "main"))
 			r.git("tag", "v0.5.0")
 			if r.id(t, "HEAD") == r.id(t, "main") {
