@@ -4,6 +4,10 @@
 package engine
 
 import (
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"os"
 	"strconv"
 	"strings"
 )
@@ -58,10 +62,11 @@ type otherPlanStats struct {
 	Status string `json:"status"`
 }
 
-// releaseStats is the project's last release and main against the clone's copy of origin's.
+// releaseStats is the project's last release, main against the clone's copy of origin's, and koryph's newest release.
 type releaseStats struct {
-	Last   lastReleaseStats `json:"last"`
-	Origin originStats      `json:"origin"`
+	Last   lastReleaseStats   `json:"last"`
+	Origin originStats        `json:"origin"`
+	Koryph koryphReleaseStats `json:"koryph"`
 }
 
 // lastReleaseStats is the newest stable release tag merged into main (empty: none), and the commits
@@ -76,6 +81,15 @@ type lastReleaseStats struct {
 type originStats struct {
 	Equal bool   `json:"equal"`
 	Error string `json:"error,omitempty"`
+}
+
+// koryphReleaseStats is the running koryph's release (empty: a development build, with none to compare), the
+// newest release in koryph's repository (empty: none) and whether it is newer than the running one.
+type koryphReleaseStats struct {
+	Running string `json:"running"`
+	Newest  string `json:"newest"`
+	Newer   bool   `json:"newer"`
+	Error   string `json:"error,omitempty"`
 }
 
 // branchStats is the plan/* branches in ref order.
@@ -164,6 +178,13 @@ func collectStats() stats {
 	} else {
 		s.Release.Origin.Equal = strings.TrimSpace(id) == mainID
 	}
+	s.Release.Koryph.Error = reason(func() {
+		newest, _, reached := koryphReleases("the release check")
+		if !reached {
+			panic(stop{"koryph's repository " + Repository + " cannot be reached", failed})
+		}
+		s.Release.Koryph = koryphReleaseStats{Running: Release, Newest: newest, Newer: newerRelease(newest)}
+	})
 	// A branch's state is its plan's status, so without the plans it cannot be read.
 	s.Branches.Error = s.Plans.Error
 	if s.Plans.Error == "" {
@@ -184,6 +205,115 @@ func collectStats() stats {
 		})
 	}
 	return s
+}
+
+// statsHelp is what koryph stats -h prints.
+const statsHelp = `usage: koryph stats [--json]
+  --json  print the figures as one JSON object
+Operands are ignored, and no environment variable of koryph's is read.
+Exit status: 0, also when a figure cannot be read; 2 for a usage error; 3 refused; 4 failed.
+`
+
+// statsCommand reads the flags before the first operand, then prints the help or the figures.
+func statsCommand(args []string) int {
+	asJSON, help := false, false
+	for _, a := range args {
+		if !strings.HasPrefix(a, "-") {
+			break
+		}
+		switch a {
+		case "--json":
+			asJSON = true
+		case "-h":
+			help = true
+		default:
+			fmt.Fprintf(os.Stderr, "koryph stats: %s is not a flag of stats. Next: koryph stats -h\n", a)
+			return 2
+		}
+	}
+	if help {
+		fmt.Print(statsHelp)
+		return 0
+	}
+	return run("stats", func() { printStats(asJSON) })
+}
+
+// printStats prints the figures of the clone in the working directory, as one JSON object when asJSON.
+func printStats(asJSON bool) {
+	if _, code := git("rev-parse", "--git-dir"); code != 0 {
+		refuse("the stats", "this is not a git clone", "run koryph stats in a project's clone", "you")
+	}
+	if _, code := git("rev-parse", "-q", "--verify", mainRef()+"^{commit}"); code != 0 {
+		refuse("the stats", "the clone has no branch "+mainBranch(),
+			"create it from origin's (git branch "+mainBranch()+" origin/"+mainBranch()+")", "you")
+	}
+	s := collectStats()
+	if asJSON {
+		json.NewEncoder(os.Stdout).Encode(s)
+		return
+	}
+	fmt.Print(s.text())
+}
+
+// text is s as aligned lines in a group for each figure; a figure that cannot be read is its reason, and its
+// zero fields print no further line.
+func (s stats) text() string {
+	var b strings.Builder
+	line := func(label, value string) { fmt.Fprintf(&b, "%-10s%s\n", label, value) }
+	v, l, p, r, k, g := s.Version, s.Lines, s.Plans, s.Release, s.Release.Koryph, s.Branches
+	line("version", cmp.Or(v.Error, "project "+cmp.Or(v.Project, "none")+", koryph "+cmp.Or(v.Koryph, "unknown")))
+
+	b.WriteString("\n")
+	line("lines", cmp.Or(l.Error, "at "+l.Commit))
+	if l.Error == "" {
+		product := strconv.Itoa(l.Product)
+		if l.Ceiling > 0 {
+			warning := map[bool]string{true: "warning: over "}[l.Product > l.Ceiling]
+			product += ", " + warning + "refinement.ceiling: " + strconv.Itoa(l.Ceiling)
+		}
+		line("product", product)
+		line("tests", strconv.Itoa(l.Tests))
+		line("docs", strconv.Itoa(l.Docs))
+	}
+
+	b.WriteString("\n")
+	line("plans", cmp.Or(p.Error, fmt.Sprintf("%d draft, %d approved, %d done, %d other", p.Draft, p.Approved, p.Done,
+		p.Other)))
+	for _, a := range p.ApprovedPlans {
+		line("approved", a.Slug+", "+map[bool]string{true: "branch plan/" + a.Slug, false: "no branch"}[a.Branch])
+	}
+	for _, o := range p.OtherPlans {
+		line("other", o.Slug+", status '"+o.Status+"'")
+	}
+
+	b.WriteString("\n")
+	last := fmt.Sprintf("%s, %d commits on the main branch since", r.Last.Tag, r.Last.Commits)
+	if r.Last.Tag == "" {
+		last = fmt.Sprintf("none merged into the main branch, %d commits on it", r.Last.Commits)
+	}
+	line("release", cmp.Or(r.Last.Error, last))
+	equal := map[bool]string{true: "equals", false: "differs from"}[r.Origin.Equal]
+	line("origin", cmp.Or(r.Origin.Error, "the main branch "+equal+" origin's, as last fetched"))
+	newer := ", " + map[bool]string{false: "not "}[k.Newer] + "newer than the running " + k.Running
+	if k.Running == "" {
+		newer = "; the running koryph is a development build, with no release to compare"
+	}
+	line("koryph", cmp.Or(k.Error, "newest "+cmp.Or(k.Newest, "none")+newer))
+
+	b.WriteString("\n")
+	branches := fmt.Sprintf("%d plan branches", len(g.Plan))
+	if len(g.Plan) == 0 {
+		branches = "no plan branch"
+	}
+	line("branches", cmp.Or(g.Error, branches))
+	for _, pb := range g.Plan {
+		at := map[string]string{"merged": ", not deleted"}[pb.State]
+		if pb.Worktree != "" {
+			at += ", in " + pb.Worktree
+		}
+		line(strings.ReplaceAll(pb.State, "_", " "), "plan/"+pb.Slug+at)
+	}
+	return b.String()
 }
 
 // reason runs read and returns the message of the stop that ends it, or empty. Any other panic

@@ -257,7 +257,9 @@ func TestMakeInclude(t *testing.T) {
 					t.Errorf("koryph %s has no target", u)
 				}
 			}
-			if !slices.Contains(lines, ".PHONY: "+strings.Join(targets, " ")) {
+			// The list may go on past a line's closing backslash.
+			joined := strings.Split(strings.ReplaceAll(string(b), "\\\n ", ""), "\n")
+			if !slices.Contains(joined, ".PHONY: "+strings.Join(targets, " ")) {
 				t.Errorf(".PHONY does not list exactly %v", targets)
 			}
 		},
@@ -283,6 +285,10 @@ func TestMakeInclude(t *testing.T) {
 		review, _ := c.try("koryph", "review", "nosuch")
 		if out := c.ok(t, "make", "-s", "plan-status"); out != status {
 			t.Errorf("make plan-status:\n%s\nkoryph status:\n%s", out, status)
+		}
+		stats := c.ok(t, "koryph", "stats")
+		if out := c.ok(t, "make", "-s", "stats"); out != stats {
+			t.Errorf("make stats:\n%s\nkoryph stats:\n%s", out, stats)
 		}
 		made := regexp.MustCompile(
 			`^` + regexp.QuoteMeta(review) + `make: \*\*\* \[\.koryph/koryph\.mk:\d+: review\] Error \d+\n$`,

@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"errors"
 	"math/rand/v2"
 	"os"
@@ -197,8 +198,32 @@ var transport = regexp.MustCompile(
 	`"name":"(fetch|push|pull|clone|ls-remote|fetch-pack|send-pack|upload-pack|receive-pack)"|"child_class":"transport/`,
 )
 
-// Each command Usage lists but push, release, remote and outdated, and each hook named here, runs in a clone with an
-// origin without a git transport or ssh.
+// lsRemoteLeft checks that trace, git's trace2 events, holds one git ls-remote --refs --tags of koryph's repository,
+// and returns the events of every other process.
+func lsRemoteLeft(t *testing.T, trace []byte) []byte {
+	var sids []string
+	for line := range strings.Lines(string(trace)) {
+		var e struct {
+			Event, Sid string
+			Argv       []string
+		}
+		if json.Unmarshal([]byte(line), &e) == nil && e.Event == "start" && slices.Contains(e.Argv, "ls-remote") {
+			if !slices.Equal(e.Argv[1:], []string{"ls-remote", "--refs", "--tags", releases}) {
+				t.Errorf("stats ran %v", e.Argv)
+			}
+			sids = append(sids, e.Sid)
+		}
+	}
+	if len(sids) != 1 {
+		t.Fatalf("stats ran git ls-remote %d times", len(sids))
+	}
+	// A child's sid extends its parent's.
+	return regexp.MustCompile(`(?m)^.*"sid":"`+regexp.QuoteMeta(sids[0])+`.*\n`).ReplaceAll(trace, nil)
+}
+
+// Each command Usage lists but push, release, remote, outdated and upgrade, stats --json, and each hook named here,
+// runs in a clone with an origin without a git transport or ssh, but for each stats run's one git ls-remote of
+// koryph's repository.
 func TestNoTransportOrSSH(t *testing.T) {
 	c, env := roled(t, "harnesses = [\"claude\"]\n[claude]\nplanning = \"big\"\n")
 	c.ok(t, append(env, "koryph", "enter")...)
@@ -248,6 +273,7 @@ func TestNoTransportOrSSH(t *testing.T) {
 		}
 	}
 	runs = append(runs, []string{"doctor"}) // again, after setup and enter have repaired the clone
+	runs = append(runs, []string{"stats", "--json"})
 	for _, run := range runs {
 		run = append([]string{"koryph"}, run...)
 		if run[1] == "merge" { // main has moved since plan/p branched, so merge confirms the rebased tip
@@ -256,6 +282,9 @@ func TestNoTransportOrSSH(t *testing.T) {
 		r := map[bool]*repo{false: c, true: w}[run[1] == "hook"] // hooks run in plan/p's checkout, a change staged
 		out, _ := r.try(append(env, run...)...)
 		trace, _ := os.ReadFile(filepath.Join(tmp, "trace"))
+		if run[1] == "stats" {
+			trace = lsRemoteLeft(t, trace)
+		}
 		if _, ssh := os.Stat(filepath.Join(tmp, "ssh-host")); transport.Match(trace) || ssh == nil {
 			t.Errorf("%v ran a git transport or ssh: %s\n%s", run, transport.FindAll(trace, -1), out)
 		}

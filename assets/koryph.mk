@@ -5,7 +5,8 @@
 
 koryph_goal := $(.DEFAULT_GOAL)
 
-.PHONY: approve merge push review diff plan-status doctor outdated upgrade setup fmt lint remote hosts host release
+.PHONY: approve merge push review diff plan-status stats doctor outdated upgrade setup fmt lint remote \
+ hosts host release
 
 approve: ## Approve plans/P.md in a signed commit; the owner's unless [autonomy] delegates it (P=slug)
 	koryph approve $(P)
@@ -19,6 +20,8 @@ diff: ## Show plan/P's change against main side by side ([P=slug])
 	koryph diff $(P)
 plan-status: ## List plans and their status on main
 	koryph status
+stats: ## Show the project's version, lines, plans, release state and plan branches; changes nothing
+	koryph stats
 doctor: ## Check the installation; changes nothing
 	koryph doctor
 outdated: ## Show the running koryph version, the newest release and whether a newer one exists

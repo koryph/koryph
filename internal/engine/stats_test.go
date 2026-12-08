@@ -5,9 +5,11 @@ package engine
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -17,14 +19,24 @@ import (
 	"testing"
 )
 
-// collected enters r and returns collectStats's figures as a new run of koryph 1.2.3 reads them:
+// collected enters r and returns collectStats's figures as a new run of koryph release 1.2.3 reads them:
 // the main branch's name and commit unread, as a process starts with them.
 func (r *repo) collected(t *testing.T) stats {
-	name, from, id, stamp := mainName, mainFrom, mainID, Stamp
-	t.Cleanup(func() { mainName, mainFrom, mainID, Stamp = name, from, id, stamp })
+	name, from, id, stamp, release := mainName, mainFrom, mainID, Stamp, Release
+	t.Cleanup(func() { mainName, mainFrom, mainID, Stamp, Release = name, from, id, stamp, release })
 	t.Chdir(r.dir)
-	mainName, mainFrom, mainID, Stamp = "", "", "", "1.2.3 abc1234"
+	mainName, mainFrom, mainID, Stamp, Release = "", "", "", "1.2.3 abc1234", "1.2.3"
 	return collectStats()
+}
+
+// releasesAt makes koryph's repository an empty git repository for the rest of t and returns it.
+func releasesAt(t *testing.T) *repo {
+	repository := Repository
+	t.Cleanup(func() { Repository = repository })
+	rel := &repo{t, t.TempDir()}
+	rel.git("init", "-q")
+	Repository = rel.dir
+	return rel
 }
 
 // jsonIs checks that s encodes as want.
@@ -46,6 +58,7 @@ func (r *repo) doctorTotal(t *testing.T) int {
 }
 
 func TestStats(t *testing.T) {
+	releasesAt(t)
 	// newRepo's product lines: Makefile 1, trust/approvers 4, trust/authors 2.
 	t.Run("the version is VERSION as committed on main, and the running koryph's", func(t *testing.T) {
 		r := newRepo(t)
@@ -57,7 +70,9 @@ func TestStats(t *testing.T) {
 			`"lines":{"commit":"%s","product":7,"tests":0,"docs":0},`+
 			`"plans":{"draft":0,"approved":0,"done":0,"other":0,"approved_plans":[],"other_plans":[]},`+
 			`"release":{"last":{"tag":"","commits":1},`+
-			`"origin":{"equal":false,"error":"the clone has no remote origin"}},"branches":{"plan":[]}}`,
+			`"origin":{"equal":false,"error":"the clone has no remote origin"},`+
+			`"koryph":{"running":"1.2.3","newest":"","newer":false}},`+
+			`"branches":{"plan":[]}}`,
 			r.id(t, "HEAD")))
 		r.write("VERSION", "0.9.0\n")
 		if s := r.collected(t); s.Version != (versionStats{Koryph: "1.2.3"}) {
@@ -163,7 +178,8 @@ func TestStats(t *testing.T) {
 			`"other_plans":[{"slug":"e","status":"wip"}]},`+
 			// newRepo's commit, koryph.toml, README and nine plan commits.
 			`"release":{"last":{"tag":"","commits":12},`+
-			`"origin":{"equal":false,"error":"the clone has no remote origin"}},`+
+			`"origin":{"equal":false,"error":"the clone has no remote origin"},`+
+			`"koryph":{"running":"1.2.3","newest":"","newer":false}},`+
 			`"branches":{"plan":[{"slug":"c","state":"open","worktree":""}]}}`,
 			r.id(t, "HEAD")))
 
@@ -202,7 +218,8 @@ func TestStats(t *testing.T) {
 			`"plans":{"draft":0,"approved":0,"done":0,"other":0,"approved_plans":null,"other_plans":null,`+
 			`"error":"plans/open.md on main opens its front matter and never closes it. Next: koryph doctor"},`+
 			`"release":{"last":{"tag":"","commits":3},`+
-			`"origin":{"equal":false,"error":"the clone has no remote origin"}},`+
+			`"origin":{"equal":false,"error":"the clone has no remote origin"},`+
+			`"koryph":{"running":"1.2.3","newest":"","newer":false}},`+
 			`"branches":{"plan":null,`+
 			`"error":"plans/open.md on main opens its front matter and never closes it. Next: koryph doctor"}}`,
 			r.id(t, "HEAD")))
@@ -239,6 +256,7 @@ func encoded(v any) string {
 }
 
 func TestStatsRelease(t *testing.T) {
+	releasesAt(t)
 	t.Run(
 		"the last release is the newest stable tag merged into main, and the commits since it count",
 		func(t *testing.T) {
@@ -299,7 +317,9 @@ func TestStatsRelease(t *testing.T) {
 			`"lines":{"commit":"%s","product":7,"tests":0,"docs":0},`+
 			`"plans":{"draft":0,"approved":0,"done":0,"other":0,"approved_plans":[],"other_plans":[]},`+
 			`"release":{"last":{"tag":"","commits":0,"error":"%s"},`+
-			`"origin":{"equal":false,"error":"the clone has no remote origin"}},"branches":{"plan":[]}}`,
+			`"origin":{"equal":false,"error":"the clone has no remote origin"},`+
+			`"koryph":{"running":"1.2.3","newest":"","newer":false}},`+
+			`"branches":{"plan":[]}}`,
 			why, r.id(t, "HEAD"), why))
 	})
 
@@ -371,4 +391,286 @@ func TestStatsBranches(t *testing.T) {
 	if !reflect.DeepEqual(s.Branches, want) {
 		t.Errorf("branches:\n%+v\nnot\n%+v", s.Branches, want)
 	}
+}
+
+func TestStatsText(t *testing.T) {
+	rel := releasesAt(t)
+	rel.git("-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-q", "--allow-empty", "-m", "r")
+	rel.git("tag", "v1.9.0")
+	rel.git("tag", "v2.0.0-rc.1")
+	t.Run("each group's figures, one aligned line each", func(t *testing.T) {
+		r := history(t, "feat: a", "v0.1.0", "fix: b")
+		r.onMain("koryph.toml", "[refinement]\nceiling = 100\n")
+		r.plan("a", "draft", false)
+		r.plan("b", "done", false)
+		r.plan("c", "approved", false)
+		r.plan("d", "approved", false)
+		r.plan("e", "wip", false)
+		r.git("branch", "plan/c")
+		r.git("branch", "plan/ghost")
+		r.git("branch", "plan/b")
+		r.git("worktree", "add", "-q", filepath.Join(t.TempDir(), "b"), "plan/b")
+		r.git("remote", "add", "origin", filepath.Join(t.TempDir(), "absent"))
+		r.git("update-ref", "refs/remotes/origin/main", "main")
+		s := r.collected(t)
+		want := fmt.Sprintf(`version   project v0.1.0, koryph 1.2.3
+
+lines     at %s
+product   9, refinement.ceiling: 100
+tests     0
+docs      0
+
+plans     1 draft, 2 approved, 1 done, 1 other
+approved  c, branch plan/c
+approved  d, no branch
+other     e, status 'wip'
+
+release   v0.1.0, 11 commits on the main branch since
+origin    the main branch equals origin's, as last fetched
+koryph    newest 1.9.0, newer than the running 1.2.3
+
+branches  3 plan branches
+merged    plan/b, not deleted, in %s
+open      plan/c
+no plan   plan/ghost
+`, r.id(t, "HEAD"), s.Branches.Plan[0].Worktree)
+		if got := s.text(); got != want {
+			t.Errorf("text:\n%s\nnot\n%s", got, want)
+		}
+	})
+
+	t.Run("a figure that cannot be read is its reason, and the rest are read", func(t *testing.T) {
+		r := newRepo(t)
+		r.onMain("plans/open.md", "---\nstatus: approved\n\n# open\n")
+		why := "plans/open.md on main opens its front matter and never closes it. Next: koryph doctor"
+		want := fmt.Sprintf(`version   project none, koryph 1.2.3
+
+lines     at %s
+product   7
+tests     0
+docs      0
+
+plans     %s
+
+release   none merged into the main branch, 2 commits on it
+origin    the clone has no remote origin
+koryph    newest 1.9.0, newer than the running 1.2.3
+
+branches  %s
+`, r.id(t, "HEAD"), why, why)
+		if got := r.collected(t).text(); got != want {
+			t.Errorf("text:\n%s\nnot\n%s", got, want)
+		}
+	})
+
+	for _, c := range []struct {
+		name, want string
+		set        func(*stats)
+	}{
+		{"over the ceiling the product line warns", "product   9, warning: over refinement.ceiling: 8",
+			func(s *stats) { s.Lines.Ceiling = 8 }},
+		{"a version unknown", "version   project none, koryph unknown",
+			func(s *stats) { s.Version = versionStats{} }},
+		{"the main branch past origin's", "origin    the main branch differs from origin's, as last fetched",
+			func(s *stats) { s.Release.Origin = originStats{} }},
+		{"a development build has no release to compare",
+			"koryph    newest 1.9.0; the running koryph is a development build, with no release to compare",
+			func(s *stats) { s.Release.Koryph = koryphReleaseStats{Newest: "1.9.0"} }},
+		{"a repository with no release", "koryph    newest none, not newer than the running 1.2.3",
+			func(s *stats) { s.Release.Koryph = koryphReleaseStats{Running: "1.2.3"} }},
+		{"koryph's repository unreachable", "koryph    koryph's repository /x cannot be reached",
+			func(s *stats) {
+				s.Release.Koryph = koryphReleaseStats{Error: "koryph's repository /x cannot be reached"}
+			}},
+		{"no plan branch", "branches  no plan branch",
+			func(s *stats) { s.Branches = branchStats{Plan: []planBranchStats{}} }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := stats{Lines: lineStats{Product: 9}, Version: versionStats{Koryph: "1.2.3"},
+				Release: releaseStats{Origin: originStats{Equal: true}, Koryph: koryphReleaseStats{Running: "1.2.3"}}}
+			c.set(&s)
+			if got := s.text(); !slices.Contains(strings.Split(got, "\n"), c.want) {
+				t.Errorf("text:\n%s\nholds no line %q", got, c.want)
+			}
+		})
+	}
+}
+
+// stdoutOf runs koryph at bin with args in dir and returns its standard output, standard error and exit status.
+func stdoutOf(t *testing.T, dir, bin string, args ...string) (string, string, int) {
+	cmd := exec.Command(bin, args...)
+	var stderr strings.Builder
+	cmd.Dir, cmd.Stderr = dir, &stderr
+	out, err := cmd.Output()
+	var exit *exec.ExitError
+	if err != nil && !errors.As(err, &exit) {
+		t.Fatal(err)
+	}
+	return string(out), stderr.String(), cmd.ProcessState.ExitCode()
+}
+
+// koryph's repository is a local path this test creates part way, and koryph runs as release 1.2.3.
+func TestStatsCommand(t *testing.T) {
+	tmp := t.TempDir()
+	rel, bin := filepath.Join(tmp, "releases"), filepath.Join(tmp, "koryph")
+	if out, err := exec.Command("go", "build", "-ldflags",
+		"-X main.version=1.2.3 -X main.commit=c0ffee -X 'main.repository="+rel+"'", "-o", bin, "../../cmd/koryph").
+		CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	r := clone(t, "main")
+	r.plan("o", "approved", false)
+	r.git("branch", "plan/o")
+	wt := &repo{t, filepath.Join(t.TempDir(), "o")}
+	r.git("worktree", "add", "-q", wt.dir, "plan/o")
+	r.stage("staged.md", "staged\n")
+	r.write("untracked.md", "untracked\n")
+	koryph := func(args ...string) (string, string, int) { return stdoutOf(t, r.dir, bin, args...) }
+	line := func(text, label string) string {
+		for l := range strings.Lines(text) {
+			if strings.HasPrefix(l, fmt.Sprintf("%-10s", label)) {
+				return strings.TrimSuffix(l, "\n")
+			}
+		}
+		return ""
+	}
+
+	t.Run("outside a clone, or with no main branch, it is refused and prints no figure", func(t *testing.T) {
+		trunk := &repo{t, t.TempDir()}
+		trunk.git("init", "-q", "-b", "trunk")
+		trunk.git("-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-q", "--allow-empty", "-m", "r")
+		for dir, why := range map[string]string{t.TempDir(): "this is not a git clone",
+			trunk.dir: "the clone has no branch main"} {
+			out, errs, status := stdoutOf(t, dir, bin, "stats")
+			if out != "" || status != refused || !refusal.MatchString(errs) || !strings.Contains(errs, why) {
+				t.Errorf("in %s: exit %d\n%s%s", dir, status, out, errs)
+			}
+		}
+	})
+
+	t.Run("a word starting with - that is no flag is a usage error", func(t *testing.T) {
+		for _, words := range [][]string{{"-x"}, {"--jsn"}, {"--json=maybe"}, {"-json"}, {"--json=true"},
+			{"-json=false"}, {"--"}, {"-"}, {"-h", "-x"}, {"-x", "-h"}} {
+			if out, errs, status := koryph(append([]string{"stats"}, words...)...); out != "" || status != 2 {
+				t.Errorf("%v: exit %d\n%s%s", words, status, out, errs)
+			}
+		}
+		// Help is given before any project state is read, so outside a clone too.
+		for _, dir := range []string{r.dir, t.TempDir()} {
+			if out, _, status := stdoutOf(t, dir, bin, "stats", "-h"); status != 0 || out != statsHelp {
+				t.Errorf("-h in %s: exit %d\n%s", dir, status, out)
+			}
+		}
+		text, _, _ := koryph("stats")
+		if out, _, status := koryph("stats", "operand", "-x"); status != 0 || out != text {
+			t.Errorf("past an operand: exit %d\n%s", status, out)
+		}
+	})
+
+	t.Run("with koryph's repository unreachable that line says so and the rest are given", func(t *testing.T) {
+		text, _, status := koryph("stats")
+		why := "koryph's repository " + rel + " cannot be reached"
+		if status != 0 || line(text, "koryph") != "koryph    "+why || strings.Count(text, "\n\n") != 4 {
+			t.Errorf("exit %d\n%s", status, text)
+		}
+		out, _, status := koryph("stats", "--json")
+		if want := `"koryph":{"running":"","newest":"","newer":false,"error":"` + why + `"}}`; status != 0 ||
+			!strings.Contains(out, want) {
+			t.Errorf("JSON: exit %d\n%s", status, out)
+		}
+		if _, errs, status := koryph("outdated"); status != refused || !strings.Contains(errs, why) {
+			t.Errorf("outdated: exit %d\n%s", status, errs)
+		}
+	})
+
+	(&repo{t, tmp}).git("init", "-q", rel)
+	tags := &repo{t, rel}
+	tags.git("-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-q", "--allow-empty", "-m", "r")
+	tags.git("tag", "v2.0.0-rc.1")
+	for _, c := range []struct {
+		name, tag, newest string
+		newer             bool
+	}{
+		{"the running release is the newest, as koryph outdated says", "v1.2.3", "1.2.3", false},
+		{"a newer release is newer, as koryph outdated says", "v1.9.0", "1.9.0", true},
+		{"a release tagged between two runs is the newest in the second", "v2.0.0", "2.0.0", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tags.git("tag", c.tag)
+			yes, not := map[bool]string{true: "yes", false: "no"}[c.newer], map[bool]string{true: "", false: "not "}[c.newer]
+			if out, _, _ := koryph("outdated"); out != "running  1.2.3\nnewest   "+c.newest+"\nnewer    "+yes+"\n" {
+				t.Errorf("outdated:\n%s", out)
+			}
+			text, _, _ := koryph("stats")
+			if want := "koryph    newest " + c.newest + ", " + not + "newer than the running 1.2.3"; line(
+				text,
+				"koryph",
+			) != want {
+				t.Errorf("text:\n%s", text)
+			}
+			out, _, _ := koryph("stats", "--json")
+			var s stats
+			if json.Unmarshal([]byte(out), &s) != nil ||
+				s.Release.Koryph != (koryphReleaseStats{Running: "1.2.3", Newest: c.newest, Newer: c.newer}) {
+				t.Errorf("JSON: %s", out)
+			}
+		})
+	}
+
+	t.Run("the text is a group per figure, its labels aligned", func(t *testing.T) {
+		text, _, status := koryph("stats")
+		groups := strings.Split(strings.TrimSuffix(text, "\n"), "\n\n")
+		var first []string
+		for _, g := range groups {
+			first = append(first, strings.Fields(g)[0])
+			for l := range strings.Lines(g) {
+				if len(l) < 11 || l[9] != ' ' || l[10] == ' ' {
+					t.Errorf("not aligned: %q", l)
+				}
+			}
+		}
+		if status != 0 || !slices.Equal(first, []string{"version", "lines", "plans", "release", "branches"}) {
+			t.Errorf("exit %d, groups %v\n%s", status, first, text)
+		}
+	})
+
+	t.Run("the JSON object holds every figure the text shows", func(t *testing.T) {
+		text, _, _ := koryph("stats")
+		out, errs, status := koryph("stats", "--json")
+		d := json.NewDecoder(strings.NewReader(out))
+		d.DisallowUnknownFields()
+		var s stats
+		if err := d.Decode(&s); err != nil || d.More() || status != 0 || errs != "" {
+			t.Fatalf("not one JSON object: %v, exit %d\n%s%s", err, status, out, errs)
+		}
+		if s.text() != text {
+			t.Errorf("the JSON's text:\n%s\nkoryph stats:\n%s", s.text(), text)
+		}
+	})
+
+	t.Run("nothing in the clone or its worktree changes", func(t *testing.T) {
+		before := r.state(".") + wt.state(".")
+		for _, args := range [][]string{{"stats"}, {"stats", "--json"}} {
+			koryph(args...)
+			if after := r.state(".") + wt.state("."); after != before {
+				t.Errorf("koryph %v changed the clone", args)
+			}
+		}
+	})
+
+	t.Run("over the ceiling, and with a plan that does not parse, it gives every figure and exits 0", func(t *testing.T) {
+		r.onMain("koryph.toml", "[refinement]\nceiling = 1\n")
+		r.onMain("plans/bad.md", "---\nstatus: [\n---\n")
+		why := "plans/bad.md on main does not parse. Next: koryph doctor"
+		text, _, status := koryph("stats")
+		if status != 0 || !strings.Contains(text, ", warning: over refinement.ceiling: 1\n") ||
+			line(text, "plans") != "plans     "+why || strings.Count(text, "\n\n") != 4 {
+			t.Errorf("exit %d\n%s", status, text)
+		}
+		out, _, status := koryph("stats", "--json")
+		if status != 0 || !strings.Contains(out, `"ceiling":1}`) ||
+			!strings.Contains(out, `"approved_plans":null,"other_plans":null,"error":"`+why+`"}`) {
+			t.Errorf("JSON: exit %d\n%s", status, out)
+		}
+	})
 }
