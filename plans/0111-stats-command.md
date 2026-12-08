@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/stats.md
-status: draft
+status: approved
 size: 158
 files:
   - internal/engine/stats.go
