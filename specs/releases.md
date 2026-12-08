@@ -190,8 +190,8 @@ flowchart LR
 
 ### Taking a release
 
-- **F7 Release check** (UC4, UC5; AC10, AC11). `koryph outdated` and `koryph upgrade` learn
-  koryph's releases from its repository's tags, through `git`, at the address linked into
+- **F7 Release check** (UC4, UC5; AC10, AC11). `koryph outdated`, `koryph upgrade` and `koryph stats`
+  learn koryph's releases from its repository's tags, through `git`, at the address linked into
   the binary at build, which a fork's build can change. The binary still holds no
   network client.
 - **F8 Upgrade writes and commits** (UC5; AC12 to AC14). `koryph upgrade` writes `flake.nix`

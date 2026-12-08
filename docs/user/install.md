@@ -114,6 +114,7 @@ include .koryph/koryph.mk
 | `review`      | `koryph review "$(P)" "$(FILE)"`               |
 | `diff`        | `koryph diff $(P)`                             |
 | `plan-status` | `koryph status`                                |
+| `stats`       | `koryph stats`                                 |
 | `doctor`      | `koryph doctor`                                |
 | `outdated`    | `koryph outdated`                              |
 | `upgrade`     | `koryph upgrade $(V)`                          |

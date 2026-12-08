@@ -350,7 +350,8 @@ acceptance criteria that check the use case.
   `origin/HEAD` names in the clone, else `main`. Settings are read from it, and every guard,
   message and remote ref uses its name.
 - **F6 Make include** (UC12; AC20). The generated `.koryph/koryph.mk` has one target for
-  each command a person runs as a workflow step, each a one-line call to `koryph`; `enter`,
+  each command a person runs as a workflow step, and one for `koryph stats`, each a one-line call
+  to `koryph`; `enter`,
   `role` and `hook`, which the dev shell, a harness and git run, have none. It is optional
   and holds no build target of any project. When a merge runs a plan's `verify:`
   commands in a worktree of its own, it writes `.koryph/` there first, as entry does, so a
@@ -367,8 +368,8 @@ acceptance criteria that check the use case.
   product, test and doc lines, the product total and the independence level), and
   `koryph push` checks each range for it.
 - **F9 Network** (UC7, UC8, UC13; AC7). Only `koryph push`, `koryph release`,
-  `koryph remote`, `koryph outdated` and `koryph upgrade` run `git` or `ssh` against another
-  machine (N6); `koryph upgrade` also runs `nix`, which fetches the release.
+  `koryph remote`, `koryph outdated`, `koryph upgrade` and `koryph stats` run `git` or `ssh`
+  against another machine (N6); `koryph upgrade` also runs `nix`, which fetches the release.
 
 ### Roles and harnesses
 
@@ -538,7 +539,7 @@ says so.
   and exit status agree.
 
 - [x] AC7: the binary links no network client (`go list -deps` shows no `net/http`), and no
-  command other than `push`, `release`, `remote`, `outdated` and `upgrade` runs `git` or `ssh`
+  command other than `push`, `release`, `remote`, `outdated`, `upgrade` and `stats` runs `git` or `ssh`
   against another machine; `upgrade` also runs `nix`, which fetches the release.
 
 - [x] AC8: the tests need no terminal, no network and no host configuration, and every clock
@@ -594,7 +595,7 @@ says so.
   `koryph doctor` shows the name and where it came from.
 
 - [x] AC20: a project whose `Makefile` includes `.koryph/koryph.mk` runs each workflow step
-  as a make target and extends `fmt` and `lint` with its own steps; a project that does not
+  and `koryph stats` as a make target and extends `fmt` and `lint` with its own steps; a project that does not
   include it has none of the targets and every `koryph` command still works; the harness
   baseline denies an agent the include's `approve`, `merge`, `push`, `release` and `setup`
   targets as it denies the commands.
