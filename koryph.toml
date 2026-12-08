@@ -29,3 +29,8 @@ commit = true
 [[tool]]
 name = "go vet"
 check = ["go", "vet", "./..."]
+
+[autonomy]
+approve = "delegate"
+merge = "delegate"
+push = "delegate"
