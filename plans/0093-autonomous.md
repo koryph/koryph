@@ -27,7 +27,7 @@ three and to keep only the release ([spec](../specs/engine.md), UC11, F14, F15, 
 ```mermaid
 flowchart LR
   K[owner: delegate key,<br/>then approves 0093] --> B[implementer: trust/delegates,<br/>koryph.toml]
-  B --> S[owner: .claude/settings.json<br/>in the plan's worktree]
+  B --> S[owner: edits and commits .claude/settings.json<br/>in the plan's worktree]
   S --> V[verify]
   V --> M[owner merges and pushes 0093]
   M --> D[agents approve and merge with the delegate key,<br/>push with origin's credentials]
@@ -44,7 +44,7 @@ flowchart LR
    mkdir -p ~/.local/share/koryph && ssh-keygen -q -t ed25519 -N '' -C koryph-delegate -f ~/.local/share/koryph/delegate_ed25519 && nix develop --command make approve P=0093-autonomous
    ```
 
-2. **`trust/delegates`**: the two SPDX lines of `trust/approvers`, a comment line
+2. **`trust/delegates`** (the implementer): the two SPDX lines of `trust/approvers`, a comment line
    `# Keys that sign a step [autonomy] delegates.`, then one allowed-signers line: the email of
    the key line in `trust/approvers` followed by the first two fields of
    `~/.local/share/koryph/delegate_ed25519.pub`.
@@ -53,12 +53,12 @@ flowchart LR
    printf '%s %s\n' "$(awk '!/^#/{print $1; exit}' trust/approvers)" "$(cut -d' ' -f1,2 ~/.local/share/koryph/delegate_ed25519.pub)"
    ```
 
-3. **`koryph.toml`**: an `[autonomy]` table at the end with `approve`, `merge` and `push` each
+3. **`koryph.toml`** (the implementer): an `[autonomy]` table at the end with `approve`, `merge` and `push` each
    `"delegate"`.
 
-4. **`.claude/settings.json`** (the owner, in the plan's worktree, as agents never edit
-   `.claude/`; the implementer commits it): remove exactly these entries and keep every other
-   rule and `disableSkillShellExecution: true`.
+4. **`.claude/settings.json`** (the owner, after steps 2 and 3 and before verify; agents never
+   edit or commit `.claude/`): in the plan's worktree, remove exactly these entries, keep every
+   other rule and `disableSkillShellExecution: true`, and commit the file there.
 
    - From `deny`, the baseline rules `koryph doctor` stops requiring once each step is
      `delegate`: `Bash(koryph approve)`, `Bash(koryph approve *)`, `Bash(koryph merge)`,
@@ -70,14 +70,16 @@ flowchart LR
    - From `ask`, the push rules: `Bash(make push)`, `Bash(make push *)`, `Bash(make * push)`,
      `Bash(make * push *)`.
 
+   One line, from the primary checkout:
+
    ```sh
-   jq --indent 2 '.permissions.deny -= ["Bash(koryph approve)","Bash(koryph approve *)","Bash(koryph merge)","Bash(koryph merge *)","Bash(koryph push)","Bash(koryph push *)","Bash(make approve)","Bash(make approve *)","Bash(make merge)","Bash(make merge *)","Bash(make push)","Bash(make push *)","Bash(make * approve)","Bash(make * approve *)","Bash(make * merge)","Bash(make * merge *)"] | .permissions.ask -= ["Bash(make push)","Bash(make push *)","Bash(make * push)","Bash(make * push *)"]' .claude/settings.json > .claude/settings.json.new && mv .claude/settings.json.new .claude/settings.json
+   w=$(git worktree list --porcelain | awk '/^worktree /{w=substr($0,10)} $0=="branch refs/heads/plan/0093-autonomous"{print w; f=1} END{exit !f}') && cd "$w" && jq --indent 2 '.permissions.deny -= ["Bash(koryph approve)","Bash(koryph approve *)","Bash(koryph merge)","Bash(koryph merge *)","Bash(koryph push)","Bash(koryph push *)","Bash(make approve)","Bash(make approve *)","Bash(make merge)","Bash(make merge *)","Bash(make push)","Bash(make push *)","Bash(make * approve)","Bash(make * approve *)","Bash(make * merge)","Bash(make * merge *)"] | .permissions.ask -= ["Bash(make push)","Bash(make push *)","Bash(make * push)","Bash(make * push *)"]' .claude/settings.json > .claude/settings.json.new && mv .claude/settings.json.new .claude/settings.json && nix develop --command git commit -q -m "build(claude): delegate approve, merge and push" -- .claude/settings.json
    ```
 
    The rules for `git push`, `git merge`, `git rebase`, `git -c`, signing, tags, `release` and
    `setup` stay. Sessions in the primary checkout keep the old rules until the merge lands.
 
-5. **Verify**: the last `verify:` line clones the branch into a temporary repository and runs
+5. **Verify** (the implementer): the last `verify:` line clones the branch into a temporary repository and runs
    `koryph doctor` there with a user setting that lists Claude. Against the current `main` the
    `harness:claude` check fails, naming the twelve baseline denies; with `main` moved to the
    branch's tip, it passes.
