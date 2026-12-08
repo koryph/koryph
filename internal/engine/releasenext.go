@@ -19,17 +19,7 @@ func releaseNext(v string) {
 		refuse("the next release", "'"+v+"' is not a version MAJOR.MINOR.PATCH with an optional -pre.release part, "+
 			"written without a leading v", "koryph release next [<version>]", "owner")
 	}
-	// last is the newest release tag that is not a pre-release; newest is the newest of them all.
-	last, newest := "", ""
-	tags := regexp.MustCompile(`(?m)^v(` + versionNumber + preRelease + `)$`)
-	for _, m := range tags.FindAllStringSubmatch(must("tag", "--merged", "HEAD"), -1) {
-		if !strings.Contains(m[1], "-") && (last == "" || compareVersions(m[1], last) > 0) {
-			last = m[1]
-		}
-		if newest == "" || compareVersions(m[1], newest) > 0 {
-			newest = m[1]
-		}
-	}
+	last, newest := mergedReleaseTags("HEAD")
 	since := "HEAD"
 	if last != "" {
 		since = "v" + last + "..HEAD"
@@ -77,6 +67,21 @@ func releaseNext(v string) {
 		text = "\nNo breaking changes, features or fixes in this release.\n"
 	}
 	fmt.Print("version " + v + "\n" + text)
+}
+
+// mergedReleaseTags returns the newest release tag merged into rev that is not a pre-release, and the
+// newest of them all, as versions without the leading v; empty when there is none.
+func mergedReleaseTags(rev string) (last, newest string) {
+	tags := regexp.MustCompile(`(?m)^v(` + versionNumber + preRelease + `)$`)
+	for _, m := range tags.FindAllStringSubmatch(must("tag", "--merged", rev), -1) {
+		if !strings.Contains(m[1], "-") && (last == "" || compareVersions(m[1], last) > 0) {
+			last = m[1]
+		}
+		if newest == "" || compareVersions(m[1], newest) > 0 {
+			newest = m[1]
+		}
+	}
+	return last, newest
 }
 
 // nextVersion calculates the version after release last from the notes of the commits since it.
