@@ -166,11 +166,11 @@ returns the focus to the element that had it without scrolling the viewport (AC3
      const last = pointers.get(event.pointerId);
      if (!last) return;
      const now = { x: event.clientX, y: event.clientY };
-     // A hand's jitter during a click stays within 5 px of where it pressed, about where browsers start a
-     // drag; until the gesture goes farther it moves nothing, and a click ending it still closes the overlay.
-     if (!moved && Math.hypot(now.x - last.x, now.y - last.y) < 5) return;
-     moved = true;
      const other = [...pointers].find(([id]) => id !== event.pointerId)?.[1];
+     // A hand's jitter during a click stays within 5 px of where it pressed, about where browsers start a
+     // drag; until one pointer goes farther it moves nothing, and a click ending it still closes the overlay.
+     if (!other && !moved && Math.hypot(now.x - last.x, now.y - last.y) < 5) return;
+     moved = true;
      if (other) {
        const before = Math.max(1, Math.hypot(last.x - other.x, last.y - other.y));
        const after = Math.max(1, Math.hypot(now.x - other.x, now.y - other.y));
@@ -199,10 +199,11 @@ returns the focus to the element that had it without scrolling the viewport (AC3
    ```
 
    No pointer capture: it would make the dialog the target of every click and hide whether the
-   click was on the diagram. The dialog covers the window, so a drag stays over it. A gesture
-   moves the diagram only once a pointer goes 5 px from where it pressed, and `moved` then
-   records it: a click whose hand jitters within those 5 px still closes the overlay (AC39), and
-   a drag that comes back to where it started does not. `restore()` forgets the pointers, so one
+   click was on the diagram. The dialog covers the window, so a drag stays over it. A
+   one-pointer gesture moves the diagram only once the pointer goes 5 px from where it pressed,
+   and `moved` then records it: a click whose hand jitters within those 5 px still closes the
+   overlay (AC39), and a drag that comes back to where it started does not. Two pointers pinch
+   from their first movement, so a small pinch zooms. `restore()` forgets the pointers, so one
    pressed when Esc closed the overlay does not pan the next diagram opened. A pinch's distances
    are at least 1 px, so two touches at one point never make the scale 0 or `NaN`.
 
@@ -293,8 +294,8 @@ returns the focus to the element that had it without scrolling the viewport (AC3
      overlay (AC19), whose rectangle is the window's (AC20), the `svg` whole in the window and
      its scale below 1, the `pre`'s height unchanged (AC21). In it: a wheel turn each way, a
      trackpad pinch, a touch pinch each way, `+` and `-` change the scale the way the criterion
-     says, with `scrollY` unchanged (AC28 to AC34); a touch pinch from one point leaves a finite
-     scale; a drag moves the `svg` by the drag (AC35); a drag outside the `svg` that returns to
+     says, with `scrollY` unchanged (AC28 to AC34); a touch pinch of 4 px per finger zooms; a touch
+     pinch from one point leaves a finite scale; a drag moves the `svg` by the drag (AC35); a drag outside the `svg` that returns to
      its start leaves the overlay open, and a click outside it whose pointer jitters within 4 px of
      its press closes it; each arrow key moves the `svg` (AC36); zoomed with `+`
      eight times, the close button's rectangle is inside the window (AC37) and a click on it
@@ -334,7 +335,7 @@ returns the focus to the element that had it without scrolling the viewport (AC3
 
   - at `66500d4` on the main branch it exits 1 after `[build] Complete!`: the built
     `workflow/workflow` has no script element naming the overlay;
-  - in a throwaway clone of `1706217` with the three files exactly as the steps write them,
+  - in a throwaway clone of `73149f5` with the three files exactly as the steps write them,
     committed there, it exits 0 and removes its clone.
 
 - **Step 4, run in drafting this plan** on `workflow/workflow`, each build served from a
@@ -346,7 +347,8 @@ returns the focus to the element that had it without scrolling the viewport (AC3
   | AC28, AC29, AC34: wheel up, down                              | the page scrolls (`scrollY` 139 to 0 to 200)                                                         | scale 0.67 to 1.00 to 0.67; `scrollY` 139                                                   |
   | Trackpad pinch apart                                          | the page scrolls                                                                                     | scale 0.67 to 0.82                                                                          |
   | AC30, AC31: touch pinch apart, together                       | the page scrolls                                                                                     | scale 0.82 to 4.09 to 0.82                                                                  |
-  | Touch pinch from one point and back                           | nothing to zoom                                                                                      | scale 0.82, finite                                                                          |
+  | Touch pinch, each finger 4 px apart (40 to 48 px)             | not run: no overlay                                                                                  | scale 0.82 to 0.98                                                                          |
+  | Touch pinch from one point and back                           | nothing to zoom                                                                                      | scale 0.98, finite                                                                          |
   | AC32, AC33: `+`, `-`                                          | nothing                                                                                              | scale 0.82 to 1.02 to 0.82                                                                  |
   | AC36: each arrow key                                          | the page scrolls on up and down                                                                      | the `svg` moves 40 px left, right, up, down                                                 |
   | AC35: drag by (+100, +50)                                     | nothing                                                                                              | the `svg` moves by (+100, +50)                                                              |
