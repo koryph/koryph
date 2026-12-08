@@ -91,7 +91,7 @@ nixpkgs  <nixpkgs revision>
 A development build from koryph's tree, linked with only the version and the source hash, prints:
 
 ```text
-koryph 0.2.0
+koryph 0.3.0
 commit   development build
 source   6jcma7p402rw
 go       go1.27.4
