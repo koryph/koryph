@@ -640,7 +640,8 @@ func TestStatsCommand(t *testing.T) {
 		d := json.NewDecoder(strings.NewReader(out))
 		d.DisallowUnknownFields()
 		var s stats
-		if err := d.Decode(&s); err != nil || d.More() || status != 0 || errs != "" {
+		// Only the encoder's newline follows the object.
+		if err := d.Decode(&s); err != nil || out[d.InputOffset():] != "\n" || status != 0 || errs != "" {
 			t.Fatalf("not one JSON object: %v, exit %d\n%s%s", err, status, out, errs)
 		}
 		if s.text() != text {
