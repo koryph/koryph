@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/stats.md
-status: approved
+status: done
 size: 110
 files:
   - internal/engine/stats.go
