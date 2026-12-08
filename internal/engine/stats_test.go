@@ -209,10 +209,12 @@ func TestStats(t *testing.T) {
 		}
 	})
 
-	t.Run("a plan that opens its front matter and never closes it gives the plans its reason", func(t *testing.T) {
+	t.Run("a front matter that never closes is the reason of the plans and of its branch", func(t *testing.T) {
 		r := newRepo(t)
 		r.plan("a", "draft", false)
 		r.onMain("plans/open.md", "---\nstatus: approved\n\n# open\n")
+		r.git("branch", "plan/a")
+		r.git("branch", "plan/open")
 		jsonIs(t, r.collected(t), fmt.Sprintf(`{"version":{"project":"","koryph":"1.2.3"},`+
 			`"lines":{"commit":"%s","product":7,"tests":0,"docs":0},`+
 			`"plans":{"draft":0,"approved":0,"done":0,"other":0,"approved_plans":null,"other_plans":null,`+
@@ -220,8 +222,8 @@ func TestStats(t *testing.T) {
 			`"release":{"last":{"tag":"","commits":3},`+
 			`"origin":{"equal":false,"error":"the clone has no remote origin"},`+
 			`"koryph":{"running":"1.2.3","newest":"","newer":false}},`+
-			`"branches":{"plan":null,`+
-			`"error":"plans/open.md on main opens its front matter and never closes it. Next: koryph doctor"}}`,
+			`"branches":{"plan":[{"slug":"a","state":"open","worktree":""},{"slug":"open","state":"unknown",`+
+			`"worktree":"","error":"plans/open.md on main opens its front matter and never closes it. Next: koryph doctor"}]}}`,
 			r.id(t, "HEAD")))
 		shows(t, r.ok(t, "koryph", "status"), `^ {11}plans/open\.md$`, `^draft +plans/a\.md$`)
 		for _, text := range []string{"---", "---\n"} {
@@ -234,6 +236,7 @@ func TestStats(t *testing.T) {
 		if s := r.collected(t); s.Plans.Error != "" || s.Plans.Draft != 2 {
 			t.Errorf("closed on the file's last line: %+v", s.Plans)
 		}
+		shows(t, r.ok(t, "koryph", "status"), `^draft +plans/open\.md$`)
 		r.onMain("plans/empty.md", "---\n---\n")
 		if s := r.collected(
 			t,
@@ -386,7 +389,8 @@ func TestStatsBranches(t *testing.T) {
 		s.Branches.Plan[i].Worktree = real(s.Branches.Plan[i].Worktree)
 	}
 	want := branchStats{Plan: []planBranchStats{
-		{"d", "merged", ""}, {"ghost", "no_plan", ""}, {"m", "merged", real(m)}, {"n", "open", ""}, {"o", "open", real(o)},
+		{"d", "merged", "", ""}, {"ghost", "no_plan", "", ""}, {"m", "merged", real(m), ""}, {"n", "open", "", ""},
+		{"o", "open", real(o), ""},
 	}}
 	if !reflect.DeepEqual(s.Branches, want) {
 		t.Errorf("branches:\n%+v\nnot\n%+v", s.Branches, want)
@@ -439,9 +443,11 @@ no plan   plan/ghost
 		}
 	})
 
-	t.Run("a figure that cannot be read is its reason, and the rest are read", func(t *testing.T) {
+	t.Run("a figure that cannot be read is its reason, and every branch is still listed", func(t *testing.T) {
 		r := newRepo(t)
 		r.onMain("plans/open.md", "---\nstatus: approved\n\n# open\n")
+		r.git("branch", "plan/ghost")
+		r.git("branch", "plan/open")
 		why := "plans/open.md on main opens its front matter and never closes it. Next: koryph doctor"
 		want := fmt.Sprintf(`version   project none, koryph 1.2.3
 
@@ -456,7 +462,9 @@ release   none merged into the main branch, 2 commits on it
 origin    the clone has no remote origin
 koryph    newest 1.9.0, newer than the running 1.2.3
 
-branches  %s
+branches  2 plan branches
+no plan   plan/ghost
+unknown   plan/open, %s
 `, r.id(t, "HEAD"), why, why)
 		if got := r.collected(t).text(); got != want {
 			t.Errorf("text:\n%s\nnot\n%s", got, want)

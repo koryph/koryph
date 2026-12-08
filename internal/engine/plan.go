@@ -56,14 +56,8 @@ func planOnMain(slug string, strict bool) plan {
 	}
 	var p plan
 	front, ok := frontMatter(text)
-	if strict && (text == "---" || strings.HasPrefix(text, "---\n")) {
-		// By lines, as frontMatter misses a front matter that is empty or closes on the file's last line.
-		lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
-		end := slices.Index(lines[1:], "---")
-		if end < 0 {
-			fail("plans/%s.md on %s opens its front matter and never closes it", slug, mainBranch())
-		}
-		front, ok = strings.Join(lines[1:end+1], "\n"), true
+	if strict && !ok && (text == "---" || strings.HasPrefix(text, "---\n")) {
+		fail("plans/%s.md on %s opens its front matter and never closes it", slug, mainBranch())
 	}
 	if ok && yaml.Unmarshal([]byte(front), &p) != nil {
 		fail("plans/%s.md on %s does not parse", slug, mainBranch())
@@ -82,11 +76,15 @@ func planSlugs() []string {
 	return slugs
 }
 
-// frontMatter is the text between a first line --- and the next line ---, and whether text opens with both.
+// frontMatter is the text between a first line --- and the next line ---, which may be empty or end the
+// text with no newline, and whether text opens with both.
 func frontMatter(text string) (string, bool) {
-	rest, opened := strings.CutPrefix(text, "---\n")
-	front, _, closed := strings.Cut(rest, "\n---\n")
-	return front, opened && closed
+	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+	end := slices.Index(lines[1:], "---")
+	if lines[0] != "---" || end < 0 {
+		return "", false
+	}
+	return strings.Join(lines[1:end+1], "\n"), true
 }
 
 // approvedPlan returns the plan for slug when it is approved and the approval is signed.

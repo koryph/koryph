@@ -98,12 +98,14 @@ type branchStats struct {
 	Error string            `json:"error,omitempty"`
 }
 
-// planBranchStats is branch plan/<slug>: open, merged (its plan is done) or no_plan (no plan on
-// main), and the path of the worktree holding it (empty: none).
+// planBranchStats is branch plan/<slug>: open, merged (its plan is done), no_plan (no plan on
+// main) or unknown (its plan does not parse, the reason in Error), and the path of the worktree
+// holding it (empty: none).
 type planBranchStats struct {
 	Slug     string `json:"slug"`
 	State    string `json:"state"`
 	Worktree string `json:"worktree"`
+	Error    string `json:"error,omitempty"`
 }
 
 // collectStats reads the figures of the clone in the working directory.
@@ -148,13 +150,17 @@ func collectStats() stats {
 			}
 		})
 	}
-	statuses := map[string]string{}
+	statuses, unread := map[string]string{}, map[string]string{}
 	s.Plans.Error = reason(func() {
 		p := planStats{ApprovedPlans: []approvedPlanStats{}, OtherPlans: []otherPlanStats{}}
+		var first string
 		for _, slug := range planSlugs() {
-			status := planOnMain(slug, true).Status
-			statuses[slug] = status
-			switch status {
+			// A plan that does not parse leaves the counts unknown, but the others' statuses still give their branches'.
+			if why := reason(func() { statuses[slug] = planOnMain(slug, true).Status }); why != "" {
+				unread[slug], first = why, cmp.Or(first, why)
+				continue
+			}
+			switch status := statuses[slug]; status {
 			case "draft":
 				p.Draft++
 			case "approved":
@@ -167,6 +173,9 @@ func collectStats() stats {
 				p.Other++
 				p.OtherPlans = append(p.OtherPlans, otherPlanStats{slug, status})
 			}
+		}
+		if first != "" {
+			panic(stop{first, failed})
 		}
 		s.Plans = p
 	})
@@ -185,21 +194,24 @@ func collectStats() stats {
 		}
 		s.Release.Koryph = koryphReleaseStats{Running: Release, Newest: newest, Newer: newerRelease(newest)}
 	})
-	// A branch's state is its plan's status, so without the plans it cannot be read.
+	// A branch's state is its plan's status, so without the plans it cannot be read; a plan that does not parse
+	// leaves only its own branch unknown.
 	s.Branches.Error = s.Plans.Error
-	if s.Plans.Error == "" {
+	if s.Plans.Error == "" || len(unread) > 0 {
 		s.Branches.Error = reason(func() {
 			b := branchStats{Plan: []planBranchStats{}}
 			refs := must("for-each-ref", "--format=%(refname:lstrip=3)%00%(worktreepath)", "refs/heads/plan/")
 			for line := range strings.Lines(refs) {
 				slug, worktree, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "\x00")
 				state := "open"
-				if status, ok := statuses[slug]; !ok {
+				if unread[slug] != "" {
+					state = "unknown"
+				} else if status, ok := statuses[slug]; !ok {
 					state = "no_plan"
 				} else if status == "done" {
 					state = "merged"
 				}
-				b.Plan = append(b.Plan, planBranchStats{slug, state, worktree})
+				b.Plan = append(b.Plan, planBranchStats{slug, state, worktree, unread[slug]})
 			}
 			s.Branches = b
 		})
@@ -307,7 +319,7 @@ func (s stats) text() string {
 	}
 	line("branches", cmp.Or(g.Error, branches))
 	for _, pb := range g.Plan {
-		at := map[string]string{"merged": ", not deleted"}[pb.State]
+		at := map[string]string{"merged": ", not deleted", "unknown": ", " + pb.Error}[pb.State]
 		if pb.Worktree != "" {
 			at += ", in " + pb.Worktree
 		}
