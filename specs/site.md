@@ -6,7 +6,7 @@
 
 Inherits: the Contributor and Maintainer actors and P1 of [project](project.md).
 
-AC46 to AC56 are **Status:** planned; UC4, UC5, F8 to F16 and AC8 to AC45 are built. Each statement in them is the
+Each statement in UC4, UC5, F8 to F16 and AC8 to AC56 is the
 owner's request or answer of 2026-12-07, or an existing contract it cites.
 
 ## Problem
@@ -328,20 +328,20 @@ in the repository and in a built page. Each is at 1440 px.
 
 The owner, in their own browser on the preview, in a window 1152 px wide or wider.
 
-- [ ] AC46: on `workflow/workflow` On this page is a bar under the header, and a click on it
+- [x] AC46: on `workflow/workflow` On this page is a bar under the header, and a click on it
   opens its list.
-- [ ] AC47: on `workflow/workflow` text reads at today's line length and the diagrams'
+- [x] AC47: on `workflow/workflow` text reads at today's line length and the diagrams'
   blocks are wider than the text.
-- [ ] AC48: both diagrams of `user/skills` are whole, with no sideways scrolling.
-- [ ] AC49: a click on the first diagram of `workflow/workflow` opens it over the page with
+- [x] AC48: both diagrams of `user/skills` are whole, with no sideways scrolling.
+- [x] AC49: a click on the first diagram of `workflow/workflow` opens it over the page with
   the whole diagram in view.
-- [ ] AC50: the wheel, or a pinch on the trackpad, zooms that diagram.
-- [ ] AC51: a drag pans that diagram.
-- [ ] AC52: Esc closes it, and the page is where it was.
-- [ ] AC53: opened again, a click outside the diagram closes it.
-- [ ] AC54: opened again, the close button closes it.
-- [ ] AC55: on `workflow/specs`, Tab reaches the second diagram and Enter opens it.
-- [ ] AC56: `+`, `-` and the arrow keys zoom and pan that diagram.
+- [x] AC50: the wheel, or a pinch on the trackpad, zooms that diagram.
+- [x] AC51: a drag pans that diagram.
+- [x] AC52: Esc closes it, and the page is where it was.
+- [x] AC53: opened again, a click outside the diagram closes it.
+- [x] AC54: opened again, the close button closes it.
+- [x] AC55: on `workflow/specs`, Tab reaches the second diagram and Enter opens it.
+- [x] AC56: `+`, `-` and the arrow keys zoom and pan that diagram.
 
 ## Order of building
 
