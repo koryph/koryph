@@ -2,7 +2,7 @@
 issue: none
 spec: specs/stats.md
 status: draft
-size: 155
+size: 158
 files:
   - internal/engine/stats.go
   - internal/engine/stats_test.go
@@ -85,12 +85,14 @@ flowchart LR
    `upgrade`, and `Command`'s case `stats` returns `statsCommand(args)`. In `stats.go`,
    `statsCommand(args []string) int` reads each word before the first one that does not start
    with `-`; later words are operands and are ignored, as `status` ignores them. No flag
-   package: AC4 accepts the literal words alone.
+   package: AC4 accepts the literal words alone. Every such word is read before any is acted
+   on, so one usage error among them exits 2 even beside `-h`.
 
    - `--json`: the figures as JSON.
 
-   - `-h`, the help flag of [go structure](../specs/go-structure.md) F13: print the constant
-     `statsHelp` on standard output and exit 0, before any project state is read. It holds the
+   - `-h`, the help flag of [go structure](../specs/go-structure.md) F13: once every word is
+     read, print the constant `statsHelp` on standard output and exit 0, before any project
+     state is read. It holds the
      operands, the environment and the exit statuses F13 asks for:
 
      ```text
@@ -104,7 +106,7 @@ flowchart LR
      `koryph stats: <word> is not a flag of stats. Next: koryph stats -h` on standard error and
      exit 2.
 
-   - then `run("stats", func() { printStats(asJSON) })`.
+   - else `run("stats", func() { printStats(asJSON) })`.
 
 4. **Refused outside a clone or without main** (`stats.go`; UC1 1a; AC30).
    `printStats(asJSON bool)` first refuses as `the stats`, in N5's form:
@@ -184,7 +186,8 @@ flowchart LR
        each reason, no standard output.
      - AC4: `-x`, `--jsn`, `--json=maybe`, `-json`, `--json=true`, `-json=false`, `--` and
        `-`: exit 2, no standard output; `-h` in the clone and outside any clone: exit 0 and
-       `statsHelp` exactly on standard output; `stats operand -x`: exit 0 and the plain text.
+       `statsHelp` exactly on standard output; `-h -x` and `-x -h`: exit 2, no standard output;
+       `stats operand -x`: exit 0 and the plain text.
      - AC22, AC23: the path absent: the `koryph` line is the reason, five groups, exit 0;
        the raw JSON holds
        `"koryph":{"running":"","newest":"","newer":false,"error":"<the reason>"}`, exit 0;
@@ -206,7 +209,8 @@ flowchart LR
      (AC31); its `.PHONY` check joins a line ending in a backslash with the next before it
      compares the list, unchanged otherwise.
    - `TestNoTransportOrSSH` (`remote_test.go`; F1, N1, AC7, AC17): `stats` stays among the
-     commands it runs, in its clone with an origin. A helper `lsRemoteLeft(t, trace)` parses the
+     commands it runs, in its clone with an origin, and `stats --json` runs too, so both output
+     paths are traced. For each, a helper `lsRemoteLeft(t, trace)` parses the
      trace2 events and requires exactly one `start` event of `git ls-remote`, its arguments
      `ls-remote --refs --tags <releases>`, the path the tests' `koryph` is linked to; it drops
      the events whose `sid` begins with that process's, its children included, and the usual
@@ -217,10 +221,12 @@ flowchart LR
    the test that then fails, restore it, then run every `verify:` command: the unreachable
    reason given as `releaseTags`'s refusal, `running` left out of the JSON when empty,
    `newerRelease`, each of the two refusals, `-h` as a usage error, help after a project read,
+   `-h` honoured before the words after it,
    `-json` and `--json=true` accepted, `--` ending the flags, a usage error as 0, a line printed
    after the JSON, a ref written, a file written in the worktree, a malformed plan stopping the
-   command, the ceiling's warning, the empty lines between groups, the label column, a
-   `git fetch origin` and a second `ls-remote` in the command, the make target removed and its
+   command, the ceiling's warning, the empty lines between groups, the label column,
+   a `git fetch origin` and a second `ls-remote` on both output paths and on the JSON path
+   alone, the make target removed and its
    recipe changed.
 
 ## Why koryph, not Orca
@@ -230,14 +236,14 @@ reads plan statuses, or knows koryph's release check ([spec](../specs/stats.md#p
 
 ## Expected size
 
-155 added product lines, measured: a sketch of these steps, formatted by `koryph fmt` and
-passing `make lint` and `make test` in a throwaway clone, added `stats.go` 127 (the text 58,
-`statsCommand` 21, `printStats` with its refusals 17, the figure and its type 16, `statsHelp`
+158 added product lines, measured: a sketch of these steps, formatted by `koryph fmt` and
+passing `make lint` and `make test` in a throwaway clone, added `stats.go` 130 (the text 58,
+`statsCommand` 24, `printStats` with its refusals 17, the figure and its type 16, `statsHelp`
 7, the release field 4, imports 4), `outdated.go` 21 for 8 removed, `approve.go` 3 and
-`koryph.mk` 4. By the spec's columns: shared contract 25, figures 16, wiring 28, output 69,
+`koryph.mk` 4. By the spec's columns: shared contract 25, figures 16, wiring 31, output 69,
 errors 17, within the row's 140 to 170. Measured beside it: `0082-outdated` landed its lookup,
 command and target in 67, `0045-engine-doctor` its line per check in 208, and rows 1 and 2 at
-1.10 and 1.01 times their sketched `size:`. Tests (about +345) and docs are not counted.
+1.10 and 1.01 times their sketched `size:`. Tests (about +347) and docs are not counted.
 
 ## Risks
 
