@@ -140,11 +140,14 @@ about 10 for finding 2 and none for the others. Measured beside it: `0101-releas
 ## Risks
 
 - **The skills check reads by the same rule** ([skills](../specs/skills.md)): `frontMatter` is
-  also how `koryph doctor` reads `SKILL.md`. A `SKILL.md` whose front matter closes on its last
-  line is now read and checked key by key, where it was refused as having no front matter; an
-  empty front matter is refused for its missing name instead. Both forms are "front matter
-  between two `---` lines" as [the skills page](../docs/user/skills.md) states it, and no form
-  that was read before is read differently.
+  also how `koryph doctor` reads `SKILL.md`, and two forms change. A front matter that closes
+  on the file's last line with no final newline is now read and checked key by key, where it
+  was refused as having no front matter. An empty front matter followed by more lines and a
+  second `---`, such as `---\n---\nname: good\ndescription: Good.\n---\n`, was read by the old
+  reader as the text up to the second `---`, the body taken for metadata; the shared reader
+  stops at the first closing `---`, so doctor now refuses it for its missing name and
+  description. Both readings follow "front matter between two `---` lines" as
+  [the skills page](../docs/user/skills.md) states it.
 - **Two plans that do not parse** give the plans figure the first reason in `git ls-tree`
   order, as today, and each of their branches its own.
 - **Verify commands 2 and 3 count passing subtests by name**, so they fail before the change
