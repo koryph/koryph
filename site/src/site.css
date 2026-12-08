@@ -29,3 +29,51 @@
 [data-has-sidebar] .sl-markdown-content > :not(pre.mermaid, table, .expressive-code) {
   max-width: 45rem;
 }
+
+/* The enlarged diagram (public/diagram-overlay.js): a diagram in the page is marked when it has the
+   focus, and opens in an overlay that covers the window while the page behind stays still. */
+.sl-markdown-content pre.mermaid[data-processed] {
+  cursor: zoom-in;
+}
+.sl-markdown-content pre.mermaid:focus-visible {
+  outline: 2px solid var(--sl-color-text-accent);
+  outline-offset: 2px;
+}
+:root:has(.diagram-overlay[open]) {
+  overflow: hidden;
+}
+.diagram-overlay {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--sl-color-bg);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.diagram-overlay svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+}
+.diagram-overlay-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 3rem;
+  height: 3rem;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--sl-color-white);
+  background: var(--sl-color-gray-6);
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 50%;
+  cursor: pointer;
+}
