@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -53,7 +55,9 @@ func TestStats(t *testing.T) {
 		}
 		jsonIs(t, s, fmt.Sprintf(`{"version":{"project":"","koryph":"1.2.3"},`+
 			`"lines":{"commit":"%s","product":7,"tests":0,"docs":0},`+
-			`"plans":{"draft":0,"approved":0,"done":0,"other":0,"approved_plans":[],"other_plans":[]}}`,
+			`"plans":{"draft":0,"approved":0,"done":0,"other":0,"approved_plans":[],"other_plans":[]},`+
+			`"release":{"last":{"tag":"","commits":1},`+
+			`"origin":{"equal":false,"error":"the clone has no remote origin"}},"branches":{"plan":[]}}`,
 			r.id(t, "HEAD")))
 		r.write("VERSION", "0.9.0\n")
 		if s := r.collected(t); s.Version != (versionStats{Koryph: "1.2.3"}) {
@@ -156,7 +160,11 @@ func TestStats(t *testing.T) {
 			`"lines":{"commit":"%s","product":9,"tests":0,"docs":0,"ceiling":100},`+
 			`"plans":{"draft":1,"approved":2,"done":1,"other":1,`+
 			`"approved_plans":[{"slug":"c","branch":true},{"slug":"d","branch":false}],`+
-			`"other_plans":[{"slug":"e","status":"wip"}]}}`,
+			`"other_plans":[{"slug":"e","status":"wip"}]},`+
+			// newRepo's commit, koryph.toml, README and nine plan commits.
+			`"release":{"last":{"tag":"","commits":12},`+
+			`"origin":{"equal":false,"error":"the clone has no remote origin"}},`+
+			`"branches":{"plan":[{"slug":"c","state":"open","worktree":""}]}}`,
 			r.id(t, "HEAD")))
 
 		r.onMain("koryph.toml", "[refinement\n")
@@ -192,6 +200,10 @@ func TestStats(t *testing.T) {
 		jsonIs(t, r.collected(t), fmt.Sprintf(`{"version":{"project":"","koryph":"1.2.3"},`+
 			`"lines":{"commit":"%s","product":7,"tests":0,"docs":0},`+
 			`"plans":{"draft":0,"approved":0,"done":0,"other":0,"approved_plans":null,"other_plans":null,`+
+			`"error":"plans/open.md on main opens its front matter and never closes it. Next: koryph doctor"},`+
+			`"release":{"last":{"tag":"","commits":3},`+
+			`"origin":{"equal":false,"error":"the clone has no remote origin"}},`+
+			`"branches":{"plan":null,`+
 			`"error":"plans/open.md on main opens its front matter and never closes it. Next: koryph doctor"}}`,
 			r.id(t, "HEAD")))
 		shows(t, r.ok(t, "koryph", "status"), `^ {11}plans/open\.md$`, `^draft +plans/a\.md$`)
@@ -213,4 +225,150 @@ func TestStats(t *testing.T) {
 			t.Errorf("an empty front matter: %+v", s.Plans)
 		}
 	})
+}
+
+// offMain commits main's tree with parent as its parent, on no branch, and returns its id.
+func (r *repo) offMain(t *testing.T, parent string) string {
+	return strings.TrimSpace(r.ok(t, "commit-tree", "main^{tree}", "-p", parent, "-m", "test: off main"))
+}
+
+// encoded is v as JSON.
+func encoded(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+func TestStatsRelease(t *testing.T) {
+	t.Run(
+		"the last release is the newest stable tag merged into main, and the commits since it count",
+		func(t *testing.T) {
+			r := history(t, "feat: a", "v0.1.0", "feat: b", "v0.2.0", "fix: c", "fix: d", "v0.3.0-rc.1", "fix: e")
+			r.git("tag", "v0.4.0", r.offMain(t, "main"))
+			r.git("switch", "-q", "-c", "plan/x", r.offMain(t, "main"))
+			r.git("tag", "v0.5.0")
+			if r.id(t, "HEAD") == r.id(t, "main") {
+				t.Fatal("HEAD is main")
+			}
+			s := r.collected(t)
+			if s.Release.Last != (lastReleaseStats{Tag: "v0.2.0", Commits: 3}) {
+				t.Errorf("last release: %+v", s.Release.Last)
+			}
+			if s.Version.Project != "v0.2.0" {
+				t.Errorf("with no VERSION: %+v", s.Version)
+			}
+			r.git("switch", "-q", "main")
+			r.onMain("VERSION", "0.9.0\n")
+			if s := r.collected(t); s.Version.Project != "0.9.0" || s.Release.Last.Tag != "v0.2.0" {
+				t.Errorf("with VERSION on main: %+v", s)
+			}
+		},
+	)
+
+	t.Run("with no stable release tag merged into main, every commit on main counts", func(t *testing.T) {
+		unmerged := history(t, "feat: a")
+		unmerged.git("tag", "v0.1.0", unmerged.offMain(t, "main"))
+		for name, r := range map[string]*repo{
+			"no tag":                      history(t, "feat: a"),
+			"only a pre-release":          history(t, "feat: a", "v0.1.0-rc.1", "feat: b"),
+			"a release on another branch": unmerged,
+		} {
+			s := r.collected(t)
+			n, _ := strconv.Atoi(strings.TrimSpace(r.ok(t, "rev-list", "--count", "main")))
+			if s.Release.Last != (lastReleaseStats{Commits: n}) {
+				t.Errorf("%s: %+v, not %d commits", name, s.Release.Last, n)
+			}
+		}
+	})
+
+	t.Run("a last release that cannot be read leaves the version unknown", func(t *testing.T) {
+		r := history(t, "feat: a")
+		first := r.id(t, "main~1")
+		object := filepath.Join(r.dir, ".git", "objects", first[:2], first[2:])
+		if err := os.Remove(object); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(object); !os.IsNotExist(err) {
+			t.Fatalf("%s is still there: %v", object, err)
+		}
+		if out, err := r.try("rev-list", "--count", "main"); err == nil {
+			t.Fatalf("git rev-list --count main walked main: %s", out)
+		}
+		r.ok(t, "ls-tree", "main")
+		why := "git rev-list failed with exit status 128. Next: koryph doctor"
+		jsonIs(t, r.collected(t), fmt.Sprintf(`{"version":{"project":"","koryph":"","error":"%s"},`+
+			`"lines":{"commit":"%s","product":7,"tests":0,"docs":0},`+
+			`"plans":{"draft":0,"approved":0,"done":0,"other":0,"approved_plans":[],"other_plans":[]},`+
+			`"release":{"last":{"tag":"","commits":0,"error":"%s"},`+
+			`"origin":{"equal":false,"error":"the clone has no remote origin"}},"branches":{"plan":[]}}`,
+			why, r.id(t, "HEAD"), why))
+	})
+
+	t.Run("main is compared with the clone's copy of origin's, which is never fetched", func(t *testing.T) {
+		r := newRepo(t)
+		r.git("remote", "add", "origin", filepath.Join(t.TempDir(), "absent"))
+		at := r.id(t, "main")
+		r.git("update-ref", "refs/remotes/origin/main", at)
+		if got := encoded(r.collected(t).Release.Origin); got != `{"equal":true}` {
+			t.Errorf("at origin's: %s", got)
+		}
+		r.onMain("a.md", "a\n")
+		if got := encoded(r.collected(t).Release.Origin); got != `{"equal":false}` {
+			t.Errorf("past origin's: %s", got)
+		}
+		if got := r.id(t, "refs/remotes/origin/main"); got != at {
+			t.Errorf("origin/main moved from %s to %s", at, got)
+		}
+	})
+
+	t.Run("no origin, or no copy of origin's main, is said", func(t *testing.T) {
+		r := newRepo(t)
+		if got := r.collected(t).Release.Origin; got != (originStats{Error: "the clone has no remote origin"}) {
+			t.Errorf("no origin: %+v", got)
+		}
+		r.git("remote", "add", "origin", filepath.Join(t.TempDir(), "absent"))
+		want := originStats{Error: "the clone holds no copy of origin/main; git fetch origin makes one"}
+		if got := r.collected(t).Release.Origin; got != want {
+			t.Errorf("no copy of origin's main: %+v", got)
+		}
+	})
+}
+
+func TestStatsBranches(t *testing.T) {
+	r := newRepo(t)
+	r.plan("o", "approved", false)
+	r.plan("n", "draft", false)
+	r.plan("d", "done", false)
+	r.plan("m", "done", false)
+	worktree := func(branch string) string {
+		path := filepath.Join(t.TempDir(), branch)
+		r.git("branch", branch)
+		r.git("worktree", "add", "-q", path, branch)
+		return path
+	}
+	o, m := worktree("plan/o"), worktree("plan/m")
+	worktree("feature")
+	r.git("branch", "plan/n")
+	r.git("branch", "plan/ghost")
+	// Not on main, so d's state follows its plan's status, not git's merged test.
+	r.git("branch", "plan/d", r.offMain(t, "main"))
+	real := func(path string) string {
+		if path == "" {
+			return ""
+		}
+		p, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	s := r.collected(t)
+	for i := range s.Branches.Plan {
+		s.Branches.Plan[i].Worktree = real(s.Branches.Plan[i].Worktree)
+	}
+	want := branchStats{Plan: []planBranchStats{
+		{"d", "merged", ""}, {"ghost", "no_plan", ""}, {"m", "merged", real(m)}, {"n", "open", ""}, {"o", "open", real(o)},
+	}}
+	if !reflect.DeepEqual(s.Branches, want) {
+		t.Errorf("branches:\n%+v\nnot\n%+v", s.Branches, want)
+	}
 }
