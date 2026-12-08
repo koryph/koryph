@@ -2,7 +2,7 @@
 issue: none
 spec: specs/stats.md
 status: draft
-size: 180
+size: 155
 files:
   - internal/engine/stats.go
   - internal/engine/stats_test.go
@@ -34,14 +34,14 @@ release (the rest of F7), then the command that prints the value rows 1 and 2 co
 (F2) and as JSON (F3), read-only (F1), the make target (F9), and every edit of
 [what changes elsewhere](../specs/stats.md#what-changes-elsewhere). UC1 with 1a, 1b, 2a, 2b and
 2g; UC2; UC3. With it every criterion, AC1 to AC33, is stated of output that exists: this plan
-tests AC1 to AC4, AC19 to AC23, AC28's text, AC30 and AC31 directly, and the rest through the
+tests AC1 to AC4, AC10, AC19 to AC23 and AC28 to AC31 through the command, and the rest through the
 text of the values rows 1 and 2 test.
 
 ```mermaid
 flowchart LR
-  A[koryph stats args] --> F{flag.Parse}
+  A[koryph stats args] --> F{words before<br/>the first operand}
   F -->|-h| H[help on standard output, 0]
-  F -->|other word starting with -| U[usage error, 2]
+  F -->|any other but --json| U[usage error, 2]
   F --> P[printStats]
   P -->|not a clone, or no main| R[refused, 3]
   P --> C[collectStats]
@@ -81,18 +81,30 @@ flowchart LR
    (UC1 2g) and nothing is refused. A build that names no repository holds `koryphReleases`'s
    refusal message as the reason (UC1 2a). Nothing is kept between runs.
 
-3. **The command** (`approve.go`; F3, UC1 1b; AC4). `Usage` gains `"stats [--json]"` after
-   `upgrade`. `Command`'s case `stats` parses `args` with a
-   `flag.NewFlagSet(name, flag.ContinueOnError)` holding one bool flag `json` ("print the
-   figures as one JSON object") and an empty `Usage` func, so the flag package prints only its
-   own error line:
+3. **The command** (F3, UC1 1b; AC4). In `approve.go`, `Usage` gains `"stats [--json]"` after
+   `upgrade`, and `Command`'s case `stats` returns `statsCommand(args)`. In `stats.go`,
+   `statsCommand(args []string) int` reads each word before the first one that does not start
+   with `-`; later words are operands and are ignored, as `status` ignores them. No flag
+   package: AC4 accepts the literal words alone.
 
-   - `flag.ErrHelp` (`-h`, `-help`; [go structure](../specs/go-structure.md) F13): print
-     `usage: koryph stats [--json]` and the flag set's `PrintDefaults` on standard output,
-     exit 0, before any project state is read.
-   - any other error: print `usage: koryph stats [--json]` on standard error, exit 2.
-   - else `run(name, func() { printStats(*asJSON) })`. Words after the first operand are
-     operands and are ignored, as `status` ignores them.
+   - `--json`: the figures as JSON.
+
+   - `-h`, the help flag of [go structure](../specs/go-structure.md) F13: print the constant
+     `statsHelp` on standard output and exit 0, before any project state is read. It holds the
+     operands, the environment and the exit statuses F13 asks for:
+
+     ```text
+     usage: koryph stats [--json]
+       --json  print the figures as one JSON object
+     Operands are ignored, and no environment variable of koryph's is read.
+     Exit status: 0, also when a figure cannot be read; 2 for a usage error; 3 refused; 4 failed.
+     ```
+
+   - any other word, `-json`, `--json=true`, `--` and `-` included: print
+     `koryph stats: <word> is not a flag of stats. Next: koryph stats -h` on standard error and
+     exit 2.
+
+   - then `run("stats", func() { printStats(asJSON) })`.
 
 4. **Refused outside a clone or without main** (`stats.go`; UC1 1a; AC30).
    `printStats(asJSON bool)` first refuses as `the stats`, in N5's form:
@@ -103,13 +115,14 @@ flowchart LR
    `json.NewEncoder(os.Stdout).Encode(s)`, one line, or `s.text()`. It writes nothing and runs
    no `git` that changes a file, ref or setting (F1).
 
-5. **The text** (`stats.go`; F2, AC2). `func (s stats) text() string`. Every line is
-   `fmt.Sprintf("%-10s%s\n", label, value)`; the five groups, in the order below, are separated
-   by one empty line. A group whose figure holds an `Error` is its first label with the reason,
-   the whole stop message as rows 1 and 2 store it, and no other line; the origin and koryph
-   lines each print their own reason the same way. Text uses only the value's fields, so the
-   JSON holds every figure the text shows (AC3); the main branch is "the main branch", since its
-   name is not a figure.
+5. **The text** (`stats.go`; F2, AC2). `func (s stats) text() string`, written top to bottom
+   with one local `line(label, value)` that writes `fmt.Sprintf("%-10s%s\n", label, value)`; the
+   five groups, in the order below, are separated by one empty line. Each first line, and the
+   origin and koryph lines, is `cmp.Or(<figure>.Error, <value>)`: a figure that cannot be read
+   shows its reason, the whole stop message as rows 1 and 2 store it. Its zero lists print no
+   further line; only the lines group tests its `Error` before the product, tests and docs. Text
+   uses only the value's fields, so the JSON holds every figure the text shows (AC3); the main
+   branch is "the main branch", since its name is not a figure.
 
    | Label                       | Value                                                                                                                                                                                                  |
    | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -169,11 +182,13 @@ flowchart LR
      apart by a helper `stdoutOf`:
      - AC30: outside a clone and in a repository on `trunk` alone: exit 3, the refusal form,
        each reason, no standard output.
-     - AC4: `-x`, `--jsn` and `--json=maybe`: exit 2, no standard output; `-h`: exit 0 and the
-       usage line on standard output; `stats operand -x`: exit 0 and the plain text.
+     - AC4: `-x`, `--jsn`, `--json=maybe`, `-json`, `--json=true`, `-json=false`, `--` and
+       `-`: exit 2, no standard output; `-h` in the clone and outside any clone: exit 0 and
+       `statsHelp` exactly on standard output; `stats operand -x`: exit 0 and the plain text.
      - AC22, AC23: the path absent: the `koryph` line is the reason, five groups, exit 0;
-       the JSON's `release.koryph` is `{"error": …}` alone; `koryph outdated` refuses with the
-       same reason.
+       the raw JSON holds
+       `"koryph":{"running":"","newest":"","newer":false,"error":"<the reason>"}`, exit 0;
+       `koryph outdated` refuses with the same reason.
      - AC19 to AC21: the path made a repository with `v2.0.0-rc.1`, then `v1.2.3`, `v1.9.0`
        and `v2.0.0` tagged one per case: `koryph outdated`'s newest and newer, the text's
        `koryph` line and the JSON's `release.koryph` agree in each.
@@ -181,22 +196,32 @@ flowchart LR
        and every line's value starts at column 11.
      - AC3: standard output of `--json` decodes, unknown fields disallowed, as one object with
        nothing after it, and its `text()` equals the plain run's output.
-     - AC1: `state(".")` of the clone, `.git` included, is the same after `stats` and after
-       `stats --json`.
+     - AC1: `state(".")` of the clone, `.git` included, and of the plan branch's worktree
+       outside it, is the same after `stats` and after `stats --json`.
+     - AC10, AC28, AC29 through the command, last as it commits on main: with `ceiling = 1`
+       and a plan whose front matter does not parse, exit 0, five groups, the product line's
+       `, warning: over refinement.ceiling: 1`, the plans line the reason, and in the JSON
+       `"ceiling":1` and the plans object's zero lists with that `error`.
    - `TestMakeInclude` (`setup_test.go`): `make -s stats` prints what `koryph stats` prints
      (AC31); its `.PHONY` check joins a line ending in a backslash with the next before it
      compares the list, unchanged otherwise.
-   - `TestNoTransportOrSSH` (`remote_test.go`): `stats` joins `push`, `release`, `remote`,
-     `outdated` and `upgrade` as a command it does not run, as engine F9 now lists it; its
-     comment says so.
+   - `TestNoTransportOrSSH` (`remote_test.go`; F1, N1, AC7, AC17): `stats` stays among the
+     commands it runs, in its clone with an origin. A helper `lsRemoteLeft(t, trace)` parses the
+     trace2 events and requires exactly one `start` event of `git ls-remote`, its arguments
+     `ls-remote --refs --tags <releases>`, the path the tests' `koryph` is linked to; it drops
+     the events whose `sid` begins with that process's, its children included, and the usual
+     check then finds no other transport. The comment above the test says so.
    - `TestOutdated` and `TestUpgrade` stand unchanged and prove step 1.
 
 9. **Each test shown to bite.** With the tests in place, break each behaviour in turn, report
    the test that then fails, restore it, then run every `verify:` command: the unreachable
-   reason given as `releaseTags`'s refusal, `newerRelease`, each of the two refusals, `-h` as a
-   usage error, a usage error as 0, a line printed after the JSON, a ref written by the
-   command, the ceiling's warning, the empty line between groups, the label column, the make
-   target removed and its recipe changed.
+   reason given as `releaseTags`'s refusal, `running` left out of the JSON when empty,
+   `newerRelease`, each of the two refusals, `-h` as a usage error, help after a project read,
+   `-json` and `--json=true` accepted, `--` ending the flags, a usage error as 0, a line printed
+   after the JSON, a ref written, a file written in the worktree, a malformed plan stopping the
+   command, the ceiling's warning, the empty lines between groups, the label column, a
+   `git fetch origin` and a second `ls-remote` in the command, the make target removed and its
+   recipe changed.
 
 ## Why koryph, not Orca
 
@@ -205,24 +230,20 @@ reads plan statuses, or knows koryph's release check ([spec](../specs/stats.md#p
 
 ## Expected size
 
-180 added product lines, measured: a sketch of these steps, formatted by `koryph fmt` and
-passing `make lint` and `make test` in a throwaway clone, added `stats.go` 136 (the text 93,
-`printStats` with its refusals 17, the figure and its type 17, the release field and imports
-9), `outdated.go` 21 for 8 removed, `approve.go` 19 (the `Usage` line, the flag set, help and
-usage error, two imports) and `koryph.mk` 4. By the spec's columns: shared contract about 25,
-figures 17, wiring 30, output 95, errors 13. The spec's row gives 140 to 170; the text exceeds
-its 75. Measured beside it: `0082-outdated` landed its lookup, command and target in 67,
-`0045-engine-doctor` its line per check in 208, and rows 1 and 2 at 1.10 and 1.01 times their
-sketched `size:`. Tests (about +300) and docs are not counted.
+155 added product lines, measured: a sketch of these steps, formatted by `koryph fmt` and
+passing `make lint` and `make test` in a throwaway clone, added `stats.go` 127 (the text 58,
+`statsCommand` 21, `printStats` with its refusals 17, the figure and its type 16, `statsHelp`
+7, the release field 4, imports 4), `outdated.go` 21 for 8 removed, `approve.go` 3 and
+`koryph.mk` 4. By the spec's columns: shared contract 25, figures 16, wiring 28, output 69,
+errors 17, within the row's 140 to 170. Measured beside it: `0082-outdated` landed its lookup,
+command and target in 67, `0045-engine-doctor` its line per check in 208, and rows 1 and 2 at
+1.10 and 1.01 times their sketched `size:`. Tests (about +345) and docs are not counted.
 
 ## Risks
 
 - **`-h` is built for `stats` alone** ahead of go structure's help row (F13, its row 17), as
-  F3 and AC4 name the help flag beside `--json`. The help is the usage line and the flag's
-  default listing; row 17 replaces it with the command table's help.
-- **The flag package's forms are accepted**: `-json`, `--json=true` and `-json=false` set the
-  flag, and `--` ends the flags, so `koryph stats -- -x` exits 0 (go structure F12 names the
-  standard library's `flag`).
+  F3 and AC4 name the help flag beside `--json`; row 17 moves `statsHelp` into the command
+  table, and its `flag` parsing (F12) must keep AC4's literal words.
 - **Text prints names as git and the plans hold them**: a plan status or a worktree path with
   a control character is printed as it is, unlike the review card's `printable`.
 - **`TestStatsCommand` builds a binary** as `TestOutdated` and `TestUpgrade` do, so it does not
