@@ -19,7 +19,7 @@ usage and exits with status 2. `koryph stats` is the only command that reads fla
 flag before any operand exits with status 2 and names `koryph stats -h`. `koryph doctor` exits
 1 when it finds a problem ([koryph doctor](#koryph-doctor)). `koryph job` exits with its line's
 exit status ([recorded jobs](jobs.md#running-one)), or with 128 plus the signal's number when a
-signal kills the line or interrupts `koryph job`. When `koryph remote` runs its job, it ends
+signal kills the line or `koryph job` receives SIGINT, SIGTERM or SIGHUP. When `koryph remote` runs its job, it ends
 with the job's exit status, except as [compute hosts](../../assets/docs/compute.md#commands)
 states.
 
