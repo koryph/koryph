@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: draft
+status: approved
 size: 28
 files:
   - internal/engine/plan.go
