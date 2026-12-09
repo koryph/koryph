@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: done
 size: 14
 files:
   - internal/engine/roles.go
