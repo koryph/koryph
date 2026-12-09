@@ -21,8 +21,11 @@ Read first:
 1. Cite the requirement and criterion ids the plan meets and restate none; leave out what does
    not apply to the plan.
 2. Name what does not fit in one component for a later plan; never add it.
-3. Argue `size:` from the measured lines of comparable work, and include the structure the
-   language's idiom needs: packages, returned errors, help, diagnostics.
+3. Argue `size:` from the measured lines of comparable work in this project; when it has none,
+   measure comparable code in widely used public open-source projects in the project's language
+   (many stars, an active community) and name them. Never measure another local directory unless
+   the owner authorizes it or the plans reference it. Include the structure the language's idiom
+   needs: packages, returned errors, help, diagnostics.
 4. Write steps an implementer can follow with no brief beyond the plan. Name each test a step
    removes, with the reason.
 5. Plan a skill change as its own plan. Its `files:` list the skill's folder as

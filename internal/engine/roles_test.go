@@ -777,10 +777,16 @@ func TestRoleLinks(t *testing.T) {
 			t.Error("docs/workflow.md has no Autonomy heading for the shared rules' link")
 		}
 	})
-	t.Run("the planner and the refinement rules say a plan's size includes what the idiom needs", func(t *testing.T) {
+	t.Run("the planner sizes from directories it may read, including what the idiom needs", func(t *testing.T) {
 		for page, want := range map[string]string{
-			"roles/planner.md": "Argue `size:` from the measured lines of comparable work, and include the structure " +
-				"the language's idiom needs: packages, returned errors, help, diagnostics.",
+			"AGENTS.md": "Read or write no local directory outside the project and its plan's worktrees unless the " +
+				"owner authorizes it or a plan references it; temporary directories and the files koryph and the " +
+				"dev shell's tools use themselves are not covered.",
+			"roles/planner.md": "Argue `size:` from the measured lines of comparable work in this project; when it " +
+				"has none, measure comparable code in widely used public open-source projects in the project's " +
+				"language (many stars, an active community) and name them. Never measure another local directory " +
+				"unless the owner authorizes it or the plans reference it. Include the structure the language's " +
+				"idiom needs: packages, returned errors, help, diagnostics.",
 			"docs/review.md": "`S` includes the structure the language's idiom needs: packages, returned errors, help, " +
 				"diagnostics. An overrun is judged by what its lines are for: readability and ease of debugging are " +
 				"not traded for size, and a line no step or the spec names, or a test that covers nothing required, " +

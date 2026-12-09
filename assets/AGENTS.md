@@ -37,6 +37,9 @@ Every session has one role and follows its page in [`.koryph/roles/`](roles/); e
 - Never bypass hooks (`--no-verify`, `core.hooksPath` changes, `-c` overrides).
 - Stay inside the plan's component. Reach other components only through their contracts,
   never their internals or their data.
+- Read or write no local directory outside the project and its plan's worktrees unless the owner
+  authorizes it or a plan references it; temporary directories and the files koryph and the dev
+  shell's tools use themselves are not covered.
 - Never add a list, registry or configuration file that every feature must edit; let each
   component register itself ([reusable](docs/review.md#expectations)).
 - Build only what the plan's steps name: no new file, make target, option, environment variable,
