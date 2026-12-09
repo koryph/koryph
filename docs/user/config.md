@@ -118,8 +118,8 @@ flowchart LR
   one does, `koryph role` and `koryph brief` refuse and start nothing.
 
 The project's `AGENTS.md` remains the place for rules every harness loads, also in a session
-koryph did not start; Claude Code loads it through the project's `CLAUDE.md`
-([install](install.md#the-flake)). `[instructions]` reaches only the roles koryph composes.
+koryph did not start; where the project has a `CLAUDE.md`, Claude Code loads it through that
+file's import ([install](install.md#the-flake)). `[instructions]` reaches only the roles koryph composes.
 
 ## The main branch
 

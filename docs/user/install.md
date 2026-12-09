@@ -39,8 +39,9 @@ The project commits only what it owns, and `koryph doctor` checks each:
 - the project's [Claude permissions](../dev/security.md#agent-permissions), for users with Claude;
 - optionally `koryph.toml` ([configuration](config.md)).
 
-Codex and Grok load `AGENTS.md` themselves. Claude Code loads `CLAUDE.md` instead, so for users
-with Claude the project also commits a `CLAUDE.md` that imports it:
+Codex and Grok load `AGENTS.md` themselves. Claude Code 2.1.277 or later loads it only when no
+`CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists in the working directory or above;
+otherwise it reads only those files, so a project with a `CLAUDE.md` imports `AGENTS.md` there:
 
 ```markdown
 @AGENTS.md

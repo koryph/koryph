@@ -12,7 +12,8 @@ koryph <command or hook>: refused <what>: <why>. Next: <one action> (owner|you)
 
 `(you)` means the action is yours; `(owner)` means ask the owner, for example to approve a
 plan. A refusal is the workflow working: do the `Next:` action, never bypass it. The command then
-exits with status 3. A command that fails ends with `Next: koryph doctor` (exit status 4).
+exits with status 3. A command that fails ends with `Next: koryph doctor` (exit status 4), except a usage error such as
+an unknown flag, which exits with status 2 and names the command's `-h`.
 `koryph enter` prints either and exits 0
 ([entering the dev shell](install.md#entering-the-dev-shell)). When
 `koryph remote` runs its job, it ends with the job's exit status, except as

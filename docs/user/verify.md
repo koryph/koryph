@@ -27,15 +27,18 @@ git show <tag>:trust/approvers >"$t/signers"
 git cat-file tag <tag> >"$t/tag"
 sed '/^-----BEGIN SSH SIGNATURE-----$/,$d' "$t/tag" >"$t/payload"
 sed -n '/^-----BEGIN SSH SIGNATURE-----$/,$p' "$t/tag" >"$t/signature"
-signer=$(ssh-keygen -Y find-principals -f "$t/signers" -s "$t/signature")
-ssh-keygen -Y verify -f "$t/signers" -I "$signer" -n git -s "$t/signature" <"$t/payload"
+for signer in $(ssh-keygen -Y find-principals -f "$t/signers" -s "$t/signature"); do
+  ssh-keygen -Y verify -f "$t/signers" -I "$signer" -n git -s "$t/signature" <"$t/payload" && break
+done
+grep -E '^(object|tag) ' "$t/payload"
 ```
 
-The last command exits 0 and prints
-`Good "git" signature for <email> with <type> key SHA256:<fingerprint>` when a key the tag's
-[trust list](../dev/security.md#trust-lists) names signed the tag as it is; any other outcome is a
-failure. It shows which key signed, not whose key it is: compare the fingerprint with one you
-trust from outside the repository.
+The check passes when one verification prints
+`Good "git" signature for <email> with <type> key SHA256:<fingerprint>`, which means a key the
+tag's [trust list](../dev/security.md#trust-lists) names signed the tag as it is, and the signed
+`tag` line names `<tag>`; anything else is a failure. The signed `object` line is the tagged
+commit. The check shows which key signed, not whose key it is: compare the fingerprint with one
+you trust from outside the repository.
 
 ## The pinned source
 
@@ -45,9 +48,9 @@ In the same clone:
 nix flake prefetch --json "git+file://$PWD?ref=refs/tags/<tag>"
 ```
 
-Compare its `locked.rev` and `hash` with the `rev` and `narHash` of koryph's input in your
-project's `flake.lock`. The check passes when both are equal; a difference in either is a
-failure. Nix checks the `narHash` each time it fetches the input.
+Nix resolves the tag again, so compare its `locked.rev` with the signed `object` id as well as
+with the `rev` of koryph's input in your project's `flake.lock`, and its `hash` with that input's
+`narHash`. The check passes when all are equal; any difference is a failure. Nix checks the `narHash` each time it fetches the input.
 
 ## The source archive
 
