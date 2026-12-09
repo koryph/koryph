@@ -30,7 +30,7 @@ sed -n '/^-----BEGIN SSH SIGNATURE-----$/,$p' "$t/tag" >"$t/signature"
 for signer in $(ssh-keygen -Y find-principals -f "$t/signers" -s "$t/signature"); do
   ssh-keygen -Y verify -f "$t/signers" -I "$signer" -n git -s "$t/signature" <"$t/payload" && break
 done
-grep -E '^(object|tag) ' "$t/payload"
+sed '/^$/q' "$t/payload" | grep -E '^(object|tag) '
 ```
 
 The check passes when one verification prints
