@@ -25,9 +25,10 @@ states.
 
 ## koryph doctor
 
-`koryph doctor` prints one line per check, then a verdict: exit 0 for
+`koryph doctor` prints one status line per check, then a verdict: exit 0 for
 `installation OK: a refusal is policy, not breakage`, exit 1 for
-`installation BROKEN: <n> findings`.
+`installation BROKEN: <n> findings`. Above the `harness:claude` line it lists the missing rules the
+check still requires, one per line, as `ask <rule>` or `deny <rule>`.
 
 | Line    | Meaning                                                                                                                       |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------- |

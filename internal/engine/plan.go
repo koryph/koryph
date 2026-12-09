@@ -124,7 +124,7 @@ func requireSigned(step, slug, commit string, files []string, c config, oversize
 	approvers, ok := onMain("trust/approvers")
 	if !ok {
 		refuse(file, "there is no trust/approvers on "+mainBranch()+", so no approval can be verified",
-			"the owner commits trust/approvers on "+mainBranch(), "owner")
+			"the owner commits trust/approvers on "+mainBranch()+" in a clone where koryph setup has not yet run", "owner")
 	}
 	if delegates, ok := onMain("trust/delegates"); ok && c.Autonomy[step] == "delegate" && !oversize &&
 		!slices.ContainsFunc(files, reachesProtected) {
@@ -202,7 +202,7 @@ func requireAuthor(email string) {
 	}
 	if !found {
 		refuse("the commit", "there is no trust/approvers or trust/authors on "+mainBranch()+", so no author can be checked",
-			"the owner commits the trust lists on "+mainBranch(), "owner")
+			"the owner commits the trust lists on "+mainBranch()+" in a clone where koryph setup has not yet run", "owner")
 	}
 	for _, line := range strings.Split(lists, "\n") {
 		fields := strings.Fields(line)
@@ -215,5 +215,6 @@ func requireAuthor(email string) {
 		}
 	}
 	refuse("the commit", "author "+email+" is not in trust/approvers or trust/authors",
-		"ask the owner to add "+email+" to trust/authors through a plan", "owner")
+		"set this clone's user.email to an address trust/approvers or trust/authors lists, or add "+email+
+			" to trust/authors through a plan", "owner")
 }

@@ -40,7 +40,7 @@ func tool(name string) check {
 	}}
 }
 
-// doctor prints one line per check of the installation, then the verdict, and returns the exit status.
+// doctor prints one status line per check of the installation, then the verdict, and returns the exit status.
 func doctor() int {
 	// Loaded before the checks so [[doctor.skip]] covers each; when koryph.toml does not load, that
 	// is the config check's finding and the zero config stands in: nothing skipped, no step delegated.
@@ -126,7 +126,11 @@ func doctor() int {
 			for _, f := range []string{"trust/approvers", "trust/authors", "trust/delegates"} {
 				text, ok := onMain(f)
 				if !ok && f != "trust/delegates" {
-					finding("there is no "+f+" on "+mainBranch(), "the owner commits "+f+" on "+mainBranch(), "owner")
+					finding(
+						"there is no "+f+" on "+mainBranch(),
+						"the owner commits "+f+" on "+mainBranch()+" in a clone where koryph setup has not yet run",
+						"owner",
+					)
 				}
 				for n, line := range strings.Split(text, "\n") {
 					fields := strings.Fields(line)
@@ -225,17 +229,18 @@ func doctor() int {
 					unwaived = append(unwaived, "waiver of "+w.Rule+" has no reason")
 				}
 			}
-			// waive takes rule out of the findings when a waiver with a reason names it; else why is one.
-			waive := func(rule, why string) {
-				if i := slices.IndexFunc(
+			// waive reports whether a waiver with a reason names rule, and records it.
+			waive := func(rule string) bool {
+				i := slices.IndexFunc(
 					c.Harness.Waive,
 					func(w waiver) bool { return w.Harness == "claude" && w.Rule == rule && w.Reason != "" },
-				); i >= 0 {
+				)
+				if i >= 0 {
 					waived = append(waived, rule+": "+c.Harness.Waive[i].Reason)
-				} else {
-					unwaived = append(unwaived, why)
 				}
+				return i >= 0
 			}
+			missing := map[string]int{}
 			for _, kind := range []string{"ask", "deny"} {
 				rules, present := base.Permissions.Deny, have.Permissions.Deny
 				if kind == "ask" {
@@ -249,12 +254,20 @@ func doctor() int {
 						mine && c.Autonomy[step] == "delegate" {
 						continue
 					}
-					waive(rule, "missing from "+kind+" in .claude/settings.json: "+rule)
+					if !waive(rule) {
+						// Above the check's line, one per line: a missing baseline can be dozens of rules.
+						fmt.Println("      " + kind + " " + rule)
+						missing[kind]++
+					}
 				}
 			}
+			if len(missing) > 0 {
+				unwaived = append(unwaived, fmt.Sprintf(
+					".claude/settings.json lacks baseline rules listed above: ask %d, deny %d", missing["ask"], missing["deny"]))
+			}
 			// Without it Claude Code runs a skill's inline shell.
-			if !have.DisableSkillShellExecution {
-				waive("disableSkillShellExecution", ".claude/settings.json does not set disableSkillShellExecution to true")
+			if !have.DisableSkillShellExecution && !waive("disableSkillShellExecution") {
+				unwaived = append(unwaived, ".claude/settings.json does not set disableSkillShellExecution to true")
 			}
 			if unwaived != nil {
 				finding(

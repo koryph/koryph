@@ -101,8 +101,14 @@ func TestDoctor(t *testing.T) {
 		c.broken(t, "primary: the primary checkout .* has uncommitted changes in Makefile")
 	})
 	c.git("checkout", "-q", "Makefile")
-	t.Run("an author in neither trust list", func(t *testing.T) {
-		c.broken(t, "trust: refused the commit: author nobody@example.com is not in", "GIT_AUTHOR_EMAIL=nobody@example.com")
+	t.Run("an author in neither trust list is told to set user.email or be added through a plan", func(t *testing.T) {
+		c.broken(
+			t,
+			`trust: refused the commit: author nobody@example\.com is not in trust/approvers or trust/authors\. `+
+				`Next: set this clone's user\.email to an address trust/approvers or trust/authors lists, or add `+
+				`nobody@example\.com to trust/authors through a plan \(owner\)$`,
+			"GIT_AUTHOR_EMAIL=nobody@example.com",
+		)
 	})
 	crash := t.TempDir()
 	git, _ := exec.LookPath("git")
@@ -269,10 +275,20 @@ func TestHarness(t *testing.T) {
 		append(without(base.Permissions.Ask, "Bash(curl *)"), "Bash(git push)"),
 		append(without(base.Permissions.Deny, "Bash(git push)"), "Bash(curl *)"),
 	)
-	t.Run(
-		"a baseline deny rule moved to ask",
-		func(t *testing.T) { c.broken(t, `harness:claude: .*Bash\(git push\)`, env...) },
-	)
+	// lacks runs doctor, which must list each rule above harness:claude's FAIL line, which gives the counts.
+	lacks := func(t *testing.T, counts string, rules ...string) {
+		out := c.broken(
+			t,
+			`harness:claude: \.claude/settings\.json lacks baseline rules listed above: `+counts+`\. Next: add the rules`,
+			env...,
+		)
+		if want := "\n      " + strings.Join(rules, "\n      ") + "\nFAIL  harness:claude: "; !strings.Contains(out, want) {
+			t.Errorf("doctor does not list %q above the FAIL line:\n%s", rules, out)
+		}
+	}
+	t.Run("a baseline deny rule moved to ask is listed above the counts", func(t *testing.T) {
+		lacks(t, "ask 0, deny 1", "deny Bash(git push)")
+	})
 	c.onMain(
 		"koryph.toml",
 		"[[harness.waive]]\nharness = \"claude\"\nrule = \"Bash(git push)\"\nreason = \"pushes by hand\"\n",
@@ -285,7 +301,6 @@ func TestHarness(t *testing.T) {
 	c.onMain("koryph.toml", "[[harness.waive]]\nharness = \"claude\"\nrule = \"Bash(git push)\"\nreason = \"\"\n")
 	t.Run("a waiver without a reason", func(t *testing.T) { c.broken(t, `harness:claude: .*has no reason`, env...) })
 	c.onMain("koryph.toml", "")
-	m := `missing from deny in \.claude/settings\.json: Bash\(`
 	settings(
 		base.Permissions.Ask,
 		without(
@@ -301,18 +316,23 @@ func TestHarness(t *testing.T) {
 	t.Run(
 		"with push set to owner a project without the deny rules for koryph push and make push fails and names them",
 		func(t *testing.T) {
-			c.broken(
+			lacks(
 				t,
-				`harness:claude: `+m+`make setup \*\);`+m+`koryph push\);`+m+`koryph push \*\);`+m+`make push\);`+
-					m+`make push \*\);`+m+`make release\)\. Next: add the rules`,
-				env...)
+				"ask 0, deny 6",
+				"deny Bash(make setup *)",
+				"deny Bash(koryph push)",
+				"deny Bash(koryph push *)",
+				"deny Bash(make push)",
+				"deny Bash(make push *)",
+				"deny Bash(make release)",
+			)
 		},
 	)
 	c.onMain("koryph.toml", "[autonomy]\npush = \"delegate\"\n")
 	t.Run(
 		"set to delegate it no longer requires the push rules, but still the make release and make setup rules",
 		func(t *testing.T) {
-			c.broken(t, `harness:claude: `+m+`make setup \*\);`+m+`make release\)\. Next`, env...)
+			lacks(t, "ask 0, deny 2", "deny Bash(make setup *)", "deny Bash(make release)")
 		},
 	)
 	c.onMain(
@@ -334,11 +354,16 @@ func TestHarness(t *testing.T) {
 	t.Run(
 		"doctor fails a project whose settings lack the release and setup deny rules even with every step delegated",
 		func(t *testing.T) {
-			c.broken(
+			lacks(
 				t,
-				`harness:claude: `+m+`make setup\);`+m+`make setup \*\);`+m+`koryph release\);`+m+`koryph release \*\);`+
-					m+`make release\);`+m+`make release \*\)\. Next`,
-				env...)
+				"ask 0, deny 6",
+				"deny Bash(make setup)",
+				"deny Bash(make setup *)",
+				"deny Bash(koryph release)",
+				"deny Bash(koryph release *)",
+				"deny Bash(make release)",
+				"deny Bash(make release *)",
+			)
 		},
 	)
 }

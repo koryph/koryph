@@ -183,7 +183,7 @@ acceptance criteria that check the use case.
 - **Preconditions:** none.
 - **Criteria:** AC6, AC11, AC14, AC17, AC18, AC19, AC21, AC26.
 - **Main flow:**
-  1. `koryph doctor` prints one line for each check: the version in use, the hooks, the
+  1. `koryph doctor` prints one status line for each check: the version in use, the hooks, the
      main branch and where its name came from (F5), the trust lists, `koryph.toml`, the
      project's skills ([skills](skills.md) F15), the project's pointer to the shared rules, the
      harness baseline rules (F15), the review level the user reaches (F13), the product total
@@ -197,7 +197,8 @@ acceptance criteria that check the use case.
     the next dev-shell entry restores the directory.
   - 1c. The product total is over `refinement.ceiling`: F23.
   - 1d. A harness lacks a baseline rule a step set to `owner`
-    needs (F15): `FAIL`.
+    needs (F15): `FAIL`, with the count of each kind; the missing rules the check still requires
+    are listed above that line, one per line.
 
 ### UC10 Start a role in a harness
 

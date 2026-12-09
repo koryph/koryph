@@ -323,10 +323,14 @@ func TestScopeGuard(t *testing.T) {
 	r.git("rm", "-q", "trust/approvers")
 	r.git("commit", "-q", "--no-verify", "-m", "test: drop approvers")
 	r.startBranch("m")
-	t.Run(
-		"no trust/approvers on main: work is refused",
-		func(t *testing.T) { r.refused(t, "no trust/approvers on main", refusal) },
-	)
+	t.Run("no trust/approvers on main: work is refused, naming the bootstrap", func(t *testing.T) {
+		r.refused(
+			t,
+			`no trust/approvers on main, so no approval can be verified\. Next: the owner commits trust/approvers on `+
+				`main in a clone where koryph setup has not yet run \(owner\)`,
+			refusal,
+		)
+	})
 
 	r = newRepo(t)
 	r.git("switch", "-q", "-c", "feature/x")
