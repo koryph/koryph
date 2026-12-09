@@ -419,18 +419,13 @@ flowchart LR
   | `role`, `brief`                                                                      | None, an empty role, or more than two operands is refused as a role's name, 3; an empty plan is no plan                                                                                                     |
   | `setup`                                                                              | More than one is refused, 3; an empty one is refused as a branch that does not exist, 3                                                                                                                     |
   | `remote`                                                                             | A missing or empty target is refused, 3; an empty host or platform means any; operands past the third are ignored                                                                                           |
-  | `host`                                                                               | A missing or empty state is refused, 3; so is a name the pool does not list, 3; operands past the second are ignored                                                                                        |
+  | `host`                                                                               | An empty name, or a missing or empty state, is refused, 3, and the pool is unchanged; so is a name the pool does not list, 3; operands past the second are ignored                                          |
   | `job`                                                                                | None lists the records; an empty name is refused as a bad name, 3; a name with no line is refused, 3; a name with an empty line, `koryph job t ""`, runs an empty shell command and ends with its status, 0 |
   | `fmt`                                                                                | Every operand is a file; one that is no regular file, an empty one included, is skipped                                                                                                                     |
   | `status`, `stats`, `push`, `lint`, `doctor`, `outdated`, `enter`, `hosts`, `version` | Operands are ignored; `stats` takes one flag, `--json`                                                                                                                                                      |
 
-  Two calls change:
-
-  - New: a word that starts with `-`, stands before a command's first operand and is no flag
-    of that command is a usage error, 2. Today such a word is an operand.
-  - Fixed: an empty host name, `koryph host "" on`, is refused, 3, and the pool is unchanged.
-    Today it rewrites the platform of an indented line of the pool. The fix is its own plan,
-    apart from the [order](#order-of-building), and that plan adds its row to AC16's test.
+  One call changes: a word that starts with `-`, stands before a command's first operand and is
+  no flag of that command is a usage error, 2. Today such a word is an operand.
 
 - **F17 Raw tails, verb first** (UC3, UC5; AC17). What follows `koryph hook <name>` is git's
   own arguments, passed on unparsed, and the hook reads koryph's standard input as git gave
@@ -583,7 +578,6 @@ Two inherited targets gate, and this spec changes neither:
   | The command list gains each command's summary                                                                                                                                                              | F13         |
   | `koryph help`, `-h` on every command and `koryph completion` exist                                                                                                                                         | F13, F15    |
   | A word starting with `-` before the first operand that is no flag of the command is a usage error, 2, where it is an operand today                                                                         | F16         |
-  | An empty host name is refused, 3, where `koryph host "" on` rewrites an indented line of the pool today; fixed by its own plan                                                                             | F16         |
   | With `KORYPH_DEBUG` set, records on standard error; in JSON mode progress and refusals as records too                                                                                                      | F21, F22    |
 
 ## Order of building

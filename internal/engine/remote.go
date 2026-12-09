@@ -183,6 +183,10 @@ func setHost(name, state string) {
 			"you",
 		)
 	}
+	// An empty name matches any indented entry by its indent and would rewrite that entry's platform.
+	if name == "" {
+		refuse("the pool change", "the host name is empty", "name a host that koryph hosts lists", "you")
+	}
 	file, slots := places()
 	// Concurrent edits each read the pool only after the previous one renamed its copy in.
 	defer lock(filepath.Join(slots, "pool.lock"), syscall.LOCK_EX).Close()

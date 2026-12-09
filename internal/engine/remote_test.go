@@ -91,6 +91,19 @@ func TestRemote(t *testing.T) {
 			t.Errorf("the pool's mode is %v", info.Mode())
 		}
 	})
+	indented := hostsPool + "  box-i x86_64-linux on 1\n"
+	_ = os.WriteFile(pool, []byte(indented), 0o640)
+	t.Run("koryph host with an empty name is refused, and the pool is unchanged", func(t *testing.T) {
+		var exit *exec.ExitError
+		if out, err := r.try(append(env, "koryph", "host", "", "on")...); !errors.As(err, &exit) ||
+			exit.ExitCode() != refused || !strings.Contains(out, "the host name is empty") {
+			t.Errorf("koryph host (%v):\n%s", err, out)
+		}
+		if b, _ := os.ReadFile(pool); string(b) != indented {
+			t.Errorf("the pool is now:\n%s", b)
+		}
+	})
+	_ = os.WriteFile(pool, []byte(hostsPool), 0o640)
 
 	r.write("docs/user/.gitkeep", "uncommitted\n")
 	t.Run("a job on local runs the target", func(t *testing.T) {
