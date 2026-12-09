@@ -494,7 +494,8 @@ acceptance criteria that check the use case.
   - `replace` names a project page to use in place of an installed one: the shared rules, a
     role's page or a page a role reads first. A replaced role page keeps koryph's tier and
     permissions; the pages read first are those the replacement lists.
-  - Each page is a tracked file of the project, read as the checkout holds it.
+  - Each page is a tracked file of the project, read as the checkout holds it; what is read is a
+    regular file inside the checkout, reached directly or through relative links that stay inside.
   - `koryph doctor` lists each addition and replacement, and fails for an entry that names no
     tracked file or no installed page; `koryph role` and `koryph brief` refuse while one does,
     or while a listed page cannot be read in the checkout.

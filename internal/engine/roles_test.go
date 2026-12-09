@@ -998,6 +998,15 @@ func TestRoleProject(t *testing.T) {
 	outside := filepath.Join(filepath.Dir(c.dir), "outside.md")
 	c.write("../outside.md", "# Outside\n")
 	untracked := " is not a tracked file the checkout reads"
+	// A tracked link to a page outside the checkout, and a tracked page whose folder the checkout has replaced by a
+	// link to a folder outside.
+	c.link("../../../outside.md", "docs/dev/away.md")
+	c.git("add", "docs/dev/away.md")
+	c.git("commit", "-q", "--no-verify", "-m", "test: links")
+	c.onMain("docs/ext/page.md", "# Ext\n")
+	c.write("../ext/page.md", "# Outside\n")
+	c.remove("docs/ext")
+	c.link("../../ext", "docs/ext")
 	lost := func(link string) string {
 		return "instructions.replace roles/reviewer.md: its Read first: list links to " + link +
 			", which is neither installed nor a tracked file the checkout reads"
@@ -1019,6 +1028,10 @@ func TestRoleProject(t *testing.T) {
 		{"planner = [\"docs/dev/go.md\"]", "instructions.planner docs/dev/go.md" + untracked, "", true},
 		{"replace = {\"roles/reviewer.md\" = \"docs/dev/lost.md\"}",
 			lost("docs/dev/go.md") + "; " + lost(".koryph/docs/nope.md") + "; " + lost(".koryph/koryph.mk"), "", true},
+		{"all = [\"docs/dev/away.md\"]", "instructions.all docs/dev/away.md" + untracked, "", false},
+		{"replace = {\"docs/plans.md\" = \"docs/dev/away.md\"}",
+			"instructions.replace docs/plans.md docs/dev/away.md" + untracked, "", false},
+		{"all = [\"docs/ext/page.md\"]", "instructions.all docs/ext/page.md" + untracked, "", false},
 	} {
 		c.onMain("koryph.toml", "[instructions]\n"+bad.table+"\n")
 		if bad.deleted {

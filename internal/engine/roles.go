@@ -232,16 +232,25 @@ func projectPages(c config) sources {
 		text, _ := s.page(own)
 		composed = append(append(composed, own), readFirst(text, own)...)
 	}
-	// project keeps the text of f if it is the exact path of a tracked file the checkout reads.
+	// Pages are read through the checkout's top, where loadConfig moved, so no link leads outside it.
+	top, err := os.OpenRoot(".")
+	if err != nil {
+		fail("cannot open the checkout: %v", err)
+	}
+	defer top.Close()
+	// project keeps the text of f if it is the exact path of a tracked file read as a regular file inside the checkout.
 	project := func(f any) bool {
 		p, _ := f.(string)
-		b, err := os.ReadFile(p)
 		out, code := git("ls-files", "-z", "--", ":(literal)"+p)
-		ok := err == nil && code == 0 && out == p+"\x00"
-		if ok {
+		info, err := top.Stat(p)
+		if code != 0 || out != p+"\x00" || err != nil || !info.Mode().IsRegular() {
+			return false
+		}
+		b, err := top.ReadFile(p)
+		if err == nil {
 			s.text[p] = string(b)
 		}
-		return ok
+		return err == nil
 	}
 	for _, k := range slices.Sorted(maps.Keys(c.Instructions)) {
 		entry := "instructions." + k

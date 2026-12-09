@@ -98,9 +98,11 @@ flowchart LR
   X[replace] -. swaps any installed page .-> S & F & R
 ```
 
-- Each page is the exact path of one tracked file, never a pattern, read as the checkout holds it:
-  a role started in a plan's worktree gets that worktree's. A page listed twice, in `all`, in the
-  role's list or in both, is added once, at its first place, in a `<page>` tag with its path.
+- Each page is the exact path of one tracked file, never a pattern, that leads to a regular file
+  inside the checkout, directly or through relative links that stay inside. It is read as the
+  checkout holds it: a role started in a plan's worktree gets that worktree's. A page listed
+  twice, in `all`, in the role's list or in both, is added once, at its first place, in a `<page>`
+  tag with its path.
 - A `replace` key is an installed page a role is composed from, by its path under `.koryph/`: the
   shared rules (`AGENTS.md`), a role's page (`roles/<role>.md`) or a page a role's `Read first:`
   list links to. The replacement's text stands under the installed page's tag with a
