@@ -10,7 +10,7 @@ shell. Nothing of koryph's is committed in the project.
 ```mermaid
 flowchart LR
   T[koryph release tag] -->|flake input,<br/>pinned by flake.lock| D[project dev shell]
-  D -->|shell hook: koryph enter| K[.koryph/ and harness files<br/>generated, untracked]
+  D -->|shell hook: koryph enter| K[.koryph/<br/>generated, untracked]
   D -->|owner, once per clone:<br/>koryph setup| H[hook calls in<br/>the clone's git directory]
 ```
 
@@ -38,6 +38,13 @@ The project commits only what it owns, and `koryph doctor` checks each:
 - `trust/approvers` and `trust/authors` ([trust lists](../dev/security.md#trust-lists));
 - the project's [Claude permissions](../dev/security.md#agent-permissions), for users with Claude;
 - optionally `koryph.toml` ([configuration](config.md)).
+
+Codex and Grok load `AGENTS.md` themselves. Claude Code loads `CLAUDE.md` instead, so for users
+with Claude the project also commits a `CLAUDE.md` that imports it:
+
+```markdown
+@AGENTS.md
+```
 
 ## Entering the dev shell
 
