@@ -33,6 +33,7 @@ func mainBranch() string {
 func mainRef() string { return "refs/heads/" + mainBranch() }
 
 // mainID is main's commit, set once by loadConfig so a run reads one revision; empty without main.
+// The pre-push check sets it to a done commit's Base: while it checks that commit's signature.
 var mainID string
 
 // onMain returns path as committed on main, and whether it is there. Without main it is absent;
@@ -105,15 +106,6 @@ func configRefuse(why string) {
 // loadConfig reads koryph.toml from main. No file is the defaults; no main is the defaults only
 // before the first commit, so a clone without main cannot fall back to them.
 func loadConfig() config {
-	var c config
-	c.Workflow.DirectOnMain = []string{"specs/*", "plans/*", "docs/*"}
-	c.Commit.Types = strings.Fields("feat fix docs style refactor perf test build ci chore revert")
-	c.Commit.SubjectMax = 72
-	c.Autonomy = map[string]string{"approve": "owner", "merge": "owner", "push": "owner"}
-	c.Review.Independence = "session"
-	r := &c.Refinement
-	r.SizeCap, r.FixCycles = 2, 3
-	c.Lint.Width = 120
 	// git reads paths from where it runs, so every command runs from the top (a NOTE is made absolute first).
 	if top, code := git("rev-parse", "--show-toplevel"); code == 0 {
 		if err := os.Chdir(strings.TrimSpace(top)); err != nil {
@@ -126,20 +118,10 @@ func loadConfig() config {
 			refuse("to read koryph.toml", "there is no branch "+mainBranch()+" to read it from",
 				"create it from origin's (git branch "+mainBranch()+" origin/"+mainBranch()+")", "you")
 		}
-		return c
 	}
-	text, ok := onMain("koryph.toml")
-	if !ok {
-		return c
-	}
-	// Decoding replaces the defaults only when the key is set; an empty list is a value.
-	meta, err := toml.Decode(text, &c)
-	if errors.As(err, new(toml.ParseError)) {
-		fail("koryph.toml on %s does not parse", mainBranch())
-	} else if err != nil {
-		// A value of the wrong type; the message names the key.
-		configRefuse(strings.TrimPrefix(err.Error(), "toml: "))
-	}
+	c, meta := policy()
+	// Only main's own policy is refused for a key koryph does not know: a done commit's Base: keeps
+	// the keys the koryph of its merge ignored.
 	var unknown []string
 	for _, k := range meta.Undecoded() {
 		// A table under [instructions] decodes into a map the decoder counts as unread; projectPages names its keys.
@@ -155,6 +137,33 @@ func loadConfig() config {
 	}
 	if slices.Sort(unknown); unknown != nil {
 		configRefuse(strings.Join(unknown, ", "))
+	}
+	return c
+}
+
+// policy is koryph.toml as main has it at mainID, checked but for unknown keys, with the
+// decoding's metadata; the defaults without the file.
+func policy() (config, toml.MetaData) {
+	var c config
+	c.Workflow.DirectOnMain = []string{"specs/*", "plans/*", "docs/*"}
+	c.Commit.Types = strings.Fields("feat fix docs style refactor perf test build ci chore revert")
+	c.Commit.SubjectMax = 72
+	c.Autonomy = map[string]string{"approve": "owner", "merge": "owner", "push": "owner"}
+	c.Review.Independence = "session"
+	r := &c.Refinement
+	r.SizeCap, r.FixCycles = 2, 3
+	c.Lint.Width = 120
+	text, ok := onMain("koryph.toml")
+	if !ok {
+		return c, toml.MetaData{}
+	}
+	// Decoding replaces the defaults only when the key is set; an empty list is a value.
+	meta, err := toml.Decode(text, &c)
+	if errors.As(err, new(toml.ParseError)) {
+		fail("koryph.toml on %s does not parse", mainBranch())
+	} else if err != nil {
+		// A value of the wrong type; the message names the key.
+		configRefuse(strings.TrimPrefix(err.Error(), "toml: "))
 	}
 	for _, g := range c.Workflow.DirectOnMain {
 		if g == "" || strings.Contains(g, "\n") {
@@ -227,5 +236,5 @@ func loadConfig() config {
 	if c.Lint.Width <= 0 {
 		configRefuse("lint.width on " + mainBranch() + " must be above 0")
 	}
-	return c
+	return c, meta
 }

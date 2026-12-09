@@ -153,7 +153,10 @@ acceptance criteria that check the use case.
   - 1a. A commit in the range touches a file outside `workflow.direct_on_main` and is not
     followed by the signed done commit of the plan its `Plan:` trailer names: refused. That
     closes `git cherry-pick` and `git revert`.
-  - 1b. A done commit in the range is signed by no approver or allowed delegate: refused.
+  - 1b. A done commit in the range is signed by no approver or allowed delegate of the main
+    branch at its `Base:`, where its merge checked it: refused. A key or a delegated step removed
+    later leaves the records before it eligible; the owner resets the main branch before pushing
+    to drop them.
   - 2a. The remote refuses: F21.
   - 2b. The step fails or is interrupted: N9.
 
@@ -530,8 +533,9 @@ says so.
   on `aarch64-darwin` and `x86_64-linux`. **Status:** planned: `aarch64-linux`.
 
 - [x] AC4: `koryph push` refuses a cherry-picked or reverted commit on `main` that touches a
-  file outside `workflow.direct_on_main`, and a done commit no approver or allowed delegate
-  signed.
+  file outside `workflow.direct_on_main`, and a done commit no approver or allowed delegate of
+  `main` at its `Base:` signed; a plan that replaces the key that signed its own done commit still
+  pushes.
 
 - [x] AC5: with the flake input moved to a newer tag, the next dev-shell entry rewrites
   `.koryph/` and `koryph doctor` reports the new version; nothing else is needed to update.

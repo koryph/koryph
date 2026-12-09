@@ -113,7 +113,11 @@ A delegated step changes three things:
 - **Harness rules.** `koryph doctor` stops requiring the deny rules for that step's `koryph`
   command and make target ([guard rails](#guard-rails)).
 
-Each check reads `[autonomy]` and the trust lists as `main` has them when it runs.
+Each check reads `[autonomy]` and the trust lists as `main` has them when it runs,
+`autonomy.push` included. Only the push's check of a done commit's signature reads them, and the
+commit's plan, as `main` had them at its `Base:`, where its merge read them: removing a key or a
+delegated step later leaves the records before it pushable, and the owner resets `main` before
+pushing to drop them.
 
 ## Guard rails
 

@@ -104,12 +104,20 @@ walk:
 		switch {
 		case done != "" && (open == "" || done == open) && slices.Equal(paths, []string{"plans/" + done + ".md"}):
 			// Base: is where the plan's commits begin; with none, where the done commit does.
-			if base := strings.TrimSpace(must("rev-parse", cmp.Or(first, id)+"^")); trailer("Base") != base {
+			base := strings.TrimSpace(must("rev-parse", cmp.Or(first, id)+"^"))
+			if trailer("Base") != base {
 				refuse("the push", fmt.Sprintf("done commit %.12s of plans/%s.md does not record Base: %s, "+
 					"where its commits begin", id, done, base),
 					"drop the plan's commits from "+mainBranch()+" and merge the plan with koryph merge", "owner")
 			}
-			requireSigned("merge", done, id, readPlan(done).Files, c, trailer("Oversize") != "")
+			// As merge did, against the policy, trust lists and plan main had at Base:, so a plan that
+			// changes them neither strands its own record nor vouches for it.
+			func() {
+				defer func(tip string) { mainID = tip }(mainID)
+				mainID = base
+				at, _ := policy()
+				requireSigned("merge", done, id, readPlan(done).Files, at, trailer("Oversize") != "")
+			}()
 			open, first = "", ""
 		case done != "":
 			refuse("the push", fmt.Sprintf("commit %.12s has the subject of a done record "+
