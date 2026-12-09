@@ -68,14 +68,16 @@ that check fails, it prints
 ## Setup (owner, once per clone)
 
 To bootstrap a project, the owner commits its own files on `main` before the first
-`koryph setup`, which installs the hooks without checking trust. Once the hooks run, `main` takes
+`koryph setup` and pushes them before it too: setup installs the hooks without checking trust, and
+once they run, a push to an existing remote `main` refuses a commit outside
+`workflow.direct_on_main` that no merged plan carries. Once the hooks run, `main` takes
 directly only what `workflow.direct_on_main` lists (`specs/*`, `plans/*` and `docs/*` by
 default), never `koryph.toml` or `trust/`; every commit needs its author in `trust/approvers` or
 `trust/authors` on `main`, and an approval needs `trust/approvers` there.
 
 ```mermaid
 flowchart LR
-  O["owned files<br/>committed on main"] --> S[koryph setup]
+  O["owned files<br/>committed and pushed on main"] --> S[koryph setup]
   S --> L["later changes:<br/>direct_on_main or an approved plan"]
 ```
 
