@@ -34,6 +34,10 @@ func merge(slug, note string) {
 	fork := strings.TrimSpace(out)
 	p := approvedPlan(slug, c)
 	oversize := strings.TrimSpace(printable(os.Getenv("OVERSIZE"), ""))
+	// The placeholder pasted as it is states no reason, as for the note's lines (stated).
+	if oversize == "<reason>" {
+		oversize = ""
+	}
 	if p.size() == 0 {
 		refuse("the merge", "plans/"+slug+".md states no size", "have the owner amend the plan on "+mainBranch(), "owner")
 	}
