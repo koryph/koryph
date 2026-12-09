@@ -228,9 +228,8 @@ flowchart LR
 
 - [x] AC1: the built site has a landing page linking to the install page, the documentation
   and the repository.
-- [ ] AC2: each page of `docs/user`, `docs/dev` and the shipped workflow and role pages is in
+- [x] AC2: each page of `docs/user`, `docs/dev` and the shipped workflow and role pages is in
   the built site under its section, with the verification page among the user pages.
-  Missing: the verification page, which comes with the release workflow.
 - [x] AC3: the repository tracks no second copy of a documentation page.
 - [x] AC4: in the built site a Mermaid diagram is drawn, and a link from one page to another
   leads to that page on the site.
