@@ -13,8 +13,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/BurntSushi/toml"
 )
 
 // finding stops one of doctor's own checks: why, then what to do next and who does it.
@@ -95,24 +93,6 @@ func doctor() int {
 				)
 			} else if loadErr != nil {
 				panic(loadErr)
-			}
-			text, _ := onMain("koryph.toml")
-			meta, _ := toml.Decode(text, &config{})
-			var unknown []string
-			for _, k := range meta.Undecoded() {
-				// A table under [instructions] decodes into a map the decoder counts as unread; projectPages names its keys.
-				if k[0] != "instructions" {
-					unknown = append(unknown, "unknown key "+k.String())
-				}
-			}
-			// A map takes any key, so the decoder cannot tell an unknown step from a known one.
-			for step := range c.Autonomy {
-				if !slices.Contains([]string{"approve", "merge", "push"}, step) {
-					unknown = append(unknown, "unknown key autonomy."+step)
-				}
-			}
-			if slices.Sort(unknown); unknown != nil {
-				configRefuse(strings.Join(unknown, ", "))
 			}
 			line := fmt.Sprintf(
 				"autonomy approve=%s merge=%s push=%s",
@@ -263,11 +243,10 @@ func doctor() int {
 				}
 				for _, rule := range rules {
 					// A step delegated in [autonomy] may run its koryph command and make target, so their rules are not required.
-					// Only the known steps: an unknown key such as autonomy.release lifts nothing.
 					cmd, step, _ := strings.Cut(strings.TrimSuffix(strings.TrimSuffix(rule, ")"), " *"), " ")
 					mine := cmd == "Bash(koryph" || cmd == "Bash(make"
 					if slices.Contains(present, rule) ||
-						mine && slices.Contains([]string{"approve", "merge", "push"}, step) && c.Autonomy[step] == "delegate" {
+						mine && c.Autonomy[step] == "delegate" {
 						continue
 					}
 					waive(rule, "missing from "+kind+" in .claude/settings.json: "+rule)

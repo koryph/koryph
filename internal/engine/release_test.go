@@ -119,7 +119,7 @@ func TestRelease(t *testing.T) {
 	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
 	r.stage(
 		"koryph.toml",
-		"[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\npush = \"delegate\"\nrelease = \"delegate\"\n",
+		"[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\npush = \"delegate\"\n",
 	)
 	r.git("commit", "-q", "--no-verify", "-m", "chore: delegate every step")
 	r.git("push", "-q", "--no-verify", "origin", "main")

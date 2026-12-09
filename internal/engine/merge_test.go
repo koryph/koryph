@@ -272,6 +272,10 @@ func TestMerge(t *testing.T) {
 		r.fails(t, over+`.*OVERSIZE=<reason>`, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12])...)
 		r.fails(t, over, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE= \t")...)
 	})
+	t.Run("the placeholder OVERSIZE=<reason> is no reason", func(t *testing.T) {
+		r.fails(t, `adds 5 lines of product code, over 2 times its size: 2`, refusal,
+			merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE=<reason>")...)
+	})
 	t.Run("and nothing moved", func(t *testing.T) {
 		if out := r.ok(t, "for-each-ref"); out != refs {
 			t.Errorf("refs:\n%s", out)
@@ -541,6 +545,10 @@ func TestMergeIndependence(t *testing.T) {
 			"review",
 			"h",
 		)
+	})
+	r.onMain("koryph.toml", "[review]\nindependnce = \"harness\"\n")
+	t.Run("a misspelt key is refused by every command, not read as the default", func(t *testing.T) {
+		r.fails(t, `refused to use koryph\.toml: unknown key review\.independnce\.`, refusal, "koryph", "status")
 	})
 }
 

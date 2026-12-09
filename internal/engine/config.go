@@ -133,12 +133,28 @@ func loadConfig() config {
 		return c
 	}
 	// Decoding replaces the defaults only when the key is set; an empty list is a value.
-	_, err := toml.Decode(text, &c)
+	meta, err := toml.Decode(text, &c)
 	if errors.As(err, new(toml.ParseError)) {
 		fail("koryph.toml on %s does not parse", mainBranch())
 	} else if err != nil {
 		// A value of the wrong type; the message names the key.
 		configRefuse(strings.TrimPrefix(err.Error(), "toml: "))
+	}
+	var unknown []string
+	for _, k := range meta.Undecoded() {
+		// A table under [instructions] decodes into a map the decoder counts as unread; projectPages names its keys.
+		if k[0] != "instructions" {
+			unknown = append(unknown, "unknown key "+k.String())
+		}
+	}
+	// A map takes any key, so the decoder cannot tell an unknown step from a known one.
+	for step := range c.Autonomy {
+		if !slices.Contains([]string{"approve", "merge", "push"}, step) {
+			unknown = append(unknown, "unknown key autonomy."+step)
+		}
+	}
+	if slices.Sort(unknown); unknown != nil {
+		configRefuse(strings.Join(unknown, ", "))
 	}
 	for _, g := range c.Workflow.DirectOnMain {
 		if g == "" || strings.Contains(g, "\n") {

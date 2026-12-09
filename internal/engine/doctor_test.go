@@ -317,7 +317,7 @@ func TestHarness(t *testing.T) {
 	)
 	c.onMain(
 		"koryph.toml",
-		"[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\npush = \"delegate\"\nrelease = \"delegate\"\n",
+		"[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\npush = \"delegate\"\n",
 	)
 	settings(
 		base.Permissions.Ask,
@@ -334,14 +334,11 @@ func TestHarness(t *testing.T) {
 	t.Run(
 		"doctor fails a project whose settings lack the release and setup deny rules even with every step delegated",
 		func(t *testing.T) {
-			out := c.broken(
+			c.broken(
 				t,
 				`harness:claude: `+m+`make setup\);`+m+`make setup \*\);`+m+`koryph release\);`+m+`koryph release \*\);`+
 					m+`make release\);`+m+`make release \*\)\. Next`,
 				env...)
-			if !strings.Contains(out, "unknown key autonomy.release") {
-				t.Errorf("doctor:\n%s", out)
-			}
 		},
 	)
 }

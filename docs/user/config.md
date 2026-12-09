@@ -12,9 +12,16 @@ Commands that load project policy read the file as committed on the
 [main branch](#the-main-branch): an uncommitted edit or one on a plan branch changes nothing, and
 changing a setting, like any change under `trust/`, takes an approved plan, whatever
 `workflow.direct_on_main` says. A missing file or key means the default. A missing main branch in
-a repository with commits, an unparseable file or a value of the wrong type or outside its range
-stops the command. Commands ignore an unknown key; `koryph doctor`'s `config` check fails, naming
-each, except under `[instructions]`, which has [its own check](#project-instructions).
+a repository with commits, an unparseable file, an unknown key or a value of the wrong type or
+outside its range stops every command that reads the file and fails `koryph doctor`'s `config`
+check, naming each unknown key; keys under `[instructions]` have
+[their own check](#project-instructions). `koryph enter` still writes `.koryph/` and exits 0, and
+`koryph stats` gives every figure but the lines, which hold the reason.
+
+The commit guard, `koryph approve` and `koryph merge` read the file from main too, so a key a new
+koryph no longer reads is deleted through a plan before the upgrade. Once upgraded, run that plan
+with the previous pin's koryph (`nix shell github:koryph/koryph/<previous tag>#koryph`), which
+still reads the key, and keep it first on `PATH` for the git hooks as well as for the commands.
 
 | Key                                                   | Default                                                        | Effect                                                                                                                                                                                                                                                                                                                                   |
 | ----------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

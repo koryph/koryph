@@ -358,7 +358,7 @@ func TestConfig(t *testing.T) {
 		r.refused(t, "cannot be committed directly on main", refusal)
 	})
 
-	r.stage("koryph.toml", "[workflow]\ndirect_on_main = [\"docs/*\", \"Makefile\", \"*.toml\"]\n[commit]\ntypo = 1\n")
+	r.stage("koryph.toml", "[workflow]\ndirect_on_main = [\"docs/*\", \"Makefile\", \"*.toml\"]\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
 	r.stage("Makefile", "all:\n##\n")
 	t.Run("direct_on_main on main lets the Makefile change on main", func(t *testing.T) { r.commit(t) })
