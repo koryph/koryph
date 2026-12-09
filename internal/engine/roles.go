@@ -242,8 +242,11 @@ func projectPages(c config) sources {
 	project := func(f any) bool {
 		p, _ := f.(string)
 		out, code := git("ls-files", "-z", "--", ":(literal)"+p)
+		if code != 0 || out != p+"\x00" {
+			return false
+		}
 		info, err := top.Stat(p)
-		if code != 0 || out != p+"\x00" || err != nil || !info.Mode().IsRegular() {
+		if err != nil || !info.Mode().IsRegular() {
 			return false
 		}
 		b, err := top.ReadFile(p)
