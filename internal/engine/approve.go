@@ -154,6 +154,10 @@ func approve(slug string) {
 		refuse("the approval", "there is no "+file+" on "+mainBranch(), "commit the plan on "+mainBranch()+" first", "owner")
 	}
 	p := readPlan(slug)
+	if p.Status == "approved" {
+		refuse("the approval", file+" on "+mainBranch()+" already has status: approved",
+			"to change the plan, edit it with status: draft, commit it, then koryph approve "+slug, "owner")
+	}
 	if p.size() == 0 {
 		refuse(
 			"the approval",

@@ -33,6 +33,13 @@ func TestApprove(t *testing.T) {
 			t.Errorf("message:\n%s", out)
 		}
 	})
+	approved := r.ok(t, "rev-parse", "main")
+	t.Run("approving it again is refused, and main is unchanged", func(t *testing.T) {
+		r.fails(t, `plans/t\.md on main already has status: approved`, refusal, approveAs("key", "t")...)
+		if out := r.ok(t, "rev-parse", "main"); out != approved {
+			t.Errorf("main moved to %s", out)
+		}
+	})
 
 	r = newRepo(t)
 	r.plan("k", "draft", false)
