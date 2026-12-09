@@ -183,8 +183,8 @@ func setHost(name, state string) {
 			"you",
 		)
 	}
-	// An empty name matches any indented entry by its indent and would rewrite that entry's platform.
-	if name == "" {
+	// An empty or blank name matches any indented entry by its indent and would rewrite that entry's platform.
+	if strings.TrimSpace(name) == "" {
 		refuse("the pool change", "the host name is empty", "name a host that koryph hosts lists", "you")
 	}
 	file, slots := places()
