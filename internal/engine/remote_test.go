@@ -93,14 +93,16 @@ func TestRemote(t *testing.T) {
 	})
 	indented := hostsPool + "  box-i x86_64-linux on 1\n"
 	_ = os.WriteFile(pool, []byte(indented), 0o640)
-	t.Run("koryph host with an empty name is refused, and the pool is unchanged", func(t *testing.T) {
-		var exit *exec.ExitError
-		if out, err := r.try(append(env, "koryph", "host", "", "on")...); !errors.As(err, &exit) ||
-			exit.ExitCode() != refused || !strings.Contains(out, "the host name is empty") {
-			t.Errorf("koryph host (%v):\n%s", err, out)
-		}
-		if b, _ := os.ReadFile(pool); string(b) != indented {
-			t.Errorf("the pool is now:\n%s", b)
+	t.Run("koryph host with an empty or blank name is refused, and the pool is unchanged", func(t *testing.T) {
+		for _, name := range []string{"", " "} {
+			var exit *exec.ExitError
+			if out, err := r.try(append(env, "koryph", "host", name, "on")...); !errors.As(err, &exit) ||
+				exit.ExitCode() != refused || !strings.Contains(out, "the host name is empty") {
+				t.Errorf("koryph host %q (%v):\n%s", name, err, out)
+			}
+			if b, _ := os.ReadFile(pool); string(b) != indented {
+				t.Errorf("after koryph host %q the pool is now:\n%s", name, b)
+			}
 		}
 	})
 	_ = os.WriteFile(pool, []byte(hostsPool), 0o640)

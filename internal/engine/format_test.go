@@ -70,11 +70,12 @@ func TestFormat(t *testing.T) {
 
 func TestTools(t *testing.T) {
 	r := newRepo(t)
-	log := filepath.Join(t.TempDir(), "log")
-	// say is a command that appends what, then the files it was given, to log.
+	// say is a command that appends what, then the files it was given, to .git/log, relative so the
+	// fixture's lines stay within lint.width wherever the temporary directory is.
 	say := func(what string) string {
-		return fmt.Sprintf(`["sh", "-c", 'echo "%s [$*]" >> %s', "sh"]`, what, log)
+		return fmt.Sprintf(`["sh", "-c", 'echo "%s [$*]" >> .git/log', "sh"]`, what)
 	}
+	log := filepath.Join(r.dir, ".git", "log")
 	r.onMain("koryph.toml", "[[tool]]\nname = \"x\"\nglob = \"*.x\"\ncheck = "+say("check x")+"\nwrite = "+say("write x")+
 		"\n[[tool]]\nname = \"y\"\nglob = \"*.x\"\ncheck = "+say("check y")+
 		"\n[[tool]]\nname = \"none\"\nglob = \"*.none\"\ncheck = [\"false\"]\nwrite = [\"false\"]"+
