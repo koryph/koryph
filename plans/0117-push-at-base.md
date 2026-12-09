@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: done
 size: 43
 files:
   - internal/engine/config.go
