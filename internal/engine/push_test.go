@@ -226,6 +226,52 @@ func TestPush(t *testing.T) {
 	r.git("switch", "-q", "main")
 	r.ok(t, merging("skill", "CONFIRM="+r.id(t, "plan/skill")[:12])...)
 	t.Run("a skill merged by a plan an approver signed pushes", func(t *testing.T) { r.ok(t, r.pushing(t)...) })
+
+	approvers := r.ok(t, "show", "main:trust/approvers")
+	trusted := "size: 1000\nfiles:\n  - trust/approvers\nverify: []\n"
+	r.approved(t, "vouch", trusted)
+	r.git("switch", "-q", "-c", "plan/vouch")
+	r.stage("trust/approvers", approvers+signer(t, "stranger@example.com", "stranger"))
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	r.git("merge", "-q", "--ff-only", "plan/vouch")
+	r.write(
+		"plans/vouch.md",
+		strings.Replace(r.ok(t, "show", "main:plans/vouch.md"), "status: approved", "status: done", 1),
+	)
+	r.git(
+		"-c",
+		"gpg.format=ssh",
+		"-c",
+		"user.signingkey="+filepath.Join(keys, "stranger"),
+		"commit",
+		"-q",
+		"-S",
+		"--no-verify",
+		"-am",
+		"docs(plans): mark vouch done",
+		"--trailer",
+		"Base: "+r.id(t, "main~1"),
+	)
+	t.Run("a done commit signed by a key its own plan adds to trust/approvers is refused", func(t *testing.T) {
+		r.fails(
+			t,
+			"(?m)^koryph pre-push: refused plans/vouch.md: it was last changed by "+r.id(t, "main")[:7]+", which is not signed",
+			refusal,
+			r.pushing(t)...)
+	})
+
+	r.git("reset", "-q", "--hard", "origin/main")
+	r.approved(t, "rotate", trusted)
+	r.git("switch", "-q", "-c", "plan/rotate")
+	r.stage("trust/approvers", strings.Replace(approvers, signer(t, "test@example.com", "key"),
+		signer(t, "test@example.com", "stranger"), 1))
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	r.ok(t, merging("rotate", "CONFIRM="+r.id(t, "plan/rotate")[:12])...)
+	t.Run("a done commit pushes after its plan replaces the key that signed it", func(t *testing.T) {
+		r.ok(t, r.pushing(t)...)
+	})
 }
 
 func TestPushDelegate(t *testing.T) {
@@ -247,13 +293,47 @@ func TestPushDelegate(t *testing.T) {
 
 	r.building(t, "o")
 	r.ok(t, merging("o", delegate)...)
-	done := r.id(t, "main")
+	r.approved(t, "owner", "size: 1000\nfiles:\n  - koryph.toml\n  - plans/o.md\nverify: []\n")
+	r.git("switch", "-q", "-c", "plan/owner")
 	r.stage("koryph.toml", "[autonomy]\nmerge = \"owner\"\npush = \"delegate\"\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: owner merges")
-	t.Run("a delegate's done commit is refused once autonomy.merge on main is owner", func(t *testing.T) {
+	// o's plan at the tip reaches a protected path, so only o's plan at its Base: lets the delegate count.
+	r.stage("plans/o.md", strings.Replace(r.ok(t, "show", "main:plans/o.md"), "  - Makefile", "  - trust/approvers", 1))
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	r.ok(t, merging("owner")...)
+	t.Run("a delegate's done commit pushes after a later plan sets autonomy.merge to owner", func(t *testing.T) {
+		r.ok(t, "koryph", "push")
+	})
+
+	r.building(t, "late")
+	r.git("merge", "-q", "--ff-only", "plan/late")
+	r.write("plans/late.md", strings.Replace(r.ok(t, "show", "main:plans/late.md"), "status: approved", "status: done", 1))
+	r.git(
+		"-c",
+		"gpg.format=ssh",
+		"-c",
+		"user.signingkey="+filepath.Join(keys, "delegate"),
+		"commit",
+		"-q",
+		"-S",
+		"--no-verify",
+		"-am",
+		"docs(plans): mark late done",
+		"--trailer",
+		"Base: "+r.id(t, "main~1"),
+	)
+	done := r.id(t, "main")
+	policy := "size: 1000\nfiles:\n  - koryph.toml\nverify: []\n"
+	r.approved(t, "back", policy)
+	r.git("switch", "-q", "-c", "plan/back")
+	r.stage("koryph.toml", "[autonomy]\nmerge = \"delegate\"\npush = \"delegate\"\n")
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	r.ok(t, merging("back", "CONFIRM="+r.id(t, "plan/back")[:12])...)
+	t.Run("a delegate's done commit is refused when autonomy.merge became delegate after its Base", func(t *testing.T) {
 		r.fails(
 			t,
-			"(?m)^koryph pre-push: refused plans/o.md: it was last changed by "+done[:7]+", which is not signed",
+			"(?m)^koryph pre-push: refused plans/late.md: it was last changed by "+done[:7]+", which is not signed",
 			refusal,
 			"koryph",
 			"push",
