@@ -49,8 +49,7 @@ Codex and Grok load `AGENTS.md` themselves. For users with Claude the project al
 By default, Claude Code 2.1.277 or later reads `AGENTS.md` by itself only when no `CLAUDE.md`,
 `.claude/CLAUDE.md` or `CLAUDE.local.md` exists in the working directory or above; its
 **Project instructions** setting changes that, and some sessions cannot load `AGENTS.md` directly
-([Claude Code memory](https://code.claude.com/docs/en/memory#agents-md)). The import loads it in
-every setting that reads the project's `CLAUDE.md`.
+([Claude Code memory](https://code.claude.com/docs/en/memory#agents-md)).
 
 ## Entering the dev shell
 

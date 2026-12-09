@@ -16,9 +16,10 @@ The command then exits with status 3. When koryph itself fails, the command ends
 `Next: koryph doctor` and exits with status 4. `koryph enter` prints either and exits 0
 ([entering the dev shell](install.md#entering-the-dev-shell)). An unknown command prints the
 usage and exits with status 2. `koryph stats` is the only command that reads flags: an unknown
-one exits with status 2 and names `koryph stats -h`; the others read none. `koryph doctor` exits
+flag before any operand exits with status 2 and names `koryph stats -h`. `koryph doctor` exits
 1 when it finds a problem ([koryph doctor](#koryph-doctor)). `koryph job` exits with its line's
-exit status ([recorded jobs](jobs.md#running-one)). When `koryph remote` runs its job, it ends
+exit status ([recorded jobs](jobs.md#running-one)), or with 128 plus the signal's number when a
+signal kills the line or interrupts `koryph job`. When `koryph remote` runs its job, it ends
 with the job's exit status, except as [compute hosts](../../assets/docs/compute.md#commands)
 states.
 
