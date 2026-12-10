@@ -176,8 +176,8 @@ with or without a harness listed. `reviewer = "job"`, its only value, runs a Cla
 once, as a recorded job (`koryph job <name> koryph role reviewer <plan>`), printing its verdict,
 and the supervisor gets no reviewer sub-agent; without a plan the reviewer starts as before.
 `supervisor_approves`, on when absent, lets a supervisor under Orca approve or deny its workers'
-permission prompts within its plan; off, or with `enabled` off, it answers none. `koryph role`
-states the key in the supervisor's instructions at launch. koryph never changes Orca's own switch,
+permission prompts within its plan; off, or with `enabled` off, it answers none. With `enabled` on,
+`koryph role` states the key in the supervisor's instructions at launch. koryph never changes Orca's own switch,
 "Let coordinators approve worker permission prompts"; with `enabled` on, `koryph doctor` fails
 while the two differ.
 

@@ -1181,18 +1181,24 @@ func TestRoleOrcaApprovals(t *testing.T) {
 				// argument; brief's output stands for the roles koryph role started no harness for.
 				texts := map[string]string{}
 				c.ok(t, append(env, "koryph", "role", "supervisor")...)
-				_, got := started(c)
-				var agents map[string]agent
-				switch {
-				case h == "claude" && len(got) > 1 && json.Unmarshal([]byte(got[1]), &agents) == nil:
-					for name, a := range agents {
-						texts[strings.TrimPrefix(name, "koryph-")] = a.Prompt
-					}
-				case h != "claude" && len(got) > 0:
-					texts["supervisor"] = got[len(got)-1]
+				name, got := started(c)
+				if name != h {
+					t.Fatalf("koryph role supervisor started %q, not %s: %q", name, h, got)
 				}
-				if texts["supervisor"] == "" {
-					t.Fatalf("koryph role supervisor: %q", got)
+				if h == "claude" {
+					var agents map[string]agent
+					if len(got) < 2 || json.Unmarshal([]byte(got[1]), &agents) != nil {
+						t.Fatalf("koryph role supervisor gave Claude Code no agents: %q", got)
+					}
+					for _, r := range []string{"supervisor", "implementer", "reviewer"} {
+						a, ok := agents["koryph-"+r]
+						if !ok {
+							t.Fatalf("Claude Code got no koryph-%s agent: %q", r, got)
+						}
+						texts[r] = a.Prompt
+					}
+				} else {
+					texts["supervisor"] = got[len(got)-1]
 				}
 				for _, r := range roles {
 					out := c.ok(t, append(env, "koryph", "brief", r)...)
