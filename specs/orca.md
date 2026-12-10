@@ -25,18 +25,19 @@ wants to watch each session, type into the supervisor, and have every worker's q
 report reach the supervisor. [Orca](https://github.com/stablyai/orca) does that, and a result
 cannot rest on it:
 
-| What         | What it does                                                                                                             | How known |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------ | --------- |
-| Orca 1.4.291 | Wakes a coordinating session in one of its terminals, 1 to 2 s after a worker asks or reports, by typing a note into it  | observed  |
-| Orca 1.4.291 | Hands a task to a session a custom command started in a terminal; cannot stop or release that session                    | observed  |
-| Orca 1.4.291 | Takes a worktree made with `git worktree add` by its path; lists nothing in it while the repository hides such worktrees | observed  |
-| Orca 1.4.291 | Names a branch it makes after the worktree, and a taken branch `plan/<slug>-2`, exit 0, no warning                       | observed  |
-| Orca 1.4.291 | Reports exit status 0 for every terminal; its output is gone once the terminal exits                                     | observed  |
-| Orca 1.4.291 | Its terminals are the person's login shell, without the dev shell; no command reads or writes its settings               | observed  |
-| Orca 1.4.290 | A new install starts its own agents with full access; its remote modes run the harness on the host; no queue or limit    | read      |
-| git          | `git worktree add -b` refuses a taken branch; hooks in the clone's git directory run in every worktree                   | observed  |
-| koryph       | `koryph role <role> [<plan>]` composes a role's instructions and task and becomes the harness                            | planned   |
-| koryph       | Nothing records the exit status and output of a command the supervisor does not run itself                               | missing   |
+| What         | What it does                                                                                                                                                                                                             | How known |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| Orca 1.4.291 | Wakes a coordinating session in one of its terminals, 1 to 2 s after a worker asks or reports, by typing a note into it                                                                                                  | observed  |
+| Orca 1.4.291 | Hands a task to a session a custom command started in a terminal; cannot stop or release that session                                                                                                                    | observed  |
+| Orca 1.4.291 | Takes a worktree made with `git worktree add` by its path; lists nothing in it while the repository hides such worktrees                                                                                                 | observed  |
+| Orca 1.4.291 | Names a branch it makes after the worktree, and a taken branch `plan/<slug>-2`, exit 0, no warning                                                                                                                       | observed  |
+| Orca 1.4.291 | Reports exit status 0 for every terminal; its output is gone once the terminal exits                                                                                                                                     | observed  |
+| Orca 1.4.291 | Its terminals are the person's login shell, without the dev shell; no command reads or writes its settings                                                                                                               | observed  |
+| Orca 1.4.291 | Lets a coordinator allow a worker's permission prompt once only while the person's setting allows it, and refuse one once when the prompt offers that; a person-only prompt stays with the person; the first answer wins | read      |
+| Orca 1.4.290 | A new install starts its own agents with full access; its remote modes run the harness on the host; no queue or limit                                                                                                    | read      |
+| git          | `git worktree add -b` refuses a taken branch; hooks in the clone's git directory run in every worktree                                                                                                                   | observed  |
+| koryph       | `koryph role <role> [<plan>]` composes a role's instructions and task and becomes the harness                                                                                                                            | planned   |
+| koryph       | Nothing records the exit status and output of a command the supervisor does not run itself                                                                                                                               | missing   |
 
 ## Actors
 
@@ -71,12 +72,14 @@ flowchart TB
 - **Goal:** Orca runs with settings under which none of its own launches has full access, and
   `koryph doctor` says so.
 - **Preconditions:** a clone with koryph ([engine](engine.md) UC1).
-- **Criteria:** AC1 to AC5, AC14.
+- **Criteria:** AC1 to AC5, AC14, AC16.
 - **Main flow:**
   1. The person installs the Orca app and launches it once. On macOS
      `brew install --cask stablyai/orca/orca` also puts `orca` on `PATH` (observed).
   2. In Orca's settings window they set agent permissions to `own`, take every per-agent
-     override off full access, and choose telemetry, artifact sharing and automatic updates.
+     override off full access, choose telemetry, artifact sharing and automatic updates, and
+     set "Let coordinators approve worker permission prompts" to match
+     `orca.supervisor_approves` (F20).
   3. They install Orca's skills (`orca skills install --skill orca-cli --skill orchestration`;
      read), turn Orca on in their koryph settings (F15), and register each clone (UC2).
   4. `koryph doctor` prints its lines for Orca, with each finding of F15, and changes nothing.
@@ -135,7 +138,7 @@ flowchart TB
 - **Goal:** the role worked in the plan's worktree on exactly `plan/<slug>`, its question was
   answered, and the supervisor checked its report.
 - **Preconditions:** UC3 step 2.
-- **Criteria:** AC11, AC13.
+- **Criteria:** AC11, AC13, AC17.
 - **Main flow:**
   1. The supervisor makes the worktree with `git worktree add -b plan/<slug> <path> <main>`.
   2. It creates an Orca terminal on that path whose command is, inside the dev shell,
@@ -158,6 +161,7 @@ flowchart TB
     40 s later (observed): the supervisor hands over only to an idle session.
   - 4a. Orca told a worker "decide it yourself" one second after it asked, before the
     supervisor could answer; seen once in each run, cause not known (F8).
+  - 4b. The worker hits a permission prompt: F20.
   - 5a. The worker ends its turn without reporting: Orca sends an `escalation` with the last
     output (observed, first run). The supervisor verifies and settles the Task by hand.
 
@@ -289,7 +293,10 @@ flowchart TB
     It prints these and no other part of the document.
   - `FAIL` when `agentPermissionDefault` is `full-access`, when an override sets `claude`,
     `codex` or `grok` to it (the spike found `grok` and about 25 other agents set so), and
-    when the settings cannot be read: what koryph cannot read never passes. A warning for
+    when the settings cannot be read: what koryph cannot read never passes; and when
+    `orchestrationCoordinatorApprovalsEnabled` differs from `orca.supervisor_approves`, a
+    missing or non-boolean value included; the next step names Orca's switch, and the flip of
+    `orca.supervisor_approves` only when Orca's value is a boolean (F20). A warning for
     another agent at full access and for telemetry, artifact sharing or automatic updates on.
   - `FAIL`, naming it, when a running process of a harness koryph knows carries a bypass
     flag. Both runs found one, started by Orca in the home folder.
@@ -312,25 +319,27 @@ flowchart TB
   the supervisor must know to work under Orca is one page of koryph's shared docs, installed
   as `.koryph/docs/orca.md`. The supervisor's page links to it in one line and does not list it
   under `Read first:`, so a supervisor without Orca never loads it. It holds this table and
-  these rules. `WT` is `path:<absolute path of the worktree>`; each command was observed on
-  1.4.291, most of them typed by a caller outside the session.
+  these rules. `WT` is `path:<absolute path of the worktree>`; each command but the
+  permission prompt's was observed on 1.4.291, most of them typed by a caller outside the
+  session; that one is read from its help.
 
-  | Step            | Command                                                                                                                                                            | Pitfall                                                                                     |
-  | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-  | Run             | `orca orchestration run-create --objective "<plan>" --json`                                                                                                        | The sender is your own terminal; outside Orca it is refused                                 |
-  | Worktree        | `git worktree add -b plan/<slug> <path> <main>`                                                                                                                    | Never Orca's: it names the branch after the worktree, or `plan/<slug>-2`                    |
-  | Start a role    | `orca terminal create --worktree WT --title <role>-<slug> --command '<role line>' --json`                                                                          | No plan in the role line: the session must be idle to take a Task                           |
-  | Wait until idle | `orca terminal wait --terminal <h> --for tui-idle --timeout-ms 60000 --json`                                                                                       | A timeout is exit 1                                                                         |
-  | Hand over       | `orca orchestration task-create --spec "<task>" --json`; `orca orchestration worker-start --task <t> --terminal <h> --json`                                        | Exit 0 means ready, not done. Keep the `dispatchId`. Never `--agent`                        |
-  | Be woken        | end your turn; then the `orca orchestration check` command Orca's note names                                                                                       | One wake for each message                                                                   |
-  | Answer          | `orca orchestration reply --id <message> --body "<answer>" --json`                                                                                                 | At once: Orca may tell the worker to decide for itself                                      |
-  | Mail a worker   | `orca orchestration send --to dispatch:<d> --subject "<s>" --body "<b>" --json`                                                                                    | Read at the worker's next tool step; `--interrupt` does nothing for it                      |
-  | See             | `orca orchestration worker-list --run <run>`; `worker-show`, `worker-read --dispatch <d>`; `orca terminal read --terminal <h> --screen`; `orca worktree ps --json` | A worktree made with git is in no listing while hidden; sub-agents show only in `ps --json` |
-  | Start a job     | `orca terminal create --worktree WT --title <name> --command '<job line>' --json`                                                                                  | Without `exec` in the job line the shell never exits                                        |
-  | Wait for a job  | `orca terminal wait --terminal <h> --for exit --timeout-ms <n> --json`                                                                                             | `exitCode` is always 0: read koryph's record                                                |
-  | Stop            | `orca terminal close --terminal <h> --json`                                                                                                                        | `worker-stop` stops nothing here. Closing drops the transcript: read it first               |
-  | Settle          | `orca orchestration task-update --id <task> --status <completed or failed> --result "<text>" --json`                                                               | Needed after a stop, an `escalation` and a worker that never reported                       |
-  | Clean up        | `orca terminal close --worktree WT --all --json`; `git worktree remove <path>`                                                                                     | Before the merge, or `koryph merge` keeps the branch                                        |
+  | Step              | Command                                                                                                                                                            | Pitfall                                                                                                                                                                                |
+  | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | Run               | `orca orchestration run-create --objective "<plan>" --json`                                                                                                        | The sender is your own terminal; outside Orca it is refused                                                                                                                            |
+  | Worktree          | `git worktree add -b plan/<slug> <path> <main>`                                                                                                                    | Never Orca's: it names the branch after the worktree, or `plan/<slug>-2`                                                                                                               |
+  | Start a role      | `orca terminal create --worktree WT --title <role>-<slug> --command '<role line>' --json`                                                                          | No plan in the role line: the session must be idle to take a Task                                                                                                                      |
+  | Wait until idle   | `orca terminal wait --terminal <h> --for tui-idle --timeout-ms 60000 --json`                                                                                       | A timeout is exit 1                                                                                                                                                                    |
+  | Hand over         | `orca orchestration task-create --spec "<task>" --json`; `orca orchestration worker-start --task <t> --terminal <h> --json`                                        | Exit 0 means ready, not done. Keep the `dispatchId`. Never `--agent`                                                                                                                   |
+  | Be woken          | end your turn; then the `orca orchestration check` command Orca's note names                                                                                       | One wake for each message                                                                                                                                                              |
+  | Answer            | `orca orchestration reply --id <message> --body "<answer>" --json`                                                                                                 | At once: Orca may tell the worker to decide for itself                                                                                                                                 |
+  | Permission prompt | `orca orchestration approve --dispatch <d> --prompt <approval id> --reason "<why>" --json`; `deny` with the same options                                           | Read, not run: once only; approve refused while Orca's setting is off, deny when the prompt has no refuse-once option; a person-only prompt stays with the user; the first answer wins |
+  | Mail a worker     | `orca orchestration send --to dispatch:<d> --subject "<s>" --body "<b>" --json`                                                                                    | Read at the worker's next tool step; `--interrupt` does nothing for it                                                                                                                 |
+  | See               | `orca orchestration worker-list --run <run>`; `worker-show`, `worker-read --dispatch <d>`; `orca terminal read --terminal <h> --screen`; `orca worktree ps --json` | A worktree made with git is in no listing while hidden; sub-agents show only in `ps --json`                                                                                            |
+  | Start a job       | `orca terminal create --worktree WT --title <name> --command '<job line>' --json`                                                                                  | Without `exec` in the job line the shell never exits                                                                                                                                   |
+  | Wait for a job    | `orca terminal wait --terminal <h> --for exit --timeout-ms <n> --json`                                                                                             | `exitCode` is always 0: read koryph's record                                                                                                                                           |
+  | Stop              | `orca terminal close --terminal <h> --json`                                                                                                                        | `worker-stop` stops nothing here. Closing drops the transcript: read it first                                                                                                          |
+  | Settle            | `orca orchestration task-update --id <task> --status <completed or failed> --result "<text>" --json`                                                               | Needed after a stop, an `escalation` and a worker that never reported                                                                                                                  |
+  | Clean up          | `orca terminal close --worktree WT --all --json`; `git worktree remove <path>`                                                                                     | Before the merge, or `koryph merge` keeps the branch                                                                                                                                   |
 
   The role line is `nix develop --command koryph role <role>`; the job line is
   `exec nix develop --command koryph job <name> <command line>`.
@@ -345,15 +354,23 @@ flowchart TB
   04. Orca cannot stop or release your workers: close the terminal, then settle the Task (F10).
   05. Never let Orca make a plan's worktree or name its branch.
   06. Never start a role by Orca's own agent launch or on another Orca environment; change no
-      setting, account or plugin of Orca's; answer no worker's permission prompt.
+      setting, account or plugin of Orca's.
   07. Any caller on the machine can task, release, read or type into your workers. A state you
       did not make is verified again and reported to the owner.
   08. End your turn while workers run: Orca wakes you. Never poll.
   09. After an Orca restart every handle is stale: list again, and read git and the records.
   10. Put no secret into a Task, a mail or a terminal's title: Orca stores them, and any
       caller reads them.
-  11. Nothing in Orca approves, merges or pushes: only koryph's commands do, where
+  11. Nothing in Orca approves a plan, merges or pushes: only koryph's commands do, where
       [autonomy](../assets/docs/workflow.md#autonomy) delegates.
+  12. A worker's permission prompt reaches you as an escalation. While the user's
+      `orca.supervisor_approves` is on (in `$XDG_CONFIG_HOME/koryph/tiers.toml` when
+      `XDG_CONFIG_HOME` is set, else `~/.config/koryph/tiers.toml`; absent means on), answer it
+      at once: `approve` what the worker's role page, the plan's `files:` and `verify:` commands
+      and the shared rules allow; `deny` the rest with the reason and report it to the owner. A
+      prompt Orca refuses to let you answer stays with the owner. With the key off, answer none:
+      the prompt is the owner's. With `orca.enabled` on, `koryph doctor` fails while Orca's
+      setting differs (F20).
 
 ### Limits koryph accepts or reports
 
@@ -375,6 +392,18 @@ flowchart TB
     the dev shell, Codex or Grok under Orca, a worker's permission prompt, an Orca restart
     during a Run, Orca on Linux (its command is `orca-ide` there, read), a `koryph remote` job
     on another host, and signing inside an Orca terminal.
+
+### Permission prompts
+
+- **F20 Permission prompts** (UC1, UC4; AC16). Whether the supervisor answers a worker's
+  permission prompt is the user's `orca.supervisor_approves`, on by default. On, it approves
+  through `orca orchestration approve` what the worker's role, the plan's `files:` and `verify:`
+  and the shared rules allow, and denies the rest with its reason, reported to the owner. Orca
+  allows or refuses once only, never a standing rule; it refuses `approve` while its own switch
+  is off and `deny` when the prompt has no refuse-once option; a prompt only a person may approve
+  stays with the person; the first answer wins (read). A prompt Orca will not let the supervisor
+  answer stays with the owner. Off, it answers none. koryph never changes Orca's switch (F16);
+  with `orca.enabled` on, `koryph doctor` reports a mismatch (F15).
 
 ## Non-functional requirements
 
@@ -398,8 +427,8 @@ machine with Orca whose commands and output a plan's record keeps; it is no test
 - [engine](engine.md) F1: `koryph job` is one more command.
 - [engine](engine.md) UC9: `koryph doctor` gains the lines of F15; with Orca on it runs `orca`
   and `sqlite3`, both on this machine, and still changes nothing. F9, N6 and AC7 stand.
-- [engine](engine.md) F10, F11 and AC12: the user's settings gain `orca.enabled` and
-  `orca.reviewer`; `koryph role` gains the run-once form of F13; the shared docs gain the page
+- [engine](engine.md) F10, F11 and AC12: the user's settings gain `orca.enabled`,
+  `orca.reviewer` and `orca.supervisor_approves`; `koryph role` gains the run-once form of F13; the shared docs gain the page
   of F18, and the supervisor's page one line.
 - [releases](releases.md): a release's notes name the Orca range of F17.
 - koryph's package carries `sqlite3`, as it carries `git`.
@@ -469,6 +498,15 @@ harnesses on `PATH`, unless it says "recorded run".
 - [x] AC15: with `orca.reviewer = "job"`, `koryph role reviewer <plan>` starts the Claude Code
   stand-in in its run-once form with the read-only settings and the task, and the
   supervisor's definition holds no reviewer; without the key both are as today.
+- [x] AC16: with `orca.enabled` on, `orca.supervisor_approves` absent or `true` and Orca's switch
+  on, or both off, `orca:settings` passes; when two booleans differ it fails naming both fixes;
+  when Orca's key is missing or no boolean it fails naming only Orca's switch; a key value that
+  is no boolean is refused.
+- [ ] AC17: recorded run: with `orca.supervisor_approves` on and Orca's switch on, a worker's
+  permission prompt within its role and plan is approved by the supervisor with
+  `orca orchestration approve`, and one outside them is denied with `deny` and a reason, which
+  the supervisor's report to the owner names; with the key and Orca's switch off, the supervisor
+  answers no prompt and the owner answers it. Plan 0123's recorded run ticks it.
 
 ## Out of scope
 

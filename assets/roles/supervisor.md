@@ -41,4 +41,5 @@ Read first:
 8. Report to the owner in plain words that name the problem and its consequence, never only an
    id.
 
-In an Orca terminal, also follow [`.koryph/docs/orca.md`](../docs/orca.md).
+In an Orca terminal, also follow [`.koryph/docs/orca.md`](../docs/orca.md); you answer a worker's
+permission prompt only while the user's `orca.supervisor_approves` is on, as its rule 12 says.

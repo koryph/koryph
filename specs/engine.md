@@ -395,7 +395,8 @@ acceptance criteria that check the use case.
   user's settings; a project lists none, so two contributors with different harnesses work
   on the same project. So are `orca.enabled`, off by default, which turns on `koryph doctor`'s
   lines for Orca ([orca](orca.md) F15), and `orca.reviewer`, which picks the reviewer's
-  run-once form ([orca](orca.md) F13).
+  run-once form ([orca](orca.md) F13), and `orca.supervisor_approves`, on by default, which lets
+  the supervisor answer its Orca workers' permission prompts ([orca](orca.md) F20).
 - **F12 Harness files** (UC1, UC9, UC10; AC11). koryph writes no file for a harness, in the
   clone or in a harness's home: what a role needs in context reaches its harness in the
   arguments `koryph role` starts it with. Dev-shell entry removes the sub-agent files koryph 0.1.0
