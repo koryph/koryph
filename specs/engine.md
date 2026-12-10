@@ -386,7 +386,8 @@ acceptance criteria that check the use case.
   starts, each page by its installed path.
   - koryph composes a role's instructions when the role is started, from the pages the
     running koryph holds, in this order: the shared rules, the pages the role reads first,
-    the role's page. Each page is there once, whole but for its front matter and licence
+    the role's page, then, for the supervisor of a user with `orca.enabled` on, one line
+    stating `orca.supervisor_approves` ([orca](orca.md) F20). Each page is there once, whole but for its front matter and licence
     lines, under its installed path; a relative link reads as the path from the project's
     top of the page it points to.
   - Nothing composed is written to disk, and no file repeats a page.

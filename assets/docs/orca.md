@@ -72,12 +72,12 @@ sub-agent for, is a worker: the role line, interactive, handed its Task.
     reads them.
 11. Nothing in Orca approves a plan, merges or pushes: only koryph's commands do, where
     [autonomy](workflow.md#autonomy) delegates.
-12. A worker's permission prompt reaches you as an escalation. While the user's
-    `orca.supervisor_approves` is on (in `$XDG_CONFIG_HOME/koryph/tiers.toml` when
-    `XDG_CONFIG_HOME` is set, else `~/.config/koryph/tiers.toml`; absent means on), answer it at
+12. A worker's permission prompt reaches you as an escalation. Your instructions say whether
+    the user's `orca.supervisor_approves` is on or off in a line `koryph role` adds while their
+    `orca.enabled` is on; without that line it is off for you. While it is on, answer each prompt at
     once: `approve` what the worker's role page, the plan's `files:` and `verify:` commands and
     the shared rules allow; `deny` the rest with the reason and report it to the owner. A prompt
-    Orca refuses to let you answer stays with the owner. With the key off, answer none: the
+    Orca refuses to let you answer stays with the owner. While it is off, answer none: the
     prompt is the owner's. With `orca.enabled` on, `koryph doctor` fails while Orca's setting
     differs.
 

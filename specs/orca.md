@@ -363,12 +363,12 @@ flowchart TB
       caller reads them.
   11. Nothing in Orca approves a plan, merges or pushes: only koryph's commands do, where
       [autonomy](../assets/docs/workflow.md#autonomy) delegates.
-  12. A worker's permission prompt reaches you as an escalation. While the user's
-      `orca.supervisor_approves` is on (in `$XDG_CONFIG_HOME/koryph/tiers.toml` when
-      `XDG_CONFIG_HOME` is set, else `~/.config/koryph/tiers.toml`; absent means on), answer it
-      at once: `approve` what the worker's role page, the plan's `files:` and `verify:` commands
+  12. A worker's permission prompt reaches you as an escalation. Your instructions say whether
+      the user's `orca.supervisor_approves` is on or off in a line `koryph role` adds while their
+      `orca.enabled` is on; without that line it is off for you. While it is on, answer each prompt at
+      once: `approve` what the worker's role page, the plan's `files:` and `verify:` commands
       and the shared rules allow; `deny` the rest with the reason and report it to the owner. A
-      prompt Orca refuses to let you answer stays with the owner. With the key off, answer none:
+      prompt Orca refuses to let you answer stays with the owner. While it is off, answer none:
       the prompt is the owner's. With `orca.enabled` on, `koryph doctor` fails while Orca's
       setting differs (F20).
 
@@ -402,8 +402,10 @@ flowchart TB
   allows or refuses once only, never a standing rule; it refuses `approve` while its own switch
   is off and `deny` when the prompt has no refuse-once option; a prompt only a person may approve
   stays with the person; the first answer wins (read). A prompt Orca will not let the supervisor
-  answer stays with the owner. Off, it answers none. koryph never changes Orca's switch (F16);
-  with `orca.enabled` on, `koryph doctor` reports a mismatch (F15).
+  answer stays with the owner. Off, it answers none. The supervisor gets the key at launch:
+  with `orca.enabled` on, `koryph role` ends its instructions with one line stating it
+  ([engine](engine.md) F10); without that line it answers none. koryph never changes
+  Orca's switch (F16); with `orca.enabled` on, `koryph doctor` reports a mismatch (F15).
 
 ## Non-functional requirements
 
@@ -428,7 +430,7 @@ machine with Orca whose commands and output a plan's record keeps; it is no test
 - [engine](engine.md) UC9: `koryph doctor` gains the lines of F15; with Orca on it runs `orca`
   and `sqlite3`, both on this machine, and still changes nothing. F9, N6 and AC7 stand.
 - [engine](engine.md) F10, F11 and AC12: the user's settings gain `orca.enabled`,
-  `orca.reviewer` and `orca.supervisor_approves`; `koryph role` gains the run-once form of F13; the shared docs gain the page
+  `orca.reviewer` and `orca.supervisor_approves`; `koryph role` gains the run-once form of F13 and the supervisor's line of F20; the shared docs gain the page
   of F18, and the supervisor's page one line.
 - [releases](releases.md): a release's notes name the Orca range of F17.
 - koryph's package carries `sqlite3`, as it carries `git`.
@@ -501,7 +503,9 @@ harnesses on `PATH`, unless it says "recorded run".
 - [x] AC16: with `orca.enabled` on, `orca.supervisor_approves` absent or `true` and Orca's switch
   on, or both off, `orca:settings` passes; when two booleans differ it fails naming both fixes;
   when Orca's key is missing or no boolean it fails naming only Orca's switch; a key value that
-  is no boolean is refused.
+  is no boolean is refused. With `orca.enabled` on, the supervisor's instructions from
+  `koryph role` and `koryph brief` end with the line of F20, `on` with the key absent or `true`
+  and `off` with it `false`; no other role's has it, and without `orca.enabled` none has.
 - [ ] AC17: recorded run: with `orca.supervisor_approves` on and Orca's switch on, a worker's
   permission prompt within its role and plan is approved by the supervisor with
   `orca orchestration approve`, and one outside them is denied with `deny` and a reason, which

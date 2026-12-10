@@ -176,7 +176,8 @@ with or without a harness listed. `reviewer = "job"`, its only value, runs a Cla
 once, as a recorded job (`koryph job <name> koryph role reviewer <plan>`), printing its verdict,
 and the supervisor gets no reviewer sub-agent; without a plan the reviewer starts as before.
 `supervisor_approves`, on when absent, lets a supervisor under Orca approve or deny its workers'
-permission prompts within its plan; off, it answers none. koryph never changes Orca's own switch,
+permission prompts within its plan; off, or with `enabled` off, it answers none. `koryph role`
+states the key in the supervisor's instructions at launch. koryph never changes Orca's own switch,
 "Let coordinators approve worker permission prompts"; with `enabled` on, `koryph doctor` fails
 while the two differ.
 
@@ -185,7 +186,8 @@ while the two differ.
 `koryph role <role> [<plan>]` composes the role's instructions from the pages this koryph holds:
 the shared rules, each page the role's `Read first:` list links to, then the role's page, each once,
 without front matter or licence lines, its links leading from the project's top; the project's
-[instructions](#project-instructions) add pages and replace them. With a plan it adds
+[instructions](#project-instructions) add pages and replace them. With `orca.enabled` on, the
+supervisor's end with a line stating `orca.supervisor_approves`. With a plan it adds
 the task: the plan's path, status and text as the main branch holds them, its spec, its branch, the
 worktree that has the branch checked out and the main branch. koryph then becomes the role's harness,
 which keeps koryph's terminal, environment and exit status. Nothing composed is written to disk.

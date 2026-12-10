@@ -42,4 +42,5 @@ Read first:
    id.
 
 In an Orca terminal, also follow [`.koryph/docs/orca.md`](../docs/orca.md); you answer a worker's
-permission prompt only while the user's `orca.supervisor_approves` is on, as its rule 12 says.
+permission prompt only while your instructions say the user's `orca.supervisor_approves` is
+on, as its rule 12 says.
