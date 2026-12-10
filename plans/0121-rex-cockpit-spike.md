@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: none
-status: draft
+status: approved
 size: 1
 files:
   - plans/0121-rex-cockpit-spike.md
