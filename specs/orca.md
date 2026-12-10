@@ -442,7 +442,7 @@ harnesses on `PATH`, unless it says "recorded run".
   it as not finished.
 - [x] AC8: with no `orca` on `PATH`, `koryph job` runs and records; a name that is running is
   refused and one that finished is replaced.
-- [ ] AC9: the page of F18 is written into `.koryph/docs/`, every link in it resolves inside
+- [x] AC9: the page of F18 is written into `.koryph/docs/`, every link in it resolves inside
   `.koryph/`, the supervisor's page links to it outside its `Read first:` list, and no other
   role's page does.
 - [ ] AC10: recorded run: a supervisor and a worker are each started through
@@ -466,7 +466,7 @@ harnesses on `PATH`, unless it says "recorded run".
 - [x] AC14: a built koryph holds the Orca range of its repository's file; `koryph doctor`
   prints the range and the installed version, fails below the minimum, warns above the
   maximum and passes within; with no maximum stated no version is too high.
-- [ ] AC15: with `orca.reviewer = "job"`, `koryph role reviewer <plan>` starts the Claude Code
+- [x] AC15: with `orca.reviewer = "job"`, `koryph role reviewer <plan>` starts the Claude Code
   stand-in in its run-once form with the read-only settings and the task, and the
   supervisor's definition holds no reviewer; without the key both are as today.
 

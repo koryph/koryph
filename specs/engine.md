@@ -228,6 +228,8 @@ acceptance criteria that check the use case.
     role the settings run in another harness is started by its own `koryph role`. A read-only
     role started as a sub-agent runs under its parent session's settings, without the tools
     that edit.
+  - 2c. With `orca.reviewer = "job"`, a session gets no reviewer sub-agent, and with a plan as
+    well the reviewer in Claude Code starts in its run-once form ([orca](orca.md) F13).
   - 2b. A session started another way has no koryph role.
 
 ### UC11 Delegate steps
@@ -391,8 +393,9 @@ acceptance criteria that check the use case.
 - **F11 Harnesses are the user's** (UC10; AC11). Which harnesses a user has (`claude`, `codex`,
   `grok`), the model each tier means in each, and which harness runs each role are that
   user's settings; a project lists none, so two contributors with different harnesses work
-  on the same project. So is `orca.enabled`, off by default, which turns on `koryph doctor`'s
-  lines for Orca ([orca](orca.md) F15).
+  on the same project. So are `orca.enabled`, off by default, which turns on `koryph doctor`'s
+  lines for Orca ([orca](orca.md) F15), and `orca.reviewer`, which picks the reviewer's
+  run-once form ([orca](orca.md) F13).
 - **F12 Harness files** (UC1, UC9, UC10; AC11). koryph writes no file for a harness, in the
   clone or in a harness's home: what a role needs in context reaches its harness in the
   arguments `koryph role` starts it with. Dev-shell entry removes the sub-agent files koryph 0.1.0

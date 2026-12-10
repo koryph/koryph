@@ -159,6 +159,7 @@ reviewer = "codex"                # the harness that runs the role
 
 [orca]
 enabled = true                    # koryph doctor checks your Orca; false when absent
+reviewer = "job"                  # a Claude Code reviewer runs once, as a recorded job
 ```
 
 Each role's tier is in the front matter of its page under `.koryph/roles/`. An empty model counts as
@@ -168,9 +169,11 @@ accepted as keys. Unknown listed harnesses are skipped with a warning. A role wh
 harness outside the known listed harnesses falls back to the first known listed harness with a
 warning, if one exists. A role with no entry uses the same fallback and warns when several known
 harnesses are listed. A user who lists no known harness, or has no file, cannot start a role,
-`koryph doctor` skips its harness checks, and their reviews reach `session`. `[orca]` holds only
-`enabled`, which turns on doctor's lines for Orca ([troubleshooting](troubleshooting.md#koryph-doctor))
-with or without a harness listed.
+`koryph doctor` skips its harness checks, and their reviews reach `session`. `[orca]` holds two
+keys. `enabled` turns on doctor's lines for Orca ([troubleshooting](troubleshooting.md#koryph-doctor))
+with or without a harness listed. `reviewer = "job"`, its only value, runs a Claude Code reviewer
+once, as a recorded job (`koryph job <name> koryph role reviewer <plan>`), printing its verdict,
+and the supervisor gets no reviewer sub-agent; without a plan the reviewer starts as before.
 
 ## Starting a role
 
@@ -182,17 +185,21 @@ the task: the plan's path, status and text as the main branch holds them, its sp
 worktree that has the branch checked out and the main branch. koryph then becomes the role's harness,
 which keeps koryph's terminal, environment and exit status. Nothing composed is written to disk.
 
-| Harness  | `koryph role reviewer <plan>` starts                                                 |
-| -------- | ------------------------------------------------------------------------------------ |
-| `claude` | `claude --agents '<agents>' --agent koryph-reviewer --settings '<sandbox>' '<task>'` |
-| `codex`  | `codex exec --sandbox read-only --model '<model>' '<instructions and task>'`         |
-| `grok`   | `grok --sandbox read-only --model '<model>' --single '<instructions and task>'`      |
+| Harness  | `koryph role reviewer <plan>` starts                                                                                                                                 |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claude` | `claude --agents '<agents>' --agent koryph-reviewer --settings '<sandbox>' '<task>'`; with `orca.reviewer = "job"` it ends `--settings '<sandbox>' --print '<task>'` |
+| `codex`  | `codex exec --sandbox read-only --model '<model>' '<instructions and task>'`                                                                                         |
+| `grok`   | `grok --sandbox read-only --model '<model>' --single '<instructions and task>'`                                                                                      |
 
 `<agents>` holds the role and each role its page's `starts:` lists that the settings run in Claude
-Code (the supervisor's: the implementer and the reviewer), each with its description, model, tools
-and instructions; over 120,000 bytes it is refused. A role that writes gets
-`--sandbox workspace-write` in Codex and `--sandbox workspace` in Grok; without a model for the
-role, `--model` is left out, and without a plan, so is the task.
+Code (the supervisor's: the implementer and, unless `orca.reviewer = "job"`, the reviewer), each
+with its description, model, tools and instructions; over 120,000 bytes it is refused. A role that
+writes gets `--sandbox workspace-write` in Codex and `--sandbox workspace` in Grok; without a model
+for the role, `--model` is left out, and without a plan, so is the task.
+
+The run-once form is unproven: Claude Code's help says `--print` silently ignores settings that
+fail validation, so that its read-only sandbox holds is not shown until the recorded run of the
+Orca spec's AC13.
 
 `reviewer` and `auditor` do not write to the project. Their Claude agents get only
 `Read, Grep, Glob, Bash`; `<sandbox>` turns on Claude Code's session sandbox, which must be
