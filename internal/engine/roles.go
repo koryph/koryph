@@ -30,9 +30,12 @@ type settings struct {
 	Harnesses           []string
 	Claude, Codex, Grok map[string]string
 	Roles               map[string]string
-	Orca                struct{ Enabled bool }
-	file                string
-	warnings            []string
+	Orca                struct {
+		Enabled  bool
+		Reviewer string
+	}
+	file     string
+	warnings []string
 }
 
 func userSettings() settings {
@@ -71,6 +74,14 @@ func userSettings() settings {
 			"to use "+s.file,
 			"it has keys koryph does not read: "+strings.Join(unread, ", "),
 			"correct them in "+s.file,
+			"you",
+		)
+	}
+	if s.Orca.Reviewer != "" && s.Orca.Reviewer != "job" {
+		refuse(
+			"to use "+s.file,
+			"orca.reviewer is '"+s.Orca.Reviewer+"'; it takes only \"job\"",
+			"correct it in "+s.file,
 			"you",
 		)
 	}
@@ -409,7 +420,8 @@ func role(command string, args []string) {
 	if h == "claude" {
 		agents := map[string]any{}
 		for _, a := range append([]string{name}, r.Starts...) {
-			if s.Roles[a] != "claude" {
+			// With orca.reviewer = "job" the reviewer runs once, as a recorded job, not as a sub-agent.
+			if s.Roles[a] != "claude" || a == "reviewer" && a != name && s.Orca.Reviewer == "job" {
 				continue
 			}
 			agent := map[string]any{"description": roles[a].Description, "prompt": instructions(a, src)}
@@ -449,6 +461,10 @@ func role(command string, args []string) {
 			argv = append(argv, "--settings", string(sandbox))
 		}
 		if work != "" {
+			// The run-once form prints its verdict and exits; without a plan it would have nothing to answer.
+			if name == "reviewer" && s.Orca.Reviewer == "job" {
+				argv = append(argv, "--print")
+			}
 			argv = append(argv, strings.TrimPrefix(work, "\n"))
 		}
 	} else {

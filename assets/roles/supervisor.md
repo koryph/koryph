@@ -40,3 +40,5 @@ Read first:
 7. Approve, merge or push only where [autonomy](../docs/workflow.md#autonomy) delegates the step.
 8. Report to the owner in plain words that name the problem and its consequence, never only an
    id.
+
+In an Orca terminal, also follow [`.koryph/docs/orca.md`](../docs/orca.md).

@@ -1070,3 +1070,86 @@ func TestRoleProject(t *testing.T) {
 		c.git("checkout", "--", "docs/dev/go.md")
 	}
 }
+
+func TestRoleOrcaReviewer(t *testing.T) {
+	c, env := roled(t, "harnesses = [\"claude\"]\n[orca]\nreviewer = \"job\"\n")
+	c.onMain("plans/q.md", planQ)
+	t.Run("with a plan the reviewer runs once: read-only, --print, then the task", func(t *testing.T) {
+		c.ok(t, append(env, "koryph", "role", "reviewer", "q")...)
+		_, got := started(c)
+		var agents map[string]agent
+		var s struct{ Sandbox struct{ Enabled bool } }
+		if len(got) != 8 || json.Unmarshal([]byte(got[1]), &agents) != nil ||
+			!slices.Equal(got[2:5], []string{"--agent", "koryph-reviewer", "--settings"}) ||
+			json.Unmarshal([]byte(got[5]), &s) != nil || !s.Sandbox.Enabled || got[6] != "--print" ||
+			!strings.HasPrefix(got[7], "<task>\n") {
+			t.Fatalf("koryph role reviewer q: %q", got)
+		}
+		if g := agents["koryph-reviewer"]; !slices.Equal(g.Tools, []string{"Read", "Grep", "Glob", "Bash"}) ||
+			!slices.Equal(g.DisallowedTools, []string{"Edit", "Write", "NotebookEdit"}) || g.PermissionMode != "dontAsk" {
+			t.Errorf("koryph-reviewer: %+v", g)
+		}
+	})
+	t.Run("without a plan the reviewer starts interactive", func(t *testing.T) {
+		c.ok(t, append(env, "koryph", "role", "reviewer")...)
+		if _, got := started(c); len(got) != 6 || slices.Contains(got, "--print") {
+			t.Errorf("koryph role reviewer: %q", got)
+		}
+	})
+	t.Run("the supervisor gets no reviewer sub-agent", func(t *testing.T) {
+		c.ok(t, append(env, "koryph", "role", "supervisor", "q")...)
+		var agents map[string]agent
+		if _, got := started(c); len(got) < 2 || json.Unmarshal([]byte(got[1]), &agents) != nil ||
+			!slices.Equal(slices.Sorted(maps.Keys(agents)), []string{"koryph-implementer", "koryph-supervisor"}) {
+			t.Errorf("koryph role supervisor q: %q", got)
+		}
+	})
+	file := filepath.Join(c.dir, "../config/koryph/tiers.toml")
+	c.write("../config/koryph/tiers.toml", "harnesses = [\"claude\"]\n[orca]\nreviewer = \"agent\"\n")
+	t.Run("any other value is refused and starts nothing", func(t *testing.T) {
+		out, err := c.try(append(env, "koryph", "role", "reviewer", "q")...)
+		want := "koryph role: refused to use " + file + ": orca.reviewer is 'agent'; it takes only \"job\". " +
+			"Next: correct it in " + file + " (you)\n"
+		if exit, ok := err.(*exec.ExitError); !ok || exit.ExitCode() != 3 || out != want {
+			t.Errorf("koryph role reviewer q (%v), not %q:\n%s", err, want, out)
+		}
+		if h, _ := started(c); h != "" {
+			t.Errorf("koryph role reviewer q started %s", h)
+		}
+	})
+}
+
+func TestRoleOrcaPage(t *testing.T) {
+	c := doctored(t)
+	page := c.read(".koryph/docs/orca.md")
+	t.Run("the Orca page is installed and each link resolves inside .koryph/", func(t *testing.T) {
+		links := regexp.MustCompile(`\]\(([^)]*)\)`).FindAllStringSubmatch(page, -1)
+		if page == "" || links == nil {
+			t.Fatalf(".koryph/docs/orca.md is missing or has no link:\n%s", page)
+		}
+		for _, m := range links {
+			target, heading, _ := strings.Cut(m[1], "#")
+			p := path.Join(".koryph/docs", target)
+			linked, err := os.ReadFile(filepath.Join(c.dir, p))
+			if strings.Contains(m[1], ":") || !strings.HasPrefix(p, ".koryph/") || err != nil {
+				t.Errorf("%s does not resolve inside .koryph/: %v", m[1], err)
+			}
+			title := strings.ReplaceAll(heading, "-", " ")
+			if heading != "" && !regexp.MustCompile(`(?mi)^#+ `+regexp.QuoteMeta(title)+`$`).Match(linked) {
+				t.Errorf("%s names no heading of %s", m[1], p)
+			}
+		}
+	})
+	t.Run("only the supervisor's page links it, outside its Read first: list", func(t *testing.T) {
+		supervisor := c.read(".koryph/roles/supervisor.md")
+		if !strings.Contains(supervisor, "](../docs/orca.md)") ||
+			slices.Contains(readFirst(supervisor, ".koryph/roles/supervisor.md"), ".koryph/docs/orca.md") {
+			t.Errorf(".koryph/roles/supervisor.md does not link the Orca page outside Read first:\n%s", supervisor)
+		}
+		for _, r := range roles {
+			if r != "supervisor" && strings.Contains(c.read(".koryph/roles/"+r+".md"), "docs/orca.md") {
+				t.Errorf(".koryph/roles/%s.md names docs/orca.md", r)
+			}
+		}
+	})
+}
