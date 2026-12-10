@@ -39,9 +39,10 @@ func orcaRange(text, version string) (line string, low, high bool) {
 // orcaRepo is one repository orca repo list --json lists.
 type orcaRepo struct{ ID, Path, ExternalWorktreeVisibility string }
 
-// orcaChecks are doctor's checks of the user's Orca; file is the user's settings file, which turns them off. Orca's
+// orcaChecks are doctor's checks of the user's Orca, against the user's settings u, whose file turns them off. Orca's
 // status is read here, once, so that a [[doctor.skip]] of orca skips its line and orca:clone still has the state.
-func orcaChecks(file string) []check {
+func orcaChecks(u settings) []check {
+	file := u.file
 	var status struct {
 		Result struct {
 			Runtime struct{ AppVersion, State string }
@@ -79,7 +80,7 @@ func orcaChecks(file string) []check {
 			}
 			return line
 		}},
-		{"orca:settings", func() string { return orcaSettings(file) }},
+		{"orca:settings", func() string { return orcaSettings(file, u.Orca.SupervisorApproves) }},
 		{"orca:processes", harnessProcesses},
 		{"orca:clone", func() string {
 			if !ready {
@@ -105,8 +106,9 @@ func orcaChecks(file string) []check {
 	}
 }
 
-// orcaSettings is the line of orca:settings: the six keys of Orca's settings koryph reads, from a copy of its database.
-func orcaSettings(file string) string {
+// orcaSettings is the line of orca:settings: the six keys of Orca's settings koryph reads, from a copy of its database,
+// checked against approves, the user's orca.supervisor_approves.
+func orcaSettings(file string, approves bool) string {
 	db := filepath.Join(os.Getenv("HOME"), "Library/Application Support/Orca/profiles/local-default/profile-state.db")
 	dir, err := os.MkdirTemp("", "koryph-orca-")
 	if err != nil {
@@ -173,10 +175,27 @@ func orcaSettings(file string) string {
 			warnings = append(warnings, key+" is on")
 		}
 	}
+	var next []string
+	if bad != nil {
+		next = append(next, "in Orca's settings set agent permissions to own and take claude, codex and grok off full access")
+	}
+	// koryph never sets Orca's switch: the supervisor's page follows orca.supervisor_approves, so Orca must agree.
+	if v, ok := doc["orchestrationCoordinatorApprovalsEnabled"].(bool); !ok || v != approves {
+		bad = append(
+			bad,
+			fmt.Sprintf("orchestrationCoordinatorApprovalsEnabled differs from orca.supervisor_approves (%t)", approves),
+		)
+		fix := "turn " + map[bool]string{true: "on", false: "off"}[approves] +
+			" Let coordinators approve worker permission prompts in Orca's settings"
+		// Flipping koryph's key settles only a boolean of Orca's; a missing or other value needs Orca's switch set.
+		if ok {
+			fix += fmt.Sprintf(", or set orca.supervisor_approves = %t in %s", !approves, file)
+		}
+		next = append(next, fix)
+	}
 	line := strings.Join(append([]string{strings.Join(shown, " ")}, warnings...), "; ")
 	if bad != nil {
-		finding(line+"; "+strings.Join(bad, "; "),
-			"in Orca's settings set agent permissions to own and take claude, codex and grok off full access", "you")
+		finding(line+"; "+strings.Join(bad, "; "), strings.Join(next, "; "), "you")
 	}
 	if warnings != nil {
 		panic(warned(line))

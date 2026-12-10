@@ -24,15 +24,16 @@ import (
 )
 
 // settings is the user's tiers.toml: the harnesses they have, the model each tier means in each, the harness that runs
-// each role (the first known listed one when its own is not), whether doctor checks their Orca, and the warnings for
-// what was left out.
+// each role (the first known listed one when its own is not), their Orca settings, and the warnings for what was left
+// out.
 type settings struct {
 	Harnesses           []string
 	Claude, Codex, Grok map[string]string
 	Roles               map[string]string
 	Orca                struct {
-		Enabled  bool
-		Reviewer string
+		Enabled            bool
+		Reviewer           string
+		SupervisorApproves bool `toml:"supervisor_approves"`
 	}
 	file     string
 	warnings []string
@@ -46,6 +47,7 @@ func userSettings() settings {
 			"tiers.toml",
 		),
 	}
+	s.Orca.SupervisorApproves = true
 	meta, err := toml.DecodeFile(s.file, &s)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		fail("%s does not parse", s.file)

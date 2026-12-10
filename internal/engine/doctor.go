@@ -283,7 +283,7 @@ func doctor() int {
 		}})
 	}
 	if u.Orca.Enabled {
-		checks = append(checks, orcaChecks(u.file)...)
+		checks = append(checks, orcaChecks(u)...)
 	}
 	checks = append(checks, check{"review", func() string {
 		if userErr != nil {

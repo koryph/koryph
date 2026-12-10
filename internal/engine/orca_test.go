@@ -385,7 +385,7 @@ func TestOrcaSettings(t *testing.T) {
 		`INSERT INTO profile_state_documents VALUES('settings', '{"agentPermissionDefault":"own",` +
 		`"agentPermissionOverrides":{}}');` + "\nPRAGMA wal_checkpoint(TRUNCATE);\n" +
 		`UPDATE profile_state_documents SET payload = '{"agentPermissionDefault":"full-access",` +
-		`"agentPermissionOverrides":{}}';` + "\n")
+		`"agentPermissionOverrides":{},"orchestrationCoordinatorApprovalsEnabled":true}';` + "\n")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
@@ -499,5 +499,42 @@ func TestSteady(t *testing.T) {
 				t.Errorf("steady = %v", same)
 			}
 		})
+	}
+}
+
+func TestOrcaSupervisorApproves(t *testing.T) {
+	r := newOrcaRig(t)
+	set := func(v string) string {
+		return strings.Replace(orcaPayload, `"orchestrationCoordinatorApprovalsEnabled":true,`, v, 1)
+	}
+	differs := `FAIL  orca:settings: .*; orchestrationCoordinatorApprovalsEnabled differs from orca\.supervisor_approves `
+	fix := func(orca, koryph string) string {
+		next := `\. Next: turn ` + orca + ` Let coordinators approve worker permission prompts in Orca's settings`
+		if koryph != "" {
+			next += `, or set orca\.supervisor_approves = ` + koryph + ` in ` + regexp.QuoteMeta(r.file)
+		}
+		return next + ` \(you\)`
+	}
+	for _, c := range []struct{ name, key, payload, want string }{
+		{"the key absent reads as on and agrees with Orca's on", "", orcaPayload,
+			`ok    orca:settings: .*orchestrationCoordinatorApprovalsEnabled=true`},
+		{"on agrees with Orca's on", "supervisor_approves = true\n", orcaPayload,
+			`ok    orca:settings: .*orchestrationCoordinatorApprovalsEnabled=true`},
+		{"off agrees with Orca's off", "supervisor_approves = false\n",
+			set(`"orchestrationCoordinatorApprovalsEnabled":false,`),
+			`ok    orca:settings: .*orchestrationCoordinatorApprovalsEnabled=false`},
+		{"off disagrees with Orca's on", "supervisor_approves = false\n", orcaPayload,
+			differs + `\(false\)` + fix("off", "true")},
+		{"the key absent disagrees with Orca's off", "", set(`"orchestrationCoordinatorApprovalsEnabled":false,`),
+			differs + `\(true\)` + fix("on", "false")},
+		{"Orca's key missing names only Orca's fix", "", set(``), differs + `\(true\)` + fix("on", "")},
+		{"Orca's key no boolean names only Orca's fix", "supervisor_approves = false\n",
+			set(`"orchestrationCoordinatorApprovalsEnabled":"off",`), differs + `\(false\)` + fix("off", "")},
+		{"a key that is no boolean is refused", "supervisor_approves = \"yes\"\n", orcaPayload,
+			`FAIL  harnesses: .*does not parse.*`},
+	} {
+		r.settings(t, "[orca]\nenabled = true\n"+c.key)
+		r.standIn(t, "sqlite3", c.payload, 0)
+		t.Run(c.name, func(t *testing.T) { has(t, r.doctor(t, ""), c.want) })
 	}
 }
