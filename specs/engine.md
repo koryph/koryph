@@ -228,9 +228,9 @@ acceptance criteria that check the use case.
     role the settings run in another harness is started by its own `koryph role`. A read-only
     role started as a sub-agent runs under its parent session's settings, without the tools
     that edit.
+  - 2b. A session started another way has no koryph role.
   - 2c. With `orca.reviewer = "job"`, a session gets no reviewer sub-agent, and with a plan as
     well the reviewer in Claude Code starts in its run-once form ([orca](orca.md) F13).
-  - 2b. A session started another way has no koryph role.
 
 ### UC11 Delegate steps
 

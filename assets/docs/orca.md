@@ -80,7 +80,7 @@ sub-agent for, is a worker: the role line, interactive, handed its Task.
 - You are not told of text typed into a worker; Orca cannot stop a worker `koryph role` started,
   and closing its terminal drops its transcript.
 - A plan's worktree is in none of Orca's listings while the repository hides worktrees made by
-  git; `koryph doctor` reports that setting.
+  git; with them shown, it is not yet run. `koryph doctor` reports that setting.
 - Orca writes `branch.<name>.base` and `push.autoSetupRemote` into the clone's git
   configuration, and status hooks and skills into the harnesses' homes, and chooses one account
   for the whole machine; koryph reads and writes none of them.

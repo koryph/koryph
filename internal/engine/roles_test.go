@@ -1078,11 +1078,12 @@ func TestRoleOrcaReviewer(t *testing.T) {
 		c.ok(t, append(env, "koryph", "role", "reviewer", "q")...)
 		_, got := started(c)
 		var agents map[string]agent
-		var s struct{ Sandbox struct{ Enabled bool } }
-		if len(got) != 8 || json.Unmarshal([]byte(got[1]), &agents) != nil ||
-			!slices.Equal(got[2:5], []string{"--agent", "koryph-reviewer", "--settings"}) ||
-			json.Unmarshal([]byte(got[5]), &s) != nil || !s.Sandbox.Enabled || got[6] != "--print" ||
-			!strings.HasPrefix(got[7], "<task>\n") {
+		top, _ := filepath.EvalSymlinks(c.dir)
+		sandbox := `{"sandbox":{"allowUnsandboxedCommands":false,"enabled":true,"failIfUnavailable":true,` +
+			`"filesystem":{"denyWrite":["` + top + `","` + filepath.Join(top, ".git") + `"]}}}`
+		if len(got) != 8 || got[0] != "--agents" || json.Unmarshal([]byte(got[1]), &agents) != nil ||
+			!slices.Equal(got[2:7], []string{"--agent", "koryph-reviewer", "--settings", sandbox, "--print"}) ||
+			"\n"+got[7] != wantTask("no worktree has it checked out") {
 			t.Fatalf("koryph role reviewer q: %q", got)
 		}
 		if g := agents["koryph-reviewer"]; !slices.Equal(g.Tools, []string{"Read", "Grep", "Glob", "Bash"}) ||
@@ -1092,14 +1093,14 @@ func TestRoleOrcaReviewer(t *testing.T) {
 	})
 	t.Run("without a plan the reviewer starts interactive", func(t *testing.T) {
 		c.ok(t, append(env, "koryph", "role", "reviewer")...)
-		if _, got := started(c); len(got) != 6 || slices.Contains(got, "--print") {
+		if _, got := started(c); len(got) != 6 || got[0] != "--agents" || slices.Contains(got, "--print") {
 			t.Errorf("koryph role reviewer: %q", got)
 		}
 	})
 	t.Run("the supervisor gets no reviewer sub-agent", func(t *testing.T) {
 		c.ok(t, append(env, "koryph", "role", "supervisor", "q")...)
 		var agents map[string]agent
-		if _, got := started(c); len(got) < 2 || json.Unmarshal([]byte(got[1]), &agents) != nil ||
+		if _, got := started(c); len(got) < 2 || got[0] != "--agents" || json.Unmarshal([]byte(got[1]), &agents) != nil ||
 			!slices.Equal(slices.Sorted(maps.Keys(agents)), []string{"koryph-implementer", "koryph-supervisor"}) {
 			t.Errorf("koryph role supervisor q: %q", got)
 		}
@@ -1131,11 +1132,22 @@ func TestRoleOrcaPage(t *testing.T) {
 			target, heading, _ := strings.Cut(m[1], "#")
 			p := path.Join(".koryph/docs", target)
 			linked, err := os.ReadFile(filepath.Join(c.dir, p))
-			if strings.Contains(m[1], ":") || !strings.HasPrefix(p, ".koryph/") || err != nil {
+			// A leading slash is a link from the site's root, or with two a link to another host.
+			if strings.Contains(m[1], ":") || strings.HasPrefix(target, "/") || !strings.HasPrefix(p, ".koryph/") ||
+				err != nil {
 				t.Errorf("%s does not resolve inside .koryph/: %v", m[1], err)
 			}
-			title := strings.ReplaceAll(heading, "-", " ")
-			if heading != "" && !regexp.MustCompile(`(?mi)^#+ `+regexp.QuoteMeta(title)+`$`).Match(linked) {
+			// The anchor GitHub makes of a heading: lowercase, punctuation dropped, spaces as dashes.
+			anchor := func(h []string) bool {
+				return strings.ReplaceAll(
+					regexp.MustCompile(`[^a-z0-9 _-]`).ReplaceAllString(strings.ToLower(h[1]), ""),
+					" ",
+					"-",
+				) ==
+					heading
+			}
+			if heading != "" &&
+				!slices.ContainsFunc(regexp.MustCompile(`(?m)^#+ (.*)$`).FindAllStringSubmatch(string(linked), -1), anchor) {
 				t.Errorf("%s names no heading of %s", m[1], p)
 			}
 		}
