@@ -325,9 +325,10 @@ func (s sources) require() {
 }
 
 // instructions is role's instructions in full: the shared rules, the project pages added for all, each page its "Read
-// first:" list links to, its own page, then the project pages added for it, each once. A replaced page's text is its
-// replacement's, whose relative links lead from where it is.
-func instructions(role string, s sources) string {
+// first:" list links to, its own page, then the project pages added for it, each once, and for the supervisor of a
+// user with Orca enabled their orca.supervisor_approves. A replaced page's text is its replacement's, whose relative
+// links lead from where it is.
+func instructions(role string, s sources, u settings) string {
 	own := ".koryph/roles/" + role + ".md"
 	ownFrom := cmp.Or(s.replaced[own], own)
 	ownText, _ := s.page(ownFrom)
@@ -364,6 +365,11 @@ func instructions(role string, s sources) string {
 			return "](" + path.Join(path.Dir(from), link[2:len(link)-1]) + ")"
 		})
 		b += "\n<" + tag + " path=\"" + p + "\"" + attr + ">\n" + strings.TrimSpace(text) + "\n</" + tag + ">\n"
+	}
+	// The supervisor gets at launch the one setting its rule 12 needs.
+	if role == "supervisor" && u.Orca.Enabled {
+		on := map[bool]string{true: "on", false: "off"}[u.Orca.SupervisorApproves]
+		b += "\nUnder Orca, the user's orca.supervisor_approves is " + on + ": follow rule 12 of .koryph/docs/orca.md.\n"
 	}
 	return b
 }
@@ -406,11 +412,11 @@ func role(command string, args []string) {
 	if slug != "" {
 		work = "\n" + task(slug)
 	}
+	s := userSettings()
 	if command == "brief" {
-		fmt.Print(instructions(name, src) + work)
+		fmt.Print(instructions(name, src, s) + work)
 		return
 	}
-	s := userSettings()
 	for _, w := range s.warnings {
 		fmt.Fprintln(os.Stderr, "koryph role: warning: "+w)
 	}
@@ -426,7 +432,7 @@ func role(command string, args []string) {
 			if s.Roles[a] != "claude" || a == "reviewer" && a != name && s.Orca.Reviewer == "job" {
 				continue
 			}
-			agent := map[string]any{"description": roles[a].Description, "prompt": instructions(a, src)}
+			agent := map[string]any{"description": roles[a].Description, "prompt": instructions(a, src, s)}
 			if m := s.model("claude", a); m != "" {
 				agent["model"] = m
 			}
@@ -479,7 +485,7 @@ func role(command string, args []string) {
 		if m := s.model(h, name); m != "" {
 			argv = append(argv, "--model", m)
 		}
-		argv = append(append(argv, strings.Fields(cmd[2])...), instructions(name, src)+work)
+		argv = append(append(argv, strings.Fields(cmd[2])...), instructions(name, src, s)+work)
 	}
 	bin, err := exec.LookPath(argv[0])
 	if err == nil {

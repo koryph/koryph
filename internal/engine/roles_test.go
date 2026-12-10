@@ -1165,3 +1165,50 @@ func TestRoleOrcaPage(t *testing.T) {
 		}
 	})
 }
+
+func TestRoleOrcaApprovals(t *testing.T) {
+	const line = "\nUnder Orca, the user's orca.supervisor_approves is %s: follow rule 12 of .koryph/docs/orca.md.\n"
+	for _, row := range []struct{ name, orca, want string }{
+		{"absent is on", "enabled = true\n", fmt.Sprintf(line, "on")},
+		{"on", "enabled = true\nsupervisor_approves = true\n", fmt.Sprintf(line, "on")},
+		{"off", "enabled = true\nsupervisor_approves = false\n", fmt.Sprintf(line, "off")},
+		{"Orca not enabled", "", ""},
+	} {
+		for _, h := range []string{"claude", "codex", "grok"} {
+			t.Run(h+": "+row.name, func(t *testing.T) {
+				c, env := roled(t, "harnesses = [\""+h+"\"]\n[orca]\n"+row.orca)
+				// texts is each role's text as its harness gets it: a Claude Code sub-agent's prompt, else the last
+				// argument; brief's output stands for the roles koryph role started no harness for.
+				texts := map[string]string{}
+				c.ok(t, append(env, "koryph", "role", "supervisor")...)
+				_, got := started(c)
+				var agents map[string]agent
+				switch {
+				case h == "claude" && len(got) > 1 && json.Unmarshal([]byte(got[1]), &agents) == nil:
+					for name, a := range agents {
+						texts[strings.TrimPrefix(name, "koryph-")] = a.Prompt
+					}
+				case h != "claude" && len(got) > 0:
+					texts["supervisor"] = got[len(got)-1]
+				}
+				if texts["supervisor"] == "" {
+					t.Fatalf("koryph role supervisor: %q", got)
+				}
+				for _, r := range roles {
+					out := c.ok(t, append(env, "koryph", "brief", r)...)
+					if text, ok := texts[r]; ok && text != out {
+						t.Errorf("koryph brief %s is not what %s got:\n%s", r, h, out)
+					}
+					texts[r] = out
+				}
+				for r, text := range texts {
+					want := map[bool]string{true: row.want}[r == "supervisor"]
+					if want != "" && !strings.HasSuffix(text, "</role>\n"+want) ||
+						strings.Contains(text, "orca.supervisor_approves is") != (want != "") {
+						t.Errorf("%s's text does not end with %q:\n%s", r, want, text)
+					}
+				}
+			})
+		}
+	}
+}
