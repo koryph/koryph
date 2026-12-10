@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/orca.md
-status: approved
+status: draft
 size: 33
 files:
   - internal/engine/roles.go
@@ -18,7 +18,7 @@ verify:
   - make lint
   - test "$(go test -list '^TestOrcaSupervisorApproves$' ./internal/engine | grep -c '^TestOrcaSupervisorApproves$')" = 1
   - go test -count=1 -run '^TestOrca(Settings|SupervisorApproves)$' -v ./internal/engine
-  - grep -qE '^- \[x\] AC16:' specs/orca.md && grep -qE '^- \[ \] AC17: recorded run' specs/orca.md && grep -qF '**F20 Permission prompts**' specs/orca.md && ! grep -qF "answer no worker's permission prompt" specs/orca.md assets/docs/orca.md && grep -qF 'orca orchestration approve' assets/docs/orca.md && grep -qF '`orca.supervisor_approves`' assets/roles/supervisor.md && grep -qF 'supervisor_approves = false' docs/user/config.md && grep -qF 'orca.supervisor_approves' docs/user/troubleshooting.md && grep -qF 'orca.supervisor_approves' specs/engine.md
+  - grep -qE '^- \[x\] AC16:' specs/orca.md && grep -qE '^- \[ \] AC17[:] recorded run' specs/orca.md && grep -qF '**F20 Permission prompts**' specs/orca.md && ! grep -qF "answer no worker's permission prompt" specs/orca.md assets/docs/orca.md && grep -qF 'orca orchestration approve' assets/docs/orca.md && grep -qF '`orca.supervisor_approves`' assets/roles/supervisor.md && grep -qF 'supervisor_approves = false' docs/user/config.md && grep -qF 'orca.supervisor_approves' docs/user/troubleshooting.md && grep -qF 'orca.supervisor_approves' specs/engine.md
   - make test
   - make remote T=test PLATFORM=x86_64-linux
   - make site-build
