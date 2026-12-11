@@ -15,7 +15,8 @@ requirements of [engine](engine.md); [what changes elsewhere](#what-changes-else
 each.
 
 "Observed" is what the spike saw on Orca 1.4.291 in its first run or its second
-(`spike_results_2.md`), "read" is what Orca's source says at 1.4.290, "not run" was neither.
+(`spike_results_2.md`), "read" is what Orca's source says at 1.4.290, "read at 1.4.291" is what
+Orca 1.4.291's source and bundle say, with one read-only call sent, and "not run" was neither.
 
 ## Problem
 
@@ -25,25 +26,26 @@ wants to watch each session, type into the supervisor, and have every worker's q
 report reach the supervisor. [Orca](https://github.com/stablyai/orca) does that, and a result
 cannot rest on it:
 
-| What         | What it does                                                                                                                                                                                                             | How known |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
-| Orca 1.4.291 | Wakes a coordinating session in one of its terminals, 1 to 2 s after a worker asks or reports, by typing a note into it                                                                                                  | observed  |
-| Orca 1.4.291 | Hands a task to a session a custom command started in a terminal; cannot stop or release that session                                                                                                                    | observed  |
-| Orca 1.4.291 | Takes a worktree made with `git worktree add` by its path; lists nothing in it while the repository hides such worktrees                                                                                                 | observed  |
-| Orca 1.4.291 | Names a branch it makes after the worktree, and a taken branch `plan/<slug>-2`, exit 0, no warning                                                                                                                       | observed  |
-| Orca 1.4.291 | Reports exit status 0 for every terminal; its output is gone once the terminal exits                                                                                                                                     | observed  |
-| Orca 1.4.291 | Its terminals are the person's login shell, without the dev shell; no command reads or writes its settings                                                                                                               | observed  |
-| Orca 1.4.291 | Lets a coordinator allow a worker's permission prompt once only while the person's setting allows it, and refuse one once when the prompt offers that; a person-only prompt stays with the person; the first answer wins | read      |
-| Orca 1.4.290 | A new install starts its own agents with full access; its remote modes run the harness on the host; no queue or limit                                                                                                    | read      |
-| git          | `git worktree add -b` refuses a taken branch; hooks in the clone's git directory run in every worktree                                                                                                                   | observed  |
-| koryph       | `koryph role <role> [<plan>]` composes a role's instructions and task and becomes the harness                                                                                                                            | planned   |
-| koryph       | Nothing records the exit status and output of a command the supervisor does not run itself                                                                                                                               | missing   |
+| What         | What it does                                                                                                                                                                                                             | How known       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- |
+| Orca 1.4.291 | Wakes a coordinating session in one of its terminals, 1 to 2 s after a worker asks or reports, by typing a note into it                                                                                                  | observed        |
+| Orca 1.4.291 | Hands a task to a session a custom command started in a terminal; cannot stop or release that session                                                                                                                    | observed        |
+| Orca 1.4.291 | Takes a worktree made with `git worktree add` by its path; lists nothing in it while the repository hides such worktrees                                                                                                 | observed        |
+| Orca 1.4.291 | Names a branch it makes after the worktree, and a taken branch `plan/<slug>-2`, exit 0, no warning                                                                                                                       | observed        |
+| Orca 1.4.291 | Reports exit status 0 for every terminal; its output is gone once the terminal exits                                                                                                                                     | observed        |
+| Orca 1.4.291 | Its terminals are the person's login shell, without the dev shell; no command reads or writes its settings                                                                                                               | observed        |
+| Orca 1.4.291 | Its runtime, through the socket and token its runtime file names, sets the agent permission default or one agent's as its window does, saved before it answers; no runtime call sets the approvals switch                | read at 1.4.291 |
+| Orca 1.4.291 | Lets a coordinator allow a worker's permission prompt once only while the person's setting allows it, and refuse one once when the prompt offers that; a person-only prompt stays with the person; the first answer wins | read            |
+| Orca 1.4.290 | A new install starts its own agents with full access; its remote modes run the harness on the host; no queue or limit                                                                                                    | read            |
+| git          | `git worktree add -b` refuses a taken branch; hooks in the clone's git directory run in every worktree                                                                                                                   | observed        |
+| koryph       | `koryph role <role> [<plan>]` composes a role's instructions and task and becomes the harness                                                                                                                            | planned         |
+| koryph       | Nothing records the exit status and output of a command the supervisor does not run itself                                                                                                                               | missing         |
 
 ## Actors
 
 | Actor       | What they want from this feature                                                                                                                  |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Owner       | To watch every session, steer the supervisor by typing, and alone change Orca's settings                                                          |
+| Owner       | To watch every session, steer the supervisor by typing, and alone change Orca's settings, in its window or by running `koryph setup`              |
 | Contributor | To install Orca on their own machine, or not, and work on the same project either way                                                             |
 | Agent       | As supervisor: to start, answer, check, stop and settle its workers and jobs. As a worker: to start as its role, ask when it must and report once |
 | Orca        | Secondary: the desktop app and its `orca` command on the coordinating machine                                                                     |
@@ -72,19 +74,24 @@ flowchart TB
 - **Goal:** Orca runs with settings under which none of its own launches has full access, and
   `koryph doctor` says so.
 - **Preconditions:** a clone with koryph ([engine](engine.md) UC1).
-- **Criteria:** AC1 to AC5, AC14, AC16.
+- **Criteria:** AC1 to AC5, AC14, AC16, AC18, AC19.
 - **Main flow:**
   1. The person installs the Orca app and launches it once. On macOS
      `brew install --cask stablyai/orca/orca` also puts `orca` on `PATH` (observed).
-  2. In Orca's settings window they set agent permissions to `own`, take every per-agent
-     override off full access, choose telemetry, artifact sharing and automatic updates, and
-     set "Let coordinators approve worker permission prompts" to match
-     `orca.supervisor_approves` (F20).
+  2. They turn Orca on in their koryph settings (F15) and, with Orca running, run
+     `koryph setup` (F21). In Orca's window they take any other agent off full access, choose
+     telemetry, artifact sharing and automatic updates, and set "Let coordinators approve
+     worker permission prompts" to match `orca.supervisor_approves` (F20).
   3. They install Orca's skills (`orca skills install --skill orca-cli --skill orchestration`;
-     read), turn Orca on in their koryph settings (F15), and register each clone (UC2).
+     read) and register each clone (UC2).
   4. `koryph doctor` prints its lines for Orca, with each finding of F15, and changes nothing.
 - **Extensions:**
-  - koryph does none of steps 1 to 3 (F16). With Orca off, the default, step 4 prints nothing.
+  - koryph does none of steps 1 and 3, and of step 2 only what F21 names (F16). With Orca off,
+    the default, setup and step 4 do nothing for Orca.
+  - 2a. With `orca.configure` off, setup changes nothing of Orca's, and the person sets the
+    permissions in the window too.
+  - 2b. The runtime cannot be reached: setup refuses and says to start Orca and run it again
+    (F21).
 
 ### UC2 Enable a project
 
@@ -303,8 +310,9 @@ flowchart TB
     flag. Both runs found one, started by Orca in the home folder.
   - In a clone: a warning when Orca does not list the clone, or lists it with worktrees made
     by git hidden (`externalWorktreeVisibility`, read from Orca's command line).
-- **F16 A person's Orca, a project's tree** (UC1, UC2; AC3, AC12). koryph installs, starts,
-  updates and sets nothing of Orca's and writes nothing to its store or to a harness's home.
+- **F16 A person's Orca, a project's tree** (UC1, UC2; AC3, AC12). koryph installs, starts and
+  updates nothing of Orca's, sets nothing of it but what F21 names, and writes nothing to its
+  store or files or to a harness's home.
   Nothing of Orca's is tracked in a project, and koryph writes no file of Orca's into the tree.
 - **F17 The Orca versions a release works with** (UC1; AC14). Each koryph release states the
   lowest Orca version it works with and may state a highest. The first minimum is 1.4.291, the
@@ -312,7 +320,7 @@ flowchart TB
   - The range is one small file of koryph's repository, built into the binary:
     `koryph doctor` prints it beside the installed version, and a release's notes carry it.
     The maximum is the highest version a recorded run passed on; koryph refuses nothing above
-    it. `koryph doctor` prints `FAIL` below the minimum and a warning above the maximum.
+    it but setup's step for Orca (F21). `koryph doctor` prints `FAIL` below the minimum and a warning above the maximum.
 
 ### The supervisor's page
 
@@ -410,6 +418,28 @@ flowchart TB
   ([engine](engine.md) F10); without that line it answers none. koryph never changes
   Orca's switch (F16); with `orca.enabled` on, `koryph doctor` reports a mismatch (F15).
 
+### Setup
+
+- **F21 Setup sets Orca's agent permissions** (UC1; AC18, AC19). With `orca.enabled` and
+  `orca.configure` on ([engine](engine.md) F11), `koryph setup`, after the hooks, asks the
+  running Orca for its agent permissions through the socket and token its runtime file,
+  `orca-runtime.json` in its data folder, names. It moves the default and the `claude`, `codex`
+  and `grok` overrides that are `full-access` to `own`, as Orca's settings window does, and
+  prints one line for each change. Orca has saved a change in its store when it answers (read
+  at 1.4.291). Another agent at full access stays a warning of F15. When Orca's approvals
+  switch, read as F15 reads it, differs from `orca.supervisor_approves`, setup prints a line
+  naming the value to set in Orca's window: no runtime call sets it.
+  - The calls are Orca's internal ones, so setup makes them only on F17's minimum to its
+    maximum, or the minimum alone while no maximum is stated.
+  - Setup refuses, and prints no text of Orca's error:
+    - when the runtime cannot be reached or is not `ready`, saying to start Orca and run
+      `koryph setup` again; there is no path while Orca is stopped;
+    - on a malformed version or one outside that range, on an answer with no agent permissions
+      or not showing the change, and on a call refused or with no answer, saying to run
+      `koryph doctor` and set in Orca's settings what it names.
+  - Orca restarting while setup runs is not handled: run `koryph setup` again.
+  - `koryph doctor` stays the check (F15).
+
 ## Non-functional requirements
 
 Beyond those inherited. Each is a target; none is a gate. A "recorded run" is a run on a
@@ -432,8 +462,10 @@ machine with Orca whose commands and output a plan's record keeps; it is no test
 - [engine](engine.md) F1: `koryph job` is one more command.
 - [engine](engine.md) UC9: `koryph doctor` gains the lines of F15; with Orca on it runs `orca`
   and `sqlite3`, both on this machine, and still changes nothing. F9, N6 and AC7 stand.
+- [engine](engine.md) UC1: with `orca.enabled` and `orca.configure` on (engine F11), setup
+  also sets Orca's agent permissions (F21).
 - [engine](engine.md) F10, F11 and AC12: the user's settings gain `orca.enabled`,
-  `orca.reviewer` and `orca.supervisor_approves`; `koryph role` gains the run-once form of F13 and the supervisor's line of F20; the shared docs gain the page
+  `orca.reviewer`, `orca.supervisor_approves` and `orca.configure`; `koryph role` gains the run-once form of F13 and the supervisor's line of F20; the shared docs gain the page
   of F18, and the supervisor's page one line.
 - [releases](releases.md): a release's notes name the Orca range of F17.
 - koryph's package carries `sqlite3`, as it carries `git`.
@@ -515,6 +547,22 @@ harnesses on `PATH`, unless it says "recorded run".
   `orca orchestration approve`, and one outside them is denied with `deny` and a reason, which
   the supervisor's report to the owner names; with the key and Orca's switch off, the supervisor
   answers no prompt and the owner answers it. Plan 0123's recorded run ticks it.
+- [x] AC18: `koryph setup` against a fake runtime: with `orca.enabled` or `orca.configure` off
+  it runs nothing of Orca's; with both on it moves the default and `claude`,
+  `codex` and `grok` from `full-access` to `own`, one line each, and leaves another agent; it
+  names Orca's approvals switch when it differs; it refuses with the runtime stopped or its
+  file missing, on a version above the minimum with no maximum or a malformed one, on an
+  answer with no agent permissions, one not showing the change, a refusal, another request's
+  answer, a cut-off answer and none. After each the home folder is as it was, with no file
+  created, changed or removed, `sqlite3` was given only a copy of Orca's database, and the
+  token is absent from the output even when Orca's refusal holds it.
+- [ ] AC19: recorded run: on the owner's Orca at a version F21 makes its calls on, with
+  `orca:settings` failing for the default or `claude`, `codex` or `grok` at full access,
+  `koryph setup` prints one line for each change. Orca's settings window shows the new values
+  with no saving error and keeps them after Orca restarts. The owner then sets the approvals
+  switch as any setup line names, and `koryph doctor`'s `orca:settings` names neither the
+  default nor `claude`, `codex` or `grok` at full access, nor the approvals switch differing
+  from `orca.supervisor_approves`; a warning for another agent may remain.
 
 ## Out of scope
 
@@ -522,8 +570,8 @@ harnesses on `PATH`, unless it says "recorded run".
   never makes, and its handler cannot be Go.
 - A scheduler, queue, limit or daemon for sessions: the owner starts each supervisor.
 - A supervisor outside Orca with a mailbox terminal, and Orca's chat surface.
-- Writing Orca's settings, installing or updating Orca, and a koryph command that wraps one
-  command of Orca's or git's.
+- Writing Orca's store or files, setting what F21 does not name, a path while Orca is stopped,
+  installing or updating Orca, and a koryph command that wraps one command of Orca's or git's.
 - `orca.yaml`, Orca's setup script and `direnv` (F16).
 - Orca's accounts, plugins, panels, automations, decision gates and artifact sharing.
 - Linux, Codex and Grok workers under Orca until a recorded run; Windows.

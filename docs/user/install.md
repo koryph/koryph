@@ -92,6 +92,19 @@ them. `koryph setup <branch>` requires an existing local branch and stores its n
 `core.hooksPath` that differs from the clone's hooks directory, or a foreign hook. It repairs a
 missing owner execute bit on its own hooks.
 
+Setup can run again in a clone already set up, for example after turning Orca on: the hooks stay
+as they are and only Orca's step acts. With `orca.enabled` and `orca.configure` on, setup:
+
+- asks the running Orca for its agent permissions;
+- moves the default and the `claude`, `codex` and `grok` overrides from `full-access` to `own`,
+  as Orca's window does, one line each;
+- names the value to set in Orca's window for "Let coordinators approve worker permission
+  prompts" when it differs from `orca.supervisor_approves`, since no runtime call sets it;
+- with the runtime unreachable or not ready, refuses: start Orca and run `koryph setup` again;
+- on an Orca other than the versions its calls were read on
+  ([Orca spec](../../specs/orca.md) F21), refuses too: set the permissions in Orca's window;
+- writes none of Orca's files.
+
 ## Update
 
 A new version is a changed flake input. On a plan's branch, `koryph upgrade [<version>]` moves

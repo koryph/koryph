@@ -70,6 +70,12 @@ own temporary directory, removed in every outcome, and leaves Orca's store, the 
 and the clone unchanged. `orca:settings` reads a copy of Orca's profile database and warns for
 another agent at `full-access` and for telemetry, artifact sharing or automatic updates on.
 
+With `orca.enabled` and `orca.configure` on and Orca running at a version its calls were read on
+([Orca spec](../../specs/orca.md) F21), `koryph setup` moves the full-access permissions
+`orca:settings` fails on to `own` when Orca accepts the change
+([setup](install.md#setup-owner-once-per-clone)); if setup refuses, and for the approvals switch,
+set them in Orca's window.
+
 ## Known limits
 
 - With `status.showUntrackedFiles=no`, an untracked file does not count against a clean checkout.

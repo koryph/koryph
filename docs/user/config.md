@@ -161,6 +161,7 @@ reviewer = "codex"                # the harness that runs the role
 enabled = true                    # koryph doctor checks your Orca; false when absent
 reviewer = "job"                  # a Claude Code reviewer runs once, as a recorded job
 supervisor_approves = false       # your supervisor answers no worker's permission prompt; true when absent
+configure = false                 # koryph setup leaves Orca's settings alone; true when absent
 ```
 
 Each role's tier is in the front matter of its page under `.koryph/roles/`. An empty model counts as
@@ -170,7 +171,7 @@ accepted as keys. Unknown listed harnesses are skipped with a warning. A role wh
 harness outside the known listed harnesses falls back to the first known listed harness with a
 warning, if one exists. A role with no entry uses the same fallback and warns when several known
 harnesses are listed. A user who lists no known harness, or has no file, cannot start a role,
-`koryph doctor` skips its harness checks, and their reviews reach `session`. `[orca]` holds three
+`koryph doctor` skips its harness checks, and their reviews reach `session`. `[orca]` holds four
 keys. `enabled` turns on doctor's lines for Orca ([troubleshooting](troubleshooting.md#koryph-doctor))
 with or without a harness listed. `reviewer = "job"`, its only value, runs a Claude Code reviewer
 once, as a recorded job (`koryph job <name> koryph role reviewer <plan>`), printing its verdict,
@@ -179,7 +180,10 @@ and the supervisor gets no reviewer sub-agent; without a plan the reviewer start
 permission prompts within its plan; off, or with `enabled` off, it answers none. With `enabled` on,
 `koryph role` states the key in the supervisor's instructions at launch. koryph never changes Orca's own switch,
 "Let coordinators approve worker permission prompts"; with `enabled` on, `koryph doctor` fails
-while the two differ.
+while the two differ. `configure`, on when absent, takes effect with `enabled` on and lets
+`koryph setup` move Orca's agent permission default and its `claude`, `codex` and `grok`
+overrides off full access through the running Orca
+([setup](install.md#setup-owner-once-per-clone)).
 
 ## Starting a role
 

@@ -19,6 +19,9 @@ TOKEN=pass://<vault>/<item>/<field> pass-cli run -- <command>
 - Never print, copy or store a secret value: no `.env` files, no config files, no logs, no
   transcripts.
 - A command that needs a secret takes it from its environment or stdin, never from an argument.
+- Orca's runtime token is Orca's, not the project's: `koryph setup` reads it from Orca's runtime
+  file, sends it only to that runtime's socket and never prints or stores it
+  ([Orca spec](../../specs/orca.md) F21).
 
 **Status:** planned. Access will later be limited to a named set of vaults.
 

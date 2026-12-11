@@ -52,7 +52,9 @@ acceptance criteria that check the use case.
      `.koryph/` from the binary's embedded files and ignores it through the clone's
      `.git/info/exclude`.
   2. The owner runs `koryph setup` once in the clone. It writes the one-line hook calls
-     into the clone's git directory, where every worktree runs them.
+     into the clone's git directory, where every worktree runs them. With the owner's
+     `orca.enabled` and `orca.configure` on, it then sets Orca's agent permissions
+     ([orca](orca.md) F21).
   3. `git status` is clean.
 - **Extensions:**
   - 1a. `.koryph/` is missing, another version wrote it or a file in it differs: entry
@@ -60,7 +62,8 @@ acceptance criteria that check the use case.
   - 1b. The hooks are not enabled: entry says so.
   - 2a. `core.hooksPath` points elsewhere: setup refuses.
   - 2b. The owner names the main branch to setup: F5.
-  - 2c. Entry or setup runs a second time: nothing changes.
+  - 2c. Entry or setup runs again, after one that succeeded, with the same settings: nothing
+    changes.
   - A harness must load a file: F12.
 
 ### UC2 Update koryph in a project
@@ -397,7 +400,9 @@ acceptance criteria that check the use case.
   on the same project. So are `orca.enabled`, off by default, which turns on `koryph doctor`'s
   lines for Orca ([orca](orca.md) F15), and `orca.reviewer`, which picks the reviewer's
   run-once form ([orca](orca.md) F13), and `orca.supervisor_approves`, on by default, which lets
-  the supervisor answer its Orca workers' permission prompts ([orca](orca.md) F20).
+  the supervisor answer its Orca workers' permission prompts ([orca](orca.md) F20), and
+  `orca.configure`, on by default, which lets `koryph setup` set Orca's agent permissions
+  ([orca](orca.md) F21).
 - **F12 Harness files** (UC1, UC9, UC10; AC11). koryph writes no file for a harness, in the
   clone or in a harness's home: what a role needs in context reaches its harness in the
   arguments `koryph role` starts it with. Dev-shell entry removes the sub-agent files koryph 0.1.0
@@ -529,7 +534,7 @@ says so.
 
 - [ ] AC1: a project whose flake takes koryph as an input has `koryph` in its dev shell; in a
   fresh clone the first shell entry writes `.koryph/`, `koryph setup` enables the hooks, and a
-  second run of either changes nothing.
+  second run of either, after one that succeeded with the same settings, changes nothing.
   Missing: the audit has not recorded the run in a fresh project; the release plan's record holds it.
 
 - [x] AC2: after setup `git status` is clean, and no path under `.koryph/` can be committed.

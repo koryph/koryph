@@ -23,7 +23,10 @@ flowchart LR
 1. Install Orca and its skills as [UC1](../../specs/orca.md#uc1-install-orca-and-check-it) says.
    **Status:** planned.
 2. Set Orca and your `[orca]` settings as [configuration](config.md#the-users-settings) says.
-3. In each clone, run `koryph doctor`: its `orca:settings` line is `ok` and no line is `FAIL`.
+3. With Orca running, run `koryph setup` in a clone; what it changes in Orca:
+   [setup](install.md#setup-owner-once-per-clone). **Status:** planned.
+4. In each clone, run `koryph doctor`: no line is `FAIL`; `orca:settings` may warn as
+   [F15](../../specs/orca.md#install-check-and-enable) says, for another agent at full access.
 
 ## Enable a project
 
