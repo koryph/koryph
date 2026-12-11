@@ -286,8 +286,9 @@ time under Rex, stated as a limit.
   nested quoting).
 - **Steer:** as the runner simulated the owner, by two sequences:
   `rex send -s <S> -b <steward ID> --submit '<request>'`, and
-  `rex send -s <S> -b <steward ID> '<request>'` then `rex send-key enter` (recorded without target
-  flags). Pitfall, from a runner simulation (3d): a report sent while unsent text sits in the input
+  `rex send -s <S> -b <steward ID> '<request>'` then a key press; the notes omit the send-key
+  flags, and from the runner's own session a bare `send-key` can press Enter in the wrong pane, so
+  the host sends `rex --autostart=false send-key -s <S> -b <steward ID> enter`. Pitfall, from a runner simulation (3d): a report sent while unsent text sits in the input
   is glued to it and submitted; the steward must split them.
 - **Wake:** a supervisor runs `rex --autostart=false send -s <S> -b <steward ID> --submit '<id> <claim>'`;
   the steward acknowledges by ID and re-reads git. Report IDs must be unique; two identical IDs
@@ -303,9 +304,10 @@ time under Rex, stated as a limit.
   `rex --autostart=false wait -s <S> <ID> --json` prints `{"exit_code":N,…}` and exits N. A
   background `rex wait` in the harness wakes it on a pane's exit.
 - **Address:** always `-s <S> -b <full ID>`. A label is safe only with `-s` and only while unique;
-  a duplicate fails with exit 3. Never send to one's own pane. Never pass `-S` or set
-  `REX_SERVER`. Before each launch or send, `rex --autostart=false whoami --json` must name the
-  local socket, which catches a `REX_SERVER` inherited from the environment.
+  a duplicate fails with exit 3. Never send to one's own pane. Never pass `-S`. `REX_SERVER` must be unset for
+  both the preflight and the command it guards, and `rex --autostart=false whoami --json` must
+  then name the expected local socket; the endpoint alone cannot tell an inherited `REX_SERVER`
+  that names the same socket.
 - **Trust (8b):** by Rex's documented trust model, any process running as the owner's user can
   read, type into, start and close every Rex pane; the spike observed the runner, steward and
   supervisors reading, typing into and creating panes on the owner's socket. Rex authenticates by connection only, and nothing
