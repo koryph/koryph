@@ -17,13 +17,8 @@ files:
   - docs/user/troubleshooting.md
   - docs/user/orca.md
 verify:
-  - make lint
-  - test "$(go test -list '^TestOrcaConfigure$' ./internal/engine | grep -c '^TestOrcaConfigure$')" = 1 && go test -count=1 -run '^TestOrca(Configure|Off|Settings|SupervisorApproves)$' -v ./internal/engine
-  - go test -count=1 -run '^TestSetup$' ./internal/engine
-  - grep -qF '**F21 Setup sets Orca' specs/orca.md && grep -qE '^- \[x\] AC18[:]' specs/orca.md && grep -qE '^- \[ \] AC19[:] recorded run' specs/orca.md && tr -s '\n' ' ' <specs/orca.md | grep -qF 'sets nothing of it but what F21 names' && ! tr -s '\n' ' ' <specs/orca.md | grep -qF 'updates and sets nothing of Orca' && ! tr -s '\n' ' ' <specs/orca.md | grep -qF "Writing Orca's settings" && tr -s '\n' ' ' <specs/engine.md | grep -qF '`orca.configure`, on by default' && tr -s '\n' ' ' <specs/engine.md | grep -qF 'it then sets Orca' && grep -qF 'configure = false' docs/user/config.md && tr -s '\n' ' ' <docs/user/config.md | grep -qF '`[orca]` holds four keys' && tr -s '\n' ' ' <docs/user/install.md | grep -qF 'start Orca and run `koryph setup` again' && tr -s '\n' ' ' <docs/user/troubleshooting.md | grep -qF 'moves the full-access permissions `orca:settings` fails on to `own` when Orca accepts the change' && tr -s '\n' ' ' <docs/decisions/0002-orca.md | grep -qF 'amended 2026-12-10' && tr -s '\n' ' ' <docs/dev/security.md | grep -qF "Orca's runtime token is Orca's" && tr -s '\n' ' ' <specs/orca.md | grep -qF 'or the minimum alone while no maximum is stated' && tr -s '\n' ' ' <specs/engine.md | grep -qF 'after one that succeeded, with the same settings' && tr -s '\n' ' ' <specs/orca.md | grep -qF "refuses nothing above it but setup's step for Orca (F21)" && tr -s '\n' ' ' <specs/orca.md | grep -qF 'names neither the default nor `claude`, `codex` or `grok` at full access' && tr -s '\n' ' ' <docs/user/orca.md | grep -qF 'With Orca running, run `koryph setup`'
-  - make test
-  - make remote T=test PLATFORM=x86_64-linux
-  - make site-build
+  - test "$(go test -list '^TestOrcaConfigure$' ./internal/engine | grep -c '^TestOrcaConfigure$')" = 1 && go test -count=1 -run '^TestOrca(Configure|Off|Settings|SupervisorApproves)$' -v ./internal/engine && make lint && go test -count=1 -run '^TestSetup$' ./internal/engine && make test && make remote T=test PLATFORM=x86_64-linux && make site-build
+  - grep -qF '**F21 Setup sets Orca' specs/orca.md && grep -qE '^- \[x\] AC18[:]' specs/orca.md && grep -qE '^- \[ \] AC19[:] recorded run' specs/orca.md && tr -s '\n' ' ' <specs/orca.md | grep -qF 'sets nothing of it but what F21 names' && ! tr -s '\n' ' ' <specs/orca.md | grep -qF 'updates and sets nothing of Orca' && ! tr -s '\n' ' ' <specs/orca.md | grep -qF "Writing Orca's settings" && tr -s '\n' ' ' <specs/engine.md | grep -qF '`orca.configure`, on by default' && tr -s '\n' ' ' <specs/engine.md | grep -qF 'it then sets Orca' && grep -qF 'configure = false' docs/user/config.md && tr -s '\n' ' ' <docs/user/config.md | grep -qF '`[orca]` holds four keys' && tr -s '\n' ' ' <docs/user/install.md | grep -qF 'start Orca and run `koryph setup` again' && tr -s '\n' ' ' <docs/user/troubleshooting.md | grep -qF 'moves the full-access permissions `orca:settings` fails on to `own` when Orca accepts the change' && tr -s '\n' ' ' <docs/decisions/0002-orca.md | grep -qF 'amended 2026-12-10' && tr -s '\n' ' ' <docs/dev/security.md | grep -qF "Orca's runtime token is Orca's" && tr -s '\n' ' ' <specs/orca.md | grep -qF 'or the minimum alone while no maximum is stated' && tr -s '\n' ' ' <specs/engine.md | grep -qF 'after one that succeeded, with the same settings' && tr -s '\n' ' ' <specs/orca.md | grep -qF "refuses nothing above it but setup's step for Orca (F21)" && tr -s '\n' ' ' <specs/orca.md | grep -qF 'names neither the default nor `claude`, `codex` or `grok` at full access' && tr -s '\n' ' ' <docs/user/orca.md | grep -qF 'With Orca running, run `koryph setup`' && grep -qF '| read at 1.4.291 |' specs/orca.md && tr -s '\n' ' ' <docs/decisions/0002-orca.md | grep -qF 'not exercised until AC19' && tr -s '\n' ' ' <docs/user/orca.md | grep -qF 'no line is `FAIL`; `orca:settings` may warn' && ! tr -s '\n' ' ' <docs/user/orca.md | grep -qF 'line is `ok`'
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -226,7 +221,8 @@ only while `enabled` is on. Like `reviewer`, it names what koryph does under Orc
 
    - `TestOrcaConfigure`, one subtest per row, each running `koryph setup` in the doctored
      clone with the rig's `HOME`, `XDG_CONFIG_HOME`, `TMPDIR` and `PATH`, and with `orca`
-     standing in for `orca status --json` at the row's version (the minimum when empty).
+     standing in for `orca status --json` at the row's version (the minimum when empty), except
+     the stopped row.
 
      - Each row checks:
 
@@ -268,8 +264,10 @@ only while `enabled` is on. Like `reviewer`, it names what koryph does under Orc
      - Orca at the minimum followed by `-`: status 3, the same refusal with that version; no
        request.
 
-     - status `stopped` with an empty version, the runtime file and its socket in place:
-       status 3,
+     - `orca` printing the literal
+       `{"result":{"runtime":{"appVersion":"","state":"stopped"},"repos":[]}}`, not
+       `orcaRig.status`, which puts the minimum in an empty version, so a check of the version
+       before readiness fails this row; the runtime file and its socket in place: status 3,
        `koryph setup: refused to set Orca's settings: Orca's runtime cannot be reached (runtime stopped). Next: start Orca, then run koryph setup again (owner)`;
        no request.
 
@@ -314,8 +312,9 @@ only while `enabled` is on. Like `reviewer`, it names what koryph does under Orc
 6. **Spec, `specs/orca.md`**:
 
    - The Problem table gains, after the row on Orca's terminals:
-     `Orca 1.4.291 | Its runtime, through the socket and token its runtime file names, sets the agent permission default or one agent's as its window does, saved before it answers; no runtime call sets the approvals switch | read`.
-     It fits the column, so the table is not reflowed.
+     `Orca 1.4.291 | Its runtime, through the socket and token its runtime file names, sets the agent permission default or one agent's as its window does, saved before it answers; no runtime call sets the approvals switch | read at 1.4.291`.
+     The legend gains: "read at 1.4.291" is what Orca 1.4.291's source and bundle say, with one
+     read-only call sent. `koryph fmt` widens the table's last column.
    - In Actors, the Owner wants to "alone change Orca's settings, in its window or by running
      `koryph setup`".
    - UC1:
@@ -386,8 +385,10 @@ only while `enabled` is on. Like `reviewer`, it names what koryph does under Orc
    Orca's own store until Orca's command line prints them.", becomes: "only a person can set
    them, in Orca's window or, for the agent permissions, by running `koryph setup`.
    `koryph doctor` reads them from Orca's own store until Orca's command line prints them;
-   setup reads the agent permissions through Orca's running runtime." Nothing else in the record
-   changes.
+   setup reads the agent permissions through Orca's running runtime." The consequence "What
+   koryph relies on is the short list the spike exercised." gains: "and setup's settings calls
+   (F21), read in Orca 1.4.291's source and bundle, not exercised until AC19's recorded run."
+   Nothing else in the record changes.
 
 9. **Docs**:
 
@@ -425,7 +426,10 @@ only while `enabled` is on. Like `reviewer`, it names what koryph does under Orc
      a step "With Orca running, run `koryph setup` in a clone", linked to
      [setup](install.md#setup-owner-once-per-clone) for what it changes in Orca, and marked
      `**Status:** planned` until AC19's recorded run, as the page marks each step no recorded
-     run exercised. Step 3 becomes 4. It restates no rule of setup's.
+     run exercised. Step 3 becomes 4 and reads: "In each clone, run `koryph doctor`: no line is
+     `FAIL`; `orca:settings` may warn as
+     [F15](../../specs/orca.md#install-check-and-enable) says, for another agent at full access."
+     It restates no rule of setup's.
 
 ## Why koryph, not Orca
 
