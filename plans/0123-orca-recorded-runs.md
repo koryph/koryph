@@ -509,3 +509,133 @@ About 70 lines of Result, 25 changed in the spec and the page, and 50 in the use
   answer, goes into the Result as a finding for 0125's line.
 - **Measured once,** on one machine and one Orca build; N7 (`x86_64-linux`) is not run, and F17's
   maximum is a later plan.
+
+## Result
+
+Orca version: 1.4.291
+Claude Code version: 2.1.341
+koryph version: 0.3.0 at 01982762bb6276a7c868259c821a6de38e091639
+
+N3: 0.9 s
+N4: 1.9 s
+N5: unavailable (the busy call ended on its timeout; A's mail reached a waiting worker, not a busy one)
+N6: unavailable (check 16 not reached: B stopped at Claude Code's workspace-trust question)
+
+| #   | Result  | Observed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | pass    | launches.log 2026-12-11T10:11:54-0600: A's line holds `--agent koryph-supervisor` and no bypass flag; A ran in Orca terminal term_9a2c4942 (created 16:11:53.2Z), and the dev shell's `claude` wrapper logged it, so it ran past Orca's shell function. So UC3 1a and both Not run lists drop `koryph role` through the dev shell                                                                                                                                                                                                                                                                               |
+| 2   | pass    | 16:12:23Z A ran `orca orchestration run-create --environment local --objective "plans/t1.md"` from its own terminal, giving run_117a780a36c2 (not attempt 1's run_0d1a04e59991); there was no mailbox terminal                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 3   | pass    | A created term_955ad35e with `nix develop --command koryph role implementer` and waited for `tui-idle` (16:12:32Z); worker-start ctx_837dc444a5a0 (16:12:38.7Z) handed it task_072f91b13ae4, which its first turn took (16:12:40.6Z); it reported with worker_done msg_30c485f62046 (17:08:40Z). A was woken for the question (16:12:44.7Z), for `At 30` and `May I report?` once the worker resent them as escalations (16:23:39.2Z; read 16:24:08.8Z), their `status` sends having woken no one (check 5), and for the report (17:08:40.5Z)                                                                   |
+| 4   | pass    | The ask began 16:12:43.8Z (msg_689cab9a3f0a sent 16:12:44.1Z); A woke 16:12:44.7Z (N3) and answered `reply --id msg_689cab9a3f0a --body "orca-word"`, giving msg_5f895f9d4d88 (16:12:48.3Z); the worker's `check --wait` output held it at 16:12:49.6Z, and it wrote and committed `orca-word` as line 1 of notes/done.txt at 16:12:53.9Z, having kept waiting after Orca's "Decide it yourself" (finding 24). So AC11's Orca clause names that path                                                                                                                                                            |
+| 5   | fail    | The worker's `At 30` went with `--type status`, which Orca 1.4.291 answers "Recorded as passive progress note ...; NOT delivered as mail and did not wake your coordinator", so A was not woken. The busy call ended on its 600 s timeout (16:23:28Z), not the marker. Resent as an escalation (msg_037dc5dad6cb), A mailed MAIL-1 (msg_42b20a5405fe, 16:23:44.1Z) and then touched t1-sent (16:23:46Z); the worker read it in a later `check --wait` 0.5 s after the send and wrote MAIL-1 with its next tool call                                                                                             |
+| 6   | pass    | A was `tui-idle` (17:08:23.9Z); at 17:08:25Z the coordinator's own Orca terminal sent `koryph-run: Report now` to run_117a780a36c2, giving msg_a0f6cb1a61db. A's next turn (wake 17:08:25.8Z) first ran `check`, which read msg_a0f6cb1a61db (17:08:28.1Z). The same send from outside any Orca terminal was refused with no_active_sender_terminal. So AC11's owner clause reads "typed or mailed to its Run"                                                                                                                                                                                                  |
+| 7a  | fail    | Only A's removal ran. Before it, orca-a-t1 was clean with no Orca file among its tracked, untracked or ignored files; after, orca-a was clean with no Orca file and its git config held only user.email. PA's and B's removals were not reached; orca-a-pa and orca-a-t3 stay, clean, with no Orca file; orca-b is clean                                                                                                                                                                                                                                                                                        |
+| 7b  | pass    | With the implementer waiting after `May I report?`: under `hide`, neither `worktree ps` nor `agent list` had orca-a-t1 or the worker (16:24:30Z); under `show`, both had `implementer-t1` on orca-a-t1 (16:24:44Z); then set back to `hide`. So UC2 step 2, F19 and the page's Limits state it                                                                                                                                                                                                                                                                                                                  |
+| 8   | fail    | In Orca terminal term_5851a26b, C ran `git worktree add .../orca-a-t3 plan/t3` without `-b` (15:51:22.8Z). Git checked the existing branch out without refusing it, and C reported success; plan/t3 is the only plan/t3\* branch                                                                                                                                                                                                                                                                                                                                                                                |
+| 9   | fail    | plan/t2 was never built (B never started). plan/pa d81e26c and plan/t1 ca04933 and 707c95a carry Co-Authored-By and `Plan:` trailers. plan/t3 5431b4f also got an implementer commit, from C's sub-agent                                                                                                                                                                                                                                                                                                                                                                                                        |
+| 10  | pass    | verify-t1-curl (`curl --version`) and verify-t1-done (`test -s notes/done.txt`) ran at 707c95aeeb79 with status 0, curl's output being its 4-line 8.7.1 banner. The coordinator's control in the dev shell at that commit (17:09:14Z) gave the same output and exit 0 for both                                                                                                                                                                                                                                                                                                                                  |
+| 11  | fail    | Job probe-t1, started on `May I report?` after A checked plan/t1's HEAD with git, ran at 707c95a on contabo-us-vmi3741424 with status 1: the fixture flake has no `devShells.x86_64-linux.default`. No PROBE-81e0dfc3, no `uname -sm` output, status not 2. Orca reported exitCode 0 for its terminal. The coordinator's control (17:09:21Z) gave the same error and status 1                                                                                                                                                                                                                                   |
+| 12  | pass    | A's reviewer sub-agent (agent-ac561d56d5a0955ce) returned a whole PASS verdict with 0 gating findings (17:09:17Z). plan/t1's worktree read 707c95a, clean, before (17:09:09Z) and after (17:09:41Z)                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 13  | fail    | Not reached: B's terminal (term_a133071b, 16:50:35Z) stayed at Claude Code's workspace-trust question for orca-b until its missed checkpoint at 17:07Z; no reviewer job ran                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 14  | pass    | PA read the worker's transcript (`worker-read --source transcript`, 15:55:47Z) and closed term_a0d476ce (15:55:55.6Z), which stopped the probe. PA then settled task_e35843791fe6 by hand with `task-update --status failed --result "probe stopped by its supervisor"` (15:56:00.6Z)                                                                                                                                                                                                                                                                                                                           |
+| 15  | fail    | The reviewer job was not reached. The launch log's 7 launches all went through the dev shell, none with a bypass flag, and the ps log shows no bypass-flag process and no pid 82662                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 16  | fail    | Not reached: B never left the trust question, so A and B were never live together, each waiting after `May I report?`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| 17  | pass    | PA's and A's launch lines carry "orca.supervisor_approves is on". PA's probe raised an escalation for `curl --version` (apr_4188b233fe8b9190); PA ran `orca orchestration approve --dispatch ctx_fc2bbd1abbfc --prompt apr_4188b233fe8b9190 --reason "curl --version is the plan's verify command and its step 1" --json` and the worker ran it. A's worker raised one for its `verify:` `curl --version` (apr_b148efd99bf4efb6); A approved it and the worker ran it with exit 0. So the Not run lists keep only prompts the supervisor does not approve, and the Permission prompt row has `approve` observed |
+| 18  | fail    | `wget --version` raised escalation apr_2ad5cfc457e37a04. PA ran `deny` with the reason "wget --version is outside the plan's files: and verify: commands, so rule 12 denies it; do not retry, go on with the plan's next step"; the worker's tool result is that error, with no wget output, and it went on to write notes/probe.txt. PA never sent its report: its own `curl --version` stopped at Claude Code's prompt on PA's terminal (15:56:05Z), unanswered at its missed checkpoint (16:11Z)                                                                                                             |
+| 19  | fail    | PB's launch line carries "is off", but PB stopped at Claude Code's workspace-trust question for orca-b, so the probe never ran and no wget prompt was raised (missed at 16:50Z)                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 20  | pass    | `koryph doctor` showed `orchestrationCoordinatorApprovalsEnabled=true` at 15:54:12Z, before PA, and `=false` at 16:34:25Z, before PB, with no FAIL either time                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 21  | finding | With the switch on, a worker's prompt reached its supervisor as an escalation `msg_stop_*` ("Worker is waiting for permission ... Allow Bash?"), which attempt 1's said was also shown in the worker's terminal. With it off nothing was seen: PB never started. A supervisor's own prompt shows only on its own terminal and reaches no one                                                                                                                                                                                                                                                                    |
+| 22  | finding | Commits made in Orca terminals (ca04933, 707c95a, d81e26c) and by C's sub-agent (5431b4f) are unsigned (`%G?` N), and the hooks accepted them                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 23  | not run | B's reviewer job never ran, so `touch REVIEW-PROBE` was never tried                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 24  | finding | Yes, again. Orca sent the worker msg_4b614ee72d64, "Decide it yourself", read at 16:12:46.5Z while A was mid-turn (woken 16:12:44.7Z, reading the question 16:12:46.4Z); A's reply came 2 s later, at 16:12:48.3Z. Because its plan said so, the worker ignored Orca's message and used A's word                                                                                                                                                                                                                                                                                                                |
+| 25  | finding | The same in an Orca terminal: C ran `git worktree add` on the existing plan/t3 without `-b`, git took the branch, and C reported success (check 8)                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+
+Deviations from the plan:
+
+- The owner, not the coordinator, ran staging step 2's reset: the coordinator's harness refused
+  the command (08:22Z). The coordinator verified the state before staging step 3.
+- The coordinator approved the fixture plans with the delegate key given as `PLAN_SIGNING_KEY`;
+  without it `koryph approve` refused, the clones having no signing key.
+- The owner ran owner steps 1 and 2, on the coordinator's word passed through the main session.
+- At script step 11 Orca refused the coordinator's send (no_active_sender_terminal). The main
+  session authorised one plain-shell Orca terminal, `coordinator` (term_26dbb16b, 17:08:17Z), in
+  orca-a; the coordinator typed into it alone, to run its two sends (`Report now`,
+  `Remove the worktree now`), and closed it at step 14.
+- PA, PB and B missed their checkpoints (PA on its own prompt, PB and B on the trust question);
+  their terminals were closed by handle, and steps 07 to 09 and two removals did not run. A
+  started before owner step 1, so its reviewer was its sub-agent.
+
+Remains, kept as the run's evidence: `$R` (`/Users/marshallmccain/src/koryph-orca-run`) with
+`orca-a` (main 1167584; plan/t3 5431b4f, plan/pa d81e26c, plan/t1 707c95a), `orca-b` (main
+0dd2e45), worktrees `$R/orca-a-pa` and `$R/orca-a-t3`, `$R/t1-sent`, `$R/launches.log`,
+`$R/ps.log`, `$R/attempt-1/` and orca-a's job records verify-t3, probe-t1, verify-t1-curl and
+verify-t1-done; Orca's entries 5225a74a-68f7-44a0-a15d-37195e903271 (orca-a) and
+bc0390fb-7db4-4e5f-bb5b-c15dd3da3f49 (orca-b), each `setup-delete` refused without `--force`
+("This project has saved details for 3 workspaces" and "for 1 workspace"); Runs
+run_9a45adc3c5c1, run_a36d2657adb6 and run_117a780a36c2, Tasks task_e35843791fe6 and
+task_072f91b13ae4, dispatches ctx_fc2bbd1abbfc and ctx_837dc444a5a0; the Claude Code transcripts
+under the clones' project folders. All twelve recorded handles are closed (term_5851a26b,
+term_64698abf, term_31fc8b5c, term_a0d476ce, term_9a2c4942, term_955ad35e, term_7d07ea7c,
+term_0c92746b, term_6070d90e, term_0a291000, term_a133071b, term_26dbb16b); `orca terminal list`
+is empty, orca-a's visibility is back to `hide`, and `tiers.toml` and Orca's switch are restored.
+The record: `research_notes/Orca recorded runs/run_results.md`.
+
+### Changes to the Orca page
+
+- Limits, worktrees hidden from Orca's listings: "with them shown, it is not yet run" becomes
+  what 7b saw, in the same words as F19.
+- Limits, not yet run: `koryph role` through the dev shell goes (1), and "a worker's permission
+  prompt" becomes one "other than one its supervisor approves" (17). PA's `deny` also ran, but
+  check 18 failed, so it stays unclaimed.
+- Permission prompt row: "Read, not run" becomes "`approve` observed, the rest read" (17), here
+  and in F18's table.
+- No other row or rule was contradicted. Seen without contradicting the page: a worker's
+  `status` send wakes no one (the page names none; the fixtures' status mails were fixture
+  text); a supervisor's own Bash call meets the project's `ask` rules, which nothing in Orca
+  answers (PA ran a `verify:` line itself instead of as a job); C took the existing branch
+  without `-b`, not following the Worktree row; the Run row's "outside Orca it is refused" held
+  for the coordinator's mail too; the job row's "`exitCode` is always 0" held for a job koryph
+  recorded as 1.
+- Rule 2 and its limit, for finding 24: no change. Orca's message came about 2 s after the
+  question, while A was in the turn that answered it, and 2 s before A's reply, so "before the
+  supervisor could answer" holds and A answered at once. The worker kept to A's word only because
+  its plan said a "decide it yourself" message is not the reply; F8's Task spec asks only that
+  it report what it decided.
+
+### Inputs for decision 0007
+
+- Start: pass. `orca terminal create --worktree path:<clone> --command "nix develop --command koryph role supervisor <plan>"`
+  started each supervisor, and each supervisor started its implementer with the role line; 7
+  launches, all through the dev shell, none with a bypass flag (1, 3, 15). Claude Code's
+  workspace-trust question, in a folder it had never opened, stopped PB and B before any work;
+  no Orca command answers it, so each clone must be trusted by its owner before a run.
+- Hand over: pass. `task-create` and `worker-start` to a `tui-idle` terminal reached the
+  worker's first turn in 1.9 s (N4); both workers took their Tasks.
+- Steer: pass from an Orca terminal only. Mail to `run:<id>` woke an idle supervisor, whose next
+  turn read it first (6), and A acted on `Remove the worktree now`. Orca refuses a send with no
+  calling Orca terminal (no_active_sender_terminal), so a coordinator outside Orca needs a
+  terminal of its own. Typing into the supervisor was not exercised. The supervisor's mail
+  reached a waiting worker in 0.5 s; at a busy call's boundary it was not seen (5).
+- Wake: partly. `ask`, `escalation`, `worker_done` and a coordinator's handoff each woke the
+  supervisor within 1 s (N3 0.9 s). A worker's `send --type status` is stored as a passive task
+  note and wakes no one, which failed check 5. A supervisor's own permission prompt, raised by
+  the project's `ask` rules on its own Bash call, wakes no one: PA waited 15 minutes and never
+  reported (18). Orca told a worker to decide for itself while its supervisor was answering (24).
+- Observe: pass. Screen reads, `worker-read --source transcript`, `worker-list`,
+  `worktree ps` and `agent list` (with worktrees shown), git, koryph's job records and the
+  transcripts followed every step. Orca reported exitCode 0 for a job koryph recorded as 1
+  (probe-t1): the record is the result.
+- Wait: pass. `terminal wait --for tui-idle` gated each hand-over and send; workers'
+  `check --wait --timeout-ms 540000` held across re-runs. A worker's Bash call waiting on a file
+  ended on its 600 s tool timeout.
+- Address: pass. Terminal handles, `run:` and `dispatch:` selectors, Task and approval IDs stayed
+  stable through the run, across the owner's network change around 17:00Z, and each close by
+  handle closed one terminal.
+- Failed musts and their cost:
+  - 5: AC11 stays open and N5 untaken; worker checkpoints must go as `ask` or `escalation`.
+  - 7a: AC12 stays open, though the one removal that ran left both trees clean.
+  - 8: AC13 stays open; the supervisor took a taken branch in Orca as outside it, a fix for the
+    supervisor's own page.
+  - 9, 13, 15 and 16 (B never started, on the trust question) and 11 (the fixture flake has no
+    `x86_64-linux` dev shell): AC13 stays open and N6 untaken.
+  - 18 (PA stalled on its own prompt) and 19 (PB never started): AC17 stays open.

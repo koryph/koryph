@@ -12,4 +12,5 @@
 | [Review and merge](review.md)             | Reviewing a plan branch and merging it                            |
 | [Skills](skills.md)                       | Adding, changing or removing a skill of the project               |
 | [Recorded jobs](jobs.md)                  | Running a command whose exit status and output a supervisor reads |
+| [Running under Orca](orca.md)             | Watching a supervisor and its workers in Orca                     |
 | [Verify a release](verify.md)             | Checking where a koryph release came from                         |
