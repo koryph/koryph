@@ -285,8 +285,8 @@ time under Rex, stated as a limit.
 - **Hand over:** `rex --autostart=false send -s <S> -b <ID> --submit < task.txt` (stdin avoids
   nested quoting).
 - **Steer:** as the runner simulated the owner, by two sequences:
-  `rex send -s <S> -b <steward ID> --submit '<request>'`, and
-  `rex send -s <S> -b <steward ID> '<request>'` then a key press; the notes omit the send-key
+  `rex --autostart=false send -s <S> -b <steward ID> --submit '<request>'`, and
+  `rex --autostart=false send -s <S> -b <steward ID> '<request>'` then a key press; the notes omit the send-key
   flags, and from the runner's own session a bare `send-key` can press Enter in the wrong pane, so
   the host sends `rex --autostart=false send-key -s <S> -b <steward ID> enter`. Pitfall, from a runner simulation (3d): a report sent while unsent text sits in the input
   is glued to it and submitted; the steward must split them.
