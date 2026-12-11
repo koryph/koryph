@@ -570,6 +570,10 @@ func (r *orcaRig) runtime(t *testing.T, replies ...string) func() []string {
 	t.Cleanup(func() { _ = l.Close() })
 	(&repo{t, r.home}).write(orcaRuntimeFile, `{"runtimeId":"rt-1","transports":[{"kind":"unix","endpoint":"`+sock+
 		`"},{"kind":"websocket","endpoint":"ws://127.0.0.1:1"}],"authToken":"test-token"}`)
+	// A fixed past time lets the snapshot catch setup touching the file within the clock's tick.
+	if past := time.Unix(1e9, 0); os.Chtimes(filepath.Join(r.home, orcaRuntimeFile), past, past) != nil {
+		t.Fatal(orcaRuntimeFile)
+	}
 	var mu sync.Mutex
 	var lines []string
 	go func() {
@@ -702,7 +706,9 @@ func TestOrcaConfigure(t *testing.T) {
 			r.standIn(t, "orca", cmp.Or(c.status, r.status(c.version, "ready", "")), 0)
 			received := func() []string { return nil }
 			if c.noRuntime {
-				_ = os.Remove(filepath.Join(r.home, orcaRuntimeFile))
+				if err := os.Remove(filepath.Join(r.home, orcaRuntimeFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
+					t.Fatal(err)
+				}
 			} else {
 				received = r.runtime(t, c.replies...)
 			}
