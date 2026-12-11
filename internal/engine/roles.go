@@ -32,6 +32,7 @@ type settings struct {
 	Roles               map[string]string
 	Orca                struct {
 		Enabled            bool
+		Configure          bool
 		Reviewer           string
 		SupervisorApproves bool `toml:"supervisor_approves"`
 	}
@@ -47,7 +48,7 @@ func userSettings() settings {
 			"tiers.toml",
 		),
 	}
-	s.Orca.SupervisorApproves = true
+	s.Orca.SupervisorApproves, s.Orca.Configure = true, true
 	meta, err := toml.DecodeFile(s.file, &s)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		fail("%s does not parse", s.file)

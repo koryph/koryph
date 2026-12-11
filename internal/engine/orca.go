@@ -4,12 +4,15 @@
 package engine
 
 import (
+	"cmp"
+	"crypto/rand"
 	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -106,9 +109,8 @@ func orcaChecks(u settings) []check {
 	}
 }
 
-// orcaSettings is the line of orca:settings: the six keys of Orca's settings koryph reads, from a copy of its database,
-// checked against approves, the user's orca.supervisor_approves.
-func orcaSettings(file string, approves bool) string {
+// orcaDocument is Orca's settings document, read from a copy of its database, with telemetry.optedIn at the top.
+func orcaDocument(file string) map[string]any {
 	db := filepath.Join(os.Getenv("HOME"), "Library/Application Support/Orca/profiles/local-default/profile-state.db")
 	dir, err := os.MkdirTemp("", "koryph-orca-")
 	if err != nil {
@@ -140,6 +142,13 @@ func orcaSettings(file string, approves bool) string {
 	if v, ok := telemetry["optedIn"]; ok {
 		doc["telemetry.optedIn"] = v
 	}
+	return doc
+}
+
+// orcaSettings is the line of orca:settings: the six keys of Orca's settings koryph reads, from a copy of its database,
+// checked against approves, the user's orca.supervisor_approves.
+func orcaSettings(file string, approves bool) string {
+	doc := orcaDocument(file)
 	var shown, bad, warnings []string
 	for _, key := range []string{"agentPermissionDefault", "agentPermissionOverrides", "telemetry.optedIn",
 		"automaticUpdates", "artifactSharingEnabled", "orchestrationCoordinatorApprovalsEnabled"} {
@@ -201,6 +210,146 @@ func orcaSettings(file string, approves bool) string {
 		panic(warned(line))
 	}
 	return line
+}
+
+// configureOrca is setup's step for a user with orca.enabled and orca.configure on: through the running Orca, as its
+// settings window does, it moves each agent permission orca:settings fails on from full-access to own, one line each,
+// and names Orca's approvals switch, which no runtime call sets, when it differs from orca.supervisor_approves.
+func configureOrca(u settings) {
+	if !u.Orca.Enabled || !u.Orca.Configure {
+		return
+	}
+	dir := filepath.Join(os.Getenv("HOME"), "Library/Application Support/Orca")
+	var status struct {
+		Result struct {
+			Runtime struct{ AppVersion, State string }
+		}
+	}
+	out, err := exec.Command("orca", "status", "--json").Output()
+	if err == nil {
+		err = json.Unmarshal(out, &status)
+	}
+	runtime := status.Result.Runtime
+	if err == nil && runtime.State != "ready" {
+		err = errors.New("runtime " + runtime.State)
+	}
+	if err != nil {
+		refuse("to set Orca's settings", "Orca's runtime cannot be reached ("+err.Error()+")",
+			"start Orca, then run koryph setup again", "owner")
+	}
+	// Orca's settings calls are internal, so they are made only on the versions they were read or run on: from the
+	// minimum to the maximum, or the minimum alone while no maximum is stated.
+	var r struct{ Minimum, Maximum string }
+	_, _ = toml.Decode(orcaVersions, &r)
+	line, low, _ := orcaRange(orcaVersions, runtime.AppVersion)
+	if !regexp.MustCompile(`^`+versionNumber+preRelease+`$`).MatchString(runtime.AppVersion) || low ||
+		compareVersions(runtime.AppVersion, cmp.Or(r.Maximum, r.Minimum)) > 0 {
+		orcaRefused("Orca " + line + " is outside the versions its settings calls were read on")
+	}
+	var rt orcaRuntime
+	b, err := os.ReadFile(filepath.Join(dir, "orca-runtime.json"))
+	if err == nil {
+		err = json.Unmarshal(b, &rt)
+	}
+	if err != nil {
+		refuse("to set Orca's settings", "Orca's runtime cannot be reached ("+err.Error()+")",
+			"start Orca, then run koryph setup again", "owner")
+	}
+	type launch struct {
+		Settings struct {
+			AgentPermission struct {
+				Default   string
+				Overrides map[string]string
+			}
+		}
+	}
+	permission := func(l launch, agent string) string {
+		if agent == "" {
+			return l.Settings.AgentPermission.Default
+		}
+		return l.Settings.AgentPermission.Overrides[agent]
+	}
+	var have launch
+	orcaCall(rt, "settings.getAgentLaunch", nil, &have)
+	if have.Settings.AgentPermission.Default == "" {
+		orcaRefused("Orca's runtime answered settings.getAgentLaunch with no agent permissions")
+	}
+	for _, agent := range []string{"", "claude", "codex", "grok"} {
+		key, params := "agentPermissionDefault", map[string]string{"type": "permission", "choice": "own"}
+		if agent != "" {
+			key, params["agent"] = "agentPermissionOverrides."+agent, agent
+		}
+		if permission(have, agent) != "full-access" {
+			continue
+		}
+		var got launch
+		orcaCall(rt, "settings.mutateAgentLaunch", params, &got)
+		if permission(got, agent) != "own" {
+			orcaRefused("Orca's runtime answered settings.mutateAgentLaunch with " + key + " not own")
+		}
+		fmt.Println("Orca's " + key + ": full-access -> own")
+	}
+	on := u.Orca.SupervisorApproves
+	if v, ok := orcaDocument(u.file)["orchestrationCoordinatorApprovalsEnabled"].(bool); !ok || v != on {
+		fmt.Printf("Orca's orchestrationCoordinatorApprovalsEnabled: turn %s Let coordinators approve worker permission "+
+			"prompts in Orca's settings, as orca.supervisor_approves is %t; no call of Orca's runtime sets it\n",
+			map[bool]string{true: "on", false: "off"}[on], on)
+	}
+}
+
+// orcaRefused refuses setup's step for Orca for why, once Orca may have been reached.
+func orcaRefused(why string) {
+	refuse("to set Orca's settings", why, "run koryph doctor, and set in Orca's settings what it names", "owner")
+}
+
+// orcaRuntime is Orca's runtime file: where it listens and its token.
+type orcaRuntime struct {
+	Transports []struct{ Kind, Endpoint string }
+	AuthToken  string
+}
+
+// orcaCall sends method with params to the runtime rt, on a connection of its own, and decodes the answer's result
+// into result. It refuses when the runtime cannot be reached, and when no result comes back, which leaves unknown
+// whether a change was made.
+func orcaCall(rt orcaRuntime, method string, params, result any) {
+	endpoint := ""
+	if i := slices.IndexFunc(
+		rt.Transports,
+		func(t struct{ Kind, Endpoint string }) bool { return t.Kind == "unix" },
+	); i >= 0 {
+		endpoint = rt.Transports[i].Endpoint
+	}
+	conn, err := net.Dial("unix", endpoint)
+	if err != nil {
+		refuse("to set Orca's settings", "Orca's runtime cannot be reached ("+err.Error()+")",
+			"start Orca, then run koryph setup again", "owner")
+	}
+	defer conn.Close()
+	id := rand.Text()
+	request, _ := json.Marshal(struct {
+		ID        string `json:"id"`
+		AuthToken string `json:"authToken"`
+		Method    string `json:"method"`
+		Params    any    `json:"params,omitempty"`
+	}{id, rt.AuthToken, method, params})
+	answer := struct {
+		ID     string
+		OK     bool
+		Result any
+	}{Result: result}
+	_, err = conn.Write(append(request, '\n'))
+	if err == nil {
+		err = json.NewDecoder(conn).Decode(&answer)
+	}
+	switch {
+	case err != nil:
+		orcaRefused("Orca's runtime gave no answer to " + method + " (" + err.Error() + ")")
+	case answer.ID != id:
+		orcaRefused("Orca's runtime answered " + method + " for another request")
+	case !answer.OK:
+		// Orca's error message is not printed, since nothing promises it leaves out what the request carried.
+		orcaRefused("Orca's runtime refused " + method)
+	}
 }
 
 // steady runs step between two readings of the size and modification time of each file, a missing one included, and
