@@ -322,9 +322,8 @@ flowchart TB
   under `Read first:`, so a supervisor without Orca never loads it. It holds this table and
   these rules. `WT` is `path:<absolute path of the worktree>`; each command but the
   permission prompt's was observed on 1.4.291, most of them typed by a caller outside the
-  session; of that one, check 17 of plan 0123's recorded run observed `approve`, and its
-  [Result](../plans/0123-orca-recorded-runs.md#result) records the incomplete denial and
-  setting-off checks.
+  session; of that one, plan 0123's recorded run observed `approve`, and a `deny` with the setting
+  on whose check did not complete ([Result](../plans/0123-orca-recorded-runs.md#result)).
 
   | Step              | Command                                                                                                                                                            | Pitfall                                                                                                                                                                                                 |
   | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -393,8 +392,7 @@ flowchart TB
   - Orca restarts unasked and releases about daily; telemetry, public artifact links and
     automatic updates are on for a new install (observed; read). Reported: F15.
   - Not run, so not known: Orca's window itself, Codex or Grok under Orca, a worker's
-    permission prompt left to the person while Orca's setting is off (a denial ran; its check
-    did not complete), an Orca restart
+    permission prompt left to the person while Orca's setting is off, an Orca restart
     during a Run, Orca on Linux (its command is `orca-ide` there, read), a `koryph remote` job
     on another host, and signing inside an Orca terminal.
 

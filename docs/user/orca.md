@@ -27,12 +27,13 @@ flowchart LR
 
 ## Enable a project
 
-Each step is [UC2](../../specs/orca.md#uc2-enable-a-project)'s; `clone` holds the clone's path.
+`clone` holds the clone's path.
 
-1. `orca repo add --path "$clone" --json`.
-2. Start Claude Code in the clone once and answer its workspace-trust question. **Status:**
-   planned: the run saw a supervisor wait at that question in an untrusted clone, which no Orca
-   command answers.
+1. `orca repo add --path "$clone" --json`, [UC2](../../specs/orca.md#uc2-enable-a-project)'s
+   step 1, as plan 0123's first attempt ran it.
+2. Start Claude Code in the clone once and answer its workspace-trust question, a step beyond
+   UC2. **Status:** planned: the run saw a supervisor wait at that question in an untrusted
+   clone, which no Orca command answers.
 3. To see the plan's worktrees and workers in Orca's listings, with `id` the clone's in
    `orca repo list --json`:
    `orca repo set --repo "id:$id" --external-worktree-visibility show --json`.
@@ -46,9 +47,8 @@ orca terminal create --worktree "path:$clone" --title "sup-$plan" \
   --command "nix develop --command koryph role supervisor $plan" --json
 ```
 
-Keep the `handle` it prints. The supervisor starts its workers and jobs in terminals of their
-own. Commands the project's settings ask about, a `verify:` line the supervisor runs itself
-included, wait on its terminal for your answer.
+Keep the `handle` it prints. Commands the project's settings ask about, a `verify:` line the
+supervisor runs itself included, wait on its terminal for your answer.
 
 ## The reviewer as a job
 
@@ -57,13 +57,19 @@ included, wait on its terminal for your answer.
 ## Steering
 
 Orca takes a send only from a terminal of its own: run these inside a live Orca terminal, or pass
-`--from` with that terminal's own handle. Wait until the supervisor is idle, then mail its Run,
-the one in `run-list` whose objective is the plan's path; its next turn reads the message first.
+`--from` with that terminal's own handle. Mail the supervisor's own Run, the ID its
+`orca orchestration run-create` returned in its terminal; another Run can have the same objective.
+Wait until the supervisor is idle, then send.
 
 ```sh
+run="<the run_ ID from the supervisor's run-create>"
 orca terminal wait --terminal "$handle" --for tui-idle --json
-orca orchestration run-list --json
 orca orchestration send --to "run:$run" --type handoff --subject "$subject" --body "$body" --json
 ```
 
-Typing into the supervisor's terminal: **Status:** planned.
+In plan 0123's recorded run, such mail, sent from an Orca terminal the coordinator made for it as
+a deviation, woke the idle supervisor, whose next turn read it first; that supervisor's plan said
+how to treat the mail ([Result](../../plans/0123-orca-recorded-runs.md#result)).
+
+Typing into the supervisor's terminal ([F9](../../specs/orca.md#the-supervisor-and-its-workers)):
+**Status:** planned.

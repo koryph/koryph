@@ -98,7 +98,6 @@ sub-agent for, is a worker: the role line, interactive, handed its Task.
 - Orca restarts unasked and releases about daily; telemetry, public artifact links and automatic
   updates are on for a new install, and `koryph doctor` reports each.
 - Not yet run: Orca's window itself, Codex or Grok under Orca, a worker's permission prompt
-  left to the person while Orca's setting is off (a denial ran; its check did not complete), an
-  Orca restart during a Run, Orca on
+  left to the person while Orca's setting is off, an Orca restart during a Run, Orca on
   Linux (its command is `orca-ide` there), a `koryph remote` job on another host, and signing
   inside an Orca terminal.
