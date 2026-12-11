@@ -219,3 +219,79 @@ the Result, about 60 lines.
 - Rex is a preview release; 0007 names only the version recorded.
 
 - The stand-ins are not the steward's page; the steward's own behaviour still needs AC19's run.
+
+## Result
+
+Rex version: 1.0.2-preview.2, API revision 37
+Claude Code version: 2.1.341
+koryph version: 0.3.0
+
+| #   | Result  | Observed                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | pass    | `rex run --label steward -- nix develop` gave a dev-shell pane; `which koryph` answered the 0.3.0 store path; `koryph role planner` ran `claude … --agent koryph-planner` (ps); after Claude Code's folder-trust prompt, answered by the runner, the steward ran `whoami` before each step and started `sup-y` and `sup-x` with `rex run … -- nix develop --command koryph role supervisor`, handing each its task by `rex send --submit`                                             |
+| 2   | pass    | Simulated by the runner: one request by `rex send --submit`, one typed with `rex send` then `rex send-key enter`; both answered in 2 to 3 s, the harness still running                                                                                                                                                                                                                                                                                                                |
+| 3a  | pass    | `GO R-1` to sup-y; its `rex send --submit` arrived in the idle steward as a user turn; `ACK R-1` 7 s after the GO, with the verdict that git supports it (plan/y at 1106bf8, not on main)                                                                                                                                                                                                                                                                                             |
+| 3b  | pass    | After 30 min 34 s idle, `GO R-4` to sup-x; `ACK R-4` 7 s later, with the verdict that git contradicts it (plans/x.md approved, no branch, no docs/x.md)                                                                                                                                                                                                                                                                                                                               |
+| 3c  | pass    | `GO R-2` sent while M-1 ran; Claude Code took R-2 into the running turn after M-1's third tool call; `ACK R-2` with a git verdict, then M-1 finished; both answered                                                                                                                                                                                                                                                                                                                   |
+| 3d  | finding | Merged: with `U-1` unsent in the input, sup-y's `send --submit` appended R-3 and submitted both as one message, glued (`…how many plans existR-3 plan y…`); the steward split them and answered both; nothing lost, but the owner's draft is sent early                                                                                                                                                                                                                               |
+| 4a  | pass    | `rex run --wait -- sh -c 'exit 7'` exited 7; for a `--keep-open` pane `rex wait --json` exited 7 printing `{"exit_code":7,"error":"exit status 7"}`, and `block call process` gave `last_exit.exit_code` 7; events carry `child_exited {exit_code: 7}`                                                                                                                                                                                                                                |
+| 4b  | pass    | The idle steward held a background `rex wait` on a `read x; exit 7` pane; within 5 s of the runner's line to that pane a new steward turn reported exit status 7; while the wait ran, program_status read `working` (1 shell still running), not `done`                                                                                                                                                                                                                               |
+| 5   | finding | program_status and `program_status_changed` events (reason `report`, app `claude-code`) tell `working` (with a task message), `done` after a turn, `idle` before any, `blocked kind=permission` (msg `approve Bash: curl --version`, also `trust this folder`) and exit (`child_exited`, `block_closed reason=exit`); capture cannot, as Claude Code goes to the alternate screen after its first answer and capture keeps only the current screen; tab and notification not observed |
+| 6a  | pass    | The owner quit the Rex app and reopened it 5 s later. The old app client was lost and a new one connected; the server stayed the same (pid 57437). Before and after listings of both sessions match exactly: 9 panes with the same IDs, labels, windows and PIDs, the three Claude Code harnesses alive, and the exit-7 panes still holding `last_exit` 7                                                                                                                             |
+| 6b  | not run | Not run, by the owner's choice                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| 6c  | pass    | Simulated by the runner: `/exit` returned the pane to the dev shell (Claude Code printed its resume line); `koryph role planner` in the same pane; given only the recovery task, the fresh steward said x no branch, y branch awaiting merge (1106bf8), z done (49e1c20); git unchanged                                                                                                                                                                                               |
+| 7   | pass    | Four rounds (R-5/R-6, R-13/R-14, R-15/R-16, R-17/R-18): each ID delivered once and acknowledged once, the second of each pair taken into the running turn; no ID reached the other supervisor; the sends never overlapped in time (0.85 to 3.5 s apart against about 40 ms each), so simultaneous pastes into one pane stay unexercised; one spoiled round with malformed IDs from a runner quoting error is not counted                                                              |
+| 8a  | pass    | With a `steward` label in spike-b, `send -s spike-a -b steward 'L-1'` reached only spike-a's steward; a second `steward` in spike-a made the label send fail with `block target "steward" is ambiguous`, exit 3, nothing sent; full IDs with `-s` reached the steward every time, including after 6a (`ACK A-1` in 6 s)                                                                                                                                                               |
+| 8b  | finding | Principal `peer`, transport unix, uid 501, socket mode 0600; documented: Rex trusts a caller only by how it connects, and any connection can do anything the server can, starting programs as its account; observed: any uid-501 process read, typed into and created panes in every session                                                                                                                                                                                          |
+| 9   | finding | Claude Code 2.1.341 in a `koryph role` pane reports Program Status itself (`app: claude-code`), with task titles, per-shell child records and permission prompts; koryph needs to emit nothing; Claude Code's dim ghost prompt suggestion shows in captures as if typed, and its feedback survey appears in the pane                                                                                                                                                                  |
+| 10  | finding | Any command with `-S HOST` or `-S ssh://…` (new, run, split, send, do, api call) acts on a remote server, and `server install` installs one; no host is configured; a wrong `-S` silently falls back to the local server; `-c` to a missing directory silently starts in `$HOME`; Rex enforces nothing, so "harnesses stay local" holds only by koryph never passing `-S`                                                                                                             |
+
+### Inputs for decision 0007
+
+| What koryph needs                               | What Rex did                                                                                                             |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| A role started as koryph's command starts it    | Yes: `rex run -- nix develop --command koryph role <role>` in a new labelled pane                                        |
+| The owner steering a running session            | By typing into its pane; Claude Code stays open across requests (F6)                                                     |
+| The steward woken by a supervisor's report (F4) | Yes: `rex send --submit` lands as a user turn within 7 s, idle or after 30 min idle                                      |
+| A report reaching a steward mid-turn            | Taken into the running turn at the next tool step                                                                        |
+| A report while the owner has typed unsent text  | Merged into the owner's text and submitted with it                                                                       |
+| A child's exit status                           | Yes: `run --wait`, `wait --json`, `process.last_exit` and `child_exited` all give it                                     |
+| The steward woken by a pane's exit              | Yes, through a background `rex wait` in the harness                                                                      |
+| Working, idle, blocked, exited told apart       | Yes by program status and events; not by capture (alternate screen)                                                      |
+| Two supervisors reporting together              | Each once, no cross-talk; truly simultaneous sends not achieved                                                          |
+| Addressing the steward's pane safely            | Full ID with `-s` always; a duplicate label fails with exit 3; a label without `-s` resolves in the sender's own session |
+| Recovery from git after a restart               | Yes: a fresh steward in the same pane stated x, y and z from git alone (6c)                                              |
+| Panes surviving the app quitting (6a)           | Yes: same panes, labels, IDs, PIDs and live harnesses after quitting and reopening the app                               |
+| Panes and harnesses surviving a server restart  | Not tested (6b, owner's choice)                                                                                          |
+| Who may type into a pane                        | Any process of the owner's uid; Rex scopes nothing below it                                                              |
+| Harnesses stay local (orca F3)                  | Only by convention: no `-S`, no configured host                                                                          |
+
+UC4: the steward stand-in started supervisors in their own panes, took the owner's requests and
+reported each supervisor's claim checked against git. F4: wake by report passes (3a, 3b), with the
+3d merge as a pitfall. F6: Claude Code stays interactive under `koryph role` in a Rex pane. No must
+has failed.
+
+### Inputs for the Rex host page
+
+- **Start:** `rex --autostart=false run -s <S> -c <clone> --label <role> --focus=false --json -- nix develop --command koryph role <role>`;
+  record `.block_ids[0]`. A first launch in an untrusted clone stops at Claude Code's folder-trust
+  prompt (status `blocked`, `trust this folder`). A pane whose program is the harness closes when
+  it exits; start the steward in `nix develop` and type `koryph role` so the pane outlives it.
+- **Hand over:** `rex send -s <S> -b <ID> --submit < task.txt` (stdin avoids nested quoting).
+- **Steer:** the owner types into the pane. A report sent while the owner has unsent text is
+  glued to it and submitted; the steward must split them.
+- **Wake:** a supervisor runs `rex --autostart=false send -s <S> -b <steward ID> --submit '<id> <claim>'`;
+  the steward acknowledges by ID and re-reads git. Report IDs must be unique; two identical IDs
+  cannot be told apart.
+- **Observe:** `rex block call -s <S> -b <ID> program_status` and `rex events -s <S> --json`
+  (`program_status_changed`, `child_exited`, `block_closed`); after a turn Claude Code reads
+  `done`, not `idle`, and `working` while a background shell runs. `rex capture` keeps only the
+  current screen once Claude Code is on the alternate screen, and shows Claude Code's dim ghost
+  suggestion as if typed (`--format vt` shows it dim).
+- **Wait:** `rex run --wait` or `rex wait -s <S> <ID> --json` exit with the child's status and
+  print `{"exit_code":N,…}`; a background `rex wait` in the harness wakes it on a pane's exit.
+- **Address:** always `-s <S> -b <full ID>`. A label is safe only with `-s` and only while unique;
+  a duplicate fails with exit 3. Never send to one's own pane. Never pass `-S`.
+- **Trust (8b):** any process running as the owner's user can read, type into, start and close
+  every Rex pane; Rex authenticates by connection only, and nothing confines a supervisor to the
+  steward's pane.
