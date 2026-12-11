@@ -2,7 +2,7 @@
 issue: none
 spec: specs/orca.md
 status: draft
-size: 145
+size: 149
 files:
   - internal/engine/orca.go
   - internal/engine/roles.go
@@ -18,10 +18,9 @@ files:
   - docs/user/orca.md
 verify:
   - make lint
-  - test "$(go test -list '^TestOrcaConfigure$' ./internal/engine | grep -c '^TestOrcaConfigure$')" = 1
-  - go test -count=1 -run '^TestOrca(Configure|Off|Settings|SupervisorApproves)$' -v ./internal/engine
+  - test "$(go test -list '^TestOrcaConfigure$' ./internal/engine | grep -c '^TestOrcaConfigure$')" = 1 && go test -count=1 -run '^TestOrca(Configure|Off|Settings|SupervisorApproves)$' -v ./internal/engine
   - go test -count=1 -run '^TestSetup$' ./internal/engine
-  - grep -qF '**F21 Setup sets Orca' specs/orca.md && grep -qE '^- \[x\] AC18[:]' specs/orca.md && grep -qE '^- \[ \] AC19[:] recorded run' specs/orca.md && tr -s '\n' ' ' <specs/orca.md | grep -qF 'sets nothing of it but what F21 names' && ! tr -s '\n' ' ' <specs/orca.md | grep -qF 'updates and sets nothing of Orca' && ! tr -s '\n' ' ' <specs/orca.md | grep -qF "Writing Orca's settings" && tr -s '\n' ' ' <specs/engine.md | grep -qF '`orca.configure`, on by default' && tr -s '\n' ' ' <specs/engine.md | grep -qF 'it then sets Orca' && grep -qF 'configure = false' docs/user/config.md && tr -s '\n' ' ' <docs/user/config.md | grep -qF '`[orca]` holds four keys' && tr -s '\n' ' ' <docs/user/install.md | grep -qF 'start Orca and run `koryph setup` again' && tr -s '\n' ' ' <docs/user/troubleshooting.md | grep -qF '`koryph setup` fixes the agent permissions' && tr -s '\n' ' ' <docs/decisions/0002-orca.md | grep -qF 'amended 2026-12-10' && tr -s '\n' ' ' <docs/dev/security.md | grep -qF "Orca's runtime token is Orca's" && tr -s '\n' ' ' <specs/orca.md | grep -qF 'or the minimum alone while no maximum is stated' && tr -s '\n' ' ' <specs/engine.md | grep -qF 'after one that succeeded, with the same settings' && tr -s '\n' ' ' <specs/orca.md | grep -qF "refuses nothing above it but setup's step for Orca (F21)" && tr -s '\n' ' ' <specs/orca.md | grep -qF 'has no permission or approvals finding' && tr -s '\n' ' ' <docs/user/orca.md | grep -qF 'With Orca running, run `koryph setup`'
+  - grep -qF '**F21 Setup sets Orca' specs/orca.md && grep -qE '^- \[x\] AC18[:]' specs/orca.md && grep -qE '^- \[ \] AC19[:] recorded run' specs/orca.md && tr -s '\n' ' ' <specs/orca.md | grep -qF 'sets nothing of it but what F21 names' && ! tr -s '\n' ' ' <specs/orca.md | grep -qF 'updates and sets nothing of Orca' && ! tr -s '\n' ' ' <specs/orca.md | grep -qF "Writing Orca's settings" && tr -s '\n' ' ' <specs/engine.md | grep -qF '`orca.configure`, on by default' && tr -s '\n' ' ' <specs/engine.md | grep -qF 'it then sets Orca' && grep -qF 'configure = false' docs/user/config.md && tr -s '\n' ' ' <docs/user/config.md | grep -qF '`[orca]` holds four keys' && tr -s '\n' ' ' <docs/user/install.md | grep -qF 'start Orca and run `koryph setup` again' && tr -s '\n' ' ' <docs/user/troubleshooting.md | grep -qF 'moves the full-access permissions `orca:settings` fails on to `own` when Orca accepts the change' && tr -s '\n' ' ' <docs/decisions/0002-orca.md | grep -qF 'amended 2026-12-10' && tr -s '\n' ' ' <docs/dev/security.md | grep -qF "Orca's runtime token is Orca's" && tr -s '\n' ' ' <specs/orca.md | grep -qF 'or the minimum alone while no maximum is stated' && tr -s '\n' ' ' <specs/engine.md | grep -qF 'after one that succeeded, with the same settings' && tr -s '\n' ' ' <specs/orca.md | grep -qF "refuses nothing above it but setup's step for Orca (F21)" && tr -s '\n' ' ' <specs/orca.md | grep -qF 'names neither the default nor `claude`, `codex` or `grok` at full access' && tr -s '\n' ' ' <docs/user/orca.md | grep -qF 'With Orca running, run `koryph setup`'
   - make test
   - make remote T=test PLATFORM=x86_64-linux
   - make site-build
@@ -38,8 +37,9 @@ default or its `claude`, `codex` or `grok` override is `full-access`, and today 
 each in Orca's settings window ([orca](../specs/orca.md) F15, F16). The owner decided on
 2026-12-10 that `koryph setup`, which the owner runs, sets them, unless the user's new
 `orca.configure` is off. It does so through Orca's runtime while Orca runs, so Orca's own store
-saves the change; koryph writes nothing of Orca's. No call sets "Let coordinators approve worker
-permission prompts", so setup names that switch when it differs from `orca.supervisor_approves`.
+saves the change; koryph writes nothing of Orca's. No call of Orca's runtime sets "Let
+coordinators approve worker permission prompts" (only its window does), so setup names that
+switch when it differs from `orca.supervisor_approves`.
 With the runtime unreachable, setup says to start Orca and run it again; there is no path while
 Orca is stopped. The calls are Orca's internal ones, so setup makes them only on the Orca versions
 they were read or run on. `koryph doctor` stays the check.
@@ -66,9 +66,10 @@ read-only `settings.getAgentLaunch` sent to confirm the answer's shape):
 flowchart TD
   S["koryph setup: the hooks line"] --> E{"orca.enabled and<br/>orca.configure (absent: on)?"}
   E -- no --> X["nothing more: no socket, no sqlite3"]
-  E -- yes --> V{"orca status --json: version from F17's minimum<br/>to its maximum, or the minimum alone?"}
-  V -- "no status" --> R1
-  V -- "another version" --> R2
+  E -- yes --> Q{"orca status --json:<br/>runtime ready?"}
+  Q -- "no status, or not ready" --> R1
+  Q -- yes --> V{"a version, from F17's minimum<br/>to its maximum, or the minimum alone?"}
+  V -- "no: malformed or another" --> R2
   V -- yes --> F{"orca-runtime.json read<br/>and its socket connects?"}
   F -- no --> R1["refused: start Orca, then run koryph setup again"]
   F -- yes --> G["settings.getAgentLaunch"]
@@ -86,15 +87,15 @@ flowchart TD
 
 `orca.configure`, a boolean, `true` when absent (owner, 2026-12-10). It goes in the user's
 `tiers.toml` beside `enabled`, `reviewer` and `supervisor_approves`, not in `koryph.toml`,
-because a project has no Orca setting (F15). It is read only while `enabled` is on. Like
-`reviewer`, it names what koryph does under Orca.
+because a project has no Orca setting (F15). It is decoded with the other keys and takes effect
+only while `enabled` is on. Like `reviewer`, it names what koryph does under Orca.
 
 ## Steps
 
 0. **Test first.** Write `TestOrcaConfigure` and its helpers (step 5) before any other change,
    run `go test -count=1 -run '^TestOrcaConfigure$' -v ./internal/engine` against main's code,
    and keep the output for the report. The two rows with a key off pass on main, which reads no
-   Orca setting in setup; the twelve others fail. After steps 1 to 4 the same command passes;
+   Orca setting in setup; the fourteen others fail. After steps 1 to 4 the same command passes;
    keep that output too.
 
 1. **The setting** (F21), `roles.go`: the anonymous `Orca` struct in `settings` gains
@@ -120,15 +121,20 @@ because a project has no Orca setting (F15). It is read only while `enabled` is 
    - `configureOrca(u settings)`, commented as setup's step for a user with `orca.enabled` and
      `orca.configure` on: through the running Orca, as its settings window does, it moves each
      agent permission `orca:settings` fails on from full-access to own, one line each, and names
-     Orca's approvals switch, which no call sets, when it differs from
+     Orca's approvals switch, which no runtime call sets, when it differs from
      `orca.supervisor_approves`.
      - It returns at once unless `u.Orca.Enabled && u.Orca.Configure`, so with a key off it runs
        nothing of Orca's.
-     - **The version.** It decodes `orca status --json` as doctor's `orcaChecks` does, into
-       `Result.Runtime.AppVersion`. An error there refuses with the unreachable refusal below.
-       With `r` the decoded `orcaVersions`, `line, low, _ := orcaRange(orcaVersions, version)`;
-       when `low` or `compareVersions(version, cmp.Or(r.Maximum, r.Minimum)) > 0`, it refuses
-       with `orcaRefused("Orca " + line + " is outside the versions its settings calls were read on")`.
+     - **Readiness, then the version**, in doctor's order. It decodes `orca status --json` as
+       doctor's `orcaChecks` does, into `Result.Runtime.AppVersion` and `State`. An error there,
+       or a state other than `ready`, refuses with the unreachable refusal below, its
+       parenthesis holding the error or `runtime <state>`; a stopped Orca's empty version is
+       never judged. With `r` the decoded `orcaVersions`,
+       `line, low, _ := orcaRange(orcaVersions, version)`; when the version fails doctor's own
+       syntax check, `versionNumber` then `preRelease` anchored at both ends, or `low`, or
+       `compareVersions(version, cmp.Or(r.Maximum, r.Minimum)) > 0`, it refuses with
+       `orcaRefused("Orca " + line + " is outside the versions its settings calls were read on")`.
+       The syntax check comes first because `compareVersions` takes `1.4.291-` as `1.4.291`.
        Its comment: Orca's settings calls are internal, so they are made only on the versions
        they were read or run on: from the minimum to the maximum, or the minimum alone while no
        maximum is stated.
@@ -152,7 +158,7 @@ because a project has no Orca setting (F15). It is read only while `enabled` is 
      - With `on := u.Orca.SupervisorApproves`, when
        `orcaDocument(u.file)["orchestrationCoordinatorApprovalsEnabled"]` is not a boolean equal
        to `on`, it prints
-       `Orca's orchestrationCoordinatorApprovalsEnabled: turn <on|off> Let coordinators approve worker permission prompts in Orca's settings, as orca.supervisor_approves is <true|false>; no call of Orca's sets it`.
+       `Orca's orchestrationCoordinatorApprovalsEnabled: turn <on|off> Let coordinators approve worker permission prompts in Orca's settings, as orca.supervisor_approves is <true|false>; no call of Orca's runtime sets it`.
        That condition is doctor's (F15). A database read that fails ends setup with doctor's
        own finding.
    - `orcaRefused(why string)`, commented as refusing setup's step for Orca for `why`, once
@@ -166,13 +172,14 @@ because a project has no Orca setting (F15). It is read only while `enabled` is 
      - It reads and decodes `dir/orca-runtime.json` into
        `struct{ RuntimeID string; Transports []struct{ Kind, Endpoint string }; AuthToken string }`.
        The endpoint is the first transport of kind `unix`, and it dials it with
-       `net.Dial("unix", endpoint)`. Any error there refuses
+       `net.Dial("unix", endpoint)`, then `defer conn.Close()`, so the connection closes after
+       the answer or a refusal, as Orca's own CLI ends its connection after the reply. Any
+       error there refuses
        `refuse("to set Orca's settings", "Orca's runtime cannot be reached (<err>)", "start Orca, then run koryph setup again", "owner")`.
      - The id is `rand.Text()`. The request is `json.Marshal` of a struct tagged `id`,
        `authToken`, `method` and `params,omitempty`, so `settings.getAgentLaunch` sends no
        `params`. It writes the request plus `\n`. It sets no deadline, so it reads no clock
-       (N2): Orca's `settings.*` handlers answer at once, and a runtime that never answers
-       holds setup until the owner interrupts it.
+       (N2); a runtime that never answers holds setup until the owner interrupts it.
      - On a write that succeeds it decodes one answer with `json.NewDecoder(conn)` into a
        struct of `ID`, `OK`, `Result any` and `Meta struct{ RuntimeID string }`
        (`json:"_meta"`). Before decoding, `Result` is set to `result`, so the decoder fills the
@@ -193,6 +200,12 @@ because a project has no Orca setting (F15). It is read only while `enabled` is 
 
    - `orcaRuntimeFile`, the constant
      `Library/Application Support/Orca/orca-runtime.json`.
+
+   - `(r *orcaRig) untouched(t) func(*testing.T)`: `TestOrcaSettings`'s `after` closure lifted
+     unchanged into a rig method, which snapshots the rig's home tree when called and returns
+     the check: the home tree as it was, an empty `TMPDIR`, and every `sqlite3` call given
+     `-init /dev/null` and a path under `TMPDIR`, outside the home. `TestOrcaSettings` takes its
+     `after` from it; its assertions stay the same.
 
    - `(r *orcaRig) runtime(t, replies ...string) func() []string`: a fake runtime.
 
@@ -216,6 +229,7 @@ because a project has no Orca setting (F15). It is read only while `enabled` is 
      standing in for `orca status --json` at the row's version (the minimum when empty).
 
      - Each row checks:
+
        - the exit status;
        - the whole output, line by line, after
          `hooks already installed: <clone>/.git/hooks`;
@@ -223,41 +237,66 @@ because a project has no Orca setting (F15). It is read only while `enabled` is 
        - the exact request lines, with the random id replaced by `ID`. The read is
          `{"id":"ID","authToken":"test-token","method":"settings.getAgentLaunch"}`. A change
          is `…"method":"settings.mutateAgentLaunch","params":{["agent":"<a>",]"choice":"own","type":"permission"}}`;
-       - that Orca's database, its `-wal` and `orca-runtime.json` keep their size and
-         modification time across the run, through the package's `steady`;
+       - `untouched`'s check, its snapshot taken after the fake runtime wrote its file, so a
+         file created, changed or removed anywhere under the home fails the row, as does
+         `sqlite3` given Orca's own database;
        - that `orca` ran unless a key is off, and `sqlite3` exactly when setup reached Orca and
          was not refused.
+
      - The rows, with `[orca]` `enabled = true` unless stated:
+
      - `enabled = false`: only the hooks line; no request; no `orca`, no `sqlite3`.
+
      - `configure = false`: the same.
+
      - default, `claude`, `codex`, `grok` and `cursor` at `full-access`, each change's answer
        showing it: the read and four changes, in that order, and four lines
        `Orca's agentPermissionDefault: full-access -> own`,
        `Orca's agentPermissionOverrides.claude: …`, `…codex: …`, `…grok: …`; `cursor` is
        untouched.
+
      - default `ask`, `grok` `own` and `cursor` `full-access`: only the read; only the hooks
        line.
+
      - `supervisor_approves = false` with Orca's switch on: the read and the approvals line
        with `turn off` and `false`.
+
      - Orca one patch above the minimum, no maximum stated: status 3,
        `… Orca <v>, minimum <m> is outside the versions its settings calls were read on. Next: run koryph doctor, and set in Orca's settings what it names (owner)`;
        no request.
+
+     - Orca at the minimum followed by `-`: status 3, the same refusal with that version; no
+       request.
+
+     - status `stopped` with an empty version, the runtime file and its socket in place:
+       status 3,
+       `koryph setup: refused to set Orca's settings: Orca's runtime cannot be reached (runtime stopped). Next: start Orca, then run koryph setup again (owner)`;
+       no request.
+
      - no runtime file: status 3,
        `koryph setup: refused to set Orca's settings: Orca's runtime cannot be reached (…). Next: start Orca, then run koryph setup again (owner)`;
        no request.
+
      - `ok:true` with `"settings":{}`: status 3,
        `… answered settings.getAgentLaunch with no agent permissions. …`.
+
      - a change whose answer still shows the default at `full-access`: status 3,
        `… answered settings.mutateAgentLaunch with agentPermissionDefault not own. …`.
+
      - `ok:false` on the first change, with code `runtime_error test-token` and message
        `Bad token test-token`: status 3,
        `… Orca's runtime refused settings.mutateAgentLaunch. Next: run koryph doctor, and set in Orca's settings what it names (owner)`.
+
      - an answer whose id is `x`, and one whose `_meta.runtimeId` is `rt-2`: status 3,
        `… answered settings.getAgentLaunch for another request or runtime. Next: …`.
+
      - `{` and then a close: status 3, `… gave no answer to settings.getAgentLaunch (…)`.
+
      - a close with no answer: status 3, `… gave no answer to settings.getAgentLaunch (EOF)`.
+
      - The whole test runs in under a second. In the trial, each of these mutations failed its
        row:
+
        - dropping `!u.Orca.Configure`;
        - dropping the runtime-id comparison;
        - letting a version above the minimum pass with no maximum stated;
@@ -266,13 +305,16 @@ because a project has no Orca setting (F15). It is read only while `enabled` is 
        - touching `orca-runtime.json`'s modification time;
        - dropping `"codex"` from the agents.
 
-     No test is removed. `TestSetup`, `TestOrcaSettings` and `TestOrcaSupervisorApproves` pass
-     unchanged.
+       The report also shows that judging the version before readiness, and dropping the
+       syntax check, each fail a row; the trial predates both rows.
+
+     No test is removed. `TestSetup` and `TestOrcaSupervisorApproves` pass unchanged, and
+     `TestOrcaSettings` changes only where it takes `after` from `untouched`.
 
 6. **Spec, `specs/orca.md`**:
 
    - The Problem table gains, after the row on Orca's terminals:
-     `Orca 1.4.291 | Its runtime, through the socket and token its runtime file names, sets the agent permission default or one agent's as its window does, saved before it answers; no call sets the approvals switch | read`.
+     `Orca 1.4.291 | Its runtime, through the socket and token its runtime file names, sets the agent permission default or one agent's as its window does, saved before it answers; no runtime call sets the approvals switch | read`.
      It fits the column, so the table is not reflowed.
    - In Actors, the Owner wants to "alone change Orca's settings, in its window or by running
      `koryph setup`".
@@ -298,24 +340,28 @@ because a project has no Orca setting (F15). It is read only while `enabled` is 
      - the approvals line;
      - that these are Orca's internal calls, made only on F17's minimum to its maximum, or the
        minimum alone while no maximum is stated;
-     - the refusals: unreachable, with no path while Orca is stopped; another version; an
+     - the refusals: unreachable or not ready, with no path while Orca is stopped; a
+       malformed or another version; an
        answer with no agent permissions or not showing the change; a call refused or with no
        answer; and that it prints no text of Orca's error;
      - that `koryph doctor` stays the check.
    - What changes elsewhere:
      - F17's "koryph refuses nothing above it" becomes "koryph refuses nothing above it but
        setup's step for Orca (F21)"; doctor's warning above the maximum stays;
-     - a new line, engine UC1: with Orca on, setup also sets Orca's agent permissions (F21);
+     - a new line, engine UC1: with `orca.enabled` and `orca.configure` on (engine F11), setup
+       also sets Orca's agent permissions (F21);
      - the F10, F11 and AC12 line lists `orca.configure`.
-   - New **AC18**, ticked: the rows of step 5, Orca's database, its log and its runtime file
-     left as they were, and the token absent even when Orca's refusal holds it. New **AC19**,
+   - New **AC18**, ticked: the rows of step 5; the home folder left as it was, with no file
+     created, changed or removed, and `sqlite3` given only a copy of Orca's database; and the
+     token absent even when Orca's refusal holds it. New **AC19**,
      open, written `- [ ] AC19: recorded run: …`: on the owner's Orca at a version F21 makes
      its calls on, with
      `orca:settings` failing for the default or `claude`, `codex` or `grok` at full access,
      `koryph setup` prints one line for each change. Orca's settings window shows the new
      values with no saving error and keeps them after Orca restarts. The owner then sets the
-     approvals switch as any setup line names, and `koryph doctor` has no permission or
-     approvals finding.
+     approvals switch as any setup line names, and `koryph doctor`'s `orca:settings` names
+     neither the default nor `claude`, `codex` or `grok` at full access, nor the approvals
+     switch differing from `orca.supervisor_approves`; a warning for another agent may remain.
    - Out of scope: "Writing Orca's store or files, setting what F21 does not name, a path while
      Orca is stopped, installing or updating Orca, and a koryph command that wraps one command of
      Orca's or git's."
@@ -330,34 +376,48 @@ because a project has no Orca setting (F15). It is read only while `enabled` is 
      set up and run setup again, which can change permissions.
    - AC1's last clause becomes "and a second run of either, after one that succeeded with the same
      settings, changes nothing".
-   - F11 adds: `and orca.configure, on by default, which lets koryph setup set Orca's agent permissions ([orca](orca.md) F21)`.
+   - F11 adds, after `orca.supervisor_approves`'s clause: "and `orca.configure`, on by
+     default, which lets `koryph setup` set Orca's agent permissions", followed by the link
+     `[orca](orca.md)` and `F21` in parentheses, as the clauses before it end.
 
 8. **Decision**, `docs/decisions/0002-orca.md`: the status line ends
    `; amended 2026-12-10: a person running koryph setup sets Orca's agent permissions through its running runtime ([Orca spec](../../specs/orca.md) F21).`
-   Its scope changes: its consequence says only a person can set Orca's settings. Nothing else
-   in the record changes.
+   Its consequence on Orca's settings, "only a person can set them. koryph reads them from
+   Orca's own store until Orca's command line prints them.", becomes: "only a person can set
+   them, in Orca's window or, for the agent permissions, by running `koryph setup`.
+   `koryph doctor` reads them from Orca's own store until Orca's command line prints them;
+   setup reads the agent permissions through Orca's running runtime." Nothing else in the record
+   changes.
 
 9. **Docs**:
 
    - `docs/user/config.md`: the `[orca]` example gains
      `configure = false                 # koryph setup leaves Orca's settings alone; true when absent`.
      "three keys" becomes "four keys", and after the approvals sentence add: `configure`, on
-     when absent with `enabled` on, lets `koryph setup` move Orca's agent permission default
-     and its `claude`, `codex` and `grok` overrides off full access through the running Orca
-     ([setup](install.md#setup-owner-once-per-clone)).
-   - `docs/user/install.md`, `## Setup`, a paragraph after the hooks paragraph. With
+     when absent, takes effect with `enabled` on and lets `koryph setup` move Orca's agent
+     permission default and its `claude`, `codex` and `grok` overrides off full access through
+     the running Orca ([setup](install.md#setup-owner-once-per-clone)).
+   - `docs/user/install.md`, `## Setup (owner, once per clone)`, a paragraph after the hooks
+     paragraph. It says setup can run again in a clone already set up, for example after
+     turning Orca on: the hooks stay as they are and only Orca's step acts. With
      `orca.enabled` and `orca.configure` on, setup:
      - asks the running Orca for its agent permissions;
      - moves the default and the three overrides from `full-access` to `own`, as Orca's window
        does, one line each;
      - names the value to set in Orca's window for the approvals switch when it differs from
-       `orca.supervisor_approves`, since no call sets it;
-     - with the runtime unreachable, refuses: start Orca and run `koryph setup` again;
+       `orca.supervisor_approves`, since no runtime call sets it;
+     - with the runtime unreachable or not ready, refuses: start Orca and run `koryph setup`
+       again;
      - on an Orca other than the versions its calls were read on, linked to F21, refuses too:
        set the permissions in Orca's window;
      - writes none of Orca's files.
-   - `docs/user/troubleshooting.md`, after the paragraph on what doctor runs under Orca:
-     `With orca.enabled and orca.configure on and Orca running at a version its calls were read on ([Orca spec](../../specs/orca.md) F21), koryph setup moves the full-access permissions orca:settings fails on to own when Orca accepts the change ([setup](install.md#setup-owner-once-per-clone)); if setup refuses, and for the approvals switch, set them in Orca's window.`
+   - `docs/user/troubleshooting.md`, after the paragraph on what doctor runs under Orca, this
+     sentence, with its code spans as written here: With `orca.enabled` and `orca.configure`
+     on and Orca running at a version its calls were read on, `koryph setup` moves the
+     full-access permissions `orca:settings` fails on to `own` when Orca accepts the change; if
+     setup refuses, and for the approvals switch, set them in Orca's window. Its links:
+     `([Orca spec](../../specs/orca.md) F21)` after "read on", and
+     `([setup](install.md#setup-owner-once-per-clone))` after "accepts the change".
    - `docs/dev/security.md`, `## Vault`, a bullet: Orca's runtime token is Orca's, not the
      project's: `koryph setup` reads it from Orca's runtime file, sends it only to that
      runtime's socket and never prints or stores it ([Orca spec](../../specs/orca.md) F21).
@@ -375,7 +435,9 @@ setup is already the owner's one-time step for a clone.
 
 ## Expected size
 
-145 added product lines, measured. The change was written in a throwaway clone of `2e20c75`,
+149 added product lines: 145 measured, and 4 estimated for the review's fixes the trial
+predates (readiness before the version 2, the version's syntax check 1, closing the connection
+1). The change was written in a throwaway clone of `2e20c75`,
 formatted by `koryph fmt`, passed `make lint` and `make site-build`, and passed the whole
 `internal/engine` package. No Go file changed between `2e20c75` and `2674a26`. The per-file
 counts:
@@ -401,8 +463,8 @@ this, so koryph needs its own socket client. That client reads the runtime file,
 request line, and checks the answer the way Orca's own CLI does: request id, runtime id, Orca's
 error, and no answer at all. Setup then gates on Orca's version (about 19 lines with `orca status`), refuses a read with no permissions and checks each change's answer (about 12).
 Dropping the keepalive loop saved about 6. Dropping the id and runtime-id checks would save
-about 4 more. They cannot fire on a socket used for one request whose path is unique to its
-runtime, but the contract lists them, so they stay unless the owner says otherwise.
+about 4 more; they are the checks Orca's own CLI makes, so they stay unless the owner says
+otherwise.
 
 Comparable work: [0095](../plans/0095-orca-doctor.md) (`size: 220`) landed `orca:settings` at
 70 lines for reading a copy of the store and judging it, and this client is about the same
