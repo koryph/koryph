@@ -63,8 +63,9 @@ Wait until the supervisor is idle, then send.
 
 ```sh
 run="<the run_ ID from the supervisor's run-create>"
-orca terminal wait --terminal "$handle" --for tui-idle --json
-orca orchestration send --to "run:$run" --type handoff --subject "$subject" --body "$body" --json
+orca terminal wait --terminal "$handle" --for tui-idle --json &&
+  orca orchestration send --to "run:$run" --type handoff --subject "Hold merges" \
+    --body "Finish the current review, then stop before koryph merge." --json
 ```
 
 In plan 0123's recorded run, such mail, sent from an Orca terminal the coordinator made for it as
