@@ -1,7 +1,7 @@
 ---
 issue: kp-27d kp-bq4 kp-z9z
 spec: specs/engine.md
-status: draft
+status: approved
 size: 59
 files:
   - internal/engine/merge.go
