@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 )
 
 // Exit statuses: a refusal is a policy decision, a failure means the installation may be at fault.
@@ -34,14 +35,24 @@ func fail(format string, a ...any) {
 
 // run runs command's body and returns its exit status; any other panic is a failure too.
 func run(command string, body func()) (status int) {
+	// The shell hook runs enter, whose status Command drops, so every stop there is a warning.
+	prefix := "koryph " + command + ": "
+	if command == "enter" {
+		prefix += "warning: "
+	}
 	defer func() {
 		switch r := recover().(type) {
 		case nil:
 		case stop:
-			fmt.Fprintf(os.Stderr, "koryph %s: %s\n", command, r.msg)
+			msg := r.msg
+			// A warning names no refusal, so it loses the "refused <what>: ".
+			if command == "enter" && r.status == refused {
+				_, msg, _ = strings.Cut(msg, ": ")
+			}
+			fmt.Fprintf(os.Stderr, "%s%s\n", prefix, msg)
 			status = r.status
 		default:
-			fmt.Fprintf(os.Stderr, "koryph %s: stopped unexpectedly (%v). Next: koryph doctor\n", command, r)
+			fmt.Fprintf(os.Stderr, "%sstopped unexpectedly (%v). Next: koryph doctor\n", prefix, r)
 			status = failed
 		}
 	}()

@@ -25,7 +25,7 @@ func shows(t *testing.T, card string, patterns ...string) {
 
 func TestReview(t *testing.T) {
 	r := newRepo(t)
-	plan := "---\nstatus: draft\nsize: 10\nfiles:\n  - docs/user/*\n---\n"
+	plan := "---\nstatus: draft\nsize: 10\nverify: []\nfiles:\n  - docs/user/*\n---\n"
 	r.stage("plans/k.md", plan)
 	r.stage("docs/user/b.md", "one\ntwo\n")
 	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add k")

@@ -15,7 +15,7 @@ changing a setting, like any change under `trust/`, takes an approved plan, what
 a repository with commits, an unparseable file, an unknown key or a value of the wrong type or
 outside its range stops every command that reads the file and fails `koryph doctor`'s `config`
 check, naming each unknown key; keys under `[instructions]` have
-[their own check](#project-instructions). `koryph enter` still writes `.koryph/` and exits 0, and,
+[their own check](#project-instructions). `koryph enter` still writes `.koryph/`, warns and exits 0, and,
 when main exists, `koryph stats` gives every figure but the lines, which hold the reason.
 
 The commit guard, `koryph approve` and `koryph merge` read the file from main too, so a key a new

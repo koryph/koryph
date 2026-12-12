@@ -168,7 +168,12 @@ func TestMerge(t *testing.T) {
 		}
 	})
 
-	r.approved(t, "e", "size: 1000\nfiles:\n  - docs/user/*\nverify: test -n ok\n")
+	// Approved by a signed commit, as before koryph approve checked verify:.
+	r.stage("plans/e.md", "---\nstatus: draft\nsize: 1000\nfiles:\n  - docs/user/*\nverify: test -n ok\n---\n")
+	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add e")
+	r.stage("plans/e.md", "---\nstatus: approved\nsize: 1000\nfiles:\n  - docs/user/*\nverify: test -n ok\n---\n")
+	r.git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(keys, "key"), "commit", "-q", "-S", "--no-verify",
+		"-m", "docs(plans): approve e")
 	r.behind(t, "e")
 	t.Run("a verify: that is not a list of commands is refused", func(t *testing.T) {
 		r.fails(t, "not a list of commands", refusal, merging("e", "CONFIRM=x")...)
@@ -258,6 +263,23 @@ func TestMerge(t *testing.T) {
 	t.Run("it stays where it was, and the merge says how to remove it", func(t *testing.T) {
 		if r.id(t, "plan/h") != tip || !strings.Contains(out, "git branch -D plan/h") {
 			t.Errorf("plan/h at %s (was %s):\n%s", r.id(t, "plan/h"), tip, out)
+		}
+	})
+	r.stage("plans/q.md", "---\nstatus: draft\nsize: 1\nfiles:\n  - docs/user/*\nverify: []\n---\n")
+	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add q")
+	main = r.id(t, "main")
+	t.Run("merging a done plan again says it is merged, with its branch deleted or checked out", func(t *testing.T) {
+		for _, slug := range []string{"c", "h"} {
+			r.fails(t, `^koryph merge: refused work on plan/`+slug+`: plans/`+slug+`\.md on main has status: done, so it is `+
+				`already merged\. Next: koryph push, if origin lacks it; further work takes a new plan \(owner\)\n$`, refusal,
+				merging(slug, "CONFIRM=x")...)
+		}
+		for _, slug := range []string{"q", "typo"} {
+			r.fails(t, `^koryph merge: refused the merge: there is no branch plan/`+slug+`\.`, refusal,
+				merging(slug, "CONFIRM=x")...)
+		}
+		if r.id(t, "main") != main {
+			t.Errorf("main moved to %s", r.id(t, "main"))
 		}
 	})
 

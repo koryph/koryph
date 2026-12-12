@@ -166,6 +166,16 @@ func approve(slug string) {
 			"owner",
 		)
 	}
+	// merge runs verify: only as such a list, so a plan approved with another shape is refused after the work.
+	if !p.listed() {
+		refuse(
+			"the approval",
+			file+"'s verify: is not a list of commands, each one string",
+			"write it as a list of strings (verify: [] for none), quoting an entry that holds ': ', "+
+				"and commit it on "+mainBranch(),
+			"owner",
+		)
+	}
 	key := signingKey("the approval")
 	front, _, _ := strings.Cut(text, "\n---\n")
 	if len(statusLine.FindAllString(front, -1)) != 1 {

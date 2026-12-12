@@ -274,6 +274,28 @@ func TestPush(t *testing.T) {
 	})
 }
 
+func TestPushFetch(t *testing.T) {
+	r := newRepo(t)
+	r.git("config", "--unset", "core.hooksPath")
+	r.git("koryph", "setup")
+	r.git("remote", "add", "origin", "ssh://git@origin.invalid/p.git")
+	t.Run("an origin that rejects the key is refused with git's own output", func(t *testing.T) {
+		r.fails(
+			t,
+			`(?s)Permission denied \(publickey\)\..*\n`+
+				`koryph push: refused the push: git fetch origin did not succeed \(output above\)`,
+			refusal,
+			"GIT_SSH_COMMAND=echo 'Permission denied (publickey).' >&2; exit 255 #",
+			"koryph",
+			"push",
+		)
+	})
+	r.git("remote", "set-url", "origin", filepath.Join(r.dir, "missing"))
+	t.Run("an origin that does not exist is refused with git's own output", func(t *testing.T) {
+		r.fails(t, `(?s)does not appear to be a git repository.*git fetch origin did not succeed`, refusal, "koryph", "push")
+	})
+}
+
 func TestPushDelegate(t *testing.T) {
 	r := newRepo(t)
 	r.remote(t, "origin")

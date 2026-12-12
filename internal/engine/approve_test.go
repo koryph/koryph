@@ -85,6 +85,29 @@ func TestApprove(t *testing.T) {
 			r.fails(t, "states no size", refusal, approveAs("key", s[0])...)
 		}
 	})
+
+	verifies := [][2]string{
+		{"mapping", "verify:\n  - grep -q 'AC17: recorded run' f\n"},
+		{"scalar", "verify: make test\n"},
+		{"number", "verify:\n  - 1\n"},
+		{"absent", ""},
+	}
+	for _, v := range verifies {
+		r.stage("plans/"+v[0]+".md", "---\nstatus: draft\nsize: 1\nfiles:\n  - docs/user/*\n"+v[1]+"---\n")
+	}
+	r.stage("plans/quoted.md", "---\nstatus: draft\nsize: 1\nfiles:\n  - docs/user/*\n"+
+		"verify:\n  - \"grep -q 'AC17: recorded run' f\"\n---\n")
+	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add plans with each shape of verify:")
+	before := r.id(t, "main")
+	t.Run("make approve refuses a verify: that is not a list of strings, and main is unchanged", func(t *testing.T) {
+		for _, v := range verifies {
+			r.fails(t, `plans/`+v[0]+`\.md's verify: is not a list of commands`, refusal, approveAs("key", v[0])...)
+		}
+		if r.id(t, "main") != before {
+			t.Errorf("main moved to %s", r.id(t, "main"))
+		}
+	})
+	t.Run("a quoted entry holding ': ' is one command", func(t *testing.T) { r.ok(t, approveAs("key", "quoted")...) })
 }
 
 func TestDelegate(t *testing.T) {

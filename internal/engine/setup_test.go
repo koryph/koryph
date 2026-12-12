@@ -21,6 +21,9 @@ import (
 
 const notEnabled = "koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)\n"
 
+// warning is a stop of koryph enter, which exits 0.
+var warning = regexp.MustCompile(`(?m)^koryph enter: warning: [^:]+\. Next: .+ \((owner|you)\)$`)
+
 // clone is a fresh clone of a test project whose origin's default branch is branch: no hooks
 // enabled, never entered. A push may update the branch origin has checked out.
 func clone(t *testing.T, branch string) *repo {
@@ -171,7 +174,7 @@ func TestSetup(t *testing.T) {
 		func(t *testing.T) {
 			before := c.state(".koryph")
 			out := c.ok(t, "koryph", "enter")
-			if !refusal.MatchString(out) || !strings.Contains(out, "files tracked") || c.state(".koryph") != before {
+			if !warning.MatchString(out) || !strings.Contains(out, "files tracked") || c.state(".koryph") != before {
 				t.Errorf("enter:\n%s\n%s", out, c.state(".koryph"))
 			}
 		},
@@ -183,7 +186,7 @@ func TestSetup(t *testing.T) {
 			t,
 			"koryph",
 			"enter",
-		); !refusal.MatchString(out) || !strings.Contains(out, "files tracked") ||
+		); !warning.MatchString(out) || !strings.Contains(out, "files tracked") ||
 			c.state(".koryph") != before {
 			t.Errorf("enter:\n%s\n%s", out, c.state(".koryph"))
 		}
@@ -213,6 +216,17 @@ func TestSetup(t *testing.T) {
 		)
 		if after := c.state(".git/hooks"); after != before {
 			t.Errorf("before:\n%s\nafter:\n%s", before, after)
+		}
+	})
+	c = clone(t, "main")
+	c.onMain("koryph.toml", "[\n")
+	t.Run("enter warns of a failure and exits 0", func(t *testing.T) {
+		if out := c.ok(
+			t,
+			"koryph",
+			"enter",
+		); out != "koryph enter: warning: koryph.toml on main does not parse. Next: koryph doctor\n" {
+			t.Errorf("enter:\n%s", out)
 		}
 	})
 	t.Run("enter does nothing outside a repository", func(t *testing.T) {

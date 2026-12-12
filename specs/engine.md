@@ -97,7 +97,7 @@ acceptance criteria that check the use case.
 - **Actor:** owner, or a delegate where `autonomy.approve` is `delegate`.
 - **Goal:** the plan may be built.
 - **Preconditions:** the plan is on the main branch.
-- **Criteria:** AC14.
+- **Criteria:** AC14, AC29.
 - **Main flow:**
   1. `koryph approve <slug>` makes a signed commit on the main branch that marks the plan
      approved (F14).
@@ -106,6 +106,7 @@ acceptance criteria that check the use case.
   - 1b. The plan's `files:` could match a protected path (F15): an approver's key in either
     mode.
   - 1c. The step fails or is interrupted: N9.
+  - 1d. The plan's `verify:` is absent or is not a list of commands, each one string (an unquoted entry holding `: ` reads as a mapping): refused before anything is signed.
 
 ### UC5 Read a change before it merges
 
@@ -128,7 +129,7 @@ acceptance criteria that check the use case.
 - **Goal:** the reviewed change is on the main branch with its record.
 - **Preconditions:** the plan is approved, its branch holds the change, and a review note is
   written by a reviewer of at least the project's independence level (F13).
-- **Criteria:** AC14, AC17, AC22, AC23, AC24.
+- **Criteria:** AC14, AC17, AC22, AC23, AC24, AC29.
 - **Main flow:**
   1. `koryph merge <slug> <note>` prints the review card (UC5).
   2. In owner mode the owner confirms.
@@ -141,6 +142,7 @@ acceptance criteria that check the use case.
   - 1d. The review's independence is below the project's: refused (F13).
   - 1e. The note has a `Proposed, not built` part: F19.
   - 1f. The product total is over `refinement.ceiling`: F23.
+  - 1g. The plan already has `status: done`: refused, saying it is merged, whether its branch was deleted or is checked out.
   - 3a. The step fails or is interrupted: N9.
 
 ### UC7 Push the main branch
@@ -148,7 +150,7 @@ acceptance criteria that check the use case.
 - **Actor:** owner, or a delegate where `autonomy.push` is `delegate`.
 - **Goal:** `origin` holds the main branch.
 - **Preconditions:** the hooks are enabled.
-- **Criteria:** AC4, AC14.
+- **Criteria:** AC4, AC14, AC29.
 - **Main flow:**
   1. `koryph push` checks the range to be pushed (F8).
   2. It pushes the main branch.
@@ -160,6 +162,7 @@ acceptance criteria that check the use case.
     branch at its `Base:`, where its merge checked it: refused. A key or a delegated step removed
     later leaves the records before it eligible; the owner resets the main branch before pushing
     to drop them.
+  - 1c. `origin` cannot be fetched: refused below git's own output, which tells an unreachable origin from a rejected key.
   - 2a. The remote refuses: F21.
   - 2b. The step fails or is interrupted: N9.
 
@@ -667,6 +670,8 @@ it.
   place of the installed page it replaces; pages listed for another role are absent;
   `koryph doctor` lists each addition and replacement and fails for an entry that names no
   tracked file or no installed page; a table on a plan's branch alone changes nothing.
+
+- [x] AC29: `koryph approve` refuses a plan whose `verify:` is absent, a single string or a list holding an entry that is not a string, with the main branch unchanged, and approves one whose entry holding `: ` is quoted; `koryph merge` of a plan with `status: done` is refused saying it is merged, with its branch deleted or checked out, while a slug with neither plan nor branch still gets the missing-branch refusal, as does a draft plan with no branch; and a `koryph push` whose fetch of `origin` fails shows git's output above its refusal.
 
 ## Out of scope
 

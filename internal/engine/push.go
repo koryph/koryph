@@ -24,8 +24,12 @@ func push() {
 			"owner",
 		)
 	}
-	if _, code := git("fetch", "--quiet", "origin"); code != 0 {
-		refuse("the push", "origin cannot be reached", "check the network and origin's URL, then koryph push again", "owner")
+	// git's own output tells an unreachable origin from a rejected key.
+	fetch := exec.Command("git", "fetch", "--quiet", "origin")
+	fetch.Stderr = os.Stderr
+	if err := fetch.Run(); err != nil {
+		refuse("the push", "git fetch origin did not succeed (output above)", "fix what it reports, then koryph push again",
+			"owner")
 	}
 	// All of main before the first push.
 	rng := mainID

@@ -32,7 +32,13 @@ type plan struct {
 	Size   string
 	Issue  string
 	Files  []string
-	Verify any // checked to be a list of commands when they run
+	Verify any // checked to be a list of commands at approval and when they run
+}
+
+// listed reports whether verify: is a list of commands, each one string.
+func (p plan) listed() bool {
+	commands, isList := p.Verify.([]any)
+	return isList && !slices.ContainsFunc(commands, func(c any) bool { _, isString := c.(string); return !isString })
 }
 
 // size is the plan's size: when it is a positive number of added lines, else 0.
@@ -54,6 +60,11 @@ func planOnMain(slug string, strict bool) plan {
 		refuse("work on plan/"+slug, "there is no plans/"+slug+".md on "+mainBranch(),
 			"the owner commits the plan on "+mainBranch()+" and runs koryph approve "+slug, "owner")
 	}
+	return parsePlan(slug, text, strict)
+}
+
+// parsePlan reads text as plans/<slug>.md on main, as planOnMain does.
+func parsePlan(slug, text string, strict bool) plan {
 	var p plan
 	front, ok := frontMatter(text)
 	if strict && !ok && (text == "---" || strings.HasPrefix(text, "---\n")) {
@@ -87,9 +98,21 @@ func frontMatter(text string) (string, bool) {
 	return strings.Join(lines[1:end+1], "\n"), true
 }
 
+func refuseMerged(slug string) {
+	refuse(
+		"work on plan/"+slug,
+		fmt.Sprintf("plans/%s.md on %s has status: done, so it is already merged", slug, mainBranch()),
+		"koryph push, if origin lacks it; further work takes a new plan",
+		"owner",
+	)
+}
+
 // approvedPlan returns the plan for slug when it is approved and the approval is signed.
 func approvedPlan(slug string, c config) plan {
 	p := readPlan(slug)
+	if p.Status == "done" {
+		refuseMerged(slug)
+	}
 	if p.Status != "approved" {
 		refuse(
 			"work on plan/"+slug,

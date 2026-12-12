@@ -352,13 +352,14 @@ flowchart LR
   - a failing deletion of a release's tag is ignored: the first failure stands, and nothing
     says the tag is still there.
 - **F9 git's own words** (UC7; AC10). Changed: a failure of a `git` child says what git wrote
-  on its standard error, with the subcommand and its exit status. Today it gives the
-  subcommand and the status alone.
+  on its standard error, with the subcommand and its exit status. Today a captured `git`
+  child's failure gives the subcommand and the status alone; `koryph push`'s fetch of `origin`
+  streams git's standard error to the person.
 - **F10 Typed boundaries** (UC1; AC11, AC12). A plan's `verify:`, the `[instructions]` table
   and the agents and sandbox settings koryph hands Claude Code are typed values, not `any`.
   The same input is accepted and refused as today, at the same moment: a `verify:` that is
-  not a list of commands passes every read of the plan and is refused only when a stale
-  branch is re-verified.
+  not a list of commands is refused by `koryph approve` and, for a plan approved before that
+  check, when a stale branch is re-verified.
 - **F11 Long functions split** (UC1; AC13). `doctor` is one named function for each check,
   `loadConfig` is decoding and validation apart, and `role` is composition and start apart.
   `runJob` stays whole: the order of its signal, wait and drain steps is its behaviour.
@@ -466,7 +467,8 @@ flowchart LR
   from them:
   - inherited from koryph, so a child's own progress works: a `verify:` line, a `[[tool]]`
     command, `nix`, `ssh`, the secret scan, the signing `git`, the diff viewer;
-  - captured, where koryph reads the output itself: `git`'s;
+  - captured, where koryph reads the output itself: `git`'s, except the standard error of
+    `koryph push`'s fetch of `origin`, which is inherited;
   - piped from one child into another: the bundle into the job script, the diff into its
     viewer;
   - joined and recorded: a job's line, whose one stream koryph shows on standard output and
@@ -667,9 +669,10 @@ about 600 to 1,150 (N1).
   first failure and then the undoing's, and the exit status is the first's.
 - [ ] AC10: with a `git` child made to fail, koryph's failure line holds the text git wrote
   on standard error, the subcommand and the exit status.
-- [ ] AC11: a plan whose `verify:` is not a list of commands is approved, shown by
-  `koryph review` and merged while its branch is on the main branch's tip; with the branch
-  behind, the merge is refused with today's message and the main branch is unchanged.
+- [ ] AC11: a plan whose `verify:` is not a list of commands is refused by `koryph approve`
+  with today's message; one approved before that check is shown by `koryph review` and merged
+  while its branch is on the main branch's tip; with the branch behind, the merge is refused
+  with today's message and the main branch is unchanged.
 - [ ] AC12: a malformed `[instructions]` table is refused with today's message, and no `any`
   remains at the three boundaries of F10.
 - [ ] AC13: `doctor` has one named function for each check, `loadConfig` decodes and

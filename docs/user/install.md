@@ -61,7 +61,7 @@ replacement if git tracks files there. It then ensures the clone's
 `info/exclude` contains `/.koryph/`. If project policy loads, including defaults when
 `koryph.toml` is absent, it removes the Claude sub-agent files `.claude/agents/koryph-*.md` that
 koryph 0.1.0 wrote; it writes no file for a harness ([starting a role](config.md#starting-a-role)).
-The command exits 0. A refusal is printed and ends entry. If entry reaches the final hook check and
+The command exits 0. A refusal is printed as a warning and ends entry. If entry reaches the final hook check and
 that check fails, it prints
 `koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)`.
 

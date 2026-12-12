@@ -24,6 +24,10 @@ func merge(slug, note string) {
 	key := signingKey("the merge")
 	out, code := git("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
 	if code != 0 {
+		// A merge deletes the branch, so a merged plan says so; any other plan, or none, has no branch.
+		if text, planned := onMain("plans/" + slug + ".md"); planned && parsePlan(slug, text, false).Status == "done" {
+			refuseMerged(slug)
+		}
 		refuse("the merge", "there is no branch plan/"+slug, "name an existing plan branch", "owner")
 	}
 	orig, base := strings.TrimSpace(out), mainID
@@ -153,8 +157,7 @@ func checkCommits(slug string, p plan, rng string) {
 }
 
 func rebaseAndVerify(slug string, p plan, base, tip string) string {
-	commands, isList := p.Verify.([]any)
-	if !isList || slices.ContainsFunc(commands, func(c any) bool { _, isString := c.(string); return !isString }) {
+	if !p.listed() {
 		refuse(
 			"the merge",
 			"verify: in plans/"+slug+".md on "+mainBranch()+" is not a list of commands",
@@ -162,6 +165,7 @@ func rebaseAndVerify(slug string, p plan, base, tip string) string {
 			"owner",
 		)
 	}
+	commands := p.Verify.([]any)
 	wt, err := os.MkdirTemp("", "koryph-merge")
 	if err != nil {
 		fail("cannot make a temporary directory: %v", err)
