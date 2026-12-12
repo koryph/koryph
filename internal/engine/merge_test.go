@@ -267,14 +267,20 @@ func TestMerge(t *testing.T) {
 	})
 	r.stage("plans/q.md", "---\nstatus: draft\nsize: 1\nfiles:\n  - docs/user/*\nverify: []\n---\n")
 	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add q")
+	r.stage("plans/y.md", "---\nstatus: draft\nverify: [\n---\n")
+	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add y")
 	main = r.id(t, "main")
 	t.Run("merging a done plan again says it is merged, with its branch deleted or checked out", func(t *testing.T) {
+		trace := filepath.Join(t.TempDir(), "trace")
 		for _, slug := range []string{"c", "h"} {
 			r.fails(t, `^koryph merge: refused work on plan/`+slug+`: plans/`+slug+`\.md on main has status: done, so it is `+
 				`already merged\. Next: koryph push, if origin lacks it; further work takes a new plan \(owner\)\n$`, refusal,
-				merging(slug, "CONFIRM=x")...)
+				merging(slug, "CONFIRM=x", "GIT_TRACE="+trace)...)
 		}
-		for _, slug := range []string{"q", "typo"} {
+		if b, _ := os.ReadFile(trace); strings.Count(string(b), ":plans/c.md") != 1 {
+			t.Errorf("plans/c.md not read once:\n%s", b)
+		}
+		for _, slug := range []string{"q", "y", "typo"} {
 			r.fails(t, `^koryph merge: refused the merge: there is no branch plan/`+slug+`\.`, refusal,
 				merging(slug, "CONFIRM=x")...)
 		}

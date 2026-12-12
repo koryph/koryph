@@ -286,13 +286,21 @@ func TestPushFetch(t *testing.T) {
 				`koryph push: refused the push: git fetch origin did not succeed \(output above\)`,
 			refusal,
 			"GIT_SSH_COMMAND=echo 'Permission denied (publickey).' >&2; exit 255 #",
+			"GIT_ALLOW_PROTOCOL=ssh",
 			"koryph",
 			"push",
 		)
 	})
 	r.git("remote", "set-url", "origin", filepath.Join(r.dir, "missing"))
 	t.Run("an origin that does not exist is refused with git's own output", func(t *testing.T) {
-		r.fails(t, `(?s)does not appear to be a git repository.*git fetch origin did not succeed`, refusal, "koryph", "push")
+		r.fails(
+			t,
+			`(?s)does not appear to be a git repository.*git fetch origin did not succeed`,
+			refusal,
+			"GIT_ALLOW_PROTOCOL=file",
+			"koryph",
+			"push",
+		)
 	})
 }
 
@@ -366,6 +374,7 @@ func TestPushDelegate(t *testing.T) {
 	r.stage("koryph.toml", "[autonomy]\nmerge = \"delegate\"\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: owner pushes")
 	t.Run("and is refused without CONFIRM while the setting is owner", func(t *testing.T) {
-		r.fails(t, "there is no terminal to confirm on", refusal, "koryph", "push")
+		r.fails(t, "there is no terminal to confirm on", refusal, "GIT_ALLOW_PROTOCOL=file",
+			"koryph", "push")
 	})
 }

@@ -60,20 +60,24 @@ func planOnMain(slug string, strict bool) plan {
 		refuse("work on plan/"+slug, "there is no plans/"+slug+".md on "+mainBranch(),
 			"the owner commits the plan on "+mainBranch()+" and runs koryph approve "+slug, "owner")
 	}
-	return parsePlan(slug, text, strict)
+	p, err := parsePlan(slug, text, strict)
+	if err != nil {
+		fail("%v", err)
+	}
+	return p
 }
 
 // parsePlan reads text as plans/<slug>.md on main, as planOnMain does.
-func parsePlan(slug, text string, strict bool) plan {
+func parsePlan(slug, text string, strict bool) (plan, error) {
 	var p plan
 	front, ok := frontMatter(text)
 	if strict && !ok && (text == "---" || strings.HasPrefix(text, "---\n")) {
-		fail("plans/%s.md on %s opens its front matter and never closes it", slug, mainBranch())
+		return p, fmt.Errorf("plans/%s.md on %s opens its front matter and never closes it", slug, mainBranch())
 	}
 	if ok && yaml.Unmarshal([]byte(front), &p) != nil {
-		fail("plans/%s.md on %s does not parse", slug, mainBranch())
+		return p, fmt.Errorf("plans/%s.md on %s does not parse", slug, mainBranch())
 	}
-	return p
+	return p, nil
 }
 
 // planSlugs are the slugs of the plans on main, README left out, in git's order.

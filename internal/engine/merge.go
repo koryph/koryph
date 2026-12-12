@@ -25,8 +25,10 @@ func merge(slug, note string) {
 	out, code := git("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
 	if code != 0 {
 		// A merge deletes the branch, so a merged plan says so; any other plan, or none, has no branch.
-		if text, planned := onMain("plans/" + slug + ".md"); planned && parsePlan(slug, text, false).Status == "done" {
-			refuseMerged(slug)
+		if text, planned := onMain("plans/" + slug + ".md"); planned {
+			if p, err := parsePlan(slug, text, false); err == nil && p.Status == "done" {
+				refuseMerged(slug)
+			}
 		}
 		refuse("the merge", "there is no branch plan/"+slug, "name an existing plan branch", "owner")
 	}
