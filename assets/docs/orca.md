@@ -36,7 +36,7 @@ flowchart TB
 | Permission prompt | `orca orchestration approve --dispatch <d> --prompt <approval id> --reason "<why>" --json`; `deny` with the same options                                           | `approve` observed; these read: once only; approve refused while Orca's setting is off, deny when the prompt has no refuse-once option; a person-only prompt stays with the user; the first answer wins |
 | Mail a worker     | `orca orchestration send --to dispatch:<d> --subject "<s>" --body "<b>" --json`                                                                                    | Read at the worker's next tool step; `--interrupt` does nothing for it                                                                                                                                  |
 | See               | `orca orchestration worker-list --run <run>`; `worker-show`, `worker-read --dispatch <d>`; `orca terminal read --terminal <h> --screen`; `orca worktree ps --json` | A worktree made with git is in no listing while hidden; sub-agents show only in `ps --json`                                                                                                             |
-| Start a job       | `orca terminal create --worktree WT --title <name> --command '<job line>' --json`                                                                                  | Without `exec` in the job line the shell never exits                                                                                                                                                    |
+| Start a job       | `orca terminal create --worktree WT --title <name> --command "$job_line" --json`                                                                                   | Without `exec` in the job line the shell never exits                                                                                                                                                    |
 | Wait for a job    | `orca terminal wait --terminal <h> --for exit --timeout-ms <n> --json`                                                                                             | `exitCode` is always 0: read koryph's record                                                                                                                                                            |
 | Stop              | `orca terminal close --terminal <h> --json`                                                                                                                        | `worker-stop` stops nothing here. Closing drops the transcript: read it first                                                                                                                           |
 | Settle            | `orca orchestration task-update --id <task> --status <completed or failed> --result "<text>" --json`                                                               | Needed after a stop, an `escalation` and a worker that never reported                                                                                                                                   |
@@ -44,7 +44,7 @@ flowchart TB
 
 `WT` is `path:<absolute path of the worktree>`. The role line is
 `nix develop --command koryph role <role>`; the job line is
-`exec nix develop --command koryph job <name> <command line>`.
+`exec nix develop --command koryph job <name> <line>`, `<line>` the whole command line shell-quoted as one argument. `job_line` holds that job line, the quotes around `<line>` included.
 
 A role the user's settings run in Codex or Grok runs once, and is a job whose command line is
 `koryph role <role> <slug>`, its verdict in the job's record. The reviewer is never an Orca
@@ -54,7 +54,7 @@ sub-agent, or, when the user sets `orca.reviewer = "job"`, a job running
 sub-agent for, is a worker: the role line, interactive, handed its Task.
 
 01. A worker's "done" and `outcome` are its own claim, and a job's result is koryph's record,
-    never Orca's exit code: verify with git and the plan's `verify:` commands.
+    never Orca's exit code: verify with git and the plan's `verify:` commands, each run only as a job, never in your own shell, where the project's `ask` rules stop your call and nothing in Orca answers it.
 02. Workers ask only through `ask`. Answer at once. A worker that decided alone says what it
     decided: check it against your answer.
 03. Your mail lands at a worker's next tool step, and nothing you send interrupts it. Never type

@@ -20,8 +20,9 @@ Read first:
 - [`.koryph/docs/workflow.md`](../docs/workflow.md)
 - [`.koryph/docs/review.md`](../docs/review.md)
 
-1. Start an implementer on branch `plan/<slug>` in its own worktree, once `koryph enter` has run
-   there, which writes `.koryph/` in it. Start a role with `koryph role <role> <slug>`; a role
+1. Make the plan's worktree with `git worktree add -b plan/<slug> <path> <main>`. Git refuses a
+   `plan/<slug>` that already exists: report it to the owner and never reuse it. Run
+   `koryph enter` there, which writes `.koryph/` in it, and start an implementer in it. Start a role with `koryph role <role> <slug>`; a role
    you have as a Claude Code sub-agent (`koryph-<role>`) gets, as its whole task, the plan's
    path, its worktree and its branch, and in a fix cycle the accepted findings.
 2. When it reports, read the diff and run the plan's `verify:` commands yourself: a report is

@@ -50,8 +50,7 @@ orca terminal create --worktree "path:$clone" --title "sup-$plan" \
   --command "nix develop --command koryph role supervisor $plan" --json
 ```
 
-Keep the `handle` it prints. Commands the project's settings ask about, a `verify:` line the
-supervisor runs itself included, wait on its terminal for your answer.
+Keep the `handle` it prints. A command the supervisor runs itself that the project's settings ask about waits on its terminal for your answer.
 
 ## The reviewer as a job
 

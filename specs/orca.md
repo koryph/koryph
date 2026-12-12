@@ -219,7 +219,7 @@ flowchart TB
   question in time (observed, first run). One supervisor runs one plan; the owner starts each.
 - **F5 The worktree** (UC4; AC13). A plan's worktree is made with git on exactly
   `plan/<slug>`, from the main branch, and Orca is given its path. A taken branch is refused,
-  by git. No plan's worktree is made by Orca, which names the branch after the worktree or
+  by git, and the supervisor reports it to the owner and never reuses it: in plan 0123's run a supervisor that left out `-b` took an existing branch ([Result](../plans/0123-orca-recorded-runs.md#result), check 8). No plan's worktree is made by Orca, which names the branch after the worktree or
   renames a taken one (observed).
   - It is in a folder beside the clone, not under Orca's own.
 - **F6 A role as a worker** (UC4; AC11, AC13). A role is started by `koryph role <role>` in an
@@ -345,17 +345,17 @@ flowchart TB
   | Permission prompt | `orca orchestration approve --dispatch <d> --prompt <approval id> --reason "<why>" --json`; `deny` with the same options                                           | `approve` observed; these read: once only; approve refused while Orca's setting is off, deny when the prompt has no refuse-once option; a person-only prompt stays with the user; the first answer wins |
   | Mail a worker     | `orca orchestration send --to dispatch:<d> --subject "<s>" --body "<b>" --json`                                                                                    | Read at the worker's next tool step; `--interrupt` does nothing for it                                                                                                                                  |
   | See               | `orca orchestration worker-list --run <run>`; `worker-show`, `worker-read --dispatch <d>`; `orca terminal read --terminal <h> --screen`; `orca worktree ps --json` | A worktree made with git is in no listing while hidden; sub-agents show only in `ps --json`                                                                                                             |
-  | Start a job       | `orca terminal create --worktree WT --title <name> --command '<job line>' --json`                                                                                  | Without `exec` in the job line the shell never exits                                                                                                                                                    |
+  | Start a job       | `orca terminal create --worktree WT --title <name> --command "$job_line" --json`                                                                                   | Without `exec` in the job line the shell never exits                                                                                                                                                    |
   | Wait for a job    | `orca terminal wait --terminal <h> --for exit --timeout-ms <n> --json`                                                                                             | `exitCode` is always 0: read koryph's record                                                                                                                                                            |
   | Stop              | `orca terminal close --terminal <h> --json`                                                                                                                        | `worker-stop` stops nothing here. Closing drops the transcript: read it first                                                                                                                           |
   | Settle            | `orca orchestration task-update --id <task> --status <completed or failed> --result "<text>" --json`                                                               | Needed after a stop, an `escalation` and a worker that never reported                                                                                                                                   |
   | Clean up          | `orca terminal close --worktree WT --all --json`; `git worktree remove <path>`                                                                                     | Before the merge, or `koryph merge` keeps the branch                                                                                                                                                    |
 
   The role line is `nix develop --command koryph role <role>`; the job line is
-  `exec nix develop --command koryph job <name> <command line>`.
+  `exec nix develop --command koryph job <name> <line>`, `<line>` the whole command line shell-quoted as one argument. `job_line` holds that job line, the quotes around `<line>` included.
 
   01. A worker's "done" and `outcome` are its own claim, and a job's result is koryph's record,
-      never Orca's exit code: verify with git and the plan's `verify:` commands.
+      never Orca's exit code: verify with git and the plan's `verify:` commands, each run only as a job, never in your own shell, where the project's `ask` rules stop your call and nothing in Orca answers it.
   02. Workers ask only through `ask`. Answer at once. A worker that decided alone says what it
       decided: check it against your answer (F8).
   03. Your mail lands at a worker's next tool step, and nothing you send interrupts it. Never
