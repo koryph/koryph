@@ -374,7 +374,6 @@ func TestPushDelegate(t *testing.T) {
 	r.stage("koryph.toml", "[autonomy]\nmerge = \"delegate\"\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: owner pushes")
 	t.Run("and is refused without CONFIRM while the setting is owner", func(t *testing.T) {
-		r.fails(t, "there is no terminal to confirm on", refusal, "GIT_ALLOW_PROTOCOL=file",
-			"koryph", "push")
+		r.fails(t, "there is no terminal to confirm on", refusal, "koryph", "push")
 	})
 }
