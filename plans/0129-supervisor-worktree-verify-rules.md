@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/orca.md
-status: draft
+status: approved
 size: 1
 files:
   - assets/roles/supervisor.md
