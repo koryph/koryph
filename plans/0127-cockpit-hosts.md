@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: none
-status: draft
+status: approved
 size: 1
 files:
   - docs/decisions/0007-cockpit-hosts.md
