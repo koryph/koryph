@@ -535,10 +535,10 @@ says so.
 
 ## Acceptance criteria
 
-- [ ] AC1: a project whose flake takes koryph as an input has `koryph` in its dev shell; in a
+- [x] AC1: a project whose flake takes koryph as an input has `koryph` in its dev shell; in a
   fresh clone the first shell entry writes `.koryph/`, `koryph setup` enables the hooks, and a
   second run of either, after one that succeeded with the same settings, changes nothing.
-  Missing: the audit has not recorded the run in a fresh project; the release plan's record holds it.
+  Recorded run: [0132's Result](../plans/0132-fresh-project-findings.md#result).
 
 - [x] AC2: after setup `git status` is clean, and no path under `.koryph/` can be committed.
 
