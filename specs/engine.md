@@ -442,10 +442,9 @@ acceptance criteria that check the use case.
   reviewer judges each on what it covers. A change over its target merges only when the
   review note says what the extra product lines are for, which the reviewer has judged. No
   count alone refuses a test, a doc line or a needed fix.
-- **F17 Scope review** (UC6; AC22). Over `refinement.size_cap` times the target (default 2) the
-  work stops for a scope review, a planning-tier read of every product line against the
-  plan and the spec at the project's review independence. What is still over after it
-  merges only with the owner's reason and an approver's key, never a delegate's.
+- **F17 Over the cap** (UC6; AC22). Over `refinement.size_cap` times the target (default 2) the
+  reviewer judges in its review whether each line over the cap is needed, and the change merges
+  only with the owner's reason and an approver's key, never a delegate's.
 - **F18 Refinement** (UC6, UC16; AC23). A fix cycle changes only what the accepted findings name, and
   the open findings fall with each cycle. A plan has `refinement.fix_cycles` cycles
   (default 3). The note states the cycles used; past the allowance, or for work after the

@@ -95,8 +95,8 @@ still open, which stays in the count.
 
 ```mermaid
 flowchart LR
-  I[implement] -.->|over size_cap x S| SR[stop for the scope review;<br/>what is still over goes to the owner]
   I --> R[review: count open<br/>gating findings]
+  R -.->|over size_cap x S| SR[the reviewer judges each line over the cap;<br/>the owner signs the done commit with OVERSIZE]
   R -->|none| D[done: record the numbers]
   R -->|some: the first review,<br/>or fewer than last review| F[fix cycle: only what the<br/>accepted findings name]
   F --> R
@@ -114,12 +114,10 @@ flowchart LR
   diagnostics. An overrun is judged by what its lines are for: readability and ease of debugging
   are not traded for size, and a line no step or the spec names, or a test that covers nothing
   required, stays a gating finding ([verdict](#verdict)).
-- Over `size_cap × S` product lines (default 2) the work stops for a scope review: a
-  planning-tier read of every product line against the plan and the spec, at the project's
-  review [independence](#independence). What is still over goes to the owner: `koryph merge`
-  refuses it without the owner's `OVERSIZE=<reason>`, and with it the done commit counts only when
-  an approver's key signs it. The refusal names the scope review; the engine does not check that
-  it happened.
+- Over `size_cap × S` product lines (default 2) the reviewer judges in its review whether each
+  line over the cap is needed, and the owner signs the done commit carrying the
+  `OVERSIZE=<reason>`. `koryph merge` refuses the change without the reason, and the done commit
+  counts only when an approver's key signs it.
 - Tests and docs have no line target and are judged on what they cover: each added test by the
   acceptance criterion or step it covers and by failing without the code it tests.
 - Implementation holds to the plan's steps and the spec. An idea beyond them goes in the note

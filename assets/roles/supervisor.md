@@ -33,7 +33,8 @@ Read first:
 4. Count the fix cycles and run one only as [refinement](../docs/review.md#refinement) allows:
    past `fix_cycles`, or after no finding is open, only with a reason accepted as it says. Never
    accept or build a proposal; it is the owner's to read. Over `size_cap` times `size:` in
-   product lines, stop for the [scope review](../docs/review.md#refinement).
+   product lines, the reviewer judges the lines over the cap and the owner signs the done commit
+   carrying the `OVERSIZE` reason ([refinement](../docs/review.md#refinement)).
 5. Before a step that cannot be undone (a merge, a push, closing an issue), check the state the
    step before it left: the commit, the branch, the record. Never trust a printed or piped exit
    status.

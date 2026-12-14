@@ -50,8 +50,8 @@ func merge(slug, note string) {
 	if n := lines(c, fork, orig); float64(n.product) > c.Refinement.SizeCap*float64(p.size())+eps && oversize == "" {
 		refuse("the merge", fmt.Sprintf("plan/%s adds %d lines of product code, over %g times its size: %d",
 			slug, n.product, c.Refinement.SizeCap, p.size()),
-			"have a planning-tier scope review read every product line against the plan and the spec; "+
-				"if still over, merge with OVERSIZE=<reason> and an approver's key", "owner")
+			"have the reviewer state whether each line over the cap is needed; "+
+				"merge with OVERSIZE=<reason> and an approver's key", "owner")
 	}
 	// Checked before anything of the branch runs, and before a rebase could drop a merge commit.
 	checkCommits(slug, p, fork+".."+orig)

@@ -636,17 +636,17 @@ func TestMergeSize(t *testing.T) {
 	t.Run("and merge with it", func(t *testing.T) { r.ok(t, merging("o", delegate)...) })
 
 	branch("c", "1", 3)
-	t.Run("over size_cap times size: the merge is refused, naming the scope review first", func(t *testing.T) {
+	t.Run("over size_cap times size: the merge is refused without OVERSIZE", func(t *testing.T) {
 		r.fails(t, `(?m)refused the merge: plan/c adds 3 lines of product code, over 2 times its size: 1\. `+
-			`Next: have a planning-tier scope review read every product line against the plan and the spec; `+
-			`if still over, merge with OVERSIZE=<reason> and an approver's key \(owner\)$`, refusal, merging("c")...)
+			`Next: have the reviewer state whether each line over the cap is needed; `+
+			`merge with OVERSIZE=<reason> and an approver's key \(owner\)$`, refusal, merging("c")...)
 	})
 	t.Run("a delegate's merge is refused with a reason", func(t *testing.T) {
-		r.fails(t, "not signed by a key in trust/approvers", refusal, merging("c", delegate, "OVERSIZE=scope reviewed")...)
+		r.fails(t, "not signed by a key in trust/approvers", refusal, merging("c", delegate, "OVERSIZE=each line needed")...)
 	})
 	t.Run("an approver's merges with a reason", func(t *testing.T) {
-		r.ok(t, merging("c", "OVERSIZE=scope reviewed")...)
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Oversize)", "main"); out != "Oversize: scope reviewed\n\n" {
+		r.ok(t, merging("c", "OVERSIZE=each line needed")...)
+		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Oversize)", "main"); out != "Oversize: each line needed\n\n" {
 			t.Errorf("trailer:\n%q", out)
 		}
 	})
