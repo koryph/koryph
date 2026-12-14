@@ -33,8 +33,10 @@ flowchart LR
    branch `plan/<slug>`, started from `main`; no stacking. Whoever makes the worktree runs
    `koryph enter` in it before the implementer starts, which writes `.koryph/` there. The
    implementer changes only the plan's files and runs the local verify commands.
-4. **Verify.** The supervisor runs every `verify:` command, locally or on a compute host
-   (`koryph remote`, [compute](compute.md)).
+4. **Verify.** The supervisor runs every `verify:` command in the plan's worktree, clean at the
+   branch's tip (`git status` shows nothing), as a recorded job, `koryph job "$name" "$line"`,
+   each with its own name and `line` holding the entry's YAML value. For a compute host the job's
+   line is the `koryph remote` command that runs it ([compute](compute.md)).
 5. **Review.** A reviewer as [independent](review.md#independence) as the project requires
    applies [review.md](review.md).
    The [refinement rules](review.md#refinement) limit review and fix cycles.

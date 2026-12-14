@@ -9,7 +9,11 @@ change. Owner review follows [autonomy](workflow.md#autonomy). This page is what
 
 ## Evidence, not claims
 
-- Read the verify output itself. "Tests pass" from the implementer is not evidence.
+- Read the verify output itself: for each `verify:` line, the record of the supervisor's
+  [job](workflow.md), the directory `koryph/jobs/<name>/` in the one that
+  `git rev-parse --git-common-dir` names. A record is that line's when its `line` is that line or
+  the `koryph remote` command that runs it and its `commit` is the branch's tip; it is a pass only
+  when its `status` is `0`. "Tests pass" from the implementer is not evidence.
 - Ask for the failing run of each acceptance criterion's test ([testing](testing.md)); a result
   that depends on timing, the host or a retry is a defect, not a pass.
 

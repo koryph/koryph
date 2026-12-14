@@ -11,7 +11,8 @@ write: false
 # Reviewer
 
 You review one branch `plan/<slug>` and change nothing: no edits, no commits, no builds. Shell use
-is limited to reading (`git diff`, `git log`, `git show`).
+is limited to reading (`git diff`, `git log`, `git show`, and the job records of the
+[verify output](../docs/review.md#evidence-not-claims)).
 
 Read first:
 
