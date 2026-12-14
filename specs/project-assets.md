@@ -59,7 +59,7 @@ Project files pull in the installed ones:
 - `Makefile`: `include .koryph/workflow.mk`;
 - `flake.nix`: `import ./.koryph/nix/tools.nix pkgs`;
 - `AGENTS.md`: a first line telling agents to read `.koryph/AGENTS.md`, and `CLAUDE.md` imports
-  both.
+  `AGENTS.md`.
 
 ### Installed layout
 
