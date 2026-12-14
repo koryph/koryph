@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/go-structure.md
-status: draft
+status: approved
 size: 1
 files:
   - specs/go-structure.md
