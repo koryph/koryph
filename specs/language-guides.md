@@ -572,8 +572,7 @@ flowchart LR
 | 5   | koryph's own checks (F22): staticcheck in the dev shell (`flake.nix`) and in `koryph.toml`; built when no move of [Go structure](go-structure.md) is open                                                                                                                                                                                                                                                                                                             | The dev shell's lines, 1 to 3, and the fixes its findings need, to be measured                                                             |
 | 6   | The other six guides, one plan each, in any order: `bash`, `rust`, `python`, `javascript`, `typescript`, `svelte`. Each plan reads its sources first. They share no file and may be built together                                                                                                                                                                                                                                                                    | 1 each                                                                                                                                     |
 
-Row 2, by today's measure, trims nothing: no start passes a ceiling, and guides come on top
-of it. It still measures, since row 1 and every plan before it add lines. A trim edits
+Row 2 measures, since row 1 and every plan before it add lines. A trim edits
 pages; composing part of a page would change [engine](engine.md) F10, which no decision
 does.
 
