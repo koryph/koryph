@@ -151,7 +151,7 @@ func policy() (config, toml.MetaData) {
 	c.Autonomy = map[string]string{"approve": "owner", "merge": "owner", "push": "owner"}
 	c.Review.Independence = "session"
 	r := &c.Refinement
-	r.SizeCap, r.FixCycles = 2, 3
+	r.SizeCap, r.FixCycles, r.Docs = 2, 3, []string{"*.md"}
 	c.Lint.Width = 120
 	text, ok := onMain("koryph.toml")
 	if !ok {

@@ -436,7 +436,7 @@ acceptance criteria that check the use case.
 ### Size, refinement and scope
 
 - **F16 Size** (UC5, UC6; AC22). A plan's `size:` is its target in added lines of product code.
-  `koryph.toml` names the globs of the project's tests, of its docs and of files that are
+  The effective refinement settings ([defaults](../docs/user/config.md#koryphtoml)) name the globs of the project's tests, of its docs and of files that are
   not counted (lock and generated files); every other path a change touches is product.
   The card and the done commit give the three numbers. Tests and docs have no target: the
   reviewer judges each on what it covers. A change over its target merges only when the

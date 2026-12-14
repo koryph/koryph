@@ -81,7 +81,7 @@ func TestMerge(t *testing.T) {
 			"merges at the default floor and the record says session",
 		func(t *testing.T) {
 			want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\nFix cycles: 0\n\n" +
-				"Product: 2\nTests: 0\nDocs: 0\nSize: 1000\nTotal: 9\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n\n"
+				"Product: 0\nTests: 0\nDocs: 2\nSize: 1000\nTotal: 7\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n\n"
 			if out := r.ok(t, "log", "-1", "--format=%B", "main"); out != want {
 				t.Errorf("message:\n%q", out)
 			}
@@ -291,7 +291,7 @@ func TestMerge(t *testing.T) {
 
 	r.approved(t, "z", "size: 2\nfiles:\n  - docs/user/*\nverify: []\n")
 	r.git("switch", "-q", "-c", "plan/z")
-	r.stage("docs/user/z.md", "1\n2\n3\n4\n5\n")
+	r.stage("docs/user/z.txt", "1\n2\n3\n4\n5\n")
 	r.commit(t)
 	r.git("switch", "-q", "main")
 	refs := r.ok(t, "for-each-ref")
@@ -314,7 +314,7 @@ func TestMerge(t *testing.T) {
 		r.ok(t, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE=one file of data")...)
 	})
 	t.Run("the reason is in the done commit", func(t *testing.T) {
-		want := "Product: 5\nTests: 0\nDocs: 0\nSize: 2\nTotal: 17\nBase: " + r.id(t, "main~2") +
+		want := "Product: 5\nTests: 0\nDocs: 0\nSize: 2\nTotal: 12\nBase: " + r.id(t, "main~2") +
 			"\nIndependence: session\nOversize: one file of data\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
 			t.Errorf("trailers:\n%s", out)
@@ -326,7 +326,7 @@ func TestMerge(t *testing.T) {
 	r.git("commit", "-q", "--no-verify", "-m", "chore: cap at 2.28 times")
 	r.approved(t, "y", "size: 25\nfiles:\n  - docs/user/*\nverify: []\n")
 	r.git("switch", "-q", "-c", "plan/y")
-	r.stage("docs/user/y.md", strings.Repeat("line\n", 57))
+	r.stage("docs/user/y.txt", strings.Repeat("line\n", 57))
 	r.commit(t)
 	r.git("switch", "-q", "main")
 	t.Run("with size_cap 2.28 a branch over twice its size and at exactly 2.28 times it merges", func(t *testing.T) {
@@ -393,7 +393,7 @@ func TestMergeDelegate(t *testing.T) {
 		r.ok(t, merging("d", delegate)...)
 	})
 	t.Run("and the done commit carries the Delegated trailer", func(t *testing.T) {
-		want := "Product: 1\nTests: 0\nDocs: 0\nSize: 1000\nTotal: 11\nBase: " + r.id(t, "main~2") +
+		want := "Product: 0\nTests: 0\nDocs: 1\nSize: 1000\nTotal: 10\nBase: " + r.id(t, "main~2") +
 			"\nIndependence: session\nDelegated: merge\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
 			t.Errorf("trailers:\n%s", out)
