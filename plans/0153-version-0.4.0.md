@@ -9,7 +9,7 @@ files:
 verify:
   - make lint
   - make test
-  - grep -qx '0.4.0' VERSION && grep -qx 'koryph 0.4.0' docs/user/install.md
+  - test "$(cat VERSION)" = 0.4.0 && grep -Fqx 'koryph 0.4.0' docs/user/install.md
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
