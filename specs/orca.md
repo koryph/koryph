@@ -265,8 +265,8 @@ flowchart TB
   - Why a command: Orca reports neither status nor output (observed); `koryph remote` returns
     them only to its caller and runs only make targets on hosts; and the spike's way round is
     shell an agent types, which [engine](engine.md) F1 does not ship.
-- **F13 The reviewer** (UC5; AC13, AC15). A read-only sandbox cannot reach Orca's command
-  line, so the reviewer is never an Orca worker.
+- **F13 The reviewer** (UC5; AC13, AC15). The reviewer never runs a cockpit host's
+  command, so it is never an Orca worker.
   - In Codex or Grok it is a recorded job, `koryph role reviewer <plan>` under `koryph job`;
     its verdict reaches the supervisor through the job's record (observed with Codex: the
     sandbox held, the verdict was whole).

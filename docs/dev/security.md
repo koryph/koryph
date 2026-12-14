@@ -110,3 +110,7 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
   Code with.** As a sub-agent of another session it runs under that session's settings, still
   without Edit and Write. The sandbox's temporary directory stays writable; a command that writes
   to a denied path fails.
+- **A read-only role's sandbox may not keep it from a cockpit host's socket.** Codex's read-only
+  sandbox let a reviewer list and capture Rex panes. The reviewer role's rule never to run a
+  cockpit host's command ([reviewer](../../assets/roles/reviewer.md)) guides it; nothing enforces
+  it.

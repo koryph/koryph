@@ -48,7 +48,7 @@ flowchart TB
 
 A role the user's settings run in Codex or Grok runs once, and is a job whose command line is
 `koryph role <role> <slug>`, its verdict in the job's record. The reviewer is never an Orca
-worker, because its read-only sandbox cannot reach Orca's command line: in Claude Code it is your
+worker, because it never runs a cockpit host's command ([reviewer](../roles/reviewer.md)): in Claude Code it is your
 sub-agent, or, when the user sets `orca.reviewer = "job"`, a job running
 `koryph role reviewer <slug>`. A role that writes and runs in Claude Code, which you have no
 sub-agent for, is a worker: the role line, interactive, handed its Task.

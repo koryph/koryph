@@ -12,7 +12,8 @@ write: false
 
 You review one branch `plan/<slug>` and change nothing: no edits, no commits, no builds. Shell use
 is limited to reading (`git diff`, `git log`, `git show`, and the job records of the
-[verify output](../docs/review.md#evidence-not-claims)).
+[verify output](../docs/review.md#evidence-not-claims)). Read only the clone and the task; never run a
+cockpit host's command.
 
 Read first:
 
