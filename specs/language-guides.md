@@ -17,8 +17,9 @@ Every statement is the owner's decision of 2026-12-06 (on question 7 of the
 [spike](../plans/0096-go-code-review-spike.md), on a guide page's requirements or on a
 question this spec put) or of 2026-12-14 (on building plans in parallel where files and
 dependencies allow, on guides in koryph's own words that adapt nothing, and on `go fix` as a
-`[[tool]]` entry), or a finding of the research a decision rests on. That research is
-beside the repository: the spike's reading of published guidance, in
+`[[tool]]` entry) or of 2026-12-15 (on test tools, a guide's parts, the order of authority and
+the parked Python and JavaScript guides), or a finding of the research a decision rests on.
+That research is beside the repository: the spike's reading of published guidance, in
 `../research_notes/Go code review spike/idiom_guidance.md`, and the report on instruction
 length, in `../reports/Agent instruction length tradeoffs.md`, called the length report
 below.
@@ -297,7 +298,10 @@ cites.
     cause; an error returned or logged, not both; an interface declared where it is used; a
     table with `t.Run` where cases share their logic.
   - The Go guide's part on tests states the owner's decision: Go's `testing` package alone,
-    and no assertion library. A project that chose one says so in its own page (F17).
+    and no assertion library. A project that chose one says so in its own page (F17). Every
+    other guide names no test tool, runner or assertion library, except a runner where a
+    naming convention depends on it, and then says so. It says how tests are named and written
+    where its sources give that guidance, and says so where they give none.
   - Why: rules of code style are the kind that hold worst as their number grows, and a model
     told of a newer idiom in general terms still writes the older one, while a fixer costs
     no instruction (length report; <https://go.dev/blog/gofix>).
@@ -335,23 +339,30 @@ cites.
 
 - **F10 Short** (UC2; AC5). A guide is about 100 lines (N1). It has these parts: authority
   and precedence, version, the patterns (packages, errors, names, comments, output, tests),
-  checks, for reviewers (what no tool sees), sources.
+  checks, for reviewers (what no tool sees), sources. A guide keeps these six guide parts and
+  may add one its language needs, such as types, code, expressions, components or reactivity.
 
-- **F11 The first guides** (UC7; AC5, AC31). Seven:
+- **F11 The first guides** (UC7; AC5, AC31). Seven. Five are active: `go`, `bash`, `rust`,
+  `typescript` and `svelte`. `python` and `javascript` are parked: no plan builds them and
+  nothing depends on them.
 
-  | Guide        | Cited and linked as sources                                                                                                                                       | Linked or named only                                                                | Tools it lists                                                        |
-  | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-  | `bash`       | Google's Shell Style Guide                                                                                                                                        | ShellCheck's findings (a tool: run, never copied)                                   | shfmt, built in; shellcheck, an entry                                 |
-  | `go`         | go.dev: Effective Go, Code Review Comments, module layout, the errors and `slog` posts, table tests; Google's Go Style Guide; Uber's guide where those are silent | JetBrains' `go-modern-guidelines`, read and cited; koryph neither ships nor runs it | gofmt, `go vet`, staticcheck and `go fix`, entries (F9)               |
-  | `rust`       | The Rust API Guidelines and the Rust Style Guide                                                                                                                  | Microsoft's Pragmatic Rust Guidelines (too long to load)                            | rustfmt (`cargo fmt --check`), clippy (`cargo clippy -- -D warnings`) |
-  | `python`     | PEP 8; Google's Python Style Guide; PEP 257 and PEP 484, once read                                                                                                | None                                                                                | `ruff format`, `ruff check`, the project's type checker               |
-  | `javascript` | MDN's JavaScript code style                                                                                                                                       | ESLint's recommended rules. Google's guide is no longer updated                     | The project's ESLint, and Prettier or its equivalent                  |
-  | `typescript` | Google's TypeScript Style Guide and the TypeScript handbook, once read                                                                                            | typescript-eslint's recommended rules (a tool: run, never copied)                   | As `javascript`, and `tsc --noEmit`                                   |
-  | `svelte`     | Svelte's and SvelteKit's docs for models                                                                                                                          | Svelte's official best-practices skill, named as one to authorise                   | svelte-check, eslint-plugin-svelte, prettier-plugin-svelte            |
+  | Guide        | Cited and linked as sources                                                                                                                                       | Linked or named only                                                                | Tools it lists                                                                                                  |
+  | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+  | `bash`       | Google's Shell Style Guide                                                                                                                                        | ShellCheck's findings (a tool: run, never copied)                                   | shfmt, built in; shellcheck, an entry                                                                           |
+  | `go`         | go.dev: Effective Go, Code Review Comments, module layout, the errors and `slog` posts, table tests; Google's Go Style Guide; Uber's guide where those are silent | JetBrains' `go-modern-guidelines`, read and cited; koryph neither ships nor runs it | gofmt, `go vet`, staticcheck and `go fix`, entries (F9)                                                         |
+  | `rust`       | The Rust Style Guide, then the Rust API Guidelines                                                                                                                | Microsoft's Pragmatic Rust Guidelines (too long to load)                            | rustfmt (`cargo fmt --check`), clippy (`cargo clippy -- -D warnings`)                                           |
+  | `python`     | PEP 8, with PEP 257 and PEP 484 once read; then Google's Python Style Guide                                                                                       | None                                                                                | `ruff format`, `ruff check`, the project's type checker                                                         |
+  | `javascript` | MDN's JavaScript code style                                                                                                                                       | ESLint's recommended rules. Google's guide is no longer updated                     | The project's ESLint, and Prettier or its equivalent                                                            |
+  | `typescript` | The TypeScript handbook, once read; then Google's TypeScript Style Guide                                                                                          | typescript-eslint's recommended rules (a tool: run, never copied)                   | The project's ESLint with typescript-eslint's recommended rules, Prettier or its equivalent, and `tsc --noEmit` |
+  | `svelte`     | Svelte's and SvelteKit's docs for models                                                                                                                          | Svelte's official best-practices skill, named as one to authorise                   | svelte-check, eslint-plugin-svelte, prettier-plugin-svelte                                                      |
 
   The Go guide's order of authority: gofmt's output, then Code Review Comments and Google's
-  guide, then Effective Go, then Uber's only where those are silent. The Svelte guide covers
-  SvelteKit: its load functions, form actions and `$app` modules.
+  guide, then Effective Go, then Uber's only where those are silent. Every other guide's order
+  of authority is its formatter's output, then its language maintainers' own guides, then the
+  other guide this table cites for it, in the order the table lists them. A rank with no guide
+  is skipped: the maintainers of Bash and JavaScript publish none, and Rust and Svelte have no
+  other. The Svelte guide covers SvelteKit: its load functions, form actions and `$app`
+  modules.
 
 ### Loading
 
@@ -553,7 +564,7 @@ of F18 are functional, and their test fails as any test does.
 
 ## Order of building
 
-Each row is one plan, except row 4, which is two, 4a and 4b, and row 6, which is six. A plan
+Each row is one plan, except row 4, which is two, 4a and 4b, and row 6, which is four. A plan
 builds once the plans its arrows come from have merged; plans whose prerequisites have merged
 and whose `files:` share nothing build together. Guides, pages and tests add no product line,
 and `flake.nix` does; `koryph approve` refuses a plan without a positive `size:`, so such a
@@ -565,7 +576,7 @@ flowchart LR
   M --> B[3 the budget test]
   B --> G[4a the Go guide and<br/>the one test of all guides]
   G --> S[6 the Bash guide]
-  G --> O[6 the other five guides,<br/>one plan each, in parallel]
+  G --> O[6 the other three guides,<br/>one plan each, in parallel]
   S --> L[4b loading]
   G --> K[5 koryph's own checks]
 ```
@@ -578,7 +589,7 @@ flowchart LR
 | 4a  | The Go guide and the one test of all guides: `go` as the model for the others, with its `[[tool]]` entries, `go fix`'s among them, measured, and the test of F4 (F4 to F11, F21)                                                                                                                                                                                         | 1                                                                                                                                          |
 | 4b  | Loading: `guides:`, `skills:` and their three, composition and the skills' lines, the planner's index, the pages' sentences, doctor's check and `info` line, the budget test's report of the starts with the guides shipped by then, the audit's step, the decision record and the skills spec's Problem sentence unmarked as planned (F2, F4, F5, F12 to F17, F19, F23) | The planner's to argue: the spike estimated about 60 lines for an earlier form, without the index, `skills:`, the three or the `info` line |
 | 5   | koryph's own checks (F22): staticcheck in the dev shell (`flake.nix`) and in `koryph.toml`; built when no move of [Go structure](go-structure.md) is open                                                                                                                                                                                                                | The dev shell's lines, 1 to 3, and the fixes its findings need, to be measured                                                             |
-| 6   | The other six guides, one plan each, in any order, once 4a has merged: `bash`, `rust`, `python`, `javascript`, `typescript`, `svelte`. Each plan reads its sources first. They share no file with each other or with 4b, and build in parallel; 4b waits for `bash`                                                                                                      | 1 each                                                                                                                                     |
+| 6   | The other four active guides, one plan each, in any order, once 4a has merged: `bash`, `rust`, `typescript`, `svelte`. Each plan reads its sources first. They share no file with each other or with 4b, and build in parallel; 4b waits for `bash`                                                                                                                      | 1 each                                                                                                                                     |
 
 Row 2 measures, since row 1 and every plan before it add lines. A trim edits
 pages; composing part of a page would change [engine](engine.md) F10, which no decision
@@ -597,11 +608,11 @@ does.
 - [ ] AC4: one test, over every embedded page under `docs/guides/`, passes: the front matter
   parses and holds `covers:` with at least one pattern and a summary of one line, and each
   relative link resolves inside the embedded files.
-- [ ] AC5: each of the seven guides holds: its patterns, each with a before and an after, and
-  the toolchain version of each that needs one; where the project declares that version; its
-  references, each linked, in order of authority; no sentence that asks for
-  modern idioms without naming a pattern; and no pattern that a tool it names rewrites or
-  reports. The Go guide holds none for `min`, `max`, `range` over an integer or
+- [ ] AC5: each of the five active guides of F11 holds: its patterns, each with a before and
+  an after, and the toolchain version of each that needs one; where the project declares that
+  version; its references, each linked, in order of authority; no sentence that asks for
+  modern idioms without naming a pattern; and no pattern that a check it lists under F9
+  rewrites or reports. The Go guide holds none for `min`, `max`, `range` over an integer or
   `strings.Cut`.
 - [ ] AC6: with one page added under the embedded `docs/guides/` and no other change, the
   start of a role whose plan names it holds it.
@@ -667,8 +678,10 @@ does.
 
 ### Tools, sources and upkeep
 
-- [ ] AC25: every tool a guide names has exactly one form of F9. A formatter `koryph fmt`
-  runs itself, as shfmt, is named as built in and has no entry.
+- [ ] AC25: every tool a guide lists as a check (formatter, linter, fixer or type checker) has
+  exactly one form of F9; a test runner it names only where a naming convention depends on it
+  (F6) needs none. A formatter `koryph fmt` runs itself, as shfmt, is named as built in and has
+  no entry.
 - [ ] AC26: every `[[tool]]` entry a guide lists is one the settings accept
   ([engine](engine.md) F24), and its check is measured to fail on a finding. A fixer without
   that measurement is a preview command, which writes nothing.
