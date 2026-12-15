@@ -49,10 +49,10 @@ page lists none of them.
 
 ## Comments
 
-| Pattern                                                                                                                                                                                    | Before               | After                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- | -------------------------------------------- |
-| Each package and exported name has a doc comment: an exported name's begins with the name, a library package's with `Package <name>`, a command's with the program's name and what it does | `// handles loading` | `// Load reads the settings from r.`         |
-| A comment says why; the code shows what                                                                                                                                                    | `// add one to n`    | `// n counts from one: zero means no limit.` |
+| Pattern                                                                                                                                                                                   | Before               | After                                        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | -------------------------------------------- |
+| Each package and exported name has a doc comment: an exported name's begins with the name, a library package's with `Package <name>`, a command's names the program and says what it does | `// handles loading` | `// Load reads the settings from r.`         |
+| A comment says why; the code shows what                                                                                                                                                   | `// add one to n`    | `// n counts from one: zero means no limit.` |
 
 ## Output
 
