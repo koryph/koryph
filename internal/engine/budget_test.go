@@ -10,6 +10,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -110,6 +111,26 @@ func TestBudget(t *testing.T) {
 		for _, o := range over {
 			t.Error(o)
 		}
+	}
+	// With every guide composed the starts are reported, and no ceiling is checked (specs/language-guides.md AC23).
+	guides, _ := fs.Glob(assets.FS, "docs/guides/*.md")
+	every := "---\nspec: specs/x.md\nstatus: approved\nfiles:\n"
+	for _, g := range guides {
+		covers, _ := guideFront(g)
+		for _, pattern := range covers {
+			every += "  - " + strconv.Quote(pattern) + "\n"
+		}
+	}
+	c.onMain("plans/every.md", every+"---\n\n# Every guide\n")
+	for _, r := range []string{"implementer", "reviewer"} {
+		instr, _, _ := strings.Cut(c.ok(t, "koryph", "brief", r, "every"), "\n<task>\n")
+		for _, g := range guides {
+			if name := strings.TrimSuffix(path.Base(g), ".md"); strings.Count(instr, guideElement(name)) != 1 {
+				t.Errorf("koryph brief %s every does not hold the %s guide once", r, name)
+			}
+		}
+		report, _ := measure(r, instr)
+		t.Log("budget: " + r + " with every guide: " + strings.TrimPrefix(report, r+": "))
 	}
 	t.Run("a start at its ceilings is within them, and one past each fails", func(t *testing.T) {
 		start := func(shared, lines, bytes int) string {
