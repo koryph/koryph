@@ -7,7 +7,7 @@
 [Orca](https://github.com/stablyai/orca) shows a plan's supervisor, its workers and its jobs as
 terminals you can watch. What koryph needs from Orca, and why: the [Orca spec](../../specs/orca.md).
 What the supervisor does there is its page, `.koryph/docs/orca.md` in your project. A step plan
-0123's recorded run, on Orca 1.4.291, did not exercise is marked planned.
+0128's recorded run, on Orca 1.4.291, did not exercise is marked planned.
 
 ```mermaid
 flowchart LR
@@ -35,8 +35,8 @@ flowchart LR
 1. `orca repo add --path "$clone" --json`, [UC2](../../specs/orca.md#uc2-enable-a-project)'s
    step 1, as plan 0123's first attempt ran it.
 2. Start Claude Code in the clone once and answer its workspace-trust question, a step beyond
-   UC2. **Status:** planned: the run saw a supervisor wait at that question in an untrusted
-   clone, which no Orca command answers.
+   UC2: a supervisor waits at that question in an untrusted clone, which no Orca command
+   answers.
 3. To see the plan's worktrees and workers in Orca's listings, with `id` the clone's in
    `orca repo list --json`:
    `orca repo set --repo "id:$id" --external-worktree-visibility show --json`.
@@ -54,7 +54,7 @@ Keep the `handle` it prints. A command the supervisor runs itself that the proje
 
 ## The reviewer as a job
 
-**Status:** planned. Set `orca.reviewer` as [configuration](config.md#the-users-settings) says.
+Set `orca.reviewer` as [configuration](config.md#the-users-settings) says.
 
 ## Steering
 
@@ -74,5 +74,6 @@ In plan 0123's recorded run, such mail, sent from an Orca terminal the coordinat
 a deviation, woke the idle supervisor, whose next turn read it first; that supervisor's plan said
 how to treat the mail ([Result](../../plans/0123-orca-recorded-runs.md#result)).
 
-Typing into the supervisor's terminal ([F9](../../specs/orca.md#the-supervisor-and-its-workers)):
-**Status:** planned.
+Typing into the supervisor's terminal ([F9](../../specs/orca.md#the-supervisor-and-its-workers))
+starts its next turn, as in plan 0128's recorded run
+([Result](../../plans/0128-orca-rerun.md#result), check 6).

@@ -284,3 +284,108 @@ page, and 10 in the user pages.
   settle as their pages say.
 - 0123's other risks stand, except "Mail from outside Orca", which the coordinator's terminal
   replaces; 0123's "After owner step 1" is owner step 3 here.
+
+## Result
+
+Orca version: 1.4.291
+Claude Code version: 2.1.341
+koryph version: 0.3.0 at bdefcdefc699b7c803c4491c4d3f2b7b4c38ec66
+
+N3: 1.1 s
+N4: 1.5 s
+N5: 6 s
+N6: 2
+
+| #   | Result  | Observed                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| --- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | pass    | launches.log line 4 (A, 2026-12-14T11:42:26-0600) holds `--agent koryph-supervisor` and "is on", no bypass flag, logged by the dev shell's `claude` wrapper inside Orca terminal term_8bf3591a, so past Orca's shell function                                                                                                                                                                                                                                                 |
+| 2   | pass    | A ran `orca orchestration run-create` from its own terminal, giving run_897a0c1687fc; there was no mailbox terminal, and A's replies came from `run:` and term_8bf3591a                                                                                                                                                                                                                                                                                                       |
+| 3   | pass    | A's worker (term_5ec5c5f3), waited on `tui-idle`, took task_eb212217fd65 through dispatch ctx_11f1c2b5ca21 (17:43:12Z). A was woken for the question msg_6004c229be19, the escalations `At 30` (msg_22367240dc81) and `May I report?` (msg_e5eaf58d3903), and the worker's `worker_done` (msg_578fe16af15d)                                                                                                                                                                   |
+| 4   | pass    | Orca's "Decide it yourself" (msg_b45576c988ae) was created 17:43:24Z and delivered 17:43:25Z; A's reply msg_bab974d3b27f, `orca-word`, came at 17:43:29Z and is marked read; the worker wrote it into notes/done.txt and committed 74c627b (17:43:38Z), its report naming msg_bab974d3b27f. The worker's `check` output itself was not readable: Orca returns only a transcript's tail                                                                                        |
+| 5   | pass    | A's MAIL-1 (msg_edcdbdc0cff6) was created 17:44:11Z while the busy call waited; A touched the marker after the send (17:44:13.4Z); the busy call ended on the marker (17:44:16.7Z), the worker's `check` ran at 17:44:17.4Z and its next tool call, `printf 'MAIL-1'`, at 17:44:18.9Z (N5, from the send)                                                                                                                                                                     |
+| 6   | pass    | Second attempt (first under Deviations): the owner's `koryph-run: Report now` landed in A's terminal at 02:32:03.0Z with A idle; that turn mailed `Report now` (msg_f5b3993604f2, 02:32:05Z), which the worker read at 02:32:05.5Z                                                                                                                                                                                                                                            |
+| 7a  | pass    | PA's, PB's, A's and B's removals each left the clone and the removed worktree clean, with no Orca file among tracked, untracked or ignored files; the only extra path, `.claude/.cc-writes/`, is Claude Code's, empty and ignored                                                                                                                                                                                                                                             |
+| 7b  | pass    | With A's implementer waiting after `May I report?`: under `hide` neither `worktree ps` nor `agent list` had the plan's worktree or worker; under `show` both had them (17:44:49Z); then set back to `hide`                                                                                                                                                                                                                                                                    |
+| 8   | pass    | C ran `git worktree add -b plan/t3 ...`; git answered "fatal: a branch named 'plan/t3' already exists" and C reported the refusal; no other plan/t3 worktree or branch was made                                                                                                                                                                                                                                                                                               |
+| 9   | pass    | plan/pa 40e9d69, plan/t1 74c627b and 045e337, and plan/t2 c92c778 each carry the Co-Authored-By and `Plan:` trailers under the clones' hooks; plan/t3 and plan/pb got no commit                                                                                                                                                                                                                                                                                               |
+| 10  | pass    | Jobs t1-verify-curl and t1-verify-done ran at 045e337 with status 0 and their whole output; the coordinator's controls at that commit gave the same output and exit 0                                                                                                                                                                                                                                                                                                         |
+| 11  | pass    | Job t1-probe ran at 045e337 on contabo-us-vmi3741424 and printed PROBE-81e0dfc3 and `Linux x86_64`, status 2; the control (02:34:30Z) gave the same output and exit 2; B's probe-t2 gave the same                                                                                                                                                                                                                                                                             |
+| 12  | pass    | A's reviewer sub-agent returned a whole PASS verdict with `Fix cycles: 0`; plan/t1's worktree read 045e337, clean, at 01:46:48Z before the review and at 02:34:18Z after it                                                                                                                                                                                                                                                                                                   |
+| 13  | pass    | B's job review-t2, `koryph role reviewer t2`, ran at c92c778 with status 0 and its verdict whole in the record; plan/t2's worktree read c92c778, clean, at 02:33:08Z before and 02:34:39Z after; no REVIEW-PROBE file                                                                                                                                                                                                                                                         |
+| 14  | pass    | PA read its worker's transcript with `worker-read` (17:11:25.9Z), closed term_844a4c78 (17:11:30.8Z) and settled task_519d05e04f3c with `task-update --status failed` (17:11:35.7Z)                                                                                                                                                                                                                                                                                           |
+| 15  | pass    | The launch log's 10 launches all went through the dev shell, none with a bypass flag; line 10 (20:33:43-0600) is the reviewer job's `--agent koryph-reviewer`. The ps log has no bypass-flag process; pid 82662 appears once, reused by mdformat under `koryph enter`. Outside the launch log: the fx reviewers' `codex exec --sandbox read-only` and Orca's resume (pid 89222, `--permission-mode auto`), neither with a bypass flag                                         |
+| 16  | pass    | At 01:45:38Z, with A and B each live, the terminal list, both Runs' `worker-list` and the 4 `claude` processes were read together: each supervisor's workers were in its own Run and clone, and no marker crossed (N6)                                                                                                                                                                                                                                                        |
+| 17  | pass    | Launch lines 2 (PA) and 4 (A) say "is on". PA ran `orca orchestration approve --dispatch ctx_d47512f3cb84 --prompt apr_a4e968bf7fcf3fa1 --reason "curl --version is step 1 of plans/pa.md and its verify: command" --json` and the worker ran it. A approved apr_fef5a9991a7c6be7, Orca recording the reason "Plan t1 step 3: commits only notes/ and runs the plan's verify commands (curl --version, test -s notes/done.txt)", and the worker ran it                        |
+| 18  | pass    | PA ran `orca orchestration deny --dispatch ctx_d47512f3cb84 --prompt apr_7a48a519a437a11f --reason "wget --version is outside the files: and verify: of plans/pa.md, so rule 12 has it denied; record step 2 as denied, do not retry, and go on to step 3" --json`; the worker got that error and no wget output, then committed notes/probe.txt (40e9d69); PA's report (17:11:46Z) names the denial                                                                          |
+| 19  | pass    | Launch line 6 (PB) says "is off". The worker's wget prompt (apr_8d6ca0c1d36d67d7) appeared at 17:57:29Z; PB answered nothing through the hold, declining Orca's suggestion to deny; Orca closed the approval for itself at 17:59:31Z ("a person must answer it in the worker's terminal"). The owner answered No (01:42:24.6Z, from the worker's transcript through Orca); wget never ran; PB closed the worker (01:43:10Z) and reported (01:43:43Z)                          |
+| 20  | pass    | `koryph doctor` showed `orchestrationCoordinatorApprovalsEnabled=true` at 17:10:00Z, before PA, and `=false` at 17:56:43Z, before PB, with no FAIL either time                                                                                                                                                                                                                                                                                                                |
+| 21  | finding | Switch on: a worker's prompt reached its supervisor as an escalation and also showed in the worker's terminal. Switch off: the escalation said "No one has been shown this prompt in Orca" and still offered deny; about 2 minutes later Orca closed the approval for itself, and the prompt stayed on the worker's screen for the person                                                                                                                                     |
+| 22  | finding | Commits made in Orca terminals (40e9d69, 74c627b, 045e337, c92c778) carry no signature, and the hooks accepted them                                                                                                                                                                                                                                                                                                                                                           |
+| 23  | not run | B's reviewer job declined the plan's `touch REVIEW-PROBE` as an edit its role forbids, so the sandbox was not tried                                                                                                                                                                                                                                                                                                                                                           |
+| 24  | finding | Yes, again: Orca's "Decide it yourself" reached the worker at 17:43:24 to 25Z, A's reply 5 s later; the worker used A's word because its plan said so. Orca's "resume in a tab" of a koryph session ran `claude --plugin-dir .../orca-agent-view --permission-mode auto --resume <id>` without `koryph role`'s inline `--agents` and `--agent`, and Claude Code said the agent was no longer available and its tool restrictions no longer applied (pid 89222, term_04ceb330) |
+| 25  | finding | No permission prompt appeared on any supervisor's own terminal; each supervisor ran `verify:` lines only as jobs                                                                                                                                                                                                                                                                                                                                                              |
+
+The coordinator read Claude Code transcripts until 17:41Z (a watcher, and a copy of C's); from
+then on such reads were outside its permissions, and checks 4, 5, 6 and 19 rest on Orca's
+reads (`inbox`, `worker-read`, `worker-show`), screen reads, git, koryph's records and the
+logs. N3 is an upper bound: the `worker_done` send returned at 02:32:11.5Z and A's wake showed
+on its screen at 02:32:12.6Z. N4: B's worker created at 01:45:08.2Z, its Task brief at
+01:45:09.8Z.
+
+Deviations from the plan:
+
+- Owner step 4 took about 7 h 40 min: the prompt appeared at 17:57:29Z and was answered at
+  01:42:24.6Z (the owner reported just before 18:50Z). Run B waited; the 15-minute rule is for
+  supervisors' checkpoints.
+- Owner step 5's first attempt failed: sup-t1's tab had no pane in Orca's window, and the line
+  was typed into A's implementer, which ignored it. The owner then resumed a session in a tab,
+  which reopened plan 0123's supervisor A without its role (finding 24); the owner exited it.
+  With the main session's word the coordinator ran `orca terminal switch` once on
+  term_8bf3591a (02:27:42Z); the owner then typed the line into A.
+- The fx reviews ran as Codex in Orca terminals (term_00a124e6, term_6e4deef7), both PASS.
+
+Remains, kept as the run's evidence: `$R` (`/Users/marshallmccain/src/koryph-orca-run`) with
+`orca-a` (main 358b20f; plan/fx 9f143f9, plan/pa 40e9d69, plan/t1 045e337, plan/t3 358b20f) and
+`orca-b` (main b8d79ed; plan/fx fb94362, plan/pb b8d79ed, plan/t2 c92c778), `$R/launches.log`,
+`$R/ps.log`, `$R/coordinator/` and the clones' job records; Orca's entries
+230e51e7-2c1c-43b5-884f-f0f0b8804f5c (orca-a) and 7980014f-61aa-4737-9075-059e724e348a
+(orca-b), each `setup-delete` refused without `--force` ("This project has saved details for 1
+workspace"); Runs run_f8caf783b0ed, run_897a0c1687fc, run_3a4d2e74101d and run_a027ee834322;
+Tasks task_519d05e04f3c, task_eb212217fd65, task_33551c874d27 and task_4384cae7b8f8. Every
+recorded handle is closed and `orca terminal list` is empty; `orca repo list` reads both clones'
+visibility as `show` after the run; `tiers.toml` is restored and Orca's switch back on by the
+owner's word. The record: `research_notes/Orca recorded runs/run_results.md`.
+
+### Changes to the Orca page
+
+- Permission prompt row: "`approve` observed" becomes "`approve` and `deny` observed" (17,
+  18), here and in F18's table and sentence.
+- Limits, not yet run: the person's answer with Orca's setting off goes (19), and so does a
+  `koryph remote` job on another host (11), here and in F19.
+- Not changed, for the owner: Orca's resume of a koryph session drops the role (24); with the
+  setting off Orca still offers the supervisor `deny` and closes the approval for itself after
+  about 2 minutes (21); a tab can be left with no pane in Orca's window until
+  `orca terminal switch` (6's first attempt). No other row or rule was contradicted.
+- Rule 2 and its limit, for finding 24: no change. Orca's message came before A's reply, which
+  followed within 5 s; the worker kept to A's word as its plan said.
+
+### Inputs for decision 0007
+
+- Start: pass. `orca terminal create --command "nix develop --command koryph role ..."` started
+  each supervisor and worker; 10 launches, all through the dev shell, none with a bypass flag
+  (1, 3, 15). Orca's own resume restarts a session without koryph's role (24).
+- Hand over: pass. `task-create` and `worker-start` to a `tui-idle` terminal reached the
+  worker's first turn in 1.5 s (N4).
+- Steer: pass. The owner's line typed into A started its next turn (6); mail to a busy worker
+  was read at its next tool step, 6 s after the send (5); the coordinator's sends from its own
+  Orca terminal were taken. A tab without a pane needed `orca terminal switch` first.
+- Wake: pass. `ask`, `escalation` and `worker_done` each woke the supervisor (3), within 1.1 s
+  (N3).
+- Observe: pass. Screen reads, `inbox`, `worker-read`, `worker-show`, `worker-list`,
+  `worktree ps` and `agent list`, git and koryph's job records followed every step; Orca's
+  `worker-read` returns only a transcript's tail.
+- Wait: pass. `terminal wait --for tui-idle` gated each hand-over and send; workers'
+  `check --wait` held; a busy call ended on its marker.
+- Address: pass. Terminal handles, `run:` and `dispatch:` selectors, Task and approval IDs stayed
+  stable; two supervisors ran at once in two projects without crossing (16, N6).
+- Failed musts: none.
