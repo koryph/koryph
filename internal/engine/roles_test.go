@@ -177,6 +177,26 @@ type agent struct {
 	Tools, DisallowedTools                     []string
 }
 
+// harnessText is what harness h's stand-in, started for role with plan slug or none, reads from its arguments got:
+// the last one for Codex and Grok; for Claude Code the role's sub-agent prompt, then with a plan its task.
+func harnessText(h, role, slug string, got []string) string {
+	if h != "claude" {
+		if len(got) == 0 {
+			return ""
+		}
+		return got[len(got)-1]
+	}
+	var agents map[string]agent
+	if len(got) < 2 || json.Unmarshal([]byte(got[1]), &agents) != nil {
+		return ""
+	}
+	text := agents["koryph-"+role].Prompt
+	if slug != "" {
+		text += "\n" + got[len(got)-1]
+	}
+	return text
+}
+
 func TestRoleStart(t *testing.T) {
 	models := map[string]string{"implementer": "mid", "reviewer": "o'big"}
 	for _, h := range []string{"claude", "codex", "grok"} {
@@ -213,23 +233,21 @@ func TestRoleStart(t *testing.T) {
 					if h == "grok" {
 						want = append(want, "--single")
 					}
-					// What the harness reads: the text, or Claude Code's sub-agent prompt and then its task.
-					var text string
+					text := harnessText(h, r, slug, got)
 					last := len(got) - 1
 					switch {
 					case h != "claude" && last >= 0:
-						text, got[last] = got[last], "<text>"
+						got[last] = "<text>"
 						want = append(want, "<text>")
 					case h == "claude":
-						var agents map[string]agent
-						if len(got) > 1 && json.Unmarshal([]byte(got[1]), &agents) == nil {
-							got[1], text = "<JSON>", agents["koryph-"+r].Prompt
+						if len(got) > 1 && json.Valid([]byte(got[1])) {
+							got[1] = "<JSON>"
 						}
 						if readOnly(r) && len(got) > 5 {
 							got[5] = "<sandbox>"
 						}
 						if slug != "" && last >= 0 {
-							text, got[last] = text+"\n"+got[last], "<task>"
+							got[last] = "<task>"
 							want = append(want, "<task>")
 						}
 					}
@@ -801,7 +819,7 @@ func TestRoleLinks(t *testing.T) {
 	t.Run("the shared rules, the implementer and the review ask for the language's idiom", func(t *testing.T) {
 		for page, want := range map[string]string{
 			"AGENTS.md": "Write each language the way its own maintainers do: follow its authoritative style guide, " +
-				"its standard formatter, linters and fixers, and the guide pages the plan names, with the " +
+				"its standard formatter, linters and fixers, and the guide pages the plan loads, with the " +
 				"project's own pages winning where they differ. Read the toolchain version the project declares " +
 				"and use the idioms that version allows, not older ones. In code a step changes, prefer the idiom " +
 				"to an older pattern nearby; leave code no step names alone. A language or SDK the project uses " +

@@ -22,6 +22,8 @@ Read first:
 - [`.koryph/docs/review.md`](../docs/review.md)
 - [`.koryph/docs/testing.md`](../docs/testing.md)
 
+When you were started without a plan, your start holds no guide and no skill's line that a plan added. Before reviewing it, read in `.koryph/docs/guides/` the page of each guide, the file named for the guide with `.md`, one of whose `covers:` patterns matches one of the plan's `files:` entries read as a path, or a file tracked on the main branch that an entry matches, less those `[guides] off` names in `koryph.toml` as the main branch holds it; and use each skill its `skills:` names: invoke it by its name or, where you cannot, read `.agents/skills/<name>/SKILL.md`. A guide your start holds for another reason, as one a project's page reads first, changes none of this.
+
 Review against the spec, the plan and [`.koryph/docs/review.md`](../docs/review.md), using
 `git diff --stat <main>...plan/<slug>` for scope, `<main>` being the main branch that
 `koryph doctor` shows. Reply in its [verdict](../docs/review.md#verdict) format, naming each gating

@@ -27,3 +27,5 @@ each with the files it touches and the lines it saves. List the items you reject
 reason. The trim plan is bound as any plan is, by its scope and the reviewer's judgment
 ([refinement](../docs/review.md#refinement)), and by no line count of its own. A missed
 non-functional target the spec does not mark a gate is reported and is no gating finding.
+
+Read each guide page's sources again, compare the toolchain versions the page states with the languages' current releases, and report each guide that is behind; a release that adds idioms is a plan that edits one guide.

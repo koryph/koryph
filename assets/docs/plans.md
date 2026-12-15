@@ -21,6 +21,7 @@ size: 300                 # required target in added lines of product code; see 
 files:                    # globs; * matches across directories
   - plugin/src/*
   - docs/dev/session.md
+skills: []                # at most three of the project's installed skills the work needs
 verify:                   # run by the implementer, then by the supervisor
   - make test-unit
   - make test-integration
@@ -45,7 +46,7 @@ Where the lines are added and removed.
 the plan on `main`, setting `status: draft` in the same edit, and approves it again with
 `koryph approve`; the branch picks it up at its next commit. `size:` follows
 [refinement](review.md#refinement). Each `verify:` entry is one string: quote one that holds `: `, which YAML reads as a mapping; `verify: []` lists none. `koryph approve` refuses any other shape. A plan that removes a test names it in a step, with the
-reason.
+reason. A plan's `files:` load its guides: each guide under `.koryph/docs/guides/` that `[guides] off` in `koryph.toml` does not name and one of whose `covers:` patterns matches an entry read as a path, such as `web/*.svelte` for `*.svelte`, or a file tracked on `main` that an entry matches; `koryph brief implementer <slug>` shows them. `skills:` names at most three skills of `.agents/skills/`; `koryph role` and `koryph brief` refuse to start the implementer or the reviewer of a plan that names more, or one not installed.
 
 ## Sizing plans for parallel work
 

@@ -39,4 +39,5 @@ Read first:
 7. Prefer the readable form of code and prose over a shorter one that is harder to read. Prefer
    the language's idiom to a habit from another language, and run the fixers and checks the
    plan's guides name before reporting.
-8. Report what changed, the real verify output, and anything left undone.
+8. When you were started without a plan, your start holds no guide and no skill's line that a plan added. Before writing code, read in `.koryph/docs/guides/` the page of each guide, the file named for the guide with `.md`, one of whose `covers:` patterns matches one of the plan's `files:` entries read as a path, or a file tracked on the main branch that an entry matches, less those `[guides] off` names in `koryph.toml` as the main branch holds it; and use each skill its `skills:` names: invoke it by its name or, where you cannot, read `.agents/skills/<name>/SKILL.md`. A guide your start holds for another reason, as one a project's page reads first, changes none of this.
+9. Report what changed, the real verify output, and anything left undone.

@@ -31,4 +31,5 @@ Read first:
 5. Plan a skill change as its own plan. Its `files:` list the skill's folder as
    `.agents/skills/<name>/*`, and `.claude/skills` too while that link is missing, so the
    relative link is committed with the first skill.
-6. Report the plan and what it leaves for later plans.
+6. Write `files:` so that each path the work changes or creates matches the guide that covers it, as the index of guides in your start shows: `web/*.svelte`, not `web/*`, for a file not yet tracked. Name under `skills:` the project's installed skills the work needs, three at most. For a language or SDK that no guide, project page or `[[tool]]` entry covers, say so and plan the page or the tool as its own plan; a guide marked off is the project's choice, not a gap.
+7. Report the plan and what it leaves for later plans.

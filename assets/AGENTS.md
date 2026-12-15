@@ -68,7 +68,7 @@ Every session has one role and follows its page in [`.koryph/roles/`](roles/); e
 - Comment code only where a casual reader would not follow it: why a check exists or what its
   result implies. Never restate obvious code.
 - Write each language the way its own maintainers do: follow its authoritative style guide, its
-  standard formatter, linters and fixers, and the guide pages the plan names, with the project's
+  standard formatter, linters and fixers, and the guide pages the plan loads, with the project's
   own pages winning where they differ. Read the toolchain version the project declares and use
   the idioms that version allows, not older ones. In code a step changes, prefer the idiom to an
   older pattern nearby; leave code no step names alone. A language or SDK the project uses with
