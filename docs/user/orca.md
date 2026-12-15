@@ -75,5 +75,6 @@ a deviation, woke the idle supervisor, whose next turn read it first; that super
 how to treat the mail ([Result](../../plans/0123-orca-recorded-runs.md#result)).
 
 Typing into the supervisor's terminal ([F9](../../specs/orca.md#the-supervisor-and-its-workers))
-starts its next turn, as in plan 0128's recorded run
-([Result](../../plans/0128-orca-rerun.md#result), check 6).
+starts its next turn once the line reaches it; in plan 0128's recorded run the line first went
+into a worker's terminal and reached the supervisor only after its checkpoint, so check 6 failed
+([Result](../../plans/0128-orca-rerun.md#result)).

@@ -399,9 +399,8 @@ flowchart TB
     chosen for the whole machine (observed). Accepted: koryph reads and writes none of them.
   - Orca restarts unasked and releases about daily; telemetry, public artifact links and
     automatic updates are on for a new install (observed; read). Reported: F15.
-  - Not run, so not known: Orca's window itself, Codex or Grok under Orca, an Orca restart
-    during a Run, Orca on Linux (its command is `orca-ide` there, read), and signing inside an
-    Orca terminal.
+  - Not run, so not known: the paths the page's
+    [Limits](../assets/docs/orca.md#limits) lists as not yet run.
 
 ### Permission prompts
 
@@ -449,7 +448,7 @@ machine with Orca whose commands and output a plan's record keeps; it is no test
 | --- | ----------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------- | ---- |
 | N1  | Security    | Agent processes koryph starts that carry a bypass flag: 0. Observed: 0 of 19 launches in the two runs           | AC13's run                       | no   |
 | N2  | Security    | Files of Orca's in a project's tree, tracked or untracked: 0. Observed: 0 in two repositories, both runs        | `git status` in AC12's run       | no   |
-| N3  | Performance | A worker's question or report to the supervisor working on it: 1.1 s in plan 0128's recorded run                | AC11's run                       | no   |
+| N3  | Performance | A worker's question or report to the supervisor working on it: 0.5 s in plan 0128's recorded run                | AC11's run                       | no   |
 | N4  | Performance | A hand-over to the worker holding its task, with a role's whole instructions: 1.5 s in plan 0128's recorded run | AC13's run                       | no   |
 | N5  | Performance | The supervisor's mail to a busy worker reading it: the worker's next tool step, 6 s in plan 0128's recorded run | AC11's run                       | no   |
 | N6  | Scale       | Supervisors at once on one machine: 2, in 2 projects, in plan 0128's recorded run; the most, to be measured     | AC13's run                       | no   |
@@ -514,7 +513,7 @@ harnesses on `PATH`, unless it says "recorded run".
   `nix develop --command koryph role`, past Orca's shell function. The supervisor creates its
   Run with no separate mailbox and is woken by Orca for the worker's question and for its
   report; the worker is detected idle, takes its Task and reports.
-- [x] AC11: recorded run: that worker's question is answered by the supervisor, and the worker
+- [ ] AC11: recorded run: that worker's question is answered by the supervisor, and the worker
   uses it even after Orca told it to decide; the supervisor's mail is read at the worker's next
   tool step; text the owner types into the supervisor starts its next turn; N3 and N5 are
   measured.
