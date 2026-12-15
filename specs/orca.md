@@ -517,7 +517,7 @@ harnesses on `PATH`, unless it says "recorded run".
   uses it even after Orca told it to decide; the supervisor's mail is read at the worker's next
   tool step; text the owner types into the supervisor starts its next turn; N3 and N5 are
   measured.
-- [x] AC12: recorded run: after UC2 and one plan, `git status` is clean in the clone and was
+- [ ] AC12: recorded run: after UC2 and one plan, `git status` is clean in the clone and was
   clean in the worktree, no file of Orca's exists in either, and once worktrees made by
   git are shown the plan's worker is in `orca worktree ps` and `orca agent list`.
 - [ ] AC13: recorded run: one plan goes through UC3 to UC5. A taken branch is refused by git;
