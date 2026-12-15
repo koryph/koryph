@@ -8,7 +8,7 @@ files:
 verify:
   - test -f assets/docs/guides/svelte.md && make lint
   - out=$(go test -count=1 -v ./...) && printf '%s\n' "$out" | grep -q '^    --- PASS[:] TestGuides/docs/guides/svelte.md '
-  - test "$(git hash-object assets/docs/guides/svelte.md)" = 8af67d0f23cf7280980316f7e751b3911fd59667
+  - test "$(git hash-object assets/docs/guides/svelte.md)" = b1fb067bb643beeba4a9c56fa74caf1570115e27
   - test "$(grep '^## ' assets/docs/guides/svelte.md | tr '\n' /)" = '## Authority/## Version/## Packages/## Errors/## Names/## Comments/## Output/## Tests/## Checks/## For reviewers/## Sources/'
   - awk -F'|' '/^## /{s=$0; next} s ~ /^## (Packages|Errors|Names|Comments|Output|Tests)$/ && /^\|/ && !/^\| *-/ && !/^\| Pattern /{n[s]++; if (NF != 5) bad=1; for (i=2; i<=4; i++) if ($i ~ /^ *$/) bad=1} END{exit bad || length(n) != 6}' assets/docs/guides/svelte.md
   - t=$(sed -n '/^## Tests$/,/^## Checks$/p' assets/docs/guides/svelte.md) && printf '%s\n' "$t" | grep -qF "The project's own page names the test runner" && ! printf '%s\n' "$t" | grep -qiE 'vitest|jest|playwright|mocha|jasmine|uvu|testing-library|node[:]test|chai|expect\('
@@ -598,3 +598,7 @@ Svelte publishes an official skill,
 which a project may fetch from a source it authorises and then name under a plan's `skills:`;
 koryph neither ships nor runs it.
 ````
+
+## Amendment, 2026-12-15
+
+Code review (research_notes 0141-code-r1 to r3) found rules on the page that misstated their sources: the `PATH` prerequisite, the rune-test file names, effect-test cleanup, context getters and `use:enhance`. Verify line 3 pins the page's hash, so it now holds the fixed page's hash; the Trial page above is the page as first approved.
