@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/language-guides.md
-status: approved
+status: done
 size: 190
 files:
   - internal/engine/guides.go
