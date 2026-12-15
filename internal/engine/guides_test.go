@@ -536,15 +536,15 @@ func TestGuideLoading(t *testing.T) {
 		setConfig("")
 		var files, want []string
 		for _, n := range names[:4] {
+			// One pattern each: all of svelte's would also load typescript, whose *.ts matches *.svelte.ts.
 			covers, _ := guideFront("docs/guides/" + n + ".md")
-			files = append(files, covers...)
+			files = append(files, covers[0])
 			want = append(want, "page .koryph/docs/guides/"+n+".md")
 		}
 		guidePlan(c, "forty-one", "approved", files, "skills: [a, b, c]\n")
 		for _, r := range []string{"implementer", "reviewer"} {
 			_, instr := brief(t, c, env, r, "forty-one")
-			// Another guide may match the patterns too, as typescript's *.ts matches svelte's *.svelte.ts.
-			got := slices.DeleteFunc(tagged(instr), func(e string) bool { return !slices.Contains(want, e) })
+			got := slices.DeleteFunc(tagged(instr), func(e string) bool { return !strings.Contains(e, " .koryph/docs/guides/") })
 			if !slices.Equal(got, want) {
 				t.Errorf("koryph brief %s forty-one holds the guides %q, not %q", r, got, want)
 			}
