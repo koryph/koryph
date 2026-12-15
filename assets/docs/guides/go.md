@@ -22,12 +22,12 @@ page lists none of them.
 
 ## Packages
 
-| Pattern                                                                           | Before                                                      | After                                                                                                   |
-| --------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| A package is named for what it gives callers, and its names do not repeat it      | `package utils`, `utils.LoadConfig`                         | `package config`, `config.Load`                                                                         |
-| Binaries live in `cmd/<name>/`; code no other module imports lives in `internal/` | `pkg/common/`                                               | `internal/plan/`                                                                                        |
-| The caller declares the interface, with only the methods it calls                 | `NewRepo` returns `type Repo interface{...}`                | `NewRepo` returns `*Repo`; the caller declares `type finder interface{ Find(id string) (User, error) }` |
-| No mutable package state and no `init()`: dependencies are passed in              | `var client *http.Client; func init() { client = build() }` | `func NewFetcher(c *http.Client) *Fetcher`                                                              |
+| Pattern                                                                                                                                  | Before                                                      | After                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| A package is named for what it gives callers, and its names do not repeat it                                                             | `package utils`, `utils.LoadConfig`                         | `package config`, `config.Load`                                                                         |
+| A module's one command sits at its root, each of several in `cmd/<name>/`; code no other module imports lives in `internal/`             | `pkg/common/`                                               | `internal/plan/`                                                                                        |
+| The caller declares the interface, with only the methods it calls                                                                        | `NewRepo` returns `type Repo interface{...}`                | `NewRepo` returns `*Repo`; the caller declares `type finder interface{ Find(id string) (User, error) }` |
+| No mutable package state: dependencies are passed in; `init()` only sets fixed values that cannot fail, with no I/O or environment reads | `var client *http.Client; func init() { client = build() }` | `func NewFetcher(c *http.Client) *Fetcher`                                                              |
 
 ## Errors
 
@@ -37,7 +37,7 @@ page lists none of them.
 | An error is handled once: returned or logged                                                          | `log.Println(err); return err`                                  | `return fmt.Errorf("load %s: %v", name, err)`                              |
 | The error is handled first and returns; the main path stays at the left margin                        | `if err == nil { ... } else { return err }`                     | `if err != nil { return err }`, then the main path                         |
 | Only `main` exits, through a `run` that returns an error; nothing else calls `os.Exit` or `log.Fatal` | `log.Fatal(err)` in a library                                   | `if err := run(); err != nil { fmt.Fprintln(os.Stderr, err); os.Exit(1) }` |
-| `panic` marks a programming bug; a `MustX` function runs only at start-up                             | `panic(err)` on bad input                                       | `return fmt.Errorf("parse %q: %v", s, err)`                                |
+| `panic` marks a programming bug; a `MustX` function runs only at start-up or in a test helper         | `panic(err)` on bad input                                       | `return fmt.Errorf("parse %q: %v", s, err)`                                |
 
 ## Names
 
@@ -49,18 +49,18 @@ page lists none of them.
 
 ## Comments
 
-| Pattern                                                                                | Before               | After                                        |
-| -------------------------------------------------------------------------------------- | -------------------- | -------------------------------------------- |
-| Each package and exported name has a doc comment, a sentence that begins with the name | `// handles loading` | `// Load reads the settings from r.`         |
-| A comment says why; the code shows what                                                | `// add one to n`    | `// n counts from one: zero means no limit.` |
+| Pattern                                                                                                                                                             | Before               | After                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | -------------------------------------------- |
+| Each package and exported name has a doc comment, a sentence that begins with the name; a package's begins `Package <name>`, a command's says what the program does | `// handles loading` | `// Load reads the settings from r.`         |
+| A comment says why; the code shows what                                                                                                                             | `// add one to n`    | `// n counts from one: zero means no limit.` |
 
 ## Output
 
-| Pattern                                                               | Before                                        | After                                                 |
-| --------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------- |
-| Results go to standard output, diagnostics to standard error          | `fmt.Println("warning: cache missing")`       | `fmt.Fprintln(os.Stderr, "warning: cache missing")`   |
-| Diagnostics go through `log/slog` (Go 1.21) with key-value attributes | `log.Printf("fetch %s failed: %v", url, err)` | `logger.Warn("fetch failed", "url", url, "err", err)` |
-| A library logs only to a logger its caller hands it                   | `slog.Info(...)` in a library                 | `func NewClient(logger *slog.Logger) *Client`         |
+| Pattern                                                                                                     | Before                                        | After                                                 |
+| ----------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------- |
+| Results go to standard output; diagnostics go to standard error unless the user chooses another destination | `fmt.Println("warning: cache missing")`       | `fmt.Fprintln(os.Stderr, "warning: cache missing")`   |
+| Diagnostics go through `log/slog` (Go 1.21) with key-value attributes                                       | `log.Printf("fetch %s failed: %v", url, err)` | `logger.Warn("fetch failed", "url", url, "err", err)` |
+| A library logs only to a logger its caller hands it                                                         | `slog.Info(...)` in a library                 | `func NewClient(logger *slog.Logger) *Client`         |
 
 ## Tests
 
@@ -78,9 +78,11 @@ so in its own page.
 ## Checks
 
 `koryph fmt` has no built-in Go formatter, so each tool is a `[[tool]]` entry to copy into
-`koryph.toml`; each check exits 1 on a finding. The checks run on `work`: every package of the
-module, or of each module `go.work` uses. `go fix` works on packages, not files: its write
-fixes the packages that hold the given files and keeps only those files' changes.
+`koryph.toml`; each check exits 1 on a finding. go vet, staticcheck and go fix run on `work`:
+every package of the module, or of each module `go.work` uses. gofmt runs on the `*.go` paths it
+is given, as Git lists them, `testdata/` included, which the package checks skip. `go fix` works
+on packages, not files: its write fixes the packages that hold the given files and keeps only
+those files' changes.
 Run the writes on the paths the plan covers, `koryph fmt <paths>`, never on the whole project.
 
 ```toml
