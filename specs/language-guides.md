@@ -605,7 +605,7 @@ does.
 - [ ] AC35: the planner's page holds the step of F2, from row 4b.
 - [ ] AC37: the implementer's and the reviewer's pages hold the sentence of F15, from row 4b.
 - [x] AC3: the review's Understandable row holds the phrase of F3.
-- [ ] AC4: one test, over every embedded page under `docs/guides/`, passes: the front matter
+- [x] AC4: one test, over every embedded page under `docs/guides/`, passes: the front matter
   parses and holds `covers:` with at least one pattern and a summary of one line, and each
   relative link resolves inside the embedded files.
 - [ ] AC5: each of the five active guides of F11 holds: its patterns, each with a before and
@@ -685,10 +685,10 @@ does.
 - [ ] AC26: every `[[tool]]` entry a guide lists is one the settings accept
   ([engine](engine.md) F24), and its check is measured to fail on a finding. A fixer without
   that measurement is a preview command, which writes nothing.
-- [ ] AC27: the Go guide lists `go fix` as a `[[tool]]` entry whose check is `go fix -diff`,
+- [x] AC27: the Go guide lists `go fix` as a `[[tool]]` entry whose check is `go fix -diff`,
   and its plan records that `go fix -diff` exits other than 0, at the Go version koryph's dev
   shell pins, when it has a change to show.
-- [ ] AC28: the Go guide's part on tests names Go's `testing` package alone and no assertion
+- [x] AC28: the Go guide's part on tests names Go's `testing` package alone and no assertion
   library.
 - [ ] AC29: with the guides embedded, [skills](skills.md) AC14 passes: it owns the check
   that the embedded files hold no skill and no source. [skills](skills.md)' Problem holds
