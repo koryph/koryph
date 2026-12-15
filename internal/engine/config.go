@@ -93,6 +93,10 @@ type config struct {
 	Tool []projectTool
 	// all, each role's name and replace, which projectPages reads.
 	Instructions map[string]any
+	// The installed guides no plan's files load (specs/language-guides.md F24).
+	Guides struct {
+		Off []string
+	}
 }
 
 type skip struct{ Check, Reason string }

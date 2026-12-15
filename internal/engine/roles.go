@@ -217,12 +217,14 @@ func readFirst(text, from string) []string {
 	return pages
 }
 
-// sources is what a role is composed from: this koryph's pages and [instructions] of koryph.toml on main.
+// sources is what a role is composed from: this koryph's pages, [instructions] of koryph.toml on main and the guides
+// its [guides] turns off.
 type sources struct {
 	added         map[string][]string
 	replaced      map[string]string
 	text          map[string]string
 	listed, wrong []string
+	off           []string
 }
 
 // page is the text of the page at p, a path from the project's top: a project page as the checkout held it when
@@ -238,13 +240,21 @@ func (s sources) page(p string) (string, bool) {
 
 // projectPages checks [instructions] of c, keeping the text of each project page it names.
 func projectPages(c config) sources {
-	s := sources{added: map[string][]string{}, replaced: map[string]string{}, text: map[string]string{}}
+	s := sources{
+		added:    map[string][]string{},
+		replaced: map[string]string{},
+		text:     map[string]string{},
+		off:      c.Guides.Off,
+	}
 	roles := rolePages()
 	composed := []string{".koryph/AGENTS.md"}
 	for r := range roles {
 		own := ".koryph/roles/" + r + ".md"
 		text, _ := s.page(own)
 		composed = append(append(composed, own), readFirst(text, own)...)
+	}
+	for _, g := range installedGuides() {
+		composed = append(composed, g.path)
 	}
 	// Pages are read through the checkout's top, where loadConfig moved, so no link leads outside it.
 	top, err := os.OpenRoot(".")
@@ -325,19 +335,24 @@ func (s sources) require() {
 	}
 }
 
-// instructions is role's instructions in full: the shared rules, the project pages added for all, each page its "Read
-// first:" list links to, its own page, then the project pages added for it, each once, and for the supervisor of a
-// user with Orca enabled their orca.supervisor_approves. A replaced page's text is its replacement's, whose relative
-// links lead from where it is.
-func instructions(role string, s sources, u settings) string {
+// instructions is role's instructions in full: the shared rules, the project pages added for all, the guides its plan
+// loads, each page its "Read first:" list links to, its own page, then the project pages added for it, each once;
+// then the planner's index of the guides, a line for each skill its plan names, and for the supervisor of a user with
+// Orca enabled their orca.supervisor_approves. A replaced page's text is its replacement's, whose relative links lead
+// from where it is.
+func instructions(role string, s sources, u settings, guides, skills []string) string {
 	own := ".koryph/roles/" + role + ".md"
 	ownFrom := cmp.Or(s.replaced[own], own)
 	ownText, _ := s.page(ownFrom)
+	first := readFirst(ownText, ownFrom)
+	// A guide the role's page reads first stays where that list puts it.
+	guides = slices.DeleteFunc(slices.Clone(guides), func(g string) bool { return slices.Contains(first, g) })
 	var order []string
 	for _, p := range slices.Concat(
 		[]string{".koryph/AGENTS.md"},
 		s.added["all"],
-		readFirst(ownText, ownFrom),
+		guides,
+		first,
 		[]string{own},
 		s.added[role],
 	) {
@@ -366,6 +381,15 @@ func instructions(role string, s sources, u settings) string {
 			return "](" + path.Join(path.Dir(from), link[2:len(link)-1]) + ")"
 		})
 		b += "\n<" + tag + " path=\"" + p + "\"" + attr + ">\n" + strings.TrimSpace(text) + "\n</" + tag + ">\n"
+	}
+	if role == "planner" {
+		b += guideIndex(s.off)
+	}
+	if len(skills) > 0 {
+		b += "\n"
+	}
+	for _, name := range skills {
+		b += skillLine(name) + "\n"
 	}
 	// The supervisor gets at launch the one setting its rule 12 needs.
 	if role == "supervisor" && u.Orca.Enabled {
@@ -406,16 +430,31 @@ func role(command string, args []string) {
 			"you",
 		)
 	}
-	src := projectPages(loadConfig())
+	c := loadConfig()
+	src := projectPages(c)
 	src.require()
-	// The task follows the instructions after a blank line.
+	// The task follows the instructions after a blank line; only the implementer's and the reviewer's start loads
+	// what the plan names.
 	var work string
+	var guides, skills []string
 	if slug != "" {
 		work = "\n" + task(slug)
+		if name == "implementer" || name == "reviewer" {
+			p := readPlan(slug)
+			if wrong := skillsWrong(slug, p); wrong != nil {
+				refuse(
+					"to start "+name,
+					strings.Join(wrong, "; "),
+					"correct skills: in plans/"+slug+".md on "+mainBranch()+", or install the skill through a plan",
+					"owner",
+				)
+			}
+			guides, skills = planGuides(p, c.Guides.Off), p.Skills
+		}
 	}
 	s := userSettings()
 	if command == "brief" {
-		fmt.Print(instructions(name, src, s) + work)
+		fmt.Print(instructions(name, src, s, guides, skills) + work)
 		return
 	}
 	for _, w := range s.warnings {
@@ -433,7 +472,12 @@ func role(command string, args []string) {
 			if s.Roles[a] != "claude" || a == "reviewer" && a != name && s.Orca.Reviewer == "job" {
 				continue
 			}
-			agent := map[string]any{"description": roles[a].Description, "prompt": instructions(a, src, s)}
+			// What the plan adds goes to the named role alone, not to the roles it starts.
+			var g, k []string
+			if a == name {
+				g, k = guides, skills
+			}
+			agent := map[string]any{"description": roles[a].Description, "prompt": instructions(a, src, s, g, k)}
 			if m := s.model("claude", a); m != "" {
 				agent["model"] = m
 			}
@@ -486,7 +530,7 @@ func role(command string, args []string) {
 		if m := s.model(h, name); m != "" {
 			argv = append(argv, "--model", m)
 		}
-		argv = append(append(argv, strings.Fields(cmd[2])...), instructions(name, src, s)+work)
+		argv = append(append(argv, strings.Fields(cmd[2])...), instructions(name, src, s, guides, skills)+work)
 	}
 	bin, err := exec.LookPath(argv[0])
 	if err == nil {

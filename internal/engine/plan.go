@@ -32,6 +32,7 @@ type plan struct {
 	Size   string
 	Issue  string
 	Files  []string
+	Skills []string
 	Verify any // checked to be a list of commands at approval and when they run
 }
 

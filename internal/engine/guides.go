@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+
+package engine
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+	"path"
+	"slices"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// guide is an installed guide page: its name, its installed path, the file patterns it covers and its summary.
+type guide struct {
+	name, path string
+	covers     []string
+	summary    string
+}
+
+// installedGuides are the guide pages this koryph embeds, in name order.
+func installedGuides() []guide {
+	pages, _ := fs.Glob(Assets, "docs/guides/*.md")
+	var guides []guide
+	for _, page := range pages {
+		text, _ := fs.ReadFile(Assets, page)
+		var g struct {
+			Covers      []string
+			Description string
+		}
+		front, ok := frontMatter(string(text))
+		if !ok || yaml.Unmarshal([]byte(front), &g) != nil {
+			fail("%s has no front matter that parses", page)
+		}
+		name := strings.TrimSuffix(path.Base(page), ".md")
+		guides = append(guides, guide{name, ".koryph/" + page, g.Covers, g.Description})
+	}
+	// File order and name order differ for a name such as a-b.
+	slices.SortFunc(guides, func(a, b guide) int { return strings.Compare(a.name, b.name) })
+	return guides
+}
+
+// planGuides are the installed paths of the plan's guides, in name order: each guide off does not name with a pattern
+// that matches one of the plan's files: entries read as a path, or a file tracked on main that an entry matches.
+func planGuides(p plan, off []string) []string {
+	paths := slices.Clone(p.Files)
+	if mainID != "" {
+		for _, f := range strings.Split(strings.TrimSuffix(must("ls-tree", "-r", "-z", "--name-only", mainID), "\x00"), "\x00") {
+			if matches(f, p.Files) {
+				paths = append(paths, f)
+			}
+		}
+	}
+	var loaded []string
+	for _, g := range installedGuides() {
+		if !slices.Contains(off, g.name) && slices.ContainsFunc(paths, func(f string) bool { return matches(f, g.covers) }) {
+			loaded = append(loaded, g.path)
+		}
+	}
+	return loaded
+}
+
+// guideIndex is the planner's index of the installed guides, one line each, those off names marked.
+func guideIndex(off []string) string {
+	b := "\n<guides>\nThe guide pages, each at .koryph/docs/guides/<name>.md. A plan's files: load each guide that " +
+		"is not off and one of whose patterns matches an entry read as a path, or a file tracked on the main branch " +
+		"that an entry matches.\n\n"
+	for _, g := range installedGuides() {
+		name := g.name
+		if slices.Contains(off, g.name) {
+			name += " (off)"
+		}
+		b += "- " + name + ": `" + strings.Join(g.covers, "`, `") + "`. " + g.summary + "\n"
+	}
+	return b + "</guides>\n"
+}
+
+// skillsWrong is what is wrong with plan slug's skills: list: more than three names, and each name with no folder
+// in the checkout's skills directory.
+func skillsWrong(slug string, p plan) []string {
+	var wrong []string
+	if len(p.Skills) > 3 {
+		wrong = append(wrong, fmt.Sprintf("plans/%s.md names %d skills under skills:, over the three a plan may name",
+			slug, len(p.Skills)))
+	}
+	for _, name := range p.Skills {
+		// A name that is no skill's, such as one with a slash, is not installed whatever folder it leads to.
+		if info, err := os.Stat(skillsDir + name); !skillName.MatchString(name) || err != nil || !info.IsDir() {
+			wrong = append(wrong, "plans/"+slug+".md names the skill "+name+
+				", which is not installed (no folder "+skillsDir+name+"/)")
+		}
+	}
+	return wrong
+}
+
+// skillLine is the line a start holds for a skill its plan names.
+func skillLine(name string) string {
+	return "The plan names the skill `" + name + "`: invoke it by its name or, where this session cannot invoke " +
+		"skills, read `" + skillsDir + name + "/SKILL.md`."
+}
