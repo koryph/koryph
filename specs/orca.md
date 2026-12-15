@@ -509,7 +509,7 @@ harnesses on `PATH`, unless it says "recorded run".
 - [x] AC9: the page of F18 is written into `.koryph/docs/`, every link in it resolves inside
   `.koryph/`, the supervisor's page links to it outside its `Read first:` list, and no other
   role's page does.
-- [x] AC10: recorded run: a supervisor and a worker are each started through
+- [ ] AC10: recorded run: a supervisor and a worker are each started through
   `nix develop --command koryph role`, past Orca's shell function. The supervisor creates its
   Run with no separate mailbox and is woken by Orca for the worker's question and for its
   report; the worker is detected idle, takes its Task and reports.
@@ -520,7 +520,7 @@ harnesses on `PATH`, unless it says "recorded run".
 - [x] AC12: recorded run: after UC2 and one plan, `git status` is clean in the clone and was
   clean in the worktree, no file of Orca's exists in either, and once worktrees made by
   git are shown the plan's worker is in `orca worktree ps` and `orca agent list`.
-- [x] AC13: recorded run: one plan goes through UC3 to UC5. A taken branch is refused by git;
+- [ ] AC13: recorded run: one plan goes through UC3 to UC5. A taken branch is refused by git;
   the implementer, started by `koryph role` and handed a Task, commits on exactly
   `plan/<slug>` under koryph's hooks; a local `verify:` job and a `koryph remote` job on
   another host each leave a record with the real exit status and output; the reviewer, once
@@ -540,11 +540,11 @@ harnesses on `PATH`, unless it says "recorded run".
   is no boolean is refused. With `orca.enabled` on, the supervisor's instructions from
   `koryph role` and `koryph brief` end with the line of F20, `on` with the key absent or `true`
   and `off` with it `false`; no other role's has it, and without `orca.enabled` none has.
-- [x] AC17: recorded run: with `orca.supervisor_approves` on and Orca's switch on, a worker's
+- [ ] AC17: recorded run: with `orca.supervisor_approves` on and Orca's switch on, a worker's
   permission prompt within its role and plan is approved by the supervisor with
   `orca orchestration approve`, and one outside them is denied with `deny` and a reason, which
   the supervisor's report to the owner names; with the key and Orca's switch off, the supervisor
-  answers no prompt and the owner answers it. Plan 0128's recorded run ticks it.
+  answers no prompt and the owner answers it.
 - [x] AC18: `koryph setup` against a fake runtime: with `orca.enabled` or `orca.configure` off
   it runs nothing of Orca's; with both on it moves the default and `claude`,
   `codex` and `grok` from `full-access` to `own`, one line each, and leaves another agent; it
