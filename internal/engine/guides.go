@@ -48,7 +48,8 @@ func installedGuides() []guide {
 func planGuides(p plan, off []string) []string {
 	paths := slices.Clone(p.Files)
 	if mainID != "" {
-		for _, f := range strings.Split(strings.TrimSuffix(must("ls-tree", "-r", "-z", "--name-only", mainID), "\x00"), "\x00") {
+		tracked := strings.TrimSuffix(must("ls-tree", "-r", "-z", "--name-only", mainID), "\x00")
+		for _, f := range strings.Split(tracked, "\x00") {
 			if matches(f, p.Files) {
 				paths = append(paths, f)
 			}

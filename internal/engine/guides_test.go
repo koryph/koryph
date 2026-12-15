@@ -241,7 +241,7 @@ func TestGuideLoading(t *testing.T) {
 		}
 	})
 
-	t.Run("AC1: the shared rules hold F1's rule with the pages the plan loads, naming no guide", func(t *testing.T) {
+	t.Run("AC1 the shared rules hold F1's rule with the pages the plan loads, naming no guide", func(t *testing.T) {
 		text, _ := fs.ReadFile(assets.FS, "AGENTS.md")
 		rule := regexp.MustCompile(`(?s)\n- (Write each language the way its own maintainers do.*?)\n- `).
 			FindStringSubmatch(string(text))
@@ -272,7 +272,7 @@ func TestGuideLoading(t *testing.T) {
 			}
 			return text
 		}
-		t.Run("AC9 "+h+": the bash and go guides once each after the pages for all, from brief and role", func(t *testing.T) {
+		t.Run("AC9 "+h+" the bash and go guides once each after the pages for all, from brief and role", func(t *testing.T) {
 			for _, r := range []string{"implementer", "reviewer"} {
 				out, instr := brief(t, hc, henv, r, "nine")
 				want := []string{"shared-rules .koryph/AGENTS.md", "page docs/dev/all.md",
@@ -288,7 +288,7 @@ func TestGuideLoading(t *testing.T) {
 				handed(t, r, "nine", out)
 			}
 		})
-		t.Run("AC11 "+h+": one line for the skill and none of its text", func(t *testing.T) {
+		t.Run("AC11 "+h+" one line for the skill and none of its text", func(t *testing.T) {
 			for _, r := range []string{"implementer", "reviewer"} {
 				out, _ := brief(t, hc, henv, r, "eleven")
 				for _, text := range []string{out, handed(t, r, "eleven", out)} {
@@ -300,7 +300,7 @@ func TestGuideLoading(t *testing.T) {
 		})
 	}
 
-	t.Run("AC10: what a plan adds reaches only the implementer's and the reviewer's start with it", func(t *testing.T) {
+	t.Run("AC10 what a plan adds reaches only the implementer's and the reviewer's start with it", func(t *testing.T) {
 		setConfig("")
 		guidePlan(c, "ten", "approved", []string{"*.go"}, "skills: [x]\n")
 		added := func(text string) bool {
@@ -340,7 +340,7 @@ func TestGuideLoading(t *testing.T) {
 	for slug, more := range twelve {
 		guidePlan(c, slug, "approved", []string{"docs/*.txt"}, more)
 	}
-	t.Run("AC12: a skill not installed, or four, is refused and starts nothing", func(t *testing.T) {
+	t.Run("AC12 a skill not installed, or four, is refused and starts nothing", func(t *testing.T) {
 		setConfig("")
 		for slug := range twelve {
 			for _, command := range []string{"brief", "role"} {
@@ -360,7 +360,7 @@ func TestGuideLoading(t *testing.T) {
 		}
 	})
 
-	t.Run("AC13: doctor fails for those plans unless done", func(t *testing.T) {
+	t.Run("AC13 doctor fails for those plans unless done", func(t *testing.T) {
 		setConfig("")
 		c.broken(t, `plan-skills: `+regexp.QuoteMeta(wrong["twelve-four"]+"; "+wrong["twelve-nope"])+
 			`\. Next: correct skills: in the plan on main, or install the skill through a plan \(owner\)$`, env...)
@@ -372,7 +372,7 @@ func TestGuideLoading(t *testing.T) {
 		}
 	})
 
-	t.Run("AC14: the planner's index holds a line for each guide, off marked, and no guide's page", func(t *testing.T) {
+	t.Run("AC14 the planner's index holds a line for each guide, off marked, and no guide's page", func(t *testing.T) {
 		setConfig("[guides]\noff = [\"go\"]\n")
 		want := "\n<guides>\nThe guide pages, each at .koryph/docs/guides/<name>.md. A plan's files: load each guide " +
 			"that is not off and one of whose patterns matches an entry read as a path, or a file tracked on the main " +
@@ -402,7 +402,7 @@ func TestGuideLoading(t *testing.T) {
 	ourGo := "\n<page path=\".koryph/docs/guides/go.md\" replaced-by=\"docs/dev/go.md\">\n# Our Go\n</page>\n"
 	guidePlan(c, "go", "approved", []string{"*.go"}, "")
 
-	t.Run("AC15: a replaced guide gives the project's page in its place", func(t *testing.T) {
+	t.Run("AC15 a replaced guide gives the project's page in its place", func(t *testing.T) {
 		setConfig(replaceGo)
 		if _, instr := brief(t, c, env, "implementer", "go"); !strings.Contains(instr, ourGo) ||
 			strings.Contains(instr, "\n# Go\n") {
@@ -410,7 +410,7 @@ func TestGuideLoading(t *testing.T) {
 		}
 	})
 
-	t.Run("AC16: doctor lists the guide's replacement", func(t *testing.T) {
+	t.Run("AC16 doctor lists the guide's replacement", func(t *testing.T) {
 		setConfig(replaceGo)
 		if out := doctorOut(); !strings.Contains(out,
 			"\nok    instructions: .koryph/docs/guides/go.md is replaced by docs/dev/go.md\n") {
@@ -418,7 +418,7 @@ func TestGuideLoading(t *testing.T) {
 		}
 	})
 
-	t.Run("AC17: a guide the role's project page reads first stays where that list puts it, once", func(t *testing.T) {
+	t.Run("AC17 a guide the role's project page reads first stays where that list puts it, once", func(t *testing.T) {
 		setConfig(replaceImpl)
 		want := []string{"shared-rules .koryph/AGENTS.md", "page .koryph/docs/guides/go.md",
 			"role .koryph/roles/implementer.md replaced-by=\"docs/dev/impl.md\""}
@@ -430,48 +430,51 @@ func TestGuideLoading(t *testing.T) {
 		}
 	})
 
-	t.Run("AC19, AC33, AC35, AC37: the pages say how a plan loads guides and skills", func(t *testing.T) {
-		sentence := func(act string) string {
-			return "When you were started without a plan, your start holds no guide and no skill's line that a plan " +
-				"added. Before " + act + ", read in `.koryph/docs/guides/` the page of each guide, the file named for " +
-				"the guide with `.md`, one of whose `covers:` patterns matches one of the plan's `files:` entries read " +
-				"as a path, or a file tracked on the main branch that an entry matches, less those `[guides] off` names " +
-				"in `koryph.toml` as the main branch holds it; and use each skill its `skills:` names: invoke it by its " +
-				"name or, where you cannot, read `.agents/skills/<name>/SKILL.md`. A guide your start holds for another " +
-				"reason, as one a project's page reads first, changes none of this."
-		}
-		for page, want := range map[string][]string{
-			"docs/plans.md": {
-				"skills: [] # at most three of the project's installed skills the work needs",
-				"A plan's `files:` load its guides: each guide under `.koryph/docs/guides/` that `[guides] off` in " +
-					"`koryph.toml` does not name and one of whose `covers:` patterns matches an entry read as a path, " +
-					"such as `web/*.svelte` for `*.svelte`, or a file tracked on `main` that an entry matches; " +
-					"`koryph brief implementer <slug>` shows them. `skills:` names at most three skills of " +
-					"`.agents/skills/`; `koryph role` and `koryph brief` refuse to start the implementer or the reviewer " +
-					"of a plan that names more, or one not installed.",
-			},
-			"roles/auditor.md": {"Read each guide page's sources again, compare the toolchain versions the page states " +
-				"with the languages' current releases, and report each guide that is behind; a release that adds " +
-				"idioms is a plan that edits one guide."},
-			"roles/planner.md": {"Write `files:` so that each path the work changes or creates matches the guide that " +
-				"covers it, as the index of guides in your start shows: `web/*.svelte`, not `web/*`, for a file not yet " +
-				"tracked. Name under `skills:` the project's installed skills the work needs, three at most. For a " +
-				"language or SDK that no guide, project page or `[[tool]]` entry covers, say so and plan the page or the " +
-				"tool as its own plan; a guide marked off is the project's choice, not a gap."},
-			"roles/implementer.md": {sentence("writing code")},
-			"roles/reviewer.md":    {sentence("reviewing it")},
-		} {
+	// sentence is F15's sentence in the implementer's and the reviewer's page.
+	sentence := func(act string) string {
+		return "When you were started without a plan, your start holds no guide and no skill's line that a plan " +
+			"added. Before " + act + ", read in `.koryph/docs/guides/` the page of each guide, the file named for " +
+			"the guide with `.md`, one of whose `covers:` patterns matches one of the plan's `files:` entries read " +
+			"as a path, or a file tracked on the main branch that an entry matches, less those `[guides] off` names " +
+			"in `koryph.toml` as the main branch holds it; and use each skill its `skills:` names: invoke it by its " +
+			"name or, where you cannot, read `.agents/skills/<name>/SKILL.md`. A guide your start holds for another " +
+			"reason, as one a project's page reads first, changes none of this."
+	}
+	// Each key is the subtest's criterion, then the page it reads.
+	for name, want := range map[string][]string{
+		"AC19 docs/plans.md": {
+			"skills: [] # at most three of the project's installed skills the work needs",
+			"A plan's `files:` load its guides: each guide under `.koryph/docs/guides/` that `[guides] off` in " +
+				"`koryph.toml` does not name and one of whose `covers:` patterns matches an entry read as a path, " +
+				"such as `web/*.svelte` for `*.svelte`, or a file tracked on `main` that an entry matches; " +
+				"`koryph brief implementer <slug>` shows them. `skills:` names at most three skills of " +
+				"`.agents/skills/`; `koryph role` and `koryph brief` refuse to start the implementer or the reviewer " +
+				"of a plan that names more, or one not installed.",
+		},
+		"AC33 roles/auditor.md": {"Read each guide page's sources again, compare the toolchain versions the page states " +
+			"with the languages' current releases, and report each guide that is behind; a release that adds " +
+			"idioms is a plan that edits one guide."},
+		"AC35 roles/planner.md": {"Write `files:` so that each path the work changes or creates matches the guide that " +
+			"covers it, as the index of guides in your start shows: `web/*.svelte`, not `web/*`, for a file not yet " +
+			"tracked. Name under `skills:` the project's installed skills the work needs, three at most. For a " +
+			"language or SDK that no guide, project page or `[[tool]]` entry covers, say so and plan the page or the " +
+			"tool as its own plan; a guide marked off is the project's choice, not a gap."},
+		"AC37 roles/implementer.md": {sentence("writing code")},
+		"AC37 roles/reviewer.md":    {sentence("reviewing it")},
+	} {
+		page := strings.Fields(name)[1]
+		t.Run(name+" holds the plan's text", func(t *testing.T) {
 			text, _ := fs.ReadFile(assets.FS, page)
 			for _, w := range want {
 				if !strings.Contains(collapsed(string(text)), w) {
 					t.Errorf("%s does not say %q", page, w)
 				}
 			}
-		}
-	})
+		})
+	}
 
 	t.Run(
-		"AC38: a guide off loads for no plan, replaced or not, but a page that reads it first keeps it",
+		"AC38 a guide off loads for no plan, replaced or not, but a page that reads it first keeps it",
 		func(t *testing.T) {
 			setConfig("[guides]\noff = [\"go\"]\n" + replaceGo)
 			for _, r := range []string{"implementer", "reviewer"} {
@@ -494,7 +497,7 @@ func TestGuideLoading(t *testing.T) {
 		},
 	)
 
-	t.Run("AC39: doctor fails for a name in [guides] off that is no installed guide", func(t *testing.T) {
+	t.Run("AC39 doctor fails for a name in [guides] off that is no installed guide", func(t *testing.T) {
 		setConfig("[guides]\noff = [\"nope\"]\n")
 		c.broken(t, regexp.QuoteMeta("guides: [guides] off in koryph.toml on main names nope, which is no installed "+
 			"guide; the guides are "+strings.Join(names, ", ")+". Next: ask the owner to correct koryph.toml on main "+
@@ -505,7 +508,7 @@ func TestGuideLoading(t *testing.T) {
 		}
 	})
 
-	t.Run("AC40: an entry read as a path, or a tracked file it matches, loads a guide", func(t *testing.T) {
+	t.Run("AC40 an entry read as a path, or a tracked file it matches, loads a guide", func(t *testing.T) {
 		setConfig("")
 		guidePlan(c, "forty-sh", "approved", []string{"scripts/*.sh"}, "")
 		guidePlan(c, "forty", "approved", []string{"scripts/*"}, "")
@@ -522,7 +525,7 @@ func TestGuideLoading(t *testing.T) {
 		}
 	})
 
-	t.Run("AC41: four guides by name and three skills' lines", func(t *testing.T) {
+	t.Run("AC41 four guides by name and three skills' lines", func(t *testing.T) {
 		if len(names) < 4 {
 			t.Fatalf("koryph ships %d guides, fewer than four", len(names))
 		}
