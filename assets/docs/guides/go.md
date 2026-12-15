@@ -22,22 +22,22 @@ page lists none of them.
 
 ## Packages
 
-| Pattern                                                                                                                                  | Before                                                      | After                                                                                                   |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| A package is named for what it gives callers, and its names do not repeat it                                                             | `package utils`, `utils.LoadConfig`                         | `package config`, `config.Load`                                                                         |
-| A module's one command sits at its root, each of several in `cmd/<name>/`; code no other module imports lives in `internal/`             | `pkg/common/`                                               | `internal/plan/`                                                                                        |
-| The caller declares the interface, with only the methods it calls                                                                        | `NewRepo` returns `type Repo interface{...}`                | `NewRepo` returns `*Repo`; the caller declares `type finder interface{ Find(id string) (User, error) }` |
-| No mutable package state: dependencies are passed in; `init()` only sets fixed values that cannot fail, with no I/O or environment reads | `var client *http.Client; func init() { client = build() }` | `func NewFetcher(c *http.Client) *Fetcher`                                                              |
+| Pattern                                                                                                                                                                              | Before                                                      | After                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| A package is named for what it gives callers, and its names do not repeat it                                                                                                         | `package utils`, `utils.LoadConfig`                         | `package config`, `config.Load`                                                                         |
+| A lone command may sit at the module root; `cmd/<name>/` is the usual home for several, or beside importable packages; code no other module imports lives in `internal/`             | `pkg/common/`                                               | `internal/plan/`                                                                                        |
+| The caller declares the interface, with only the methods it calls                                                                                                                    | `NewRepo` returns `type Repo interface{...}`                | `NewRepo` returns `*Repo`; the caller declares `type finder interface{ Find(id string) (User, error) }` |
+| No mutable package state: dependencies are passed in; `init()` only for deterministic setup that cannot fail, such as fixed values or registration, with no I/O or environment reads | `var client *http.Client; func init() { client = build() }` | `func NewFetcher(c *http.Client) *Fetcher`                                                              |
 
 ## Errors
 
-| Pattern                                                                                               | Before                                                          | After                                                                      |
-| ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `%w` (Go 1.13) only where callers are meant to test the cause with `errors.Is` or `errors.As`         | `fmt.Errorf("open store: %w", err)`, exposing an internal error | `fmt.Errorf("open store: %v", err)`                                        |
-| An error is handled once: returned or logged                                                          | `log.Println(err); return err`                                  | `return fmt.Errorf("load %s: %v", name, err)`                              |
-| The error is handled first and returns; the main path stays at the left margin                        | `if err == nil { ... } else { return err }`                     | `if err != nil { return err }`, then the main path                         |
-| Only `main` exits, through a `run` that returns an error; nothing else calls `os.Exit` or `log.Fatal` | `log.Fatal(err)` in a library                                   | `if err := run(); err != nil { fmt.Fprintln(os.Stderr, err); os.Exit(1) }` |
-| `panic` marks a programming bug; a `MustX` function runs only at start-up or in a test helper         | `panic(err)` on bad input                                       | `return fmt.Errorf("parse %q: %v", s, err)`                                |
+| Pattern                                                                                                          | Before                                                          | After                                                                      |
+| ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `%w` (Go 1.13) only where callers are meant to test the cause with `errors.Is` or `errors.As`                    | `fmt.Errorf("open store: %w", err)`, exposing an internal error | `fmt.Errorf("open store: %v", err)`                                        |
+| An error is handled once: returned or logged                                                                     | `log.Println(err); return err`                                  | `return fmt.Errorf("load %s: %v", name, err)`                              |
+| The error is handled first and returns; the main path stays at the left margin                                   | `if err == nil { ... } else { return err }`                     | `if err != nil { return err }`, then the main path                         |
+| Only `main` exits, through a `run` that returns an error; nothing else calls `os.Exit` or `log.Fatal`            | `log.Fatal(err)` in a library                                   | `if err := run(); err != nil { fmt.Fprintln(os.Stderr, err); os.Exit(1) }` |
+| `panic` marks a programming bug; a `MustX` function runs only at start-up; a test helper calls `t.Fatal` instead | `panic(err)` on bad input                                       | `return fmt.Errorf("parse %q: %v", s, err)`                                |
 
 ## Names
 
@@ -49,10 +49,10 @@ page lists none of them.
 
 ## Comments
 
-| Pattern                                                                                                                                                             | Before               | After                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | -------------------------------------------- |
-| Each package and exported name has a doc comment, a sentence that begins with the name; a package's begins `Package <name>`, a command's says what the program does | `// handles loading` | `// Load reads the settings from r.`         |
-| A comment says why; the code shows what                                                                                                                             | `// add one to n`    | `// n counts from one: zero means no limit.` |
+| Pattern                                                                                                                                                                                    | Before               | After                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- | -------------------------------------------- |
+| Each package and exported name has a doc comment: an exported name's begins with the name, a library package's with `Package <name>`, a command's with the program's name and what it does | `// handles loading` | `// Load reads the settings from r.`         |
+| A comment says why; the code shows what                                                                                                                                                    | `// add one to n`    | `// n counts from one: zero means no limit.` |
 
 ## Output
 
