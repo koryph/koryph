@@ -188,6 +188,58 @@ func doctor() int {
 			return ""
 		}},
 		{"skills", func() string { return checkSkills(c) }},
+		{"plan-skills", func() string {
+			if loadErr != nil {
+				panic(skipped("koryph.toml did not load, so no plan's skills are read"))
+			}
+			if mainID == "" {
+				return ""
+			}
+			var wrong []string
+			for _, slug := range planSlugs() {
+				text, _ := onMain("plans/" + slug + ".md")
+				// A plan that does not parse is named, since its skills cannot be read.
+				if p, err := parsePlan(slug, text, false); err != nil {
+					wrong = append(wrong, err.Error())
+				} else if p.Status != "done" {
+					wrong = append(wrong, skillsWrong(slug, p)...)
+				}
+			}
+			if wrong != nil {
+				finding(
+					strings.Join(wrong, "; "),
+					"correct skills: in the plan on "+mainBranch()+", or install the skill through a plan",
+					"owner",
+				)
+			}
+			return ""
+		}},
+		{"guides", func() string {
+			if loadErr != nil {
+				panic(skipped("koryph.toml did not load, so [guides] is not read"))
+			}
+			var names, unknown []string
+			for _, g := range installedGuides() {
+				names = append(names, g.name)
+			}
+			for _, off := range c.Guides.Off {
+				if !slices.Contains(names, off) {
+					unknown = append(unknown, "[guides] off in koryph.toml on "+mainBranch()+" names "+off+
+						", which is no installed guide")
+				}
+			}
+			if unknown != nil {
+				finding(
+					strings.Join(unknown, "; ")+"; the guides are "+strings.Join(names, ", "),
+					"ask the owner to correct koryph.toml on "+mainBranch(),
+					"owner",
+				)
+			}
+			if len(c.Guides.Off) == 0 {
+				return "none off"
+			}
+			return "off: " + strings.Join(c.Guides.Off, ", ")
+		}},
 		{"pointer", func() string {
 			if b, _ := os.ReadFile("AGENTS.md"); !strings.Contains(string(b), ".koryph/AGENTS.md") {
 				finding("AGENTS.md does not point at .koryph/AGENTS.md", "add the pointer line", "you")
