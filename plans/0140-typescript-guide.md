@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/language-guides.md
-status: draft
+status: approved
 size: 1
 files:
   - assets/docs/guides/typescript.md
