@@ -23,21 +23,21 @@ emits (code for ES2019 may still use `?.`); `lib` only types built-in APIs the r
 
 ## Packages
 
-| Pattern                                                                             | Before                                                                         | After                                                                       |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| A module exports by name and has no default export                                  | `export default class Parser {}`                                               | `export class Parser {}`                                                    |
-| No exported `let`: a value that changes is read through a function                  | `export let count = 0;`                                                        | `let count = 0;` and `export function getCount(): number { return count; }` |
-| Functions and constants are exported on their own, not as static members of a class | `export class Strings { static trim(s: string): string { return s.trim(); } }` | `export function trim(s: string): string { return s.trim(); }`              |
-| A module exports only what other modules use, and every type its exports name       | `export function load(o: Options)` with `interface Options` not exported       | `export interface Options` beside it                                        |
+| Pattern                                                                                                                                        | Before                                                                         | After                                                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| A module exports by name and has no default export                                                                                             | `export default class Parser {}`                                               | `export class Parser {}`                                                    |
+| No exported `let`: a value that changes is read through a function                                                                             | `export let count = 0;`                                                        | `let count = 0;` and `export function getCount(): number { return count; }` |
+| Functions and constants are exported on their own, not as static members of a class made only to group them; a class's own static methods stay | `export class Strings { static trim(s: string): string { return s.trim(); } }` | `export function trim(s: string): string { return s.trim(); }`              |
+| A module exports only what other modules use, and every type its exports name                                                                  | `export function load(o: Options)` with `interface Options` not exported       | `export interface Options` beside it                                        |
 
 ## Errors
 
-| Pattern                                                                                                        | Before                                                                 | After                                                                            |
-| -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Only `Error` objects are thrown or rejected, so each keeps a stack where the runtime records one               | `throw "not found";`, `Promise.reject("timeout")`                      | `throw new Error("not found");`, `Promise.reject(new Error("timeout"))`          |
-| An error is made with `new`                                                                                    | `throw Error("bad id");`                                               | `throw new Error("bad id");`                                                     |
-| An exceptional case is thrown, not returned in an error field; a subclass of `Error` carries what callers test | `return { error: "no user " + id };`                                   | `throw new NotFoundError(id);`, with `class NotFoundError extends Error {}`      |
-| A `try` is kept to the calls that can throw where that reads well                                              | `try { const u = fetchUser(id); render(u); } catch (e) { report(e); }` | `try { u = fetchUser(id); } catch (e) { report(e); return; }`, then `render(u);` |
+| Pattern                                                                                                                                                      | Before                                                                         | After                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| Only `Error` objects are thrown or rejected, so each keeps a stack where the runtime records one                                                             | `throw "not found";`, `Promise.reject("timeout")`                              | `throw new Error("not found");`, `Promise.reject(new Error("timeout"))`                       |
+| An error is made with `new`                                                                                                                                  | `throw Error("bad id");`                                                       | `throw new Error("bad id");`                                                                  |
+| An exceptional case is preferably thrown, not returned in an error field; a subclass of `Error` is made where plain `Error` does not carry what callers test | `return { error: "no user " + id };`                                           | `throw new NotFoundError(id);`, with `class NotFoundError extends Error {}`                   |
+| A `try` is kept to the calls that can throw where that reads well                                                                                            | `try { const u = fetchUser(id); render(u); } catch (e) { report(e); return; }` | `let u: User; try { u = fetchUser(id); } catch (e) { report(e); return; }`, then `render(u);` |
 
 ## Names
 
@@ -50,14 +50,14 @@ emits (code for ES2019 may still use `?.`); `lib` only types built-in APIs the r
 
 ## Types
 
-| Pattern                                                                                                                           | Before                                               | After                                                                                                           |
-| --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| An object type is an `interface` until it needs a feature only `type` has; `type` names unions, tuples and other type expressions | `type User = { name: string };`                      | `interface User { name: string }`                                                                               |
-| An object literal takes its type from an annotation, not an assertion                                                             | `const u = { name: "a" } as User;`                   | `const u: User = { name: "a" };`                                                                                |
-| `as` and `!` come with a comment saying why the value has that type unless the reason is obvious; a runtime check otherwise       | `const plan = plans.get(id)!;`                       | `const plan = plans.get(id); if (!plan) throw new Error(id);`, or `// ids come from plans.keys()` above the `!` |
-| A type alias adds no `null` or `undefined` to a union; the use that may be absent adds it                                         | `type Match = Row \| undefined;`                     | `type Match = Row;` and `find(): Match \| undefined`                                                            |
-| Overloads that differ only in one argument's type and return the same type are one signature with a union                         | `pad(n: number): string;`, `pad(s: string): string;` | `pad(v: number \| string): string;`                                                                             |
-| A callback's parameter is optional only when the caller may leave it out                                                          | `done: (data: Data, ms?: number) => void`            | `done: (data: Data, ms: number) => void`                                                                        |
+| Pattern                                                                                                                                                                     | Before                                               | After                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| As a rule of thumb, an object type is an `interface` until it needs a feature only `type` has, though either serves; `type` names unions, tuples and other type expressions | `type User = { name: string };`                      | `interface User { name: string }`                                                                               |
+| An object literal given a declared type such as `User` takes it from an annotation, not an assertion; `as const` to keep its literal types is no such assertion             | `const u = { name: "a" } as User;`                   | `const u: User = { name: "a" };`                                                                                |
+| `as` and `!` come with a comment saying why the value has that type unless the reason is obvious; a runtime check otherwise                                                 | `const plan = plans.get(id)!;`                       | `const plan = plans.get(id); if (!plan) throw new Error(id);`, or `// ids come from plans.keys()` above the `!` |
+| A type alias adds no `null` or `undefined` to a union; the use that may be absent adds it                                                                                   | `type Match = Row \| undefined;`                     | `type Match = Row;` and `find(): Match \| undefined`                                                            |
+| Overloads that differ only in one argument's type and return the same type are one signature with a union                                                                   | `pad(n: number): string;`, `pad(s: string): string;` | `pad(v: number \| string): string;`                                                                             |
+| A callback's parameter is optional only when the caller may leave it out                                                                                                    | `done: (data: Data, ms?: number) => void`            | `done: (data: Data, ms: number) => void`                                                                        |
 
 ## Comments
 
@@ -86,8 +86,11 @@ library, and stands for the project's check that a call throws.
 
 `koryph fmt` has no built-in TypeScript formatter, so each tool is a `[[tool]]` entry to copy into
 `koryph.toml`, run from the project's dev shell and never through `npx`; each check exits non-zero
-on a finding, while ESLint's warnings alone exit 0. The `tsc --noEmit` entry checks the whole
-project from its `tsconfig.json` and has no glob: given paths, that command stops with `TS5112`.
+on a finding, while ESLint's warnings alone exit 0. The `tsc --noEmit` entry checks the one
+project its `tsconfig.json` holds and has no glob: given paths, that command stops with `TS5112`. A
+solution-style `tsconfig.json`, with empty `files` and its projects under `references`, leaves that
+command nothing to check, so such a project puts its own type-check command in `check` instead,
+such as the `tsc -b` its build runs.
 ESLint runs the project's configuration, which extends ESLint's and typescript-eslint's recommended
 rules; typescript-eslint reads TypeScript 6.0's API, which 7.0 does not ship, so the project
 installs 6.0 beside 7.0 as the TypeScript team's 7.0 announcement shows. ESLint's write exits 1
