@@ -370,6 +370,10 @@ func TestGuideLoading(t *testing.T) {
 		if out := doctorOut(); strings.Contains(out, "\nFAIL  plan-skills") {
 			t.Errorf("doctor fails a done plan's skills:\n%s", out)
 		}
+		// A plan whose front matter never closes cannot be read, so its skills cannot be checked.
+		c.onMain("plans/thirteen-open.md", "---\nstatus: draft\nskills: [nope]\n\n# Plan thirteen-open\n")
+		c.broken(t, `plan-skills: plans/thirteen-open\.md on main opens its front matter and never closes it\. `, env...)
+		guidePlan(c, "thirteen-open", "done", []string{"docs/*.txt"}, "")
 	})
 
 	t.Run("AC14 the planner's index holds a line for each guide, off marked, and no guide's page", func(t *testing.T) {

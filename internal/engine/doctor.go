@@ -199,7 +199,7 @@ func doctor() int {
 			for _, slug := range planSlugs() {
 				text, _ := onMain("plans/" + slug + ".md")
 				// A plan that does not parse is named, since its skills cannot be read.
-				if p, err := parsePlan(slug, text, false); err != nil {
+				if p, err := parsePlan(slug, text, true); err != nil {
 					wrong = append(wrong, err.Error())
 				} else if p.Status != "done" {
 					wrong = append(wrong, skillsWrong(slug, p)...)
