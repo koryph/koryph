@@ -289,10 +289,12 @@ func TestGuideLoading(t *testing.T) {
 			}
 		})
 		t.Run("AC11 "+h+" one line for the skill and none of its text", func(t *testing.T) {
+			line := "\nThe plan names the skill `x`: invoke it by its name or, where this session cannot invoke skills, " +
+				"read `.agents/skills/x/SKILL.md`.\n"
 			for _, r := range []string{"implementer", "reviewer"} {
 				out, _ := brief(t, hc, henv, r, "eleven")
 				for _, text := range []string{out, handed(t, r, "eleven", out)} {
-					if strings.Count(text, skillLine("x")) != 1 || strings.Contains(text, "MARKER") {
+					if strings.Count(text, line) != 1 || strings.Contains(text, "MARKER") {
 						t.Errorf("%s's start with skills: [x] does not hold its line once, or holds its text:\n%s", r, text)
 					}
 				}
@@ -399,7 +401,8 @@ func TestGuideLoading(t *testing.T) {
 	})
 
 	c.onMain("docs/dev/go.md", "# Our Go\n")
-	c.onMain("docs/dev/impl.md", "# Our implementer\n\nRead first:\n\n- [go](../../.koryph/docs/guides/go.md)\n\n"+
+	c.onMain("docs/dev/impl.md", "# Our implementer\n\nRead first:\n\n- [testing](../../.koryph/docs/testing.md)\n"+
+		"- [go](../../.koryph/docs/guides/go.md)\n\n"+
 		"Implement.\n")
 	replaceGo := "[instructions.replace]\n\"docs/guides/go.md\" = \"docs/dev/go.md\"\n"
 	replaceImpl := "[instructions.replace]\n\"roles/implementer.md\" = \"docs/dev/impl.md\"\n"
@@ -424,7 +427,7 @@ func TestGuideLoading(t *testing.T) {
 
 	t.Run("AC17 a guide the role's project page reads first stays where that list puts it, once", func(t *testing.T) {
 		setConfig(replaceImpl)
-		want := []string{"shared-rules .koryph/AGENTS.md", "page .koryph/docs/guides/go.md",
+		want := []string{"shared-rules .koryph/AGENTS.md", "page .koryph/docs/testing.md", "page .koryph/docs/guides/go.md",
 			"role .koryph/roles/implementer.md replaced-by=\"docs/dev/impl.md\""}
 		for _, args := range [][]string{{"implementer"}, {"implementer", "go"}} {
 			if _, instr := brief(t, c, env, args...); !slices.Equal(tagged(instr), want) ||
@@ -520,13 +523,19 @@ func TestGuideLoading(t *testing.T) {
 			t.Errorf("scripts/*.sh with nothing tracked under scripts/:\n%s", instr)
 		}
 		c.onMain("scripts/a.txt", "text\n")
-		if _, instr := brief(t, c, env, "implementer", "forty"); strings.Contains(instr, anyGuide) {
-			t.Errorf("scripts/* with only scripts/a.txt tracked:\n%s", instr)
-		}
+		// Off main, so the match reads main's tree and not the checkout's: here the branch alone holds scripts/a.sh.
+		c.git("switch", "-q", "-c", "forty-off")
 		c.onMain("scripts/a.sh", "#!/bin/sh\n")
-		if _, instr := brief(t, c, env, "implementer", "forty"); strings.Count(instr, guideElement("bash")) != 1 {
-			t.Errorf("scripts/* with scripts/a.sh tracked:\n%s", instr)
+		if _, instr := brief(t, c, env, "implementer", "forty"); strings.Contains(instr, anyGuide) {
+			t.Errorf("scripts/* with only scripts/a.txt tracked on main:\n%s", instr)
 		}
+		c.git("switch", "-q", "main")
+		c.onMain("scripts/a.sh", "#!/bin/sh\n")
+		c.git("switch", "-q", "--detach", "HEAD~1")
+		if _, instr := brief(t, c, env, "implementer", "forty"); strings.Count(instr, guideElement("bash")) != 1 {
+			t.Errorf("scripts/* with scripts/a.sh tracked on main and not in the checkout:\n%s", instr)
+		}
+		c.git("switch", "-q", "main")
 	})
 
 	t.Run("AC41 four guides by name and three skills' lines", func(t *testing.T) {
