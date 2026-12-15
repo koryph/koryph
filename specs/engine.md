@@ -191,7 +191,8 @@ acceptance criteria that check the use case.
 - **Main flow:**
   1. `koryph doctor` prints one status line for each check: the version in use, the hooks, the
      main branch and where its name came from (F5), the trust lists, `koryph.toml`, the
-     project's skills ([skills](skills.md) F15), the project's pointer to the shared rules, the
+     project's skills ([skills](skills.md) F15), the skills of the plans not done and `[guides] off`
+     ([language guides](language-guides.md) F16), the project's pointer to the shared rules, the
      harness baseline rules (F15), the review level the user reaches (F13), the product total
      (F23) and, with `orca.enabled` on, the user's Orca ([orca](orca.md) F15).
   2. Its verdict and exit status agree. It changes nothing; with Orca on it runs `orca`,
@@ -223,8 +224,9 @@ acceptance criteria that check the use case.
   - 1b. The user lists no harness: refused.
   - 1c. The role is reviewer or auditor: its harness is started so that it cannot write to the
     project, by that harness's own mechanism ([known limits](../docs/dev/security.md#known-limits)).
-  - 1d. The plan does not exist, or a project page of F25 cannot be read: refused, and no
-    harness starts.
+  - 1d. The plan does not exist, a project page of F25 cannot be read, or, for the implementer or
+    the reviewer, a plan names a skill not installed or more than three
+    ([language guides](language-guides.md) F13): refused, and no harness starts.
   - 1e. A plan is named: the text ends with the task: the plan's path, status and text as the
     main branch holds them, its spec, its branch, the worktree that holds the branch and the
     main branch.
@@ -393,7 +395,10 @@ acceptance criteria that check the use case.
   - koryph composes a role's instructions when the role is started, from the pages the
     running koryph holds, in this order: the shared rules, the pages the role reads first,
     the role's page, then, for the supervisor of a user with `orca.enabled` on, one line
-    stating `orca.supervisor_approves` ([orca](orca.md) F20). Each page is there once, whole but for its front matter and licence
+    stating `orca.supervisor_approves` ([orca](orca.md) F20); for the implementer and the reviewer
+    started with a plan, the plan's guides after the shared rules and a line for each skill it
+    names; for the planner, an index of the guides ([language guides](language-guides.md) F13,
+    F14). Each page is there once, whole but for its front matter and licence
     lines, under its installed path; a relative link reads as the path from the project's
     top of the page it points to.
   - Nothing composed is written to disk, and no file repeats a page.
@@ -508,7 +513,8 @@ acceptance criteria that check the use case.
   - `all` lists project pages added for every role, after the shared rules. A role's name
     lists pages added for that role, after its page.
   - `replace` names a project page to use in place of an installed one: the shared rules, a
-    role's page or a page a role reads first. A replaced role page keeps koryph's tier and
+    role's page, a page a role reads first, or a guide's page
+    ([language guides](language-guides.md) F17). A replaced role page keeps koryph's tier and
     permissions; the pages read first are those the replacement lists.
   - Each page is a tracked file of the project, read as the checkout holds it; what is read is a
     regular file inside the checkout, reached directly or through relative links that stay inside.

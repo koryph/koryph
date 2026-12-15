@@ -648,11 +648,11 @@ does.
 
 ### The rule and a guide page
 
-- [ ] AC1: the shared rules hold the rule of F1, from row 4b, and name no language in it.
+- [x] AC1: the shared rules hold the rule of F1, from row 4b, and name no language in it.
 - [x] AC2: the implementer's page holds the sentence of F2, from row 1 of the
   [order](#order-of-building).
-- [ ] AC35: the planner's page holds the step of F2, from row 4b.
-- [ ] AC37: the implementer's and the reviewer's pages hold the sentence of F15, from row 4b.
+- [x] AC35: the planner's page holds the step of F2, from row 4b.
+- [x] AC37: the implementer's and the reviewer's pages hold the sentence of F15, from row 4b.
 - [x] AC3: the review's Understandable row holds the phrase of F3.
 - [x] AC4: one test, over every embedded page under `docs/guides/`, passes: the front matter
   parses and holds `covers:` with at least one pattern and a summary of one line, and each
@@ -663,22 +663,22 @@ does.
   modern idioms without naming a pattern; and no pattern that a check it lists under F9
   rewrites or reports. The Go guide holds none for `min`, `max`, `range` over an integer or
   `strings.Cut`.
-- [ ] AC6: with one page added under the embedded `docs/guides/` and no other change, the start of a
+- [x] AC6: with one page added under the embedded `docs/guides/` and no other change, the start of a
   role whose plan's files match it holds it.
-- [ ] AC36: with the same page added, `koryph doctor` accepts `[guides] off` naming it.
-- [ ] AC7: with the same page added, the planner's index holds its line.
-- [ ] AC8: no Go file and no list koryph ships names a guide.
+- [x] AC36: with the same page added, `koryph doctor` accepts `[guides] off` naming it.
+- [x] AC7: with the same page added, the planner's index holds its line.
+- [x] AC8: no Go file and no list koryph ships names a guide.
 
 ### Loading
 
-- [ ] AC9: for a plan whose `files:` are `cmd/*.go` and `scripts/*.sh`,
+- [x] AC9: for a plan whose `files:` are `cmd/*.go` and `scripts/*.sh`,
   `koryph brief implementer <plan>` and `koryph brief reviewer <plan>` each hold the `bash` and `go`
   guides once, in that order, after the shared rules and the project's pages for every role and
   before the pages the role reads first, without front matter. `koryph role` hands the stand-in for
   each harness the same instructions: to Claude Code's as the named role's prompt in the `--agents`
   argument, with the task as a separate argument; to any other's in the one argument that ends with
   the task.
-- [ ] AC10: what a plan adds reaches no start but the implementer's and the reviewer's started with
+- [x] AC10: what a plan adds reaches no start but the implementer's and the reviewer's started with
   that plan. For a plan whose `files:` match the `go` guide and with `skills: [x]`, neither the
   guide composed for the plan nor a line for `x` is in: the planner's, the designer's, the
   supervisor's or the auditor's start with that plan; the implementer's or the reviewer's without a
@@ -687,30 +687,30 @@ does.
   and with no `skills:`, the implementer's and the reviewer's start with it holds no guide and no
   skill's line that a plan adds: its instructions are those of the start without a plan. A guide a
   project's page reads first (AC17) is not the plan's and is forbidden in none of these.
-- [ ] AC11: for a plan with `skills: [x]` and the skill `x` installed, the implementer's and
+- [x] AC11: for a plan with `skills: [x]` and the skill `x` installed, the implementer's and
   the reviewer's start, printed by `koryph brief` and handed to each harness's stand-in,
   holds one line that names `x` and says to invoke it or, where the session cannot, to read
   `.agents/skills/x/SKILL.md`; it holds none of the skill's own text.
-- [ ] AC12: `koryph role` and `koryph brief` refuse and start nothing for a plan that names a skill
+- [x] AC12: `koryph role` and `koryph brief` refuse and start nothing for a plan that names a skill
   that is not installed and for one whose `skills:` names four.
-- [ ] AC13: for each of those two plans, with a status on the main branch that is not `done`,
+- [x] AC13: for each of those two plans, with a status on the main branch that is not `done`,
   `koryph doctor` fails, naming the plan and what is wrong; with the same lines and the status
   `done` on the main branch, it fails nothing.
-- [ ] AC14: `koryph brief planner` holds one line for each installed guide, with its name, its
+- [x] AC14: `koryph brief planner` holds one line for each installed guide, with its name, its
   `covers:` patterns, its summary and, for one `[guides] off` names, `off`, and no guide's page.
-- [ ] AC15: with `[instructions.replace]` naming a guide's installed page, the project's page stands
+- [x] AC15: with `[instructions.replace]` naming a guide's installed page, the project's page stands
   in its place in the start of a role whose plan's files match the guide.
-- [ ] AC16: `koryph doctor` lists that replacement.
-- [ ] AC17: with a role's page replaced by a project page that links a guide among the pages it
+- [x] AC16: `koryph doctor` lists that replacement.
+- [x] AC17: with a role's page replaced by a project page that links a guide among the pages it
   reads first, that role's start holds the guide with a plan and without, and once when the plan's
   files match it too.
-- [ ] AC19: the plan format documents `skills:` and its three, and that a plan's `files:` load its
+- [x] AC19: the plan format documents `skills:` and its three, and that a plan's `files:` load its
   guides.
-- [ ] AC40: for a plan with no `skills:`, the implementer's start holds the `bash` guide when its
+- [x] AC40: for a plan with no `skills:`, the implementer's start holds the `bash` guide when its
   `files:` hold `scripts/*.sh` and no file under `scripts/` is tracked, and when they hold
   `scripts/*` and `scripts/a.sh` is tracked on the main branch; it holds no guide when they hold
   `scripts/*` and no file under `scripts/` matches a guide's `covers:`.
-- [ ] AC38: with `off = ["go"]` in the `[guides]` table of `koryph.toml` on the main branch, the
+- [x] AC38: with `off = ["go"]` in the `[guides]` table of `koryph.toml` on the main branch, the
   implementer's and the reviewer's start for a plan whose `files:` match the `go` guide holds
   neither the guide nor a project page that `[instructions.replace]` puts in its place, and the
   planner's index marks `go` `off`. With `off` removed and the replacement of the `go` guide's page
@@ -718,9 +718,9 @@ does.
   `off = ["go"]` still set, no replacement of the `go` guide's page, and only the implementer's page
   replaced by a project page that reads the `go` guide first (AC17), the implementer's start holds
   koryph's `go` guide.
-- [ ] AC39: with `[guides] off` naming a name that is no installed guide, `koryph doctor` fails,
+- [x] AC39: with `[guides] off` naming a name that is no installed guide, `koryph doctor` fails,
   naming it; with only installed names, that check fails nothing.
-- [ ] AC41: for a plan whose `files:` match four installed guides, pages added as in AC6 where
+- [x] AC41: for a plan whose `files:` match four installed guides, pages added as in AC6 where
   koryph ships fewer, and whose `skills:` names three installed skills,
   `koryph brief implementer <plan>` and `koryph brief reviewer <plan>` each hold all seven entries:
   the four guides once each, by name, and one line for each of the three skills.
@@ -730,9 +730,9 @@ does.
 - [x] AC20: the budget test's report holds, for every role, the lines and bytes of its
   start without a plan, a count of its rules and each page composed more than once.
 - [x] AC21: over the pages koryph ships, what every role gets is within 200 lines.
-- [ ] AC22: over the pages koryph ships, every role's start without a plan is within 500
+- [x] AC22: over the pages koryph ships, every role's start without a plan is within 500
   lines and 32,768 bytes, the planner's with its index.
-- [ ] AC23: once loading is built, the report holds the implementer's and the reviewer's lines and
+- [x] AC23: once loading is built, the report holds the implementer's and the reviewer's lines and
   bytes with every guide koryph ships composed in, and those figures fail nothing.
 - [x] AC24: with a page lengthened so that a start passes a ceiling, the test fails, naming
   the role and the ceiling.
@@ -759,8 +759,8 @@ does.
 - [ ] AC31: each guide's page carries the Apache-2.0 header, cites and links each source, and
   holds no text copied or adapted from any source and no statement of a source's licence or of
   adaptation.
-- [ ] AC33: the auditor's page holds the step of F23.
-- [ ] AC34: the decision record exists and is in the decisions' index.
+- [x] AC33: the auditor's page holds the step of F23.
+- [x] AC34: the decision record exists and is in the decisions' index.
 
 ## Out of scope
 
