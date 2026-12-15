@@ -399,8 +399,8 @@ func instructions(role string, s sources, u settings, guides, skills []string) s
 	return b
 }
 
-// task is plan slug's task as the main branch holds it; a plan main does not hold is refused.
-func task(slug string) string {
+// task is plan slug's task as the main branch holds it, and the plan; a plan main does not hold is refused.
+func task(slug string) (string, plan) {
 	requireSlug("the task", slug)
 	p := readPlan(slug)
 	text, _ := onMain("plans/" + slug + ".md")
@@ -410,7 +410,7 @@ func task(slug string) string {
 	}
 	return "<task>\nplan: plans/" + slug + ".md, status " + p.Status + ", as " + mainBranch() + " holds it\nspec: " +
 		p.Spec + "\nbranch: plan/" + slug + ", " + where + "\nmain branch: " + mainBranch() + "\n\n" +
-		strings.TrimRight(text, "\n") + "\n</task>\n"
+		strings.TrimRight(text, "\n") + "\n</task>\n", p
 }
 
 // role starts ROLE [PLAN] in its harness in koryph's place; as brief it prints the text instead and starts nothing.
@@ -438,9 +438,9 @@ func role(command string, args []string) {
 	var work string
 	var guides, skills []string
 	if slug != "" {
-		work = "\n" + task(slug)
+		text, p := task(slug)
+		work = "\n" + text
 		if name == "implementer" || name == "reviewer" {
-			p := readPlan(slug)
 			if wrong := skillsWrong(slug, p); wrong != nil {
 				refuse(
 					"to start "+name,
