@@ -657,7 +657,7 @@ does.
 - [x] AC4: one test, over every embedded page under `docs/guides/`, passes: the front matter
   parses and holds `covers:` with at least one pattern and a summary of one line, and each
   relative link resolves inside the embedded files.
-- [ ] AC5: each of the five active guides of F11 holds: its patterns, each with a before and
+- [x] AC5: each of the five active guides of F11 holds: its patterns, each with a before and
   an after, and the toolchain version of each that needs one; where the project declares that
   version; its references, each linked, in order of authority; no sentence that asks for
   modern idioms without naming a pattern; and no pattern that a check it lists under F9
@@ -739,11 +739,11 @@ does.
 
 ### Tools, sources and upkeep
 
-- [ ] AC25: every tool a guide lists as a check (formatter, linter, fixer or type checker) has
+- [x] AC25: every tool a guide lists as a check (formatter, linter, fixer or type checker) has
   exactly one form of F9; a test runner it names only where a naming convention depends on it
   (F6) needs none. A formatter `koryph fmt` runs itself, as shfmt, is named as built in and has
   no entry.
-- [ ] AC26: every `[[tool]]` entry a guide lists is one the settings accept
+- [x] AC26: every `[[tool]]` entry a guide lists is one the settings accept
   ([engine](engine.md) F24), and its check is measured to fail on a finding. A fixer without
   that measurement is a preview command, which writes nothing.
 - [x] AC27: the Go guide lists `go fix` as a `[[tool]]` entry whose check is `go fix -diff`,
@@ -756,7 +756,7 @@ does.
   the changed sentence.
 - [ ] AC30: koryph's dev shell provides staticcheck, its `koryph.toml` holds a staticcheck
   entry, and `koryph lint` passes on koryph's own code.
-- [ ] AC31: each guide's page carries the Apache-2.0 header, cites and links each source, and
+- [x] AC31: each guide's page carries the Apache-2.0 header, cites and links each source, and
   holds no text copied or adapted from any source and no statement of a source's licence or of
   adaptation.
 - [x] AC33: the auditor's page holds the step of F23.
