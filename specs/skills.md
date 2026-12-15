@@ -18,10 +18,10 @@ under it.
 
 ## Problem
 
-A project is written in several languages, SDKs and platforms, and a harness writes each better
-with a skill for it: a folder of instructions and references the harness loads when the work
-calls for it. koryph's engine names no language, SDK or platform; it ships guide pages, which a
-plan names, and no skill. (**Status:** planned: the guide pages, and a plan naming them.)
+A project is written in several languages, SDKs and platforms, and a harness writes each better with
+a skill for it: a folder of instructions and references the harness loads when the work calls for
+it. koryph's engine names no language, SDK or platform; it ships guide pages, which load for a
+plan's files, and no skill. (**Status:** planned: the guide pages, and their loading for a plan.)
 
 - Each harness reads its own directory, so a skill committed for one is invisible to another.
 - A skill is instructions a model follows with the user's authority. One from an unknown
