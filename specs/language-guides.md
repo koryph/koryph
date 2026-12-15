@@ -665,15 +665,15 @@ does.
 
 ### The budget
 
-- [ ] AC20: the budget test's report holds, for every role, the lines and bytes of its
+- [x] AC20: the budget test's report holds, for every role, the lines and bytes of its
   start without a plan, a count of its rules and each page composed more than once.
-- [ ] AC21: over the pages koryph ships, what every role gets is within 200 lines.
+- [x] AC21: over the pages koryph ships, what every role gets is within 200 lines.
 - [ ] AC22: over the pages koryph ships, every role's start without a plan is within 500
   lines and 32,768 bytes, the planner's with its index.
 - [ ] AC23: once loading is built, the report holds the implementer's and the reviewer's
   lines and bytes with the longest guides koryph ships, three at most, composed in, and
   those figures fail nothing.
-- [ ] AC24: with a page lengthened so that a start passes a ceiling, the test fails, naming
+- [x] AC24: with a page lengthened so that a start passes a ceiling, the test fails, naming
   the role and the ceiling.
 
 ### Tools, sources and upkeep
