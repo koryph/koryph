@@ -192,7 +192,7 @@ overrides off full access through the running Orca
 `koryph role <role> [<plan>]` composes the role's instructions from the pages this koryph holds:
 the shared rules, each page the role's `Read first:` list links to, then the role's page, each once,
 without front matter or licence lines, its links leading from the project's top; the project's
-[instructions](#project-instructions) add pages and replace them. With a plan, the implementer's and the reviewer's add, after the pages for every role, each guide its `files:` load, in name order, and end with one line for each skill its `skills:` names; the planner's end with an index of the guides. With `orca.enabled` on, the
+[instructions](#project-instructions) add pages and replace them. With a plan, the implementer's and the reviewer's add, after the pages for every role, each guide its `files:` load, in name order, but for one the role's `Read first:` list holds, which stays where that list puts it, and end with one line for each skill its `skills:` names; the planner's end with an index of the guides. With `orca.enabled` on, the
 supervisor's end with a line stating `orca.supervisor_approves`. With a plan it adds
 the task: the plan's path, status and text as the main branch holds them, its spec, its branch, the
 worktree that has the branch checked out and the main branch. koryph then becomes the role's harness,

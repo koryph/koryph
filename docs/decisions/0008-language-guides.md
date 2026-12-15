@@ -30,7 +30,8 @@ that language.
 
 - A language is added by adding its file; no code or list names a guide.
 - A role started without a plan, as an Orca worker or a Claude Code supervisor's sub-agent, gets no
-  guide; its page tells it to read the plan's guides by path.
+  guide a plan adds; its page tells it to read the plan's guides by path. A guide a project's role page
+  lists under `Read first:` is composed for that role with a plan or without, where the list puts it.
 - A project replaces a guide with its own page through `[instructions.replace]`, or adds a page for a
   language koryph has no guide for through `[instructions]`.
 
