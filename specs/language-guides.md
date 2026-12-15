@@ -13,9 +13,11 @@ AC28), project tools (F24, UC14), `koryph doctor` (UC9) and the approval of a pl
 of [skills](skills.md). It changes requirements of [engine](engine.md) and one sentence of
 [skills](skills.md); [what changes elsewhere](#what-changes-elsewhere) lists each.
 
-Every statement is the owner's decision of 2026-12-06, on question 7 of the
+Every statement is the owner's decision of 2026-12-06 (on question 7 of the
 [spike](../plans/0096-go-code-review-spike.md), on a guide page's requirements or on a
-question this spec put, or a finding of the research a decision rests on. That research is
+question this spec put) or of 2026-12-14 (on building plans in parallel where files and
+dependencies allow, on guides in koryph's own words that adapt nothing, and on `go fix` as a
+`[[tool]]` entry), or a finding of the research a decision rests on. That research is
 beside the repository: the spike's reading of published guidance, in
 `../research_notes/Go code review spike/idiom_guidance.md`, and the report on instruction
 length, in `../reports/Agent instruction length tradeoffs.md`, called the length report
@@ -214,14 +216,13 @@ cites.
 - **Actor:** maintainer, through a plan; the auditor at each release.
 - **Goal:** a new language's guide ships, or a guide follows its language's new release.
 - **Preconditions:** each source the page cites was read for that plan.
-- **Criteria:** AC4 to AC8, AC28, AC31 to AC34, AC36.
+- **Criteria:** AC4 to AC8, AC28, AC31, AC33, AC34, AC36.
 - **Main flow:**
   1. The plan adds or edits one file, `assets/docs/guides/<name>.md` (F4 to F10).
   2. The one test of all guides and the budget test pass (F4, F19).
   3. A release installs it as `.koryph/docs/guides/<name>.md`.
 - **Extensions:**
-  - 1a. A source's licence does not allow adapting it, or none is found: F8.
-  - 1b. A source the research did not read (PEP 257, PEP 484, every TypeScript source): the
+  - 1a. A source the research did not read (PEP 257, PEP 484, every TypeScript source): the
     plan reads it before the page cites it (F11).
   - 2a. The guide makes a role's start pass a ceiling: UC8.
   - A guide falls behind its language: the release audit says so (F23).
@@ -307,11 +308,11 @@ cites.
   agent uses what the declared version allows. The page states the toolchain versions it was
   written for.
 
-- **F8 Sources and licences** (UC7; AC5, AC31). A guide cites each authoritative reference by
-  URL with its licence, in the order they win where they differ, and the project's own page
-  wins over all. Text is adapted only where the licence allows, with the source, its licence
-  and the fact of adaptation stated on the page; any other source is linked and never
-  copied. A guide links one level deep and restates no guide it links.
+- **F8 Sources** (UC7; AC5, AC31). A guide is written in koryph's own words and carries the
+  Apache-2.0 header every koryph page does. It cites and links each authoritative reference,
+  in the order they win where they differ, and the project's own page wins over all. It copies
+  and adapts no source's text, and states no source's licence and nothing about adaptation. A
+  guide links one level deep and restates no guide it links.
 
 - **F9 Tools, one form each** (UC2, UC3; AC25 to AC27). A guide names its formatter, linter
   and fixer; a tool named in what an agent starts with is run far more often (length
@@ -324,8 +325,9 @@ cites.
   | A preview command  | A fixer whose check is not measured to fail on a finding | The command that shows its changes and writes nothing                           |
 
   - A preview command becomes an entry only when its check is measured to fail, with an exit
-    status other than 0, on a finding. The Go guide's plan measures what `go fix -diff`
-    exits with, at the Go version koryph's dev shell pins, when it has a change to show.
+    status other than 0, on a finding. The Go guide lists `go fix` as a `[[tool]]` entry
+    whose check is `go fix -diff`: at the Go version koryph's dev shell pins, it exits 1 when
+    it has a change to show, and the Go guide's plan records that measure.
   - A fixer changes only files the plan's `files:` cover: the implementer applies it to those
     paths and never to the whole project, as the general rule leaves alone code no step
     names (F1).
@@ -335,17 +337,17 @@ cites.
   and precedence, version, the patterns (packages, errors, names, comments, output, tests),
   checks, for reviewers (what no tool sees), sources.
 
-- **F11 The first guides** (UC7; AC5, AC31, AC32). Seven:
+- **F11 The first guides** (UC7; AC5, AC31). Seven:
 
-  | Guide        | Adapted, with attribution                                                                                                                                                                              | Linked or named only                                                                                                                        | Tools it lists                                                                                  |
-  | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-  | `bash`       | Google's Shell Style Guide (CC BY 3.0)                                                                                                                                                                 | ShellCheck's findings (a GPL-3.0 tool: run, never copied)                                                                                   | shfmt, built in; shellcheck, an entry                                                           |
-  | `go`         | go.dev: Effective Go, Code Review Comments, module layout, the errors and `slog` posts, table tests (CC BY 4.0); Google's Go Style Guide (CC BY 3.0); Uber's guide where those are silent (Apache-2.0) | JetBrains' `go-modern-guidelines`, read and cited; koryph neither ships nor runs it                                                         | gofmt, `go vet` and staticcheck, entries; `go fix -diff`, a preview command until measured (F9) |
-  | `rust`       | The Rust API Guidelines and the Rust Style Guide (MIT or Apache-2.0)                                                                                                                                   | Microsoft's Pragmatic Rust Guidelines (MIT; too long to load)                                                                               | rustfmt (`cargo fmt --check`), clippy (`cargo clippy -- -D warnings`)                           |
-  | `python`     | PEP 8 (public domain); Google's Python Style Guide (CC BY 3.0)                                                                                                                                         | PEP 257 and PEP 484, once read                                                                                                              | `ruff format`, `ruff check`, the project's type checker                                         |
-  | `javascript` | None                                                                                                                                                                                                   | MDN's JavaScript code style (share-alike); ESLint's recommended rules. Google's guide is no longer updated                                  | The project's ESLint, and Prettier or its equivalent                                            |
-  | `typescript` | What its plan finds a licence allows                                                                                                                                                                   | Its plan reads Google's TypeScript Style Guide, the TypeScript handbook and typescript-eslint's recommended rules, and records each licence | As `javascript`, and `tsc --noEmit`                                                             |
-  | `svelte`     | None                                                                                                                                                                                                   | Svelte's and SvelteKit's docs for models (no licence found); Svelte's official best-practices skill (MIT), named as one to authorise        | svelte-check, eslint-plugin-svelte, prettier-plugin-svelte                                      |
+  | Guide        | Cited and linked as sources                                                                                                                                       | Linked or named only                                                                | Tools it lists                                                        |
+  | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+  | `bash`       | Google's Shell Style Guide                                                                                                                                        | ShellCheck's findings (a tool: run, never copied)                                   | shfmt, built in; shellcheck, an entry                                 |
+  | `go`         | go.dev: Effective Go, Code Review Comments, module layout, the errors and `slog` posts, table tests; Google's Go Style Guide; Uber's guide where those are silent | JetBrains' `go-modern-guidelines`, read and cited; koryph neither ships nor runs it | gofmt, `go vet`, staticcheck and `go fix`, entries (F9)               |
+  | `rust`       | The Rust API Guidelines and the Rust Style Guide                                                                                                                  | Microsoft's Pragmatic Rust Guidelines (too long to load)                            | rustfmt (`cargo fmt --check`), clippy (`cargo clippy -- -D warnings`) |
+  | `python`     | PEP 8; Google's Python Style Guide; PEP 257 and PEP 484, once read                                                                                                | None                                                                                | `ruff format`, `ruff check`, the project's type checker               |
+  | `javascript` | MDN's JavaScript code style                                                                                                                                       | ESLint's recommended rules. Google's guide is no longer updated                     | The project's ESLint, and Prettier or its equivalent                  |
+  | `typescript` | Google's TypeScript Style Guide and the TypeScript handbook, once read                                                                                            | typescript-eslint's recommended rules (a tool: run, never copied)                   | As `javascript`, and `tsc --noEmit`                                   |
+  | `svelte`     | Svelte's and SvelteKit's docs for models                                                                                                                          | Svelte's official best-practices skill, named as one to authorise                   | svelte-check, eslint-plugin-svelte, prettier-plugin-svelte            |
 
   The Go guide's order of authority: gofmt's output, then Code Review Comments and Google's
   guide, then Effective Go, then Uber's only where those are silent. The Svelte guide covers
@@ -500,9 +502,9 @@ flowchart LR
 - **F21 Tools gate, judgment advises** (UC2, UC3; AC26). What a linter enforces gates as a
   failing `verify:` command. Idiom no tool sees is a reviewer's finding, recorded and not
   gating ([review](../assets/docs/review.md#verdict)). Formatting stays `koryph fmt`'s.
-- **F22 koryph's own checks** (UC3; AC30). koryph's repository takes the Go guide's tools for
-  its own code: staticcheck joins the dev shell, and `golines` and `go vet` in its
-  `koryph.toml`; `go fix` is as F9 lists it.
+- **F22 koryph's own checks** (UC3; AC30). koryph's repository adds staticcheck to its own
+  checks: staticcheck joins the dev shell and a staticcheck entry its `koryph.toml`, beside the
+  `golines` and `go vet` entries it holds.
 
 ### Upkeep
 
@@ -522,7 +524,7 @@ of F18 are functional, and their test fails as any test does.
 | N2  | Efficiency | Guides in the start of a role whose plan names none: 0                  | the test of AC10               | no   |
 | N3  | Efficiency | Rules in one start: to be measured, and kept as few as the work allows  | the report of F19's test       | no   |
 | N4  | Security   | Skills and sources koryph ships: 0, as [skills](skills.md) N2           | [skills](skills.md) AC14       | no   |
-| N5  | Compliance | Text copied from a source whose licence does not allow it: 0            | the review of the guide's plan | no   |
+| N5  | Compliance | Text copied or adapted from a source: 0                                 | the review of the guide's plan | no   |
 
 ## What changes elsewhere
 
@@ -551,26 +553,32 @@ of F18 are functional, and their test fails as any test does.
 
 ## Order of building
 
-Each row is one plan. Guides, pages and tests add no product line, and `flake.nix` does; `koryph approve` refuses
-a plan without a positive `size:`, so such a plan states 1.
+Each row is one plan, except row 4, which is two, 4a and 4b, and row 6, which is six. A plan
+builds once the plans its arrows come from have merged; plans whose prerequisites have merged
+and whose `files:` share nothing build together. Guides, pages and tests add no product line,
+and `flake.nix` does; `koryph approve` refuses a plan without a positive `size:`, so such a
+plan states 1.
 
 ```mermaid
 flowchart LR
   R[1 the rule] --> M[2 measure and trim]
   M --> B[3 the budget test]
-  B --> L[4 loading, with the Go guide]
-  L --> K[5 koryph's own checks]
-  L --> O[6 the other six guides]
+  B --> G[4a the Go guide and<br/>the one test of all guides]
+  G --> S[6 the Bash guide]
+  G --> O[6 the other five guides,<br/>one plan each, in parallel]
+  S --> L[4b loading]
+  G --> K[5 koryph's own checks]
 ```
 
-| #   | Plan                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `size:`                                                                                                                                    |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | The rule: F1, F3, the implementer's sentence on idiom of F2, and the sentence of [skills](skills.md)                                                                                                                                                                                                                                                                                                                                                                  | 1                                                                                                                                          |
-| 2   | Measure and trim: every role's start measured with `koryph brief`, and a page that puts one over F18 trimmed by editing it                                                                                                                                                                                                                                                                                                                                            | 1                                                                                                                                          |
-| 3   | The budget test's baseline: each role's start without a plan, its report and the ceilings (F18, F19)                                                                                                                                                                                                                                                                                                                                                                  | 1                                                                                                                                          |
-| 4   | Loading, with the Go guide: `guides:`, `skills:` and their three, composition and the skills' lines, the planner's index, the pages' sentences, doctor's check and `info` line, the budget test's report of the starts with the guides shipped by then, the one test of all guides, the audit's step, the decision record and the skills spec's Problem sentence unmarked as planned (F2, F4, F5, F12 to F17, F19, F23); `go` as the model for the others (F6 to F11) | The planner's to argue: the spike estimated about 60 lines for an earlier form, without the index, `skills:`, the three or the `info` line |
-| 5   | koryph's own checks (F22): staticcheck in the dev shell (`flake.nix`) and in `koryph.toml`; built when no move of [Go structure](go-structure.md) is open                                                                                                                                                                                                                                                                                                             | The dev shell's lines, 1 to 3, and the fixes its findings need, to be measured                                                             |
-| 6   | The other six guides, one plan each, in any order: `bash`, `rust`, `python`, `javascript`, `typescript`, `svelte`. Each plan reads its sources first. They share no file and may be built together                                                                                                                                                                                                                                                                    | 1 each                                                                                                                                     |
+| #   | Plan                                                                                                                                                                                                                                                                                                                                                                     | `size:`                                                                                                                                    |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | The rule: F1, F3, the implementer's sentence on idiom of F2, and the sentence of [skills](skills.md)                                                                                                                                                                                                                                                                     | 1                                                                                                                                          |
+| 2   | Measure and trim: every role's start measured with `koryph brief`, and a page that puts one over F18 trimmed by editing it                                                                                                                                                                                                                                               | 1                                                                                                                                          |
+| 3   | The budget test's baseline: each role's start without a plan, its report and the ceilings (F18, F19)                                                                                                                                                                                                                                                                     | 1                                                                                                                                          |
+| 4a  | The Go guide and the one test of all guides: `go` as the model for the others, with its `[[tool]]` entries, `go fix`'s among them, measured, and the test of F4 (F4 to F11, F21)                                                                                                                                                                                         | 1                                                                                                                                          |
+| 4b  | Loading: `guides:`, `skills:` and their three, composition and the skills' lines, the planner's index, the pages' sentences, doctor's check and `info` line, the budget test's report of the starts with the guides shipped by then, the audit's step, the decision record and the skills spec's Problem sentence unmarked as planned (F2, F4, F5, F12 to F17, F19, F23) | The planner's to argue: the spike estimated about 60 lines for an earlier form, without the index, `skills:`, the three or the `info` line |
+| 5   | koryph's own checks (F22): staticcheck in the dev shell (`flake.nix`) and in `koryph.toml`; built when no move of [Go structure](go-structure.md) is open                                                                                                                                                                                                                | The dev shell's lines, 1 to 3, and the fixes its findings need, to be measured                                                             |
+| 6   | The other six guides, one plan each, in any order, once 4a has merged: `bash`, `rust`, `python`, `javascript`, `typescript`, `svelte`. Each plan reads its sources first. They share no file with each other or with 4b, and build in parallel; 4b waits for `bash`                                                                                                      | 1 each                                                                                                                                     |
 
 Row 2 measures, since row 1 and every plan before it add lines. A trim edits
 pages; composing part of a page would change [engine](engine.md) F10, which no decision
@@ -583,15 +591,15 @@ does.
 - [x] AC1: the shared rules hold the rule of F1 and name no language in it.
 - [x] AC2: the implementer's page holds the sentence of F2, from row 1 of the
   [order](#order-of-building).
-- [ ] AC35: the planner's page holds the step of F2, from row 4.
-- [ ] AC37: the implementer's and the reviewer's pages hold the sentence of F15, from row 4.
+- [ ] AC35: the planner's page holds the step of F2, from row 4b.
+- [ ] AC37: the implementer's and the reviewer's pages hold the sentence of F15, from row 4b.
 - [x] AC3: the review's Understandable row holds the phrase of F3.
 - [ ] AC4: one test, over every embedded page under `docs/guides/`, passes: the front matter
   parses and holds `covers:` with at least one pattern and a summary of one line, and each
   relative link resolves inside the embedded files.
 - [ ] AC5: each of the seven guides holds: its patterns, each with a before and an after, and
   the toolchain version of each that needs one; where the project declares that version; its
-  references by URL with their licences, in order of authority; no sentence that asks for
+  references, each linked, in order of authority; no sentence that asks for
   modern idioms without naming a pattern; and no pattern that a tool it names rewrites or
   reports. The Go guide holds none for `min`, `max`, `range` over an integer or
   `strings.Cut`.
@@ -664,9 +672,9 @@ does.
 - [ ] AC26: every `[[tool]]` entry a guide lists is one the settings accept
   ([engine](engine.md) F24), and its check is measured to fail on a finding. A fixer without
   that measurement is a preview command, which writes nothing.
-- [ ] AC27: the Go guide's plan records what `go fix -diff` exits with, at the Go version
-  koryph's dev shell pins, when it has a change to show; the guide lists it as an entry only
-  if that is not 0.
+- [ ] AC27: the Go guide lists `go fix` as a `[[tool]]` entry whose check is `go fix -diff`,
+  and its plan records that `go fix -diff` exits other than 0, at the Go version koryph's dev
+  shell pins, when it has a change to show.
 - [ ] AC28: the Go guide's part on tests names Go's `testing` package alone and no assertion
   library.
 - [ ] AC29: with the guides embedded, [skills](skills.md) AC14 passes: it owns the check
@@ -674,9 +682,9 @@ does.
   the changed sentence.
 - [ ] AC30: koryph's dev shell provides staticcheck, its `koryph.toml` holds a staticcheck
   entry, and `koryph lint` passes on koryph's own code.
-- [ ] AC31: each guide's page states, for every source it adapts, the source, its licence and
-  that it was adapted; no guide holds text from MDN, from Svelte's docs or from a GPL tool.
-- [ ] AC32: the TypeScript guide's plan records the licence of each source it read.
+- [ ] AC31: each guide's page carries the Apache-2.0 header, cites and links each source, and
+  holds no text copied or adapted from any source and no statement of a source's licence or of
+  adaptation.
 - [ ] AC33: the auditor's page holds the step of F23.
 - [ ] AC34: the decision record exists and is in the decisions' index.
 
@@ -692,4 +700,3 @@ does.
 - Measuring whether a guide improves the code written.
 - Running or shipping a published skill's tools, JetBrains' included, and a model context
   server for a language.
-- Judging a source's licence beyond what the guide's plan records.

@@ -14,9 +14,12 @@ Inherits: the Owner, Contributor, Agent and Maintainer actors, P1 and N1 to N5 o
 lists each.
 
 Every statement is the owner's decision of 2026-12-06, on the
-[spike](../plans/0096-go-code-review-spike.md) or on a question this spec put, or a finding
-of one of the spike's two analyses that the other does not dispute. The spike's notes are in
-`../research_notes/Go code review spike/`, beside the repository.
+[spike](../plans/0096-go-code-review-spike.md) or on a question this spec put, or a finding of
+one of the spike's two analyses that the other does not dispute. The grouping of the moves into
+three plans, the drafting of a move's plan while the move before builds, plans building and
+merging one at a time, and the homes of the code added since the spike are the owner's
+decisions of 2026-12-14. The spike's notes are in `../research_notes/Go code review spike/`,
+beside the repository.
 
 This spec's subject is how the code is organised, so it names package groups and the
 declarations two groups share. Where any other function goes is each plan's.
@@ -69,32 +72,39 @@ cites.
   - 2a. The code crashes, which is no refusal: F6.
   - 2b. A step must undo its work: F8.
 
-### UC2 Move one package group
+### UC2 Move the package groups of one plan
 
 - **Actor:** maintainer, through a plan; an implementer builds it.
-- **Goal:** one group is in its own packages, and nothing behaves differently.
-- **Preconditions:** no other plan is open: none is approved and not done.
+- **Goal:** the groups the plan names are in their own packages, and nothing behaves
+  differently.
+- **Preconditions:** the plan's rows are next in the [order](#order-of-building).
 - **Criteria:** AC5, AC6.
 - **Main flow:**
-  1. The planner writes the move's plan, with the size of F5.
-  2. The implementer moves the group's code as F4 allows.
-  3. Every test passes.
-  4. The review card shows the gross lines against `size:`.
+  1. The planner writes the move's plan, with the size of F5, while the move before builds.
+  2. Once the move before has merged, the plan is measured again on the main branch and
+     approved.
+  3. The implementer moves the groups' code as F4 allows.
+  4. Every test passes.
+  5. The review card shows the gross lines against `size:`.
 - **Extensions:**
-  - 1a. Another plan is open: the move waits (F4).
-  - 2a. The move needs a change of behaviour: it stops (F4).
-  - 2b. Another group uses a declaration of this one, or this one a declaration still in
+  - 3a. Another plan is building: the move's build waits (F4).
+  - 3b. The move needs a change of behaviour: it stops (F4).
+  - 3c. Another group uses a declaration of these, or these a declaration still in
     `internal/engine`: F2.
-  - 3a. A test calls package code: F4.
+  - 4a. A test calls package code: F4.
 
 ```mermaid
 flowchart LR
-  O{another plan open?} -- yes --> W[the move waits]
-  O -- no --> P[plan: says it is a move;<br/>size: its gross lines]
-  P --> M[move the group: exports and<br/>package qualifiers only]
+  D[draft and review the plan<br/>while the move before builds] --> Q{the move before merged?}
+  Q -- no --> D
+  Q -- yes --> P[measure again on main; approve:<br/>says it is a move; size: its gross lines]
+  P --> O{another plan building?}
+  O -- yes --> W[the build waits]
+  W --> O
+  O -- no --> M[move the groups: exports, qualifiers<br/>and moved files' paths only]
   M --> B{a change of behaviour needed?}
   B -- yes --> S[stop: that change<br/>is another plan]
-  B -- no --> T[every test passes, changed only in<br/>package clauses, imports, qualifiers]
+  B -- no --> T[every test passes, changed only<br/>as F4 allows]
   T --> C[the card: gross lines against size:]
 ```
 
@@ -213,23 +223,24 @@ flowchart LR
 Twelve groups by function, which both analyses reach, and the entry. A group imports only
 groups above it. Where the analyses differed, the owner chose these names and placements:
 the review card and diff are in `workflow`, the user's harness settings in `roles`, and the
-counted lines in `plan`, which lets `doctor` stand below `workflow`.
+counted lines in `plan`, which lets `doctor` stand below `workflow`. Code added since: the user's Orca and the
+skills' checks are in `doctor`, and `koryph stats` and the version order in `release`.
 
-| Group      | Holds                                                                                           |
-| ---------- | ----------------------------------------------------------------------------------------------- |
-| `report`   | The refusal and the failure, the one exit mapping, confirmation; progress and diagnostics       |
-| `git`      | Running git; the repository's top, common directory and main branch; signers and signing key    |
-| `settings` | `koryph.toml`: decoding, validation, globs, tool entries, scopes, independence levels           |
-| `plan`     | A plan's front matter, its approval and signature, scope checks, the done record, counted lines |
-| `setup`    | The hooks' installation, dev-shell entry, the generated files and their drift                   |
-| `format`   | The built-in formatters, the `[[tool]]` runs, lint and the width check                          |
-| `roles`    | The user's settings, role pages and their composition, independence, the harness's start        |
-| `job`      | The compute hosts, `koryph remote`, recorded jobs and the environment a `verify:` line gets     |
-| `hook`     | The git hooks: commit guards, the commit message, the pushed range                              |
-| `workflow` | Approve, the review card and diff, merge, push, status                                          |
-| `release`  | Release, release next, outdated, upgrade                                                        |
-| `doctor`   | Every check of `koryph doctor`                                                                  |
-| `cli`      | The command table, dispatch, help and completion; the end-to-end suite                          |
+| Group      | Holds                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `report`   | The refusal and the failure, the one exit mapping, confirmation; progress and diagnostics                                                  |
+| `git`      | Running git; the repository's top, common directory and main branch; signers and signing key                                               |
+| `settings` | `koryph.toml`: decoding, validation, globs, tool entries, scopes, independence levels                                                      |
+| `plan`     | A plan's front matter, its approval and signature, scope checks, the done record, counted lines                                            |
+| `setup`    | The hooks' installation, dev-shell entry, the generated files and their drift                                                              |
+| `format`   | The built-in formatters, the `[[tool]]` runs, lint and the width check                                                                     |
+| `roles`    | The user's settings, role pages and their composition, independence, the harness's start                                                   |
+| `job`      | The compute hosts, `koryph remote`, recorded jobs and the environment a `verify:` line gets                                                |
+| `hook`     | The git hooks: commit guards, the commit message, the pushed range                                                                         |
+| `workflow` | Approve, the review card and diff, merge, push, status                                                                                     |
+| `release`  | Release, release next, outdated, upgrade; `koryph stats`; the version order                                                                |
+| `doctor`   | Every check of `koryph doctor`, the skills' among them; the user's Orca: its checks, its range file and the settings `koryph setup` writes |
+| `cli`      | The command table, dispatch, help and completion; the end-to-end suite                                                                     |
 
 `cmd/koryph` keeps `main`, the linker's values and the tools' `PATH`.
 
@@ -238,10 +249,10 @@ flowchart BT
   report --> git --> settings
   settings --> plan & setup & format & release
   git --> job
-  plan --> roles & hook
+  plan --> roles & hook & release
   format --> hook
   plan & setup & roles & job --> workflow
-  plan & setup & roles --> doctor
+  plan & setup & roles & release --> doctor
   hook & workflow & release & doctor & job & format --> cli --> main[cmd/koryph]
 ```
 
@@ -256,14 +267,15 @@ An arrow points from a group to one that imports it. `report` and `git` reach ev
   declaration two groups use belongs to the lower one and moves with it, so a group that
   moves early needs nothing from one that moves later:
 
-  | Declaration, and its file today                                                                                                                          | Goes to    | Why there                                                                                                                                                                                                                                                                                                                                            |
-  | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | The scope grammar `scope` (`hooks.go`); the independence levels `levels` (`roles.go`); a tool entry `projectTool` and its `formatter` type (`format.go`) | `settings` | `loadConfig` decodes and validates with them, so `settings` imports only `report` and `git`                                                                                                                                                                                                                                                          |
-  | The glob match `matches` and `directOnMain` (`precommit.go`); the protected paths `protected` and `reachesProtected` (`plan.go`)                         | `settings` | `loadConfig` uses none of them. `matches` is given a plan's `files:` globs, the built-in formatters' and the tools' globs and the settings' lists; `reachesProtected` reads `protected`, a list of paths fixed in the code. None needs a higher group, and `format`, `plan`, `hook` and `workflow` use them for formatting, scope and signing checks |
-  | The scissors pattern `scissors` (`hooks.go`); `identAuthor`, `signingKey`, `requireCleanMain`                                                            | `git`      | `hook` and `workflow` both read a commit message's scissors line; `workflow`, `release` and `doctor` share the rest                                                                                                                                                                                                                                  |
-  | `confirm`, `printable`                                                                                                                                   | `report`   | `workflow` and `release` both ask and print                                                                                                                                                                                                                                                                                                          |
-  | `checkPlan`, `requireRecord`, `planOf`, `doneRecord`, the counted lines                                                                                  | `plan`     | `hook`, `workflow` and `doctor` share them                                                                                                                                                                                                                                                                                                           |
-  | The environment of a `verify:` line, `verifyEnv` (`merge.go`)                                                                                            | `job`      | A job's line and merge's `verify:` both run in it                                                                                                                                                                                                                                                                                                    |
+  | Declaration, and its file today                                                                                                                                                                                           | Goes to    | Why there                                                                                                                                                                                                                                                                                                                                            |
+  | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | The scope grammar `scope` (`hooks.go`); the independence levels `levels` (`roles.go`); a tool entry `projectTool` and its `formatter` type (`format.go`)                                                                  | `settings` | `loadConfig` decodes and validates with them, so `settings` imports only `report` and `git`                                                                                                                                                                                                                                                          |
+  | The glob match `matches` and `directOnMain` (`precommit.go`); the protected paths `protected` and `reachesProtected` (`plan.go`), and the skills' paths `skillsDir` and `skillsLink` (`skills.go`) that `protected` lists | `settings` | `loadConfig` uses none of them. `matches` is given a plan's `files:` globs, the built-in formatters' and the tools' globs and the settings' lists; `reachesProtected` reads `protected`, a list of paths fixed in the code. None needs a higher group, and `format`, `plan`, `hook` and `workflow` use them for formatting, scope and signing checks |
+  | The scissors pattern `scissors` (`hooks.go`); `identAuthor`, `signingKey`, `requireCleanMain`, and the checkout's branch `branch` (`precommit.go`)                                                                        | `git`      | `hook` and `workflow` both read a commit message's scissors line; `workflow`, `release` and `doctor` share the rest, and `requireCleanMain` calls `branch`                                                                                                                                                                                           |
+  | `confirm`, `printable`                                                                                                                                                                                                    | `report`   | `workflow` and `release` both ask and print                                                                                                                                                                                                                                                                                                          |
+  | `checkPlan`, `requireRecord`, `planOf`, `doneRecord`, the counted lines                                                                                                                                                   | `plan`     | `hook`, `workflow` and `doctor` share them, and `release`'s `koryph stats` reads the counted lines                                                                                                                                                                                                                                                   |
+  | The environment of a `verify:` line, `verifyEnv` (`merge.go`)                                                                                                                                                             | `job`      | A job's line and merge's `verify:` both run in it                                                                                                                                                                                                                                                                                                    |
+  | The version order `compareVersions` and its patterns `versionNumber` and `preRelease` (`outdated.go`)                                                                                                                     | `release`  | `release next` and `doctor`'s Orca range and version checks use them; `release` is the lower of the two                                                                                                                                                                                                                                              |
 
   The built-in formatters' own definitions stay in `format`.
 
@@ -281,24 +293,46 @@ An arrow points from a group to one that imports it. `report` and `git` reach ev
     the entry; the environment variables themselves do not change;
   - standard output and standard error.
 
-- **F4 Staged, pure moves** (UC2; AC5, AC6). The code moves in stages, one package group to a
-  plan; a group is the packages one row of the [order](#order-of-building) names. Each move is
-  built when no other plan is open, and changes no behaviour: only where code is, the exports
-  and the qualifiers. A test changes only in its package clause, imports and qualifiers.
+- **F4 Staged, pure moves** (UC2; AC5, AC6). The code moves in three plans, rows 2 to 4 of the
+  [order](#order-of-building), each moving the groups its row names, together. A move changes
+  no behaviour: only where code is, the exports and the qualifiers. A test changes only in its
+  package clause, imports and qualifiers; a test that calls package code and needs nothing
+  else moves with that code. Two exceptions: the suite's `orcaMinimum` opens
+  `orca-versions.toml` at its new path and fails the test when the file cannot be read or
+  decoded; and the stats tests are moved or added as needed when `stats.go` moves with
+  `release`. A case that calls its code moves to `release`, making there the repositories it
+  reads; a case that also runs the built binary, as `koryph doctor`'s total beside
+  `collectStats`'s, is split, and the binary's assertion stays in the end-to-end suite. A case
+  that runs the binary and names a declaration of `stats.go`, as `statsHelp`, the type `stats`
+  and its `text`, stays there and asserts the same through the command's output alone.
 
-  - The state change of F3 is not a move. It is made right after `settings` moves, so every
-    later move carries code that already takes its state.
-  - Two tests call package code and need nothing else; each moves with its code: the
-    protected paths with `settings`, the version order with `release`.
-  - The slot lock's probe calls package code inside `TestRemote`, which stands on the
-    end-to-end suite's fixtures and its `TestMain`. The state plan makes the lock a parameter
-    and separates the probe as a test that needs neither; that test moves with `job`, and
-    `TestRemote`'s end-to-end cases stay with the suite.
-  - The end-to-end suite stays in one package with its one `TestMain`, and ends in `cli`.
+  - The next move's plan may be drafted and reviewed while the move before builds. It is
+    measured again on the main branch and approved once that move merges. Plans build and
+    merge one at a time.
+  - The state change of F3 is not a move. It is a step of row 2, after `settings` moves, in
+    its own commit, so every later move carries code that already takes its state.
+  - Four tests call package code and need nothing else; each moves with its code: the
+    protected paths with `settings`, the version order with `release`, Orca's range
+    (`TestOrcaRange`) and the steady copy (`TestSteady`) with `doctor`.
+  - Three tests call package code on the end-to-end suite's fixtures; the state step changes
+    each, and no move does but the stats tests' under the second exception:
+    - the slot lock's probe inside `TestRemote`: the lock becomes a parameter and the probe a
+      test that needs neither the fixtures nor `TestMain`; it moves with `job`, and
+      `TestRemote`'s end-to-end cases stay with the suite;
+    - `TestRoleOrcaPage`'s subtest on the Orca link: its `readFirst` assertion becomes a test
+      of the embedded supervisor page that needs no fixture, and moves with `roles`;
+    - its assertions on the installed pages, the supervisor's link and every other role's
+      lack of it, stay in the end-to-end suite;
+    - the stats tests, which set six package variables before calling `collectStats`: they
+      pass that state in, and the second exception places each case.
+  - The end-to-end suite stays in one package with its one `TestMain`, and ends in `cli`. The
+    budget test runs `koryph brief` on its fixtures and is part of it. The test of all guides
+    needs no fixture and moves with `frontMatter`, in `plan`.
 
-- **F5 A move's size** (UC2; AC6). A move plan's `size:` states the gross lines the move adds
-  as koryph counts them, without renames, and the plan says it is a move. How size is counted
-  does not change ([engine](engine.md) F16).
+- **F5 A move's size** (UC2; AC6). A move plan's `size:` states the gross lines its moves add
+  as koryph counts them, without renames, and the plan says it is a move. Row 2's `size:` is
+  the added lines of its whole diff, with its moves' gross and its state step's added lines
+  given beside it as estimates. How size is counted does not change ([engine](engine.md) F16).
 
 ### Errors and types
 
@@ -584,54 +618,59 @@ Two inherited targets gate, and this spec changes neither:
 
 ## Order of building
 
-Each row is one plan, drafted after the one before it merges. Sizes are added product lines.
-A move's is gross, as the read-only analysis estimated it for the group; the planner
-measures each before approval. A move is built only when no other plan is open.
+Each row is one plan. A row's plan may be drafted and reviewed while the row before builds;
+rows build and merge one at a time, and a move builds only as F4 allows. Sizes are added
+product lines. A move's is gross: the read-only analysis's estimate for its groups, raised by
+the lines their files have gained since and by the files added since. The planner measures
+each before approval.
 
 ```mermaid
 flowchart LR
-  R[1 the size rule] --> M[2 to 11: the moves and the state,<br/>each with no other plan open]
-  M --> E[12 to 15: returned errors,<br/>types, splits]
-  E --> T[16 test tables]
-  T --> H[17, 18: help, completion]
-  H --> P[19, 20: progress, diagnostics]
+  R[1 the size rule] --> A[2 report, git, settings;<br/>then the state]
+  A --> B[3 plan, setup, format, roles,<br/>job, hook, release with stats]
+  B --> C[4 workflow, doctor, cli;<br/>internal/engine gone]
+  C --> E[5 to 8: returned errors,<br/>types, splits]
+  E --> T[9 test tables]
+  T --> H[10, 11: help, completion]
+  H --> P[12, 13: progress, diagnostics]
 ```
 
-| #   | Plan                                                                                                                                                                                                                                       | `size:`                                             |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| 1   | The size rule on the planner's page and in the review's refinement (F27)                                                                                                                                                                   | 1; it adds no product line                          |
-| 2   | Move `report` and `git`, with the declarations F2 gives them                                                                                                                                                                               | 280 to 360 gross                                    |
-| 3   | Move `settings`, with the declarations F2 gives it                                                                                                                                                                                         | 300 to 400 gross                                    |
-| 4   | State passed in, the slot lock's probe on its own, `role`'s directory (F3, F4); not a move, and it touches most files                                                                                                                      | 150 to 250                                          |
-| 5   | Move `plan`, `setup` and `format`                                                                                                                                                                                                          | 750 to 1,000 gross                                  |
-| 6   | Move `roles` and `job`                                                                                                                                                                                                                     | 850 to 1,050 gross                                  |
-| 7   | Move `hook`                                                                                                                                                                                                                                | 230 to 340 gross                                    |
-| 8   | Move `workflow`                                                                                                                                                                                                                            | 650 to 850 gross                                    |
-| 9   | Move `release`                                                                                                                                                                                                                             | 380 to 480 gross                                    |
-| 10  | Move `doctor`                                                                                                                                                                                                                              | 340 to 430 gross                                    |
-| 11  | Move the dispatch and the end-to-end suite into `cli`; `internal/engine` is gone (F1)                                                                                                                                                      | 80 to 130 gross                                     |
-| 12  | Returned errors, batch 1: the shared groups, what only reads (`status`, `review`, `diff`, `doctor`, `outdated`, `lint`, `hosts`, the job listing), `brief` and `role`, which are one function, and the hooks; git's own words (F6, F7, F9) | 300 to 490                                          |
-| 13  | Returned errors, batch 2: `setup`, `enter`, `fmt`, `host`, `remote`, `job` (F6)                                                                                                                                                            | 75 to 125                                           |
-| 14  | Returned errors, batch 3: `approve`, `merge`, `push`, `release`, `release next`, `upgrade`; explicit cleanup (F6, F8)                                                                                                                      | 240 to 390                                          |
-| 15  | Typed boundaries and the split functions (F10, F11)                                                                                                                                                                                        | 150 to 240                                          |
-| 16  | Test tables and shared helpers (F24 to F26)                                                                                                                                                                                                | 1; it adds no product line; tests about -60 to -300 |
-| 17  | The command table and help, with the decision record (F12 to F14, F16, F17)                                                                                                                                                                | 150 to 250                                          |
-| 18  | Completion: command names and plan slugs, for bash and zsh (F15)                                                                                                                                                                           | 60 to 90                                            |
-| 19  | Progress (F18 to F20)                                                                                                                                                                                                                      | 65 to 110                                           |
-| 20  | Diagnostics, with the N8 sentence (F21 to F23)                                                                                                                                                                                             | 160 to 250                                          |
+| #   | Plan                                                                                                                                                                                                                                                    | `size:`                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 1   | The size rule on the planner's page and in the review's refinement (F27)                                                                                                                                                                                | 1; it adds no product line                                           |
+| 2   | Move `report`, `git` and `settings`, with the declarations F2 gives them; then, in its own commit, state passed in, the slot lock's probe and `TestRoleOrcaPage`'s case on their own, the stats tests' state passed in, and `role`'s directory (F3, F4) | about 900 to 1,250: the moves 700 to 900 gross, the state 200 to 340 |
+| 3   | Move `plan` with the declarations F2 gives it; then `setup`, `format`, `roles`, `job`, `hook` and `release`, `koryph stats` with it                                                                                                                     | about 2,750 to 3,450 gross                                           |
+| 4   | Move `workflow` and `doctor`, the Orca and skills checks with it; move the dispatch and the end-to-end suite into `cli`; `internal/engine` is gone (F1)                                                                                                 | about 1,850 to 2,200 gross                                           |
+| 5   | Returned errors, batch 1: the shared groups, what only reads (`status`, `review`, `diff`, `doctor`, `outdated`, `lint`, `hosts`, the job listing), `brief` and `role`, which are one function, and the hooks; git's own words (F6, F7, F9)              | 300 to 490                                                           |
+| 6   | Returned errors, batch 2: `setup`, `enter`, `fmt`, `host`, `remote`, `job` (F6)                                                                                                                                                                         | 75 to 125                                                            |
+| 7   | Returned errors, batch 3: `approve`, `merge`, `push`, `release`, `release next`, `upgrade`, `stats`; explicit cleanup (F6, F8)                                                                                                                          | 240 to 390                                                           |
+| 8   | Typed boundaries and the split functions (F10, F11)                                                                                                                                                                                                     | 150 to 240                                                           |
+| 9   | Test tables and shared helpers (F24 to F26)                                                                                                                                                                                                             | 1; it adds no product line; tests about -60 to -300                  |
+| 10  | The command table and help, with the decision record (F12 to F14, F16, F17)                                                                                                                                                                             | 150 to 250                                                           |
+| 11  | Completion: command names and plan slugs, for bash and zsh (F15)                                                                                                                                                                                        | 60 to 90                                                             |
+| 12  | Progress (F18 to F20)                                                                                                                                                                                                                                   | 65 to 110                                                            |
+| 13  | Diagnostics, with the N8 sentence (F21 to F23)                                                                                                                                                                                                          | 160 to 250                                                           |
 
-How three figures were reached:
+How the figures were reached:
 
-- Rows 1 and 16 add no product line. `koryph approve` refuses a plan without a positive
+- Rows 1 and 9 add no product line. `koryph approve` refuses a plan without a positive
   `size:`, so each states 1.
-- Rows 3 and 4: the read-only analysis estimated 450 to 650 for both. `config.go` is 215
-  lines; with the declarations of F2 and the call sites that gain a qualifier the move is 300
-  to 400, and the rest is the state change. Row 11 is the dispatch's lines today.
-- Rows 12 to 14: the read-only analysis estimated 620 to 1,000 for all returned errors. It is
+- Row 2: the read-only analysis estimated 450 to 650 for `settings` and the state. `config.go`
+  was 215 lines; with the declarations of F2 and the call sites that gain a qualifier its move
+  was 300 to 400, and `report` and `git` 280 to 360. Since then `run.go` and `config.go` gained
+  36 lines, F2 gained `branch`, `skillsDir` and `skillsLink`, and `orca.go`, `skills.go` and
+  `stats.go` brought about 63 lines that call the base groups: the moves are about 700 to 900.
+  The state's 150 to 250 is raised by the growth of `internal/engine`, 3,557 to 4,892 lines,
+  to about 200 to 340.
+- Row 3: the analysis's 2,210 to 2,870 for these groups, plus 175 lines their files gained,
+  `stats.go` 345, and about 8 call sites in `orca.go` and `skills.go`.
+- Row 4: the analysis's 1,070 to 1,410 for `workflow`, `doctor` and the dispatch, plus 40
+  lines their files gained, `orca.go` 427, `orca-versions.toml` 6 and `skills.go` 312.
+- Rows 5 to 7: the read-only analysis estimated 620 to 1,000 for all returned errors. It is
   divided by each batch's share of the 242 calls that stop a command today: 118, 30 and 94.
 
-The moves net about 100 to 220 lines against a gross 3,900 to 5,000. The whole order nets
-about 600 to 1,150 (N1).
+The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state about 5,500 to
+6,900; their net is measured by each plan.
 
 ## Acceptance criteria
 
@@ -648,11 +687,14 @@ about 600 to 1,150 (N1).
   subdirectory of the project, do what they do from its top.
 - [ ] AC4: `koryph role`, run from a subdirectory, becomes a stand-in for the harness whose
   working directory is the checkout's top and whose exit status is the command's.
-- [ ] AC5: once the state plan merges, the slot lock's probe is a test that replaces no
-  package variable and uses neither the end-to-end suite's fixtures nor its `TestMain`.
-- [ ] AC6: a move plan's change to test files is package clauses, imports and qualifiers
-  alone, every test passes, and its measured product lines are within its stated gross
-  `size:`.
+- [ ] AC5: once row 2 of the order merges, the slot lock's probe and `TestRoleOrcaPage`'s
+  `readFirst` assertion replace no package variable and use none of the end-to-end suite's
+  fixtures, and no stats test assigns a package variable; once row 3 merges, both run in
+  packages without the suite's `TestMain`.
+- [ ] AC6: a move's change to test files is package clauses, imports, qualifiers, the tests F4
+  moves with their code and F4's two exceptions, `orcaMinimum` and the stats tests, alone, in
+  row 2's move commit as in rows 3 and 4; every test passes after each row; and each row's
+  measured product lines are within its stated `size:`.
 
 ### Errors and types
 
