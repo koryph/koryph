@@ -1182,17 +1182,6 @@ func TestRoleOrcaPage(t *testing.T) {
 	})
 }
 
-// TestSupervisorReadFirst checks that the embedded supervisor page links the Orca page outside its Read first: list.
-func TestSupervisorReadFirst(t *testing.T) {
-	page, err := fs.ReadFile(assets.FS, "roles/supervisor.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if slices.Contains(readFirst(string(page), ".koryph/roles/supervisor.md"), ".koryph/docs/orca.md") {
-		t.Errorf("roles/supervisor.md lists .koryph/docs/orca.md under Read first:\n%s", page)
-	}
-}
-
 // TestRoleFromSubdirectory runs koryph role from docs/user: the harness starts in the checkout's top, and its exit
 // status is the command's.
 func TestRoleFromSubdirectory(t *testing.T) {

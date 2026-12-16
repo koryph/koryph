@@ -678,7 +678,7 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
 
 - [ ] AC1: after the last move `internal/engine` does not exist, the build has no import
   cycle, and each group imports only groups above it in the map.
-- [ ] AC2: after its move `settings` imports no group but `report` and `git`, and each
+- [x] AC2: after its move `settings` imports no group but `report` and `git`, and each
   declaration of F2's table is in the group the table names before any group that uses it
   moves.
 - [x] AC3: no product code assigns a package variable after start, and none changes the
@@ -687,7 +687,7 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
   subdirectory of the project, do what they do from its top.
 - [x] AC4: `koryph role`, run from a subdirectory, becomes a stand-in for the harness whose
   working directory is the checkout's top and whose exit status is the command's.
-- [ ] AC5: once row 2 of the order merges, the slot lock's probe and `TestRoleOrcaPage`'s
+- [x] AC5: once row 2 of the order merges, the slot lock's probe and `TestRoleOrcaPage`'s
   `readFirst` assertion replace no package variable and use none of the end-to-end suite's
   fixtures, and no stats test assigns a package variable; once row 3 merges, both run in
   packages without the suite's `TestMain`.

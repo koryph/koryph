@@ -16,8 +16,11 @@ import (
 	"strings"
 
 	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/plan"
 	"github.com/koryph/koryph/internal/report"
+	kroles "github.com/koryph/koryph/internal/roles"
 	ksettings "github.com/koryph/koryph/internal/settings"
+	ksetup "github.com/koryph/koryph/internal/setup"
 )
 
 // finding stops one of doctor's own checks: why, then what to do next and who does it.
@@ -55,16 +58,16 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 		defer func() { loadErr = recover() }()
 		c = ksettings.Load(r)
 	}()
-	var u settings
+	var u kroles.Settings
 	var userErr any
 	func() {
 		defer func() { userErr = recover() }()
-		u = userSettings(user, b.Assets)
+		u = kroles.UserSettings(user, b.Assets)
 	}()
 	checks := []check{
 		{"version", func() string {
 			version, _ := os.ReadFile(filepath.Join(r.Top, ".koryph/VERSION"))
-			if p := drift(b.Assets, b.Stamp, filepath.Join(r.Top, ".koryph")); p != "" {
+			if p := ksetup.Drift(b.Assets, b.Stamp, filepath.Join(r.Top, ".koryph")); p != "" {
 				next, who := "enter the dev shell (koryph enter)", "you"
 				if tracked, _ := r.Run("ls-files", "--", ".koryph"); tracked != "" {
 					next, who = "remove the tracked files under .koryph/ from the repository through a plan first", "owner"
@@ -79,7 +82,7 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 			return b.Stamp
 		}},
 		{"hooks", func() string {
-			if !hooksInstalled(r, r.CommonDir("hooks")) {
+			if !ksetup.HooksInstalled(r, r.CommonDir("hooks")) {
 				finding("the hooks are not enabled in this clone", "koryph setup", "owner")
 			}
 			return ""
@@ -120,7 +123,7 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 			if loadErr != nil {
 				panic(skipped("koryph.toml did not load, so no total is counted"))
 			}
-			n := total(r, c, "HEAD").product
+			n := plan.Total(r, c, "HEAD").Product
 			if c.Refinement.Ceiling > 0 && n > c.Refinement.Ceiling {
 				panic(warned(fmt.Sprintf("HEAD holds %d product lines, over refinement.ceiling: %d", n, c.Refinement.Ceiling)))
 			}
@@ -157,7 +160,7 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 					"owner",
 				)
 			}
-			requireAuthor(r, r.IdentAuthor())
+			plan.RequireAuthor(r, r.IdentAuthor())
 			return ""
 		}},
 		{"plan", func() string {
@@ -165,7 +168,7 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 			if !ok {
 				return "not on a plan/<slug> branch"
 			}
-			approvedPlan(r, slug, c)
+			plan.Approved(r, slug, c)
 			return ""
 		}},
 		{"primary", func() string {
@@ -201,13 +204,13 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 				return ""
 			}
 			var wrong []string
-			for _, slug := range planSlugs(r) {
+			for _, slug := range plan.Slugs(r) {
 				text, _ := r.OnMain("plans/" + slug + ".md")
 				// A plan that does not parse is named, since its skills cannot be read.
-				if p, err := parsePlan(r, slug, text, true); err != nil {
+				if p, err := plan.Parse(r, slug, text, true); err != nil {
 					wrong = append(wrong, err.Error())
 				} else if p.Status != "done" {
-					wrong = append(wrong, skillsWrong(r.Top, slug, p)...)
+					wrong = append(wrong, kroles.SkillsWrong(r.Top, slug, p)...)
 				}
 			}
 			if wrong != nil {
@@ -224,8 +227,8 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 				panic(skipped("koryph.toml did not load, so [guides] is not read"))
 			}
 			var names, unknown []string
-			for _, g := range installedGuides(b.Assets) {
-				names = append(names, g.name)
+			for _, g := range kroles.InstalledGuides(b.Assets) {
+				names = append(names, g.Name)
 			}
 			for _, off := range c.Guides.Off {
 				if !slices.Contains(names, off) {
@@ -255,19 +258,19 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 			if userErr != nil {
 				panic(userErr)
 			}
-			line := strings.Join(append([]string{strings.Join(u.Harnesses, ", ")}, u.warnings...), "\n")
+			line := strings.Join(append([]string{strings.Join(u.Harnesses, ", ")}, u.Warnings...), "\n")
 			if len(u.Harnesses) == 0 {
-				panic(skipped("the user lists no known harness in " + u.file + ", so no harness check runs" + line))
+				panic(skipped("the user lists no known harness in " + u.File + ", so no harness check runs" + line))
 			}
 			return line
 		}},
 	}
-	src := projectPages(r, c, b.Assets)
-	for _, line := range src.listed {
+	src := kroles.ProjectPages(r, c, b.Assets)
+	for _, line := range src.Listed {
 		checks = append(checks, check{"instructions", func() string { return line }})
 	}
-	if src.wrong != nil {
-		checks = append(checks, check{"instructions", func() string { src.require(r); return "" }})
+	if src.Wrong != nil {
+		checks = append(checks, check{"instructions", func() string { src.Require(r); return "" }})
 	}
 	if slices.Contains(u.Harnesses, "claude") {
 		checks = append(checks, check{"harness:claude", func() string {
@@ -347,7 +350,7 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 		if userErr != nil {
 			panic(userErr)
 		}
-		return requireIndependence(r, "the review", c, u)
+		return kroles.RequireIndependence(r, "the review", c, u)
 	}}, check{"signing-key", func() string { r.SigningKey("to sign"); return "" }})
 	findings := 0
 	for _, ch := range checks {

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-package engine
+package release
 
 import (
 	"cmp"
@@ -14,21 +14,21 @@ import (
 	"github.com/koryph/koryph/internal/report"
 )
 
-// versionNumber is a release's number MAJOR.MINOR.PATCH, without leading zeros.
-const versionNumber = `(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)`
+// VersionNumber is a release's number MAJOR.MINOR.PATCH, without leading zeros.
+const VersionNumber = `(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)`
 
 // releaseTag matches a whole line of git ls-remote's output that names a release tag v<MAJOR.MINOR.PATCH>.
-var releaseTag = regexp.MustCompile(`(?m)^[0-9a-f]+\trefs/tags/v(` + versionNumber + `)$`)
+var releaseTag = regexp.MustCompile(`(?m)^[0-9a-f]+\trefs/tags/v(` + VersionNumber + `)$`)
 
 // identifier is one dot-separated part of a pre-release: a number without leading zeros, or a word.
 const identifier = `(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)`
 
-// preRelease is a version's optional pre-release part, such as -rc.1.
-const preRelease = `(?:-` + identifier + `(?:\.` + identifier + `)*)?`
+// PreRelease is a version's optional pre-release part, such as -rc.1.
+const PreRelease = `(?:-` + identifier + `(?:\.` + identifier + `)*)?`
 
-// compareVersions compares versions by semantic versioning's precedence: number by number, then a pre-release
+// CompareVersions compares versions by semantic versioning's precedence: number by number, then a pre-release
 // before its release, then pre-releases part by part, numbers before words and fewer parts first.
-func compareVersions(a, b string) int {
+func CompareVersions(a, b string) int {
 	// Without leading zeros the longer number is larger, so numbers of any length compare as text.
 	numbers := func(x, y string) int { return cmp.Or(cmp.Compare(len(x), len(y)), strings.Compare(x, y)) }
 	aNumber, aPre, _ := strings.Cut(a, "-")
@@ -69,7 +69,7 @@ func koryphReleases(r *git.Repo, repository, what string) (newest string, all []
 	all = []string{}
 	for _, m := range releaseTag.FindAllStringSubmatch(out, -1) {
 		all = append(all, m[1])
-		if newest == "" || compareVersions(m[1], newest) > 0 {
+		if newest == "" || CompareVersions(m[1], newest) > 0 {
 			newest = m[1]
 		}
 	}
@@ -88,10 +88,10 @@ func releaseTags(r *git.Repo, repository, what, command string) (string, []strin
 
 // newerRelease is whether newest is a release newer than the running koryph's; never in a development build.
 func newerRelease(running, newest string) bool {
-	return running != "" && newest != "" && compareVersions(newest, running) > 0
+	return running != "" && newest != "" && CompareVersions(newest, running) > 0
 }
 
-func checkRelease(r *git.Repo, o report.IO, repository, running string) {
+func Check(r *git.Repo, o report.IO, repository, running string) {
 	newest, _ := releaseTags(r, repository, "the release check", "outdated")
 	fmt.Fprintf(o.Out, "running  %s\nnewest   %s\n", cmp.Or(running, "development build, no release to compare"),
 		cmp.Or(newest, "none, the repository has no release"))

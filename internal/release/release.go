@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-package engine
+// Package release holds release, release next, outdated, upgrade and koryph stats, with the version
+// order.
+package release
 
 import (
 	"fmt"
@@ -12,12 +14,12 @@ import (
 
 	"github.com/koryph/koryph/internal/git"
 	"github.com/koryph/koryph/internal/report"
-	ksettings "github.com/koryph/koryph/internal/settings"
+	"github.com/koryph/koryph/internal/settings"
 )
 
-func release(r *git.Repo, o report.IO, v string) {
-	ksettings.Load(r)
-	if !regexp.MustCompile(`^` + versionNumber + preRelease + `$`).MatchString(v) {
+func Run(r *git.Repo, o report.IO, v string) {
+	settings.Load(r)
+	if !regexp.MustCompile(`^` + VersionNumber + PreRelease + `$`).MatchString(v) {
 		report.Refuse(
 			"the release",
 			"'"+v+"' is not a version MAJOR.MINOR.PATCH with an optional -pre.release part",

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-package engine
+package release
 
 import (
 	"cmp"
@@ -17,12 +17,12 @@ import (
 
 	"github.com/koryph/koryph/internal/git"
 	"github.com/koryph/koryph/internal/report"
-	ksettings "github.com/koryph/koryph/internal/settings"
+	"github.com/koryph/koryph/internal/settings"
 )
 
-// upgrade moves the flake's koryph input to release v, the newest when v is empty, and commits the two flake files.
-func upgrade(r *git.Repo, o report.IO, repository, v string) {
-	ksettings.Load(r)
+// Upgrade moves the flake's koryph input to release v, the newest when v is empty, and commits the two flake files.
+func Upgrade(r *git.Repo, o report.IO, repository, v string) {
+	settings.Load(r)
 	if b := r.Branch(); !strings.HasPrefix(b, "plan/") {
 		report.Refuse("the upgrade", "the checkout is on '"+b+"', not a plan's branch",
 			"run koryph upgrade on the plan/<slug> branch of an approved plan", "you")
@@ -42,7 +42,7 @@ func upgrade(r *git.Repo, o report.IO, repository, v string) {
 			)
 		}
 	}
-	if v != "" && !regexp.MustCompile(`^`+versionNumber+`$`).MatchString(v) {
+	if v != "" && !regexp.MustCompile(`^`+VersionNumber+`$`).MatchString(v) {
 		report.Refuse("the upgrade", "'"+v+"' is not a version MAJOR.MINOR.PATCH, written without a leading v",
 			"koryph upgrade [<version>]", "you")
 	}
@@ -61,7 +61,7 @@ func upgrade(r *git.Repo, o report.IO, repository, v string) {
 	name := path.Base(path.Dir(repo)) + "/" + path.Base(repo)
 	text, _ := os.ReadFile(filepath.Join(r.Top, "flake.nix"))
 	found := regexp.MustCompile(`"[^"\n]*[:/]`+regexp.QuoteMeta(name)+`(?:\.git)?(?:/|\?ref=(?:refs/tags/)?)v(`+
-		versionNumber+`)"`).FindAllSubmatchIndex(text, -1)
+		VersionNumber+`)"`).FindAllSubmatchIndex(text, -1)
 	if len(found) != 1 {
 		report.Refuse(
 			"the upgrade",

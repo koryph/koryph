@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-package engine
+// Package plan reads a plan: its front matter, its approval and signature, its scope checks, the done
+// record and the counted lines.
+package plan
 
 import (
 	"fmt"
@@ -12,22 +14,22 @@ import (
 
 	"github.com/koryph/koryph/internal/git"
 	"github.com/koryph/koryph/internal/report"
-	ksettings "github.com/koryph/koryph/internal/settings"
+	"github.com/koryph/koryph/internal/settings"
 	"go.yaml.in/yaml/v3"
 )
 
 // A slug becomes a ref and a path, so it may not climb out of either.
 var slugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 
-func requireSlug(what, slug string) {
+func RequireSlug(what, slug string) {
 	if !slugPattern.MatchString(slug) || strings.Contains(slug, "..") {
 		report.Refuse(what, "'"+slug+"' is not a plan name",
 			"name a plan by its slug (lowercase letters, digits, dots, dashes, underscores)", "you")
 	}
 }
 
-// plan is a plan's front matter as committed on main.
-type plan struct {
+// Plan is a plan's front matter as committed on main.
+type Plan struct {
 	Status string
 	Spec   string
 	Size   string
@@ -35,18 +37,18 @@ type plan struct {
 	Files  []string
 	Skills []string
 	// Each fetched skill's pin, copied from koryph skill fetch's output.
-	Pins   []pin
+	Pins   []settings.Pin
 	Verify any // checked to be a list of commands at approval and when they run
 }
 
-// listed reports whether verify: is a list of commands, each one string.
-func (p plan) listed() bool {
+// Listed reports whether verify: is a list of commands, each one string.
+func (p Plan) Listed() bool {
 	commands, isList := p.Verify.([]any)
 	return isList && !slices.ContainsFunc(commands, func(c any) bool { _, isString := c.(string); return !isString })
 }
 
-// size is the plan's size: when it is a positive number of added lines, else 0.
-func (p plan) size() int {
+// Target is the plan's size: when it is a positive number of added lines, else 0.
+func (p Plan) Target() int {
 	n, err := strconv.Atoi(p.Size)
 	if err != nil || !regexp.MustCompile(`^[1-9][0-9]*$`).MatchString(p.Size) {
 		return 0
@@ -54,27 +56,27 @@ func (p plan) size() int {
 	return n
 }
 
-func readPlan(r *git.Repo, slug string) plan { return planOnMain(r, slug, false) }
+func Read(r *git.Repo, slug string) Plan { return OnMain(r, slug, false) }
 
-// planOnMain reads plans/<slug>.md on main. A text without front matter is a plan with no fields
+// OnMain reads plans/<slug>.md on main. A text without front matter is a plan with no fields
 // unless strict, which also fails one that opens its front matter and never closes it.
-func planOnMain(r *git.Repo, slug string, strict bool) plan {
+func OnMain(r *git.Repo, slug string, strict bool) Plan {
 	text, ok := r.OnMain("plans/" + slug + ".md")
 	if !ok {
 		report.Refuse("work on plan/"+slug, "there is no plans/"+slug+".md on "+r.Main,
 			"the owner commits the plan on "+r.Main+" and runs koryph approve "+slug, "owner")
 	}
-	p, err := parsePlan(r, slug, text, strict)
+	p, err := Parse(r, slug, text, strict)
 	if err != nil {
 		report.Fail("%v", err)
 	}
 	return p
 }
 
-// parsePlan reads text as plans/<slug>.md on main, as planOnMain does.
-func parsePlan(r *git.Repo, slug, text string, strict bool) (plan, error) {
-	var p plan
-	front, ok := frontMatter(text)
+// Parse reads text as plans/<slug>.md on main, as planOnMain does.
+func Parse(r *git.Repo, slug, text string, strict bool) (Plan, error) {
+	var p Plan
+	front, ok := FrontMatter(text)
 	if strict && !ok && (text == "---" || strings.HasPrefix(text, "---\n")) {
 		return p, fmt.Errorf("plans/%s.md on %s opens its front matter and never closes it", slug, r.Main)
 	}
@@ -84,8 +86,8 @@ func parsePlan(r *git.Repo, slug, text string, strict bool) (plan, error) {
 	return p, nil
 }
 
-// planSlugs are the slugs of the plans on main, README left out, in git's order.
-func planSlugs(r *git.Repo) []string {
+// Slugs are the slugs of the plans on main, README left out, in git's order.
+func Slugs(r *git.Repo) []string {
 	var slugs []string
 	for _, f := range strings.Split(r.Must("ls-tree", "-z", "--name-only", r.MainID, "plans/"), "\x00") {
 		if slug, ok := strings.CutSuffix(strings.TrimPrefix(f, "plans/"), ".md"); ok && slug != "README" {
@@ -95,9 +97,9 @@ func planSlugs(r *git.Repo) []string {
 	return slugs
 }
 
-// frontMatter is the text between a first line --- and the next line ---, which may be empty or end the
+// FrontMatter is the text between a first line --- and the next line ---, which may be empty or end the
 // text with no newline, and whether text opens with both.
-func frontMatter(text string) (string, bool) {
+func FrontMatter(text string) (string, bool) {
 	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
 	end := slices.Index(lines[1:], "---")
 	if lines[0] != "---" || end < 0 {
@@ -106,7 +108,7 @@ func frontMatter(text string) (string, bool) {
 	return strings.Join(lines[1:end+1], "\n"), true
 }
 
-func refuseMerged(r *git.Repo, slug string) {
+func RefuseMerged(r *git.Repo, slug string) {
 	report.Refuse(
 		"work on plan/"+slug,
 		fmt.Sprintf("plans/%s.md on %s has status: done, so it is already merged", slug, r.Main),
@@ -115,11 +117,11 @@ func refuseMerged(r *git.Repo, slug string) {
 	)
 }
 
-// approvedPlan returns the plan for slug when it is approved and the approval is signed.
-func approvedPlan(r *git.Repo, slug string, c ksettings.Config) plan {
-	p := readPlan(r, slug)
+// Approved returns the plan for slug when it is approved and the approval is signed.
+func Approved(r *git.Repo, slug string, c settings.Config) Plan {
+	p := Read(r, slug)
 	if p.Status == "done" {
-		refuseMerged(r, slug)
+		RefuseMerged(r, slug)
 	}
 	if p.Status != "approved" {
 		report.Refuse(
@@ -146,14 +148,14 @@ func approvedPlan(r *git.Repo, slug string, c ksettings.Config) plan {
 			"owner",
 		)
 	}
-	requireSigned(r, "approve", slug, id, p.Files, c, false)
+	RequireSigned(r, "approve", slug, id, p.Files, c, false)
 	return p
 }
 
-// requireSigned refuses unless commit, plan slug's last change, is signed by a key that counts for
+// RequireSigned refuses unless commit, plan slug's last change, is signed by a key that counts for
 // step: main's approvers always; main's delegates only when autonomy.<step> on main is delegate,
 // no glob of the plan's files reaches a protected path, and the step is not an oversize merge.
-func requireSigned(r *git.Repo, step, slug, commit string, files []string, c ksettings.Config, oversize bool) {
+func RequireSigned(r *git.Repo, step, slug, commit string, files []string, c settings.Config, oversize bool) {
 	file := "plans/" + slug + ".md"
 	// Without a trust list nothing can be verified, so nothing is approved.
 	approvers, ok := r.OnMain("trust/approvers")
@@ -162,7 +164,7 @@ func requireSigned(r *git.Repo, step, slug, commit string, files []string, c kse
 			"the owner commits trust/approvers on "+r.Main+" in a clone where koryph setup has not yet run", "owner")
 	}
 	if delegates, ok := r.OnMain("trust/delegates"); ok && c.Autonomy[step] == "delegate" && !oversize &&
-		!slices.ContainsFunc(files, ksettings.ReachesProtected) {
+		!slices.ContainsFunc(files, settings.ReachesProtected) {
 		approvers += "\n" + delegates
 	}
 	if !r.SignedBy(commit, approvers) {
@@ -175,9 +177,9 @@ func requireSigned(r *git.Repo, step, slug, commit string, files []string, c kse
 	}
 }
 
-// requireAuthor refuses an author who is not a principal in main's trust lists (an approver is
+// RequireAuthor refuses an author who is not a principal in main's trust lists (an approver is
 // also an author). An author email is self-declared, so options on its line are not read.
-func requireAuthor(r *git.Repo, email string) {
+func RequireAuthor(r *git.Repo, email string) {
 	var lists string
 	found := false
 	for _, f := range []string{"trust/approvers", "trust/authors"} {
@@ -207,4 +209,27 @@ func requireAuthor(r *git.Repo, email string) {
 	report.Refuse("the commit", "author "+email+" is not in trust/approvers or trust/authors",
 		"set this clone's user.email to an address trust/approvers or trust/authors lists, or add "+email+
 			" to trust/authors through a plan", "owner")
+}
+
+// Check refuses paths outside the files: of plan p, the approved plan of slug.
+func Check(r *git.Repo, o report.IO, slug string, p Plan, paths []string) {
+	if len(p.Files) == 0 {
+		report.Refuse(
+			"work on plan/"+slug,
+			"plans/"+slug+".md lists no files",
+			"ask the owner to list the plan's files",
+			"owner",
+		)
+	}
+	bad := false
+	for _, path := range paths {
+		if !settings.Matches(path, p.Files) {
+			fmt.Fprintf(o.Err, "%s is outside plans/%s.md files:\n", path, slug)
+			bad = true
+		}
+	}
+	if bad {
+		report.Refuse("the change", "files outside plans/"+slug+".md are listed above",
+			"leave them out, or ask the owner to amend the plan on "+r.Main, "owner")
+	}
 }

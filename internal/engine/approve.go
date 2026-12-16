@@ -17,9 +17,15 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/koryph/koryph/internal/format"
 	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/job"
+	"github.com/koryph/koryph/internal/plan"
+	"github.com/koryph/koryph/internal/release"
 	"github.com/koryph/koryph/internal/report"
+	kroles "github.com/koryph/koryph/internal/roles"
 	ksettings "github.com/koryph/koryph/internal/settings"
+	ksetup "github.com/koryph/koryph/internal/setup"
 )
 
 // Usage is every engine command with its arguments, one per line; Command runs only the commands it lists.
@@ -97,20 +103,20 @@ func Command(name string, args []string, b Build, stdout, stderr io.Writer) (int
 		for i := range args {
 			args[i] = abs(args[i])
 		}
-		return run(func(r *git.Repo) { fmtFiles(r, o, args) }), true
+		return run(func(r *git.Repo) { format.Files(r, o, args) }), true
 	case "lint":
-		return run(func(r *git.Repo) { lint(r, o) }), true
+		return run(func(r *git.Repo) { format.Lint(r, o) }), true
 	case "status":
 		return run(func(r *git.Repo) { status(r, o) }), true
 	case "push":
 		return run(func(r *git.Repo) { push(r, o) }), true
 	case "outdated":
-		return run(func(r *git.Repo) { checkRelease(r, o, b.Repository, b.Release) }), true
+		return run(func(r *git.Repo) { release.Check(r, o, b.Repository, b.Release) }), true
 	case "stats":
-		return statsCommand(o, b.Stamp, b.Repository, b.Release, args, run), true
+		return release.Stats(o, b.Stamp, b.Repository, b.Release, args, run), true
 	case "upgrade":
 		// Joined, an extra argument is refused as a version.
-		return run(func(r *git.Repo) { upgrade(r, o, b.Repository, strings.Join(args, " ")) }), true
+		return run(func(r *git.Repo) { release.Upgrade(r, o, b.Repository, strings.Join(args, " ")) }), true
 	case "skill":
 		switch {
 		case len(args) >= 2 && len(args) <= 4 && args[0] == "fetch":
@@ -121,10 +127,10 @@ func Command(name string, args []string, b Build, stdout, stderr io.Writer) (int
 		return usage(o, name), true
 	case "release":
 		if len(args) > 0 && args[0] == "next" {
-			return run(func(r *git.Repo) { releaseNext(r, o, strings.Join(args[1:], " ")) }), true
+			return run(func(r *git.Repo) { release.Next(r, o, strings.Join(args[1:], " ")) }), true
 		}
 		// Joined, a missing or extra argument is refused as a version.
-		return run(func(r *git.Repo) { release(r, o, strings.Join(args, " ")) }), true
+		return run(func(r *git.Repo) { release.Run(r, o, strings.Join(args, " ")) }), true
 	case "diff":
 		if len(args) > 1 || len(args) == 1 && strings.HasPrefix(args[0], "-") {
 			return usage(o, name), true
@@ -135,35 +141,38 @@ func Command(name string, args []string, b Build, stdout, stderr io.Writer) (int
 	case "doctor":
 		return doctor(git.Open(dir, key), o, b, user), true
 	case "setup":
-		return run(func(r *git.Repo) { installHooks(r, o, args); configureOrca(o, userSettings(user, b.Assets)) }), true
+		return run(func(r *git.Repo) {
+			ksetup.InstallHooks(r, o, args)
+			configureOrca(o, kroles.UserSettings(user, b.Assets))
+		}), true
 	case "enter":
-		run(func(r *git.Repo) { enter(r, o, b.Assets, b.Stamp) })
+		run(func(r *git.Repo) { ksetup.Enter(r, o, b.Assets, b.Stamp) })
 		return 0, true
 	case "remote":
 		a, code := append(args, "", "", ""), 0
 		status := run(func(r *git.Repo) {
-			code = remote(r, o, user, syscall.Flock, a[0], cmp.Or(a[1], "auto"), cmp.Or(a[2], "any"))
+			code = job.Remote(r, o, user, syscall.Flock, a[0], cmp.Or(a[1], "auto"), cmp.Or(a[2], "any"))
 		})
 		return cmp.Or(status, code), true
 	case "job":
 		if len(args) == 0 {
-			return run(func(r *git.Repo) { listJobs(r, o) }), true
+			return run(func(r *git.Repo) { job.List(r, o) }), true
 		}
 		code := 0
-		status := run(func(r *git.Repo) { code = runJob(r, o, args[0], args[1:]) })
+		status := run(func(r *git.Repo) { code = job.Run(r, o, args[0], args[1:]) })
 		return cmp.Or(status, code), true
 	case "role", "brief":
-		return run(func(r *git.Repo) { role(r, o, b.Assets, user, name, args) }), true
+		return run(func(r *git.Repo) { kroles.Run(r, o, b.Assets, user, name, args) }), true
 	case "hosts":
 		return run(func(*git.Repo) {
-			file, _ := places(user)
-			for _, line := range pool(file) {
+			file, _ := job.Places(user)
+			for _, line := range job.Pool(file) {
 				fmt.Fprintln(o.Out, line)
 			}
 		}), true
 	case "host":
 		a := append(args, "", "")
-		return run(func(*git.Repo) { setHost(o, user, syscall.Flock, a[0], a[1]) }), true
+		return run(func(*git.Repo) { job.SetHost(o, user, syscall.Flock, a[0], a[1]) }), true
 	}
 	return 0, false
 }
@@ -181,7 +190,7 @@ func usage(o report.IO, command string) int {
 
 func approve(r *git.Repo, o report.IO, slug string) {
 	c := ksettings.Load(r)
-	requireSlug("the approval", slug)
+	plan.RequireSlug("the approval", slug)
 	file := "plans/" + slug + ".md"
 	r.RequireCleanMain("the approval")
 	// On main, not only on disk: the reset below would delete an untracked draft.
@@ -194,12 +203,12 @@ func approve(r *git.Repo, o report.IO, slug string) {
 			"owner",
 		)
 	}
-	p := readPlan(r, slug)
+	p := plan.Read(r, slug)
 	if p.Status == "approved" {
 		report.Refuse("the approval", file+" on "+r.Main+" already has status: approved",
 			"to change the plan, edit it with status: draft, commit it, then koryph approve "+slug, "owner")
 	}
-	if p.size() == 0 {
+	if p.Target() == 0 {
 		report.Refuse(
 			"the approval",
 			file+" states no size: a positive number of added lines",
@@ -208,7 +217,7 @@ func approve(r *git.Repo, o report.IO, slug string) {
 		)
 	}
 	// merge runs verify: only as such a list, so a plan approved with another shape is refused after the work.
-	if !p.listed() {
+	if !p.Listed() {
 		report.Refuse(
 			"the approval",
 			file+"'s verify: is not a list of commands, each one string",
@@ -233,7 +242,6 @@ func approve(r *git.Repo, o report.IO, slug string) {
 }
 
 var statusLine = regexp.MustCompile(`(?m)^status:.*$`)
-var doneRecord = regexp.MustCompile(`(?m)^(\S+) docs\(plans\): mark (.+) done$`)
 
 // commitStatus sets the status: line of plans/<slug>.md to status in a commit on main signed with
 // key, and refuses unless the signature counts for step. Whatever stops it resets main to reset.
@@ -293,12 +301,12 @@ func commitStatus(
 		signed("--amend", "--no-edit", "--trailer", "Delegated: "+step)
 	}
 	// Against the trust lists main had before: a merged plan must not vouch for its own done commit.
-	requireSigned(r, step, slug, strings.TrimSpace(r.Must("rev-parse", "HEAD")), files, c, oversize)
+	plan.RequireSigned(r, step, slug, strings.TrimSpace(r.Must("rev-parse", "HEAD")), files, c, oversize)
 }
 
 func status(r *git.Repo, o report.IO) {
 	ksettings.Load(r)
-	for _, slug := range planSlugs(r) {
-		fmt.Fprintf(o.Out, "%-10s plans/%s.md\n", readPlan(r, slug).Status, slug)
+	for _, slug := range plan.Slugs(r) {
+		fmt.Fprintf(o.Out, "%-10s plans/%s.md\n", plan.Read(r, slug).Status, slug)
 	}
 }

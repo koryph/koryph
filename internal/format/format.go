@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-package engine
+// Package format runs the built-in formatters and the [[tool]] entries, lint and the width check.
+package format
 
 import (
 	"errors"
@@ -18,12 +19,12 @@ import (
 
 	"github.com/koryph/koryph/internal/git"
 	"github.com/koryph/koryph/internal/report"
-	ksettings "github.com/koryph/koryph/internal/settings"
+	"github.com/koryph/koryph/internal/settings"
 )
 
 // kinds are the built-in formatters, each file going to the first that matches; the first also
 // takes an extensionless shell script.
-var kinds = []ksettings.Formatter{
+var kinds = []settings.Formatter{
 	{Glob: "*.sh", Check: []string{"shfmt", "-i", "2", "-ci", "-d"}, Write: []string{"shfmt", "-i", "2", "-ci", "-w"}},
 	{Glob: "*.nix", Check: []string{"nixfmt", "--check"}, Write: []string{"nixfmt"}},
 	{
@@ -35,16 +36,16 @@ var kinds = []ksettings.Formatter{
 
 var shebang = regexp.MustCompile(`^#!.*[/ ](ba)?sh(\s|$)`)
 
-// format checks, or with write rewrites, the regular files at the paths rel under dir: one
+// Run checks, or with write rewrites, the regular files at the paths rel under dir: one
 // command per built-in kind, then each tool in order on the files its glob matches. It returns
 // why the checks that failed did and what to do next. Files under .koryph/ keep their release's
 // format, which the project's tools may not match, and files fetched matches keep their source's.
-func format(
+func Run(
 	o report.IO,
 	dir string,
 	rel []string,
 	write bool,
-	tools []ksettings.Tool,
+	tools []settings.Tool,
 	fetched []string,
 ) (why, next []string) {
 	var project []string
@@ -52,11 +53,11 @@ func format(
 	for _, p := range rel {
 		f := filepath.Join(dir, p)
 		if info, err := os.Lstat(f); err != nil || !info.Mode().IsRegular() || strings.HasPrefix(p, ".koryph/") ||
-			ksettings.Matches(p, fetched) {
+			settings.Matches(p, fetched) {
 			continue
 		}
 		project = append(project, p)
-		i := slices.IndexFunc(kinds, func(k ksettings.Formatter) bool { return ksettings.Matches(p, []string{k.Glob}) })
+		i := slices.IndexFunc(kinds, func(k settings.Formatter) bool { return settings.Matches(p, []string{k.Glob}) })
 		if path.Ext(p) == "" {
 			// A file that does not open is a nil *os.File, which reads nothing.
 			h, _ := os.Open(f)
@@ -83,7 +84,7 @@ func format(
 	for _, k := range tools {
 		var mine []string
 		for _, p := range project {
-			if ksettings.Matches(p, []string{k.Glob}) {
+			if settings.Matches(p, []string{k.Glob}) {
 				mine = append(mine, p)
 			}
 		}
@@ -108,7 +109,7 @@ func format(
 
 // runFormatter runs k's check, or with write its write, from dir with files appended, and reports
 // whether it passed.
-func runFormatter(o report.IO, what, dir string, k ksettings.Formatter, files []string, write bool) bool {
+func runFormatter(o report.IO, what, dir string, k settings.Formatter, files []string, write bool) bool {
 	args := k.Check
 	if write {
 		args = k.Write
@@ -133,8 +134,8 @@ func projectFiles(r *git.Repo) []string {
 	)
 }
 
-func fmtFiles(r *git.Repo, o report.IO, args []string) {
-	c := ksettings.Load(r)
+func Files(r *git.Repo, o report.IO, args []string) {
+	c := settings.Load(r)
 	var files []string
 	top := strings.TrimSpace(r.Must("rev-parse", "--show-toplevel"))
 	for _, a := range args {
@@ -150,16 +151,16 @@ func fmtFiles(r *git.Repo, o report.IO, args []string) {
 		files = projectFiles(r)
 	} else {
 		// Paths given limit each tool to them, so a tool that takes no files is left out.
-		tools = slices.DeleteFunc(slices.Clone(tools), func(k ksettings.Tool) bool { return k.Glob == "" })
+		tools = slices.DeleteFunc(slices.Clone(tools), func(k settings.Tool) bool { return k.Glob == "" })
 	}
-	format(o, top, files, true, tools, fetchedGlobs(r, ""))
+	Run(o, top, files, true, tools, settings.FetchedGlobs(r, ""))
 }
 
-func lint(r *git.Repo, o report.IO) {
-	c := ksettings.Load(r)
-	fetched := fetchedGlobs(r, "")
-	files := slices.DeleteFunc(projectFiles(r), func(p string) bool { return ksettings.Matches(p, fetched) })
-	why, next := format(o, r.Top, files, false, c.Tool, nil)
+func Lint(r *git.Repo, o report.IO) {
+	c := settings.Load(r)
+	fetched := settings.FetchedGlobs(r, "")
+	files := slices.DeleteFunc(projectFiles(r), func(p string) bool { return settings.Matches(p, fetched) })
+	why, next := Run(o, r.Top, files, false, c.Tool, nil)
 	if gaps := docsIndex(r.Top); gaps != nil {
 		why, next = append(why, gaps...), append(next, "add the links")
 	}
@@ -168,7 +169,7 @@ func lint(r *git.Repo, o report.IO) {
 		b, err := os.ReadFile(filepath.Join(r.Top, p))
 		// Markdown's line breaks are its built-in formatter's; a file that is not UTF-8 text has no lines.
 		if err != nil || !utf8.Valid(b) || path.Ext(p) == ".md" || strings.HasPrefix(p, "plans/") ||
-			ksettings.Matches(p, c.Refinement.Docs) || ksettings.Matches(p, c.Refinement.Uncounted) {
+			settings.Matches(p, c.Refinement.Docs) || settings.Matches(p, c.Refinement.Uncounted) {
 			continue
 		}
 		for i, line := range strings.Split(string(b), "\n") {

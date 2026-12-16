@@ -9,23 +9,24 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/plan"
 	"github.com/koryph/koryph/internal/report"
+	kroles "github.com/koryph/koryph/internal/roles"
 	ksettings "github.com/koryph/koryph/internal/settings"
 )
 
 func review(r *git.Repo, o report.IO, assets fs.FS, user, slug, note string) {
 	c := ksettings.Load(r)
-	_, level, _ := userSettings(user, assets).independence()
+	_, level, _ := kroles.UserSettings(user, assets).Independence()
 	card(r, o, c, slug, planTip(r, "the review", slug), r.MainID, note, level)
 }
 
 func planTip(r *git.Repo, what, slug string) string {
-	requireSlug(what, slug)
+	plan.RequireSlug(what, slug)
 	tip, code := r.Run("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
 	if code != 0 {
 		report.Refuse(what, "there is no branch plan/"+slug, "name an existing plan branch", "you")
@@ -75,7 +76,12 @@ func diff(r *git.Repo, o report.IO, slug string) int {
 // card prints what merging tip into main brings for plan slug. note is the path of the reviewer's
 // note, or empty; level states the review's independence. It returns the lines counted, tip's product total,
 // the claims as printed, and the count on the note's one Fix cycles: line, or -1 without exactly one valid count.
-func card(r *git.Repo, o report.IO, c ksettings.Config, slug, tip, main, note, level string) (count, int, string, int) {
+func card(
+	r *git.Repo,
+	o report.IO,
+	c ksettings.Config,
+	slug, tip, main, note, level string,
+) (plan.Count, int, string, int) {
 	printf := func(format string, a ...any) { fmt.Fprintf(o.Out, format, a...) }
 	var claims []byte
 	if note != "" {
@@ -84,21 +90,21 @@ func card(r *git.Repo, o report.IO, c ksettings.Config, slug, tip, main, note, l
 			report.Refuse("the note", "'"+note+"' is not a readable file", "pass the reviewer's note as a Markdown file", "you")
 		}
 	}
-	p := readPlan(r, slug)
+	p := plan.Read(r, slug)
 	out, code := r.Run("merge-base", main, tip)
 	if code != 0 {
 		report.Fail("plan/%s shares no history with %s", slug, r.Main)
 	}
 	base := strings.TrimSpace(out)
-	n := lines(r, c, base, tip)
-	all := total(r, c, tip).product
+	n := plan.Lines(r, c, base, tip)
+	all := plan.Total(r, c, tip).Product
 	ratio := "plans/" + slug + ".md states no size"
-	if size := p.size(); size > 0 {
-		ratio = fmt.Sprintf("%.2fx of the expected %d", float64(n.product)/float64(size), size)
+	if size := p.Target(); size > 0 {
+		ratio = fmt.Sprintf("%.2fx of the expected %d", float64(n.Product)/float64(size), size)
 	}
 	printf("plan/%s against %s\n", slug, r.Main)
 	printf("size     %d product lines added, %s; tests +%d, docs +%d, removed -%d; the tip holds %d product lines\n",
-		n.product, ratio, n.tests, n.docs, n.removed, all)
+		n.Product, ratio, n.Tests, n.Docs, n.Removed, all)
 	printf("cycles   %d allowed by refinement.fix_cycles; more need a 'Past the cycles:' line in the note\n",
 		c.Refinement.FixCycles)
 	printf("files    in: inside the files: of plans/%s.md on %s; OUT: outside\n", slug, r.Main)
@@ -161,42 +167,4 @@ func card(r *git.Repo, o report.IO, c ksettings.Config, slug, tip, main, note, l
 		)
 	}
 	return n, all, text, used
-}
-
-// count is the lines a range adds to product code, tests and docs, and removes from all three.
-type count struct{ product, tests, docs, removed int }
-
-// lines counts base..tip, plans/ and the files of the skills the lock at either end records left out
-// (specs/skills.md F25). A path is uncounted, test, doc or product by the first of refinement's
-// uncounted, tests and docs globs it matches.
-func lines(repo *git.Repo, c ksettings.Config, base, tip string) (n count) {
-	r := c.Refinement
-	fetched := slices.Concat(fetchedGlobs(repo, base), fetchedGlobs(repo, tip))
-	// -z leaves each path unquoted for the globs.
-	numstat := repo.Must("diff", "--numstat", "-z", "--no-renames", base, tip, "--", ".", ":(exclude)plans")
-	for _, line := range strings.Split(numstat, "\x00") {
-		f := strings.SplitN(line, "\t", 3)
-		if len(f) < 3 || ksettings.Matches(f[2], r.Uncounted) || ksettings.Matches(f[2], fetched) {
-			continue
-		}
-		added, _ := strconv.Atoi(f[0]) // a binary file's - counts 0
-		removed, _ := strconv.Atoi(f[1])
-		switch {
-		case ksettings.Matches(f[2], r.Tests):
-			n.tests += added
-		case ksettings.Matches(f[2], r.Docs):
-			n.docs += added
-		default:
-			n.product += added
-		}
-		n.removed += removed
-	}
-	return n
-}
-
-// total is every line tip holds, counted as lines counts them.
-func total(r *git.Repo, c ksettings.Config, tip string) count {
-	// Asked of git, not written out: the empty tree's id depends on the repository's hash format.
-	empty := strings.TrimSpace(r.Must("hash-object", "-t", "tree", "/dev/null"))
-	return lines(r, c, empty, tip)
 }

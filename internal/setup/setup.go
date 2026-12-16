@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-package engine
+// Package setup installs the hooks and enters the dev shell: the generated files and their drift.
+package setup
 
 import (
 	"bytes"
@@ -15,7 +16,7 @@ import (
 
 	"github.com/koryph/koryph/internal/git"
 	"github.com/koryph/koryph/internal/report"
-	ksettings "github.com/koryph/koryph/internal/settings"
+	"github.com/koryph/koryph/internal/settings"
 )
 
 // legacyRoles are the roles of koryph 0.1.0, which wrote .claude/agents/koryph-<role>.md for each, and
@@ -48,7 +49,7 @@ func readHook(dir, name string) (exists, ours, runs bool) {
 	return err == nil, string(b) == hookCall(name), err == nil && info.Mode()&0o100 != 0
 }
 
-func hooksInstalled(r *git.Repo, dir string) bool {
+func HooksInstalled(r *git.Repo, dir string) bool {
 	if p, _ := hooksPath(r); p != "" && p != dir {
 		return false
 	}
@@ -60,7 +61,7 @@ func hooksInstalled(r *git.Repo, dir string) bool {
 	return true
 }
 
-func installHooks(r *git.Repo, o report.IO, args []string) {
+func InstallHooks(r *git.Repo, o report.IO, args []string) {
 	if len(args) > 1 {
 		report.Refuse(
 			"the setup",
@@ -83,7 +84,7 @@ func installHooks(r *git.Repo, o report.IO, args []string) {
 		}
 	}
 	dir := r.CommonDir("hooks")
-	if hooksInstalled(r, dir) {
+	if HooksInstalled(r, dir) {
 		fmt.Fprintln(o.Out, "hooks already installed: "+dir)
 		return
 	}
@@ -113,10 +114,10 @@ func wrote(path string, err error) {
 	}
 }
 
-// generate writes .koryph/ at top as entry does, refusing what, for reason why, when top tracks files there.
-func generate(r *git.Repo, assets fs.FS, stamp, top, what, why string) {
+// Generate writes .koryph/ at top as entry does, refusing what, for reason why, when top tracks files there.
+func Generate(r *git.Repo, assets fs.FS, stamp, top, what, why string) {
 	dir := filepath.Join(top, ".koryph")
-	if drift(assets, stamp, dir) != "" {
+	if Drift(assets, stamp, dir) != "" {
 		if r.Must("-C", top, "ls-files", "--", ".koryph") != "" {
 			report.Refuse(what, why, "remove them from the repository through a plan first", "owner")
 		}
@@ -127,13 +128,13 @@ func generate(r *git.Repo, assets fs.FS, stamp, top, what, why string) {
 	}
 }
 
-// enter is what a dev shell runs on entry; Command ignores its status so the shell never fails.
-func enter(r *git.Repo, o report.IO, assets fs.FS, stamp string) {
+// Enter is what a dev shell runs on entry; Command ignores its status so the shell never fails.
+func Enter(r *git.Repo, o report.IO, assets fs.FS, stamp string) {
 	top, code := r.Run("rev-parse", "--show-toplevel")
 	if code != 0 {
 		return
 	}
-	generate(
+	Generate(
 		r,
 		assets,
 		stamp,
@@ -142,7 +143,7 @@ func enter(r *git.Repo, o report.IO, assets fs.FS, stamp string) {
 		".koryph/ holds files tracked in this repository, which entering would replace",
 	)
 	exclude(r, "/.koryph/")
-	ksettings.Load(r)
+	settings.Load(r)
 	// Untracked files, ignored ones included; the glob's * does not cross a /.
 	for _, p := range strings.Split(r.Must("ls-files", "-o", "-z", "--", ":(glob).claude/agents/koryph-*.md"), "\x00") {
 		role := strings.TrimSuffix(strings.TrimPrefix(p, ".claude/agents/koryph-"), ".md")
@@ -162,14 +163,14 @@ func enter(r *git.Repo, o report.IO, assets fs.FS, stamp string) {
 			wrote(p, os.Remove(file))
 		}
 	}
-	if !hooksInstalled(r, r.CommonDir("hooks")) {
+	if !HooksInstalled(r, r.CommonDir("hooks")) {
 		fmt.Fprintln(o.Err, "koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)")
 	}
 }
 
-// drift is the first path, in sorted order, at which dir differs from what enter writes: each embedded file, VERSION
+// Drift is the first path, in sorted order, at which dir differs from what enter writes: each embedded file, VERSION
 // holding this build's stamp, and no other file. It is "" when there is none.
-func drift(assets fs.FS, stamp, dir string) string {
+func Drift(assets fs.FS, stamp, dir string) string {
 	paths := []string{"VERSION"}
 	for _, root := range []fs.FS{assets, os.DirFS(dir)} {
 		_ = fs.WalkDir(root, ".", func(p string, d fs.DirEntry, err error) error {

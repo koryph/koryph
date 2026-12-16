@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-package engine
+// Package roles reads the user's settings and composes a role from its pages, with independence and
+// the harness's start.
+package roles
 
 import (
 	"cmp"
@@ -21,15 +23,16 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/plan"
 	"github.com/koryph/koryph/internal/report"
-	ksettings "github.com/koryph/koryph/internal/settings"
+	"github.com/koryph/koryph/internal/settings"
 	"go.yaml.in/yaml/v3"
 )
 
-// settings is the user's tiers.toml: the harnesses they have, the model each tier means in each, the harness that runs
+// Settings is the user's tiers.toml: the harnesses they have, the model each tier means in each, the harness that runs
 // each role (the first known listed one when its own is not), their Orca settings, and the warnings for what was left
 // out.
-type settings struct {
+type Settings struct {
 	Harnesses           []string
 	Claude, Codex, Grok map[string]string
 	Roles               map[string]string
@@ -39,19 +42,19 @@ type settings struct {
 		Reviewer           string
 		SupervisorApproves bool `toml:"supervisor_approves"`
 	}
-	file     string
-	warnings []string
+	File     string   `toml:"-"`
+	Warnings []string `toml:"-"`
 	// pages are the role pages, whose tiers model reads.
 	pages map[string]rolePage
 }
 
-// userSettings reads tiers.toml in the user's settings directory user, against the role pages in assets.
-func userSettings(user string, assets fs.FS) settings {
-	s := settings{file: filepath.Join(user, "tiers.toml"), pages: rolePages(assets)}
+// UserSettings reads tiers.toml in the user's settings directory user, against the role pages in assets.
+func UserSettings(user string, assets fs.FS) Settings {
+	s := Settings{File: filepath.Join(user, "tiers.toml"), pages: rolePages(assets)}
 	s.Orca.SupervisorApproves, s.Orca.Configure = true, true
-	meta, err := toml.DecodeFile(s.file, &s)
+	meta, err := toml.DecodeFile(s.File, &s)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		report.Fail("%s does not parse", s.file)
+		report.Fail("%s does not parse", s.File)
 	}
 	known, listed := []string{"claude", "codex", "grok"}, s.Harnesses
 	var unread []string
@@ -74,26 +77,26 @@ func userSettings(user string, assets fs.FS) settings {
 	}
 	if slices.Sort(unread); unread != nil {
 		report.Refuse(
-			"to use "+s.file,
+			"to use "+s.File,
 			"it has keys koryph does not read: "+strings.Join(unread, ", "),
-			"correct them in "+s.file,
+			"correct them in "+s.File,
 			"you",
 		)
 	}
 	if s.Orca.Reviewer != "" && s.Orca.Reviewer != "job" {
 		report.Refuse(
-			"to use "+s.file,
+			"to use "+s.File,
 			"orca.reviewer is '"+s.Orca.Reviewer+"'; it takes only \"job\"",
-			"correct it in "+s.file,
+			"correct it in "+s.File,
 			"you",
 		)
 	}
 	s.Harnesses = slices.DeleteFunc(slices.Clone(listed), func(h string) bool { return !slices.Contains(known, h) })
 	for _, h := range listed {
 		if !slices.Contains(known, h) {
-			s.warnings = append(
-				s.warnings,
-				"harnesses in "+s.file+" names '"+h+"', which koryph does not know (claude, codex, grok); it uses "+cmp.Or(
+			s.Warnings = append(
+				s.Warnings,
+				"harnesses in "+s.File+" names '"+h+"', which koryph does not know (claude, codex, grok); it uses "+cmp.Or(
 					strings.Join(s.Harnesses, ", "),
 					"none",
 				),
@@ -101,16 +104,16 @@ func userSettings(user string, assets fs.FS) settings {
 		}
 	}
 	if len(s.Harnesses) == 0 {
-		return settings{Orca: s.Orca, file: s.file, warnings: s.warnings}
+		return Settings{Orca: s.Orca, File: s.File, Warnings: s.Warnings}
 	}
 	resolved, unset := map[string]string{}, []string{}
 	for _, r := range slices.Sorted(maps.Keys(pages)) {
 		h, set := s.Roles[r]
 		if !slices.Contains(s.Harnesses, h) {
 			if set {
-				s.warnings = append(
-					s.warnings,
-					"roles."+r+" in "+s.file+" names '"+h+"', which is not among the known harnesses it lists; "+
+				s.Warnings = append(
+					s.Warnings,
+					"roles."+r+" in "+s.File+" names '"+h+"', which is not among the known harnesses it lists; "+
 						r+" runs in "+s.Harnesses[0],
 				)
 			} else if len(s.Harnesses) > 1 {
@@ -121,9 +124,9 @@ func userSettings(user string, assets fs.FS) settings {
 		resolved[r] = h
 	}
 	if len(unset) > 0 {
-		s.warnings = append(
-			s.warnings,
-			s.file+" lists several harnesses and sets no "+strings.Join(unset, ", ")+"; those roles run in "+s.Harnesses[0],
+		s.Warnings = append(
+			s.Warnings,
+			s.File+" lists several harnesses and sets no "+strings.Join(unset, ", ")+"; those roles run in "+s.Harnesses[0],
 		)
 	}
 	s.Roles = resolved
@@ -131,19 +134,19 @@ func userSettings(user string, assets fs.FS) settings {
 }
 
 // model is role's model in harness h: its own, else its tier's.
-func (s settings) model(h, role string) string {
+func (s Settings) model(h, role string) string {
 	m := map[string]map[string]string{"claude": s.Claude, "codex": s.Codex, "grok": s.Grok}[h]
 	return cmp.Or(m[role], m[s.pages[role].Tier])
 }
 
-// independence is the level the user's settings give a review, the line that states it, and the
+// Independence is the level the user's settings give a review, the line that states it, and the
 // next step when they give no harness.
-func (s settings) independence() (level int, line, next string) {
+func (s Settings) Independence() (level int, line, next string) {
 	hi, hr := s.Roles["implementer"], s.Roles["reviewer"]
 	mi, mr := s.model(hi, "implementer"), s.model(hr, "reviewer")
 	switch {
 	case hi == "":
-		next = "set harnesses in " + s.file
+		next = "set harnesses in " + s.File
 	case hi != hr:
 		level = 2
 	case mi != "" && mr != "" && mi != mr:
@@ -155,16 +158,16 @@ func (s settings) independence() (level int, line, next string) {
 			known = append(known, r[0]+" "+d)
 		}
 	}
-	if line = ksettings.Levels[level]; known != nil {
+	if line = settings.Levels[level]; known != nil {
 		line += " (" + strings.Join(known, ", ") + ")"
 	}
 	return level, report.Printable(line, ""), next
 }
 
-// requireIndependence refuses what below the project's floor and returns the line.
-func requireIndependence(r *git.Repo, what string, c ksettings.Config, s settings) string {
-	level, line, next := s.independence()
-	if floor := c.Review.Independence; level < slices.Index(ksettings.Levels, floor) {
+// RequireIndependence refuses what below the project's floor and returns the line.
+func RequireIndependence(r *git.Repo, what string, c settings.Config, s Settings) string {
+	level, line, next := s.Independence()
+	if floor := c.Review.Independence; level < slices.Index(settings.Levels, floor) {
 		lack := map[string]string{
 			"harness": "another harness for the reviewer",
 			"model":   "a model of its own for the reviewer beside a named one for the implementer",
@@ -172,7 +175,7 @@ func requireIndependence(r *git.Repo, what string, c ksettings.Config, s setting
 		report.Refuse(
 			what,
 			"the settings reach "+line+", below review.independence "+floor+" on "+r.Main,
-			cmp.Or(next, "set "+lack+" in "+s.file),
+			cmp.Or(next, "set "+lack+" in "+s.File),
 			"you",
 		)
 	}
@@ -214,13 +217,13 @@ func readFirst(text, from string) []string {
 	return pages
 }
 
-// sources is what a role is composed from: this koryph's pages, [instructions] of koryph.toml on main and the guides
+// Sources is what a role is composed from: this koryph's pages, [instructions] of koryph.toml on main and the guides
 // its [guides] turns off.
-type sources struct {
+type Sources struct {
 	added         map[string][]string
 	replaced      map[string]string
 	text          map[string]string
-	listed, wrong []string
+	Listed, Wrong []string
 	off           []string
 	// assets holds the installed pages.
 	assets fs.FS
@@ -228,7 +231,7 @@ type sources struct {
 
 // page is the text of the page at p, a path from the project's top: a project page as the checkout held it when
 // checked, an installed page as this koryph holds it; and whether there is one.
-func (s sources) page(p string) (string, bool) {
+func (s Sources) page(p string) (string, bool) {
 	if text, ok := s.text[p]; ok {
 		return text, true
 	}
@@ -237,9 +240,9 @@ func (s sources) page(p string) (string, bool) {
 	return string(b), ok && err == nil && path.Ext(p) == ".md"
 }
 
-// projectPages checks [instructions] of c, keeping the text of each project page it names.
-func projectPages(r *git.Repo, c ksettings.Config, assets fs.FS) sources {
-	s := sources{
+// ProjectPages checks [instructions] of c, keeping the text of each project page it names.
+func ProjectPages(r *git.Repo, c settings.Config, assets fs.FS) Sources {
+	s := Sources{
 		added:    map[string][]string{},
 		replaced: map[string]string{},
 		text:     map[string]string{},
@@ -253,7 +256,7 @@ func projectPages(r *git.Repo, c ksettings.Config, assets fs.FS) sources {
 		text, _ := s.page(own)
 		composed = append(append(composed, own), readFirst(text, own)...)
 	}
-	for _, g := range installedGuides(assets) {
+	for _, g := range InstalledGuides(assets) {
 		composed = append(composed, g.path)
 	}
 	// Pages are read through the checkout's top, so no link leads outside it.
@@ -287,48 +290,48 @@ func projectPages(r *git.Repo, c ksettings.Config, assets fs.FS) sources {
 		switch {
 		case k == "replace" && isTable:
 			for _, installed := range slices.Sorted(maps.Keys(table)) {
-				at, by, wrongBefore := ".koryph/"+installed, table[installed], len(s.wrong)
+				at, by, wrongBefore := ".koryph/"+installed, table[installed], len(s.Wrong)
 				if !slices.Contains(composed, at) {
-					s.wrong = append(s.wrong, entry+" "+installed+" is no page a role is composed from")
+					s.Wrong = append(s.Wrong, entry+" "+installed+" is no page a role is composed from")
 				}
 				if !project(by) {
-					s.wrong = append(s.wrong, fmt.Sprintf("%s %s %v is not a tracked file the checkout reads", entry, installed, by))
+					s.Wrong = append(s.Wrong, fmt.Sprintf("%s %s %v is not a tracked file the checkout reads", entry, installed, by))
 					continue
 				}
 				s.replaced[at] = by.(string)
 				for _, t := range readFirst(s.text[s.replaced[at]], s.replaced[at]) {
 					if _, known := s.page(t); strings.HasPrefix(installed, "roles/") && !known &&
 						(strings.HasPrefix(t, ".koryph/") || !project(t)) {
-						s.wrong = append(s.wrong, entry+" "+installed+": its Read first: list links to "+t+
+						s.Wrong = append(s.Wrong, entry+" "+installed+": its Read first: list links to "+t+
 							", which is neither installed nor a tracked file the checkout reads")
 					}
 				}
-				if len(s.wrong) == wrongBefore {
-					s.listed = append(s.listed, at+" is replaced by "+s.replaced[at])
+				if len(s.Wrong) == wrongBefore {
+					s.Listed = append(s.Listed, at+" is replaced by "+s.replaced[at])
 				}
 			}
 		case (k == "all" || isRole) && isList:
 			for _, f := range list {
 				if p, _ := f.(string); !project(f) {
-					s.wrong = append(s.wrong, fmt.Sprintf("%s %v is not a tracked file the checkout reads", entry, f))
+					s.Wrong = append(s.Wrong, fmt.Sprintf("%s %v is not a tracked file the checkout reads", entry, f))
 				} else if !slices.Contains(s.added[k], p) {
 					s.added[k] = append(s.added[k], p)
-					s.listed = append(s.listed, k+" adds "+p)
+					s.Listed = append(s.Listed, k+" adds "+p)
 				}
 			}
 		default:
-			s.wrong = append(s.wrong, entry+" is not all or a role with a list, or replace with a table")
+			s.Wrong = append(s.Wrong, entry+" is not all or a role with a list, or replace with a table")
 		}
 	}
 	return s
 }
 
-// require refuses while the check of [instructions] names an entry.
-func (s sources) require(r *git.Repo) {
-	if s.wrong != nil {
+// Require refuses while the check of [instructions] names an entry.
+func (s Sources) Require(r *git.Repo) {
+	if s.Wrong != nil {
 		report.Refuse(
 			"to use [instructions] of koryph.toml on "+r.Main,
-			strings.Join(s.wrong, "; "),
+			strings.Join(s.Wrong, "; "),
 			"restore each page in the checkout, or ask the owner to correct koryph.toml on "+r.Main,
 			"you",
 		)
@@ -340,7 +343,7 @@ func (s sources) require(r *git.Repo) {
 // then the planner's index of the guides, a line for each skill its plan names, and for the supervisor of a user with
 // Orca enabled their orca.supervisor_approves. A replaced page's text is its replacement's, whose relative links lead
 // from where it is.
-func instructions(role string, s sources, u settings, guides, skills []string) string {
+func instructions(role string, s Sources, u Settings, guides, skills []string) string {
 	own := ".koryph/roles/" + role + ".md"
 	ownFrom := cmp.Or(s.replaced[own], own)
 	ownText, _ := s.page(ownFrom)
@@ -389,7 +392,7 @@ func instructions(role string, s sources, u settings, guides, skills []string) s
 		b += "\n"
 	}
 	for _, name := range skills {
-		b += skillLine(name) + "\n"
+		b += SkillLine(name) + "\n"
 	}
 	// The supervisor gets at launch the one setting its rule 12 needs.
 	if role == "supervisor" && u.Orca.Enabled {
@@ -400,9 +403,9 @@ func instructions(role string, s sources, u settings, guides, skills []string) s
 }
 
 // task is plan slug's task as the main branch holds it, and the plan; a plan main does not hold is refused.
-func task(r *git.Repo, slug string) (string, plan) {
-	requireSlug("the task", slug)
-	p := readPlan(r, slug)
+func task(r *git.Repo, slug string) (string, plan.Plan) {
+	plan.RequireSlug("the task", slug)
+	p := plan.Read(r, slug)
 	text, _ := r.OnMain("plans/" + slug + ".md")
 	where := "no worktree has it checked out"
 	if wt := strings.TrimSpace(r.Must("for-each-ref", "--format=%(worktreepath)", "refs/heads/plan/"+slug)); wt != "" {
@@ -413,8 +416,8 @@ func task(r *git.Repo, slug string) (string, plan) {
 		strings.TrimRight(text, "\n") + "\n</task>\n", p
 }
 
-// role starts ROLE [PLAN] in its harness in koryph's place; as brief it prints the text instead and starts nothing.
-func role(r *git.Repo, o report.IO, assets fs.FS, user, command string, args []string) {
+// Run starts ROLE [PLAN] in its harness in koryph's place; as brief it prints the text instead and starts nothing.
+func Run(r *git.Repo, o report.IO, assets fs.FS, user, command string, args []string) {
 	// Joined, a missing or extra argument is refused as a role.
 	name, slug := strings.Join(args, " "), ""
 	if len(args) == 2 {
@@ -430,9 +433,9 @@ func role(r *git.Repo, o report.IO, assets fs.FS, user, command string, args []s
 			"you",
 		)
 	}
-	c := ksettings.Load(r)
-	src := projectPages(r, c, assets)
-	src.require(r)
+	c := settings.Load(r)
+	src := ProjectPages(r, c, assets)
+	src.Require(r)
 	// The task follows the instructions after a blank line; only the implementer's and the reviewer's start loads
 	// what the plan names.
 	var work string
@@ -441,7 +444,7 @@ func role(r *git.Repo, o report.IO, assets fs.FS, user, command string, args []s
 		text, p := task(r, slug)
 		work = "\n" + text
 		if name == "implementer" || name == "reviewer" {
-			if wrong := skillsWrong(r.Top, slug, p); wrong != nil {
+			if wrong := SkillsWrong(r.Top, slug, p); wrong != nil {
 				report.Refuse(
 					"to start "+name,
 					strings.Join(wrong, "; "),
@@ -452,16 +455,16 @@ func role(r *git.Repo, o report.IO, assets fs.FS, user, command string, args []s
 			guides, skills = planGuides(r, assets, p, c.Guides.Off), p.Skills
 		}
 	}
-	s := userSettings(user, assets)
+	s := UserSettings(user, assets)
 	if command == "brief" {
 		fmt.Fprint(o.Out, instructions(name, src, s, guides, skills)+work)
 		return
 	}
-	for _, w := range s.warnings {
+	for _, w := range s.Warnings {
 		fmt.Fprintln(o.Err, "koryph role: warning: "+w)
 	}
 	if len(s.Harnesses) == 0 {
-		report.Refuse("to start "+name, "the user lists no known harness", "set harnesses in "+s.file, "you")
+		report.Refuse("to start "+name, "the user lists no known harness", "set harnesses in "+s.File, "you")
 	}
 	h := s.Roles[name]
 	var argv []string
@@ -493,7 +496,7 @@ func role(r *git.Repo, o report.IO, assets fs.FS, user, command string, args []s
 			report.Refuse(
 				"to start "+name,
 				fmt.Sprintf("its Claude Code agents are %d bytes, over the 120,000 one argument may hold", len(j)),
-				"run the roles it starts in another harness (roles in "+s.file+")",
+				"run the roles it starts in another harness (roles in "+s.File+")",
 				"you",
 			)
 		}

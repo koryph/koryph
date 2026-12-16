@@ -4,7 +4,6 @@
 package engine
 
 import (
-	"cmp"
 	"encoding/json"
 	"io/fs"
 	"os/exec"
@@ -16,121 +15,15 @@ import (
 	"testing"
 
 	"github.com/koryph/koryph/assets"
+	"github.com/koryph/koryph/internal/plan"
+	kroles "github.com/koryph/koryph/internal/roles"
 	"go.yaml.in/yaml/v3"
 )
-
-var (
-	// An inline link's destination, in angle brackets or bare, and a reference definition's, at a line's start after
-	// spaces, block quote marks or a list marker, its destination on the same line or the next.
-	guideLink = regexp.MustCompile(
-		`(?m)\]\([ \t]*(?:<([^<>\n]*)>|([^)\s<]*))[^)]*\)` +
-			`|^(?:[ \t>]|[-+*][ \t]|\d+[.)][ \t])*\[[^\]]+\]:[ \t]*(?:\n[ \t>]*)?(?:<([^<>\n]*)>|([^\s<>]+))`,
-	)
-	linkURL      = regexp.MustCompile(`^[a-z]+:`)
-	guideHeading = regexp.MustCompile(`(?m)^#+ (.*)$`)
-	// A heading's anchor as GitHub makes it: lowercase, punctuation dropped, spaces as dashes.
-	anchorPunct = regexp.MustCompile(`[^a-z0-9 _-]`)
-)
-
-// guideLinks is each link destination in text outside fenced code, a fence as the budget test reads one; a reference
-// label holding an escaped bracket is not read.
-func guideLinks(text string) []string {
-	lines := strings.Split(text, "\n")
-	fenced := ""
-	for i, line := range lines {
-		t := strings.TrimSpace(line)
-		switch {
-		case fenced != "":
-			if strings.HasPrefix(t, fenced) && strings.Trim(t, fenced[:1]) == "" {
-				fenced = ""
-			}
-			lines[i] = ""
-		case codeFence.MatchString(line):
-			f := codeFence.FindStringSubmatch(line)
-			fenced, lines[i] = f[2]+f[3], ""
-		}
-	}
-	var links []string
-	for _, m := range guideLink.FindAllStringSubmatch(strings.Join(lines, "\n"), -1) {
-		links = append(links, m[1]+m[2]+m[3]+m[4])
-	}
-	return links
-}
-
-// TestGuides is the one test of every guide page: adding a guide adds its file and nothing here.
-func TestGuides(t *testing.T) {
-	pages, _ := fs.Glob(assets.FS, "docs/guides/*.md")
-	if len(pages) == 0 {
-		t.Fatal("no guide under docs/guides/")
-	}
-	for _, page := range pages {
-		t.Run(page, func(t *testing.T) {
-			text, _ := fs.ReadFile(assets.FS, page)
-			front, ok := frontMatter(string(text))
-			var g struct {
-				Covers      []string
-				Description string
-			}
-			if err := yaml.Unmarshal([]byte(front), &g); !ok || err != nil {
-				t.Fatalf("no front matter, or it does not parse: %v", err)
-			}
-			if len(g.Covers) == 0 || slices.ContainsFunc(g.Covers, func(c string) bool { return strings.TrimSpace(c) == "" }) {
-				t.Errorf("covers: %q holds no pattern", g.Covers)
-			}
-			if s := strings.TrimSpace(g.Description); s == "" || strings.Contains(s, "\n") {
-				t.Errorf("description: %q is not one line", g.Description)
-			}
-			for _, link := range guideLinks(string(text)) {
-				target, anchor, _ := strings.Cut(link, "#")
-				// A URL leaves the embedded files.
-				if linkURL.MatchString(target) {
-					continue
-				}
-				linked := text
-				if target != "" {
-					var err error
-					if linked, err = fs.ReadFile(assets.FS, path.Join("docs/guides", target)); err != nil {
-						t.Errorf("%s does not resolve inside the embedded files: %v", link, err)
-						continue
-					}
-				}
-				named := func(h []string) bool {
-					return strings.ReplaceAll(anchorPunct.ReplaceAllString(strings.ToLower(h[1]), ""), " ", "-") == anchor
-				}
-				if anchor != "" && !slices.ContainsFunc(guideHeading.FindAllStringSubmatch(string(linked), -1), named) {
-					t.Errorf("%s names no heading of %s", link, cmp.Or(target, page))
-				}
-			}
-		})
-	}
-	t.Run("links", func(t *testing.T) {
-		for _, c := range []struct{ text, want string }{
-			{"[a](../review.md#verdict)", "../review.md#verdict"},
-			{`[a](../review.md "title")`, "../review.md"},
-			{"[a](<../review.md#verdict>)", "../review.md#verdict"},
-			{"[a](<../a b.md>)", "../a b.md"},
-			{"[a][r]\n\n[r]: ../a.md", "../a.md"},
-			{"   [r]: <../a b.md>", "../a b.md"},
-			{"> > [r]:\n> >   ../a.md", "../a.md"},
-			{"- [r]: ../a.md\n1. [s]:\n   <../b.md>", "../a.md ../b.md"},
-			{"```\n[r]: ../a.md\n[a](../b.md)\n```\n[c](../c.md)", "../c.md"},
-			{"~~~ text\n[a](../a.md)\n~~~~\n[r]: ../c.md", "../c.md"},
-			{"````md\n```\n[a](../a.md)\n```\n````\n[c](../c.md)", "../c.md"},
-			{"- ```toml\n  [r]: ../a.md\n  ```\n- [c](../c.md)", "../c.md"},
-			{"```\n[a](../a.md)", ""},
-			{"``` `x` ```\n[a](../a.md)", "../a.md"},
-		} {
-			if got := strings.Join(guideLinks(c.text), " "); got != c.want {
-				t.Errorf("guideLinks(%q) = %q, want %q", c.text, got, c.want)
-			}
-		}
-	})
-}
 
 // guideFront is the covers: patterns and the description of the embedded guide page.
 func guideFront(page string) (covers []string, description string) {
 	text, _ := fs.ReadFile(assets.FS, page)
-	front, _ := frontMatter(string(text))
+	front, _ := plan.FrontMatter(string(text))
 	var g struct {
 		Covers      []string
 		Description string
@@ -306,7 +199,7 @@ func TestGuideLoading(t *testing.T) {
 		setConfig("")
 		guidePlan(c, "ten", "approved", []string{"*.go"}, "skills: [x]\n")
 		added := func(text string) bool {
-			return strings.Contains(text, `path=".koryph/docs/guides/go.md"`) || strings.Contains(text, skillLine("x"))
+			return strings.Contains(text, `path=".koryph/docs/guides/go.md"`) || strings.Contains(text, kroles.SkillLine("x"))
 		}
 		for _, args := range [][]string{
 			{"planner", "ten"}, {"designer", "ten"}, {"supervisor", "ten"}, {"auditor", "ten"}, {"implementer"}, {"reviewer"},
@@ -563,7 +456,7 @@ func TestGuideLoading(t *testing.T) {
 				}
 			}
 			for _, s := range []string{"a", "b", "c"} {
-				if strings.Count(instr, skillLine(s)) != 1 {
+				if strings.Count(instr, kroles.SkillLine(s)) != 1 {
 					t.Errorf("koryph brief %s forty-one does not hold the line of skill %s once:\n%s", r, s, instr)
 				}
 			}

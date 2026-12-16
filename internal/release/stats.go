@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-package engine
+package release
 
 import (
 	"cmp"
@@ -11,8 +11,9 @@ import (
 	"strings"
 
 	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/plan"
 	"github.com/koryph/koryph/internal/report"
-	ksettings "github.com/koryph/koryph/internal/settings"
+	"github.com/koryph/koryph/internal/settings"
 )
 
 // stats is the figures of a project. A figure that cannot be read holds the reason in its Error,
@@ -114,9 +115,9 @@ type planBranchStats struct {
 // collectStats reads the figures of the clone r, for the running koryph of stamp, repository and running.
 func collectStats(r *git.Repo, stamp, repository, running string) stats {
 	var s stats
-	var c ksettings.Config
+	var c settings.Config
 	// ksettings.Load sets r.MainID before it decodes koryph.toml, so only the lines need the config.
-	s.Lines.Error = reason(func() { c = ksettings.Load(r) })
+	s.Lines.Error = reason(func() { c = settings.Load(r) })
 	s.Release.Last.Error = reason(func() {
 		var l lastReleaseStats
 		last, _ := mergedReleaseTags(r, r.MainID)
@@ -143,12 +144,12 @@ func collectStats(r *git.Repo, stamp, repository, running string) stats {
 	if s.Lines.Error == "" {
 		s.Lines.Error = reason(func() {
 			head := strings.TrimSpace(r.Must("rev-parse", "HEAD"))
-			n := total(r, c, head)
+			n := plan.Total(r, c, head)
 			s.Lines = lineStats{
 				Commit:  head,
-				Product: n.product,
-				Tests:   n.tests,
-				Docs:    n.docs,
+				Product: n.Product,
+				Tests:   n.Tests,
+				Docs:    n.Docs,
 				Ceiling: c.Refinement.Ceiling,
 			}
 		})
@@ -157,9 +158,9 @@ func collectStats(r *git.Repo, stamp, repository, running string) stats {
 	s.Plans.Error = reason(func() {
 		p := planStats{ApprovedPlans: []approvedPlanStats{}, OtherPlans: []otherPlanStats{}}
 		var first string
-		for _, slug := range planSlugs(r) {
+		for _, slug := range plan.Slugs(r) {
 			// A plan that does not parse leaves the counts unknown, but the others' statuses still give their branches'.
-			if why := reason(func() { statuses[slug] = planOnMain(r, slug, true).Status }); why != "" {
+			if why := reason(func() { statuses[slug] = plan.OnMain(r, slug, true).Status }); why != "" {
 				unread[slug], first = why, cmp.Or(first, why)
 				continue
 			}
@@ -229,8 +230,8 @@ Operands are ignored, and no environment variable of koryph's is read.
 Exit status: 0, also when a figure cannot be read; 2 for a usage error; 3 refused; 4 failed.
 `
 
-// statsCommand reads the flags before the first operand, then prints the help or, through run, the figures.
-func statsCommand(
+// Stats reads the flags before the first operand, then prints the help or, through run, the figures.
+func Stats(
 	o report.IO,
 	stamp, repository, running string,
 	args []string,

@@ -8,12 +8,10 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,149 +19,42 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/plan"
 	"github.com/koryph/koryph/internal/report"
 	ksettings "github.com/koryph/koryph/internal/settings"
 	"go.yaml.in/yaml/v3"
 )
 
-// lockFile records the pin of each fetched skill (specs/skills.md F14).
-const lockFile = ".agents/skills.lock"
-
-// objectID is a full object id, SHA-1's or SHA-256's.
-var objectID = regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`)
-
-// pin is a fetched skill, in a plan's pins: and in the lock: its name, its source, the folder's path there, the
-// ref asked for, and the commit and the folder's tree that ref resolved to.
-type pin struct {
-	Name   string `toml:"name"`
-	Source string `toml:"source"`
-	Path   string `toml:"path"`
-	Ref    string `toml:"ref"`
-	Commit string `toml:"commit"`
-	Tree   string `toml:"tree"`
-	// Any other key of a plan's pin, which the pin's rule refuses.
-	Other map[string]any `yaml:",inline" toml:"-"`
-}
-
-// pinFault is why p breaks the pin's rule, or "" when it keeps it.
-func pinFault(r *git.Repo, p pin) string {
-	switch {
-	case len(p.Other) > 0:
-		return "has the unknown key " + strings.Join(slices.Sorted(maps.Keys(p.Other)), ", ")
-	case slices.Contains([]string{p.Name, p.Source, p.Path, p.Ref, p.Commit, p.Tree}, ""):
-		return "lacks one of name, source, path, ref, commit and tree"
-	case !objectID.MatchString(p.Commit) || !objectID.MatchString(p.Tree):
-		return "has a commit or a tree that is not a full object id"
-	}
-	return askFault(r, p.Name, p.Path, p.Ref)
-}
-
-// askFault is why the name, the folder's path and the ref of a skill asked for break the pin's rule, or "".
-func askFault(r *git.Repo, name, folder, ref string) string {
-	switch {
-	case !skillName.MatchString(name):
-		return fmt.Sprintf("names the skill %q, not 1 to 64 characters of a-z, 0-9 and -", name)
-	case strings.HasPrefix(folder, "-") || strings.HasPrefix(folder, "/") ||
-		slices.Contains(strings.Split(folder, "/"), ".."):
-		return fmt.Sprintf("has the path %q, which starts with - or / or holds a .. element", folder)
-	}
-	notRef := fmt.Sprintf("has the ref %q, which is not a ref git accepts", ref)
-	// git would read a leading - as an option.
-	if strings.HasPrefix(ref, "-") {
-		return notRef
-	}
-	if _, code := r.Run("check-ref-format", "--allow-onelevel", ref); code != 0 {
-		return notRef
-	}
-	return ""
-}
-
-// pinsFault is the first of pins, counted from 1, that breaks the pin's rule or names the skill an earlier one
-// names, and why; 0 and "" when they all keep it. A plan's pins: and the lock both hold distinct names.
-func pinsFault(r *git.Repo, pins []pin) (int, string) {
-	for i, p := range pins {
-		if why := pinFault(r, p); why != "" {
-			return i + 1, why
-		}
-		if slices.ContainsFunc(pins[:i], func(q pin) bool { return q.Name == p.Name }) {
-			return i + 1, fmt.Sprintf("names the skill %q again", p.Name)
-		}
-	}
-	return 0, ""
-}
-
 // checkPins refuses what unless the pins of plan p, plans/<slug>.md at file, keep pinsFault's rule and are in a plan
 // whose files: match each skill's SKILL.md and the lock, as the commit guard reads files:.
-func checkPins(r *git.Repo, what, file string, p plan) {
-	i, why := pinsFault(r, p.Pins)
+func checkPins(r *git.Repo, what, file string, p plan.Plan) {
+	i, why := ksettings.PinsFault(r, p.Pins)
 	for j, q := range p.Pins {
 		if md := ksettings.SkillsDir + q.Name + "/SKILL.md"; why == "" &&
-			!(ksettings.Matches(md, p.Files) && ksettings.Matches(lockFile, p.Files)) {
-			i, why = j+1, "is in a plan whose files: do not match "+md+" and "+lockFile
+			!(ksettings.Matches(md, p.Files) && ksettings.Matches(ksettings.LockFile, p.Files)) {
+			i, why = j+1, "is in a plan whose files: do not match "+md+" and "+ksettings.LockFile
 		}
 	}
 	if why != "" {
 		report.Refuse(what, fmt.Sprintf("%s's pin %d %s", file, i, why),
-			"copy the pins: block koryph skill fetch printed, and list the skill's folder and "+lockFile+" in files:",
+			"copy the pins: block koryph skill fetch printed, and list the skill's folder and "+ksettings.LockFile+" in files:",
 			"owner")
 	}
 }
 
-// parseLock reads text as the lock: [[skill]] tables of distinct names, each keeping the pin's rule.
-func parseLock(r *git.Repo, text string) ([]pin, error) {
-	var lock struct {
-		Skill []pin `toml:"skill"`
-	}
-	meta, err := toml.Decode(text, &lock)
-	if err != nil {
-		return nil, fmt.Errorf("it is not TOML of [[skill]] tables (%v)", err)
-	}
-	if unknown := meta.Undecoded(); len(unknown) > 0 {
-		return nil, fmt.Errorf("it has the unknown key %s", unknown[0])
-	}
-	if i, why := pinsFault(r, lock.Skill); why != "" {
-		return nil, fmt.Errorf("its entry %d %s", i, why)
-	}
-	return lock.Skill, nil
-}
-
-// readLock is the lock at rev, or in the index when rev is empty; a missing file holds no entry.
-func readLock(r *git.Repo, rev string) []pin {
-	object := rev + ":" + lockFile
-	if _, code := r.Run("cat-file", "-e", object); code != 0 {
-		return nil
-	}
-	pins, err := parseLock(r, r.Must("show", object))
-	if err != nil {
-		report.Refuse("to read "+lockFile, fmt.Sprintf("%s at %s does not read: %v", lockFile, cmp.Or(rev, "the index"), err),
-			"correct it through a plan", "owner")
-	}
-	return pins
-}
-
-func writeLock(r *git.Repo, pins []pin) {
-	slices.SortFunc(pins, func(a, b pin) int { return strings.Compare(a.Name, b.Name) })
+func writeLock(r *git.Repo, pins []ksettings.Pin) {
+	slices.SortFunc(pins, func(a, b ksettings.Pin) int { return strings.Compare(a.Name, b.Name) })
 	var b bytes.Buffer
 	enc := toml.NewEncoder(&b)
 	enc.Indent = ""
 	if err := enc.Encode(struct {
-		Skill []pin `toml:"skill"`
+		Skill []ksettings.Pin `toml:"skill"`
 	}{pins}); err != nil {
-		report.Fail("cannot encode %s: %v", lockFile, err)
+		report.Fail("cannot encode %s: %v", ksettings.LockFile, err)
 	}
-	if err := os.WriteFile(filepath.Join(r.Top, lockFile), b.Bytes(), 0o644); err != nil {
-		report.Fail("cannot write %s: %v", lockFile, err)
+	if err := os.WriteFile(filepath.Join(r.Top, ksettings.LockFile), b.Bytes(), 0o644); err != nil {
+		report.Fail("cannot write %s: %v", ksettings.LockFile, err)
 	}
-}
-
-// fetchedGlobs match the files of each skill the lock at rev records, as readLock reads rev: no formatter, linter
-// or count reads them (specs/skills.md F25).
-func fetchedGlobs(r *git.Repo, rev string) []string {
-	var globs []string
-	for _, p := range readLock(r, rev) {
-		globs = append(globs, ksettings.SkillsDir+p.Name+"/*")
-	}
-	return globs
 }
 
 // sourceGit runs git with args against source, letting git use only the source's own scheme, so that a user's
@@ -188,7 +79,7 @@ func sourceGit(r *git.Repo, source string, args ...string) (string, error) {
 // HEAD is the source's HEAD, its default branch; any other ref is exactly one of its branch and its tag, a tag
 // peeled to its commit by the ^{} line the source lists for an annotated tag.
 func resolve(r *git.Repo, source, ref string) (commit, name string) {
-	if objectID.MatchString(ref) {
+	if ksettings.ObjectID.MatchString(ref) {
 		return ref, ref
 	}
 	branch, tag := "refs/heads/"+ref, "refs/tags/"+ref
@@ -356,7 +247,7 @@ func installedDescriptions(r *git.Repo, except string) int {
 		}
 		md, _ := r.Run("show", r.MainID+":"+folder+"/SKILL.md")
 		var keys struct{ Description string }
-		if front, ok := frontMatter(md); ok && yaml.Unmarshal([]byte(front), &keys) == nil {
+		if front, ok := plan.FrontMatter(md); ok && yaml.Unmarshal([]byte(front), &keys) == nil {
 			total += utf8.RuneCountInString(keys.Description)
 		}
 	}
@@ -372,11 +263,11 @@ func skillFetch(r *git.Repo, o report.IO, args []string) {
 		report.Refuse("the fetch", "skill.sources on "+r.Main+" lists no source",
 			"an approver lists the source in koryph.toml through a plan (UC1)", "owner")
 	}
-	locked := readLock(r, r.MainID)
-	var p pin
+	locked := ksettings.ReadLock(r, r.MainID)
+	var p ksettings.Pin
 	installed, update := "", len(args) == 1
 	if update {
-		i := slices.IndexFunc(locked, func(q pin) bool { return q.Name == args[0] })
+		i := slices.IndexFunc(locked, func(q ksettings.Pin) bool { return q.Name == args[0] })
 		if i < 0 {
 			report.Refuse("the fetch", fmt.Sprintf("skill %q has no lock entry on %s, so it has no source", args[0], r.Main),
 				"fetch a new skill by its source and path", "you")
@@ -388,7 +279,7 @@ func skillFetch(r *git.Repo, o report.IO, args []string) {
 				"restore the skill, or drop its lock entry, through a plan", "you")
 		}
 	} else {
-		p = pin{Name: path.Base(args[1]), Source: args[0], Path: args[1], Ref: "HEAD"}
+		p = ksettings.Pin{Name: path.Base(args[1]), Source: args[0], Path: args[1], Ref: "HEAD"}
 		if len(args) == 3 {
 			p.Ref = args[2]
 		}
@@ -397,7 +288,7 @@ func skillFetch(r *git.Repo, o report.IO, args []string) {
 		report.Refuse("the fetch", "skill.sources on "+r.Main+" does not list "+p.Source,
 			"an approver lists the source in koryph.toml through a plan (UC1)", "owner")
 	}
-	if why := askFault(r, p.Name, p.Path, p.Ref); why != "" {
+	if why := ksettings.AskFault(r, p.Name, p.Path, p.Ref); why != "" {
 		report.Refuse("the fetch", "the skill asked for "+why, "name the skill's folder and a ref the source holds", "you")
 	}
 	commit, name := resolve(r, p.Source, p.Ref)
@@ -415,7 +306,7 @@ func skillFetch(r *git.Repo, o report.IO, args []string) {
 	// The checks run after the fetch, so a refused tree's objects stay in the store (F7's limit).
 	checked := checkTree(r, c, p.Name, p.Tree)
 	onMain := r.Must("ls-tree", r.MainID, "--", ksettings.SkillsDir+p.Name) != ""
-	if !update && (onMain || slices.ContainsFunc(locked, func(q pin) bool { return q.Name == p.Name })) {
+	if !update && (onMain || slices.ContainsFunc(locked, func(q ksettings.Pin) bool { return q.Name == p.Name })) {
 		checked.found = append(checked.found, fmt.Sprintf("skill %q is already installed: koryph skill fetch %s updates it",
 			p.Name, p.Name))
 	}
@@ -445,10 +336,10 @@ func skillFetch(r *git.Repo, o report.IO, args []string) {
 		fmt.Fprintln(o.Err, "warning: "+w)
 	}
 	fmt.Fprintf(o.Out, "Copy into the plan's front matter, and list %s/* and %s in its files:\n",
-		ksettings.SkillsDir+p.Name, lockFile)
+		ksettings.SkillsDir+p.Name, ksettings.LockFile)
 	enc := yaml.NewEncoder(o.Out)
 	enc.SetIndent(2)
-	if err := errors.Join(enc.Encode(map[string][]pin{"pins": {p}}), enc.Close()); err != nil {
+	if err := errors.Join(enc.Encode(map[string][]ksettings.Pin{"pins": {p}}), enc.Close()); err != nil {
 		report.Fail("cannot print the pin: %v", err)
 	}
 	fmt.Fprintln(o.Out, "Read the tree with these two commands, built from the pin's name and tree:")
@@ -467,8 +358,8 @@ func skillApply(r *git.Repo, o report.IO) {
 		report.Refuse("the apply", "the checkout is on '"+b+"', not a plan's branch",
 			"run koryph skill apply on the plan/<slug> branch of an approved plan that carries pins", "you")
 	}
-	requireSlug("the apply", slug)
-	p := approvedPlan(r, slug, c)
+	plan.RequireSlug("the apply", slug)
+	p := plan.Approved(r, slug, c)
 	file := "plans/" + slug + ".md"
 	if len(p.Pins) == 0 {
 		report.Refuse("the apply", file+" carries no pin", "copy the pins: block koryph skill fetch printed into it",
@@ -482,7 +373,7 @@ func skillApply(r *git.Repo, o report.IO) {
 	}
 	checkPins(r, "the apply", file, p)
 	makeLink := err != nil
-	paths := []string{lockFile, ksettings.SkillsLink}
+	paths := []string{ksettings.LockFile, ksettings.SkillsLink}
 	for _, q := range p.Pins {
 		paths = append(paths, ksettings.SkillsDir+q.Name)
 	}
@@ -492,10 +383,10 @@ func skillApply(r *git.Repo, o report.IO) {
 		report.Refuse("the apply", "the skills' folders, the lock or the link have uncommitted changes",
 			"commit or discard them, then koryph skill apply again", "you")
 	}
-	locked := readLock(r, "HEAD")
+	locked := ksettings.ReadLock(r, "HEAD")
 	// changed are the paths the apply writes or removes, each checked against files: before anything changes, so the
 	// commit guard refuses none.
-	changed := []string{lockFile}
+	changed := []string{ksettings.LockFile}
 	if makeLink {
 		changed = append(changed, ksettings.SkillsLink)
 	}
@@ -514,7 +405,7 @@ func skillApply(r *git.Repo, o report.IO) {
 				q.Source, q.Path, q.Commit), "you")
 		}
 		if r.Must("ls-tree", "HEAD", "--", folder) != "" &&
-			!slices.ContainsFunc(locked, func(l pin) bool { return l.Name == q.Name }) {
+			!slices.ContainsFunc(locked, func(l ksettings.Pin) bool { return l.Name == q.Name }) {
 			report.Refuse("the apply", fmt.Sprintf("skill %q is a folder with no lock entry, written by hand", q.Name),
 				"remove it through a plan of its own first", "you")
 		}
@@ -567,7 +458,7 @@ func skillApply(r *git.Repo, o report.IO) {
 		folder := ksettings.SkillsDir + q.Name
 		r.Must("rm", "-rq", "--ignore-unmatch", "--", folder)
 		r.Must("read-tree", "--prefix="+folder+"/", "-u", q.Tree)
-		locked = slices.DeleteFunc(locked, func(l pin) bool { return l.Name == q.Name })
+		locked = slices.DeleteFunc(locked, func(l ksettings.Pin) bool { return l.Name == q.Name })
 		locked = append(locked, q)
 	}
 	writeLock(r, locked)
@@ -577,7 +468,7 @@ func skillApply(r *git.Repo, o report.IO) {
 			report.Fail("cannot make %s: %v", ksettings.SkillsLink, err)
 		}
 	}
-	r.Must("add", "--", lockFile, ksettings.SkillsLink)
+	r.Must("add", "--", ksettings.LockFile, ksettings.SkillsLink)
 	commitStaged(r, o, changed)
 	for _, q := range p.Pins {
 		fmt.Fprintf(o.Out, "placed: %s at tree %s\n", q.Name, q.Tree)

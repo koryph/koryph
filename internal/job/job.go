@@ -1,7 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-package engine
+// Package job runs recorded jobs and koryph remote on the compute hosts, and gives a verify: line its
+// environment.
+package job
 
 import (
 	"errors"
@@ -11,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -22,7 +25,7 @@ import (
 
 var jobName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
-func runJob(repo *git.Repo, o report.IO, name string, words []string) int {
+func Run(repo *git.Repo, o report.IO, name string, words []string) int {
 	if !jobName.MatchString(name) || name == "." || name == ".." {
 		report.Refuse("the job", "bad job name '"+name+"'", "name it with letters, digits, _ . - (not . or ..)", "you")
 	}
@@ -64,7 +67,7 @@ func runJob(repo *git.Repo, o report.IO, name string, words []string) int {
 	}
 	cmd := exec.Command("sh", "-c", line)
 	// One pipe for both streams keeps their order.
-	cmd.Env, cmd.Stdout, cmd.Stderr = verifyEnv(), w, w
+	cmd.Env, cmd.Stdout, cmd.Stderr = VerifyEnv(), w, w
 	// In a group of its own, the line gets the terminal's signals only through koryph job.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	signals := make(chan os.Signal, 1)
@@ -144,7 +147,7 @@ wait:
 	return exit.ExitStatus()
 }
 
-func listJobs(r *git.Repo, o report.IO) {
+func List(r *git.Repo, o report.IO) {
 	records, locks := r.CommonDir("koryph/jobs"), r.CommonDir("koryph/job-locks")
 	entries, _ := os.ReadDir(records)
 	for _, e := range entries {
@@ -162,4 +165,15 @@ func listJobs(r *git.Repo, o report.IO) {
 		}
 		fmt.Fprintln(o.Out, e.Name(), strings.TrimSpace(string(commit)), state)
 	}
+}
+
+// VerifyEnv is the environment of a verify: line, as the owner would type it: the merge's own
+// settings and make's, CONFIRM above all, stay out.
+func VerifyEnv() []string {
+	return slices.DeleteFunc(os.Environ(), func(v string) bool {
+		return slices.Contains(
+			[]string{"CONFIRM", "OVERSIZE", "P", "FILE", "MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES", "MAKELEVEL"},
+			strings.SplitN(v, "=", 2)[0],
+		)
+	})
 }

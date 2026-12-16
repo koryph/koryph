@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-package engine
+package job
 
 import (
 	"cmp"
@@ -40,8 +40,8 @@ echo "remote: make $target at $(git rev-parse --short HEAD)" >&2
 nix develop --command make -- "$target"
 `
 
-// places are the host pool in the user's settings directory user, and the directory of the slots' locks.
-func places(user string) (pool, slots string) {
+// Places are the host pool in the user's settings directory user, and the directory of the slots' locks.
+func Places(user string) (pool, slots string) {
 	home := os.Getenv("HOME")
 	slots = filepath.Join(cmp.Or(os.Getenv("XDG_CACHE_HOME"), filepath.Join(home, ".cache")), "koryph", "slots")
 	return filepath.Join(user, "hosts"), slots
@@ -55,7 +55,7 @@ func readPool(file string) []byte {
 	return text
 }
 
-func pool(file string) []string {
+func Pool(file string) []string {
 	var lines []string
 	for _, line := range strings.Split(string(readPool(file)), "\n") {
 		if line, _, _ = strings.Cut(line, "#"); strings.TrimSpace(line) != "" {
@@ -82,7 +82,7 @@ func lock(flock func(fd, how int) error, file string, how int) *os.File {
 	return f
 }
 
-func remote(r *git.Repo, o report.IO, user string, flock func(fd, how int) error, target, want, platform string) int {
+func Remote(r *git.Repo, o report.IO, user string, flock func(fd, how int) error, target, want, platform string) int {
 	if !regexp.MustCompile(`^[A-Za-z0-9_.-]+$`).MatchString(target) {
 		report.Refuse("the job", "bad target name '"+target+"'", "name a make target (letters, digits, _ . -)", "you")
 	}
@@ -94,10 +94,10 @@ func remote(r *git.Repo, o report.IO, user string, flock func(fd, how int) error
 			"you",
 		)
 	}
-	file, slots := places(user)
+	file, slots := Places(user)
 	for {
 		first := ""
-		for _, line := range pool(file) {
+		for _, line := range Pool(file) {
 			f := append(strings.Fields(line), "", "", "")
 			if f[2] != "on" || want != "auto" && want != f[0] || platform != "any" && platform != f[1] {
 				continue
@@ -129,7 +129,7 @@ func remote(r *git.Repo, o report.IO, user string, flock func(fd, how int) error
 		fmt.Fprintln(o.Err, "remote: every slot is busy; waiting for "+first)
 		l := lock(flock, filepath.Join(slots, first+".1.lock"), syscall.LOCK_EX)
 		// The owner may have disabled the host meanwhile; then choose again.
-		for _, line := range pool(file) {
+		for _, line := range Pool(file) {
 			if f := append(
 				strings.Fields(line),
 				"",
@@ -185,7 +185,7 @@ func job(r *git.Repo, o report.IO, host, target string, slot *os.File) int {
 	return cmd.ProcessState.ExitCode()
 }
 
-func setHost(o report.IO, user string, flock func(fd, how int) error, name, state string) {
+func SetHost(o report.IO, user string, flock func(fd, how int) error, name, state string) {
 	if state != "on" && state != "off" {
 		report.Refuse(
 			"the pool change",
@@ -198,7 +198,7 @@ func setHost(o report.IO, user string, flock func(fd, how int) error, name, stat
 	if strings.TrimSpace(name) == "" {
 		report.Refuse("the pool change", "the host name is empty", "name a host that koryph hosts lists", "you")
 	}
-	file, slots := places(user)
+	file, slots := Places(user)
 	// Concurrent edits each read the pool only after the previous one renamed its copy in.
 	defer lock(flock, filepath.Join(slots, "pool.lock"), syscall.LOCK_EX).Close()
 	text := readPool(file)

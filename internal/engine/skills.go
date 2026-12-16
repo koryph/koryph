@@ -22,6 +22,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/plan"
 	"github.com/koryph/koryph/internal/report"
 	ksettings "github.com/koryph/koryph/internal/settings"
 	"go.yaml.in/yaml/v3"
@@ -31,8 +32,6 @@ import (
 // included, and a line opening with ``` or more directly followed by ! (its skills page, read
 // 2026-12-06).
 var inlineShell = regexp.MustCompile("(?m)(?:^|[\\t\\n\\v\\f\\r\\x{85}\\p{Z}])!`|^[ \\t]*`{3,}!")
-
-var skillName = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
 
 // skillFile is a regular file of a skill: its path in the checkout and in the skill's folder, and its blob's id
 // when it was read from a tree.
@@ -154,16 +153,16 @@ func readSkills(top, root string, index map[string]string) (map[string][]skillFi
 // lockFindings are doctor's findings on the lock in the working tree at r.Top: a lock that does not read, and each
 // entry whose folder is missing or whose tree as committed is not the entry's.
 func lockFindings(r *git.Repo) []string {
-	text, err := os.ReadFile(filepath.Join(r.Top, lockFile))
+	text, err := os.ReadFile(filepath.Join(r.Top, ksettings.LockFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	var pins []pin
+	var pins []ksettings.Pin
 	if err == nil {
-		pins, err = parseLock(r, string(text))
+		pins, err = ksettings.ParseLock(r, string(text))
 	}
 	if err != nil {
-		return []string{lockFile + " does not read: " + err.Error()}
+		return []string{ksettings.LockFile + " does not read: " + err.Error()}
 	}
 	var found []string
 	for _, p := range pins {
@@ -259,7 +258,7 @@ func checkSkill(
 	if strings.Count(string(md), "\n") > 500 {
 		warning = skill + "'s SKILL.md is over 500 lines"
 	}
-	front, ok := frontMatter(string(md))
+	front, ok := plan.FrontMatter(string(md))
 	if !ok {
 		return append(found, skill+"'s SKILL.md opens with no front matter"), "", warning
 	}
@@ -289,7 +288,7 @@ func checkSkill(
 	switch n, ok := str("name"); {
 	case !ok:
 		found = append(found, skill+" has no name that is a string")
-	case !skillName.MatchString(n):
+	case !ksettings.SkillName.MatchString(n):
 		found = append(found, skill+"'s name is not 1 to 64 characters of a-z, 0-9 and -")
 	case n != name:
 		// The name is the content's text, which a fetch may not print.

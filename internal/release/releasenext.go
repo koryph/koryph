@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-package engine
+package release
 
 import (
 	"fmt"
@@ -16,9 +16,9 @@ import (
 // conventional matches a Conventional Commit subject: its type, scope, breaking mark and description.
 var conventional = regexp.MustCompile(`^([a-z0-9-]+)(?:\(([^()]+)\))?(!?): (.+)$`)
 
-// releaseNext prints the next version, v when named, and the notes of the commits since the last release.
-func releaseNext(r *git.Repo, o report.IO, v string) {
-	if v != "" && !regexp.MustCompile(`^`+versionNumber+preRelease+`$`).MatchString(v) {
+// Next prints the next version, v when named, and the notes of the commits since the last release.
+func Next(r *git.Repo, o report.IO, v string) {
+	if v != "" && !regexp.MustCompile(`^`+VersionNumber+PreRelease+`$`).MatchString(v) {
 		report.Refuse("the next release", "'"+v+"' is not a version MAJOR.MINOR.PATCH with an optional -pre.release part, "+
 			"written without a leading v", "koryph release next [<version>]", "owner")
 	}
@@ -56,7 +56,7 @@ func releaseNext(r *git.Repo, o report.IO, v string) {
 		report.Refuse("the next release", "the tag v"+v+" already exists",
 			"name a version that has no tag: koryph release next <version>", "owner")
 	}
-	if newest != "" && compareVersions(v, newest) <= 0 {
+	if newest != "" && CompareVersions(v, newest) <= 0 {
 		report.Refuse("the next release", v+" is not greater than the release tag v"+newest+" merged into HEAD",
 			"name a version greater than "+newest+": koryph release next <version>", "owner")
 	}
@@ -75,12 +75,12 @@ func releaseNext(r *git.Repo, o report.IO, v string) {
 // mergedReleaseTags returns the newest release tag merged into rev that is not a pre-release, and the
 // newest of them all, as versions without the leading v; empty when there is none.
 func mergedReleaseTags(r *git.Repo, rev string) (last, newest string) {
-	tags := regexp.MustCompile(`(?m)^v(` + versionNumber + preRelease + `)$`)
+	tags := regexp.MustCompile(`(?m)^v(` + VersionNumber + PreRelease + `)$`)
 	for _, m := range tags.FindAllStringSubmatch(r.Must("tag", "--merged", rev), -1) {
-		if !strings.Contains(m[1], "-") && (last == "" || compareVersions(m[1], last) > 0) {
+		if !strings.Contains(m[1], "-") && (last == "" || CompareVersions(m[1], last) > 0) {
 			last = m[1]
 		}
-		if newest == "" || compareVersions(m[1], newest) > 0 {
+		if newest == "" || CompareVersions(m[1], newest) > 0 {
 			newest = m[1]
 		}
 	}

@@ -22,7 +22,9 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/release"
 	"github.com/koryph/koryph/internal/report"
+	kroles "github.com/koryph/koryph/internal/roles"
 )
 
 //go:embed orca-versions.toml
@@ -36,9 +38,9 @@ func orcaRange(text, version string) (line string, low, high bool) {
 	line = version + ", minimum " + r.Minimum
 	if r.Maximum != "" {
 		line += ", maximum " + r.Maximum
-		high = compareVersions(version, r.Maximum) > 0
+		high = release.CompareVersions(version, r.Maximum) > 0
 	}
-	return line, compareVersions(version, r.Minimum) < 0, high
+	return line, release.CompareVersions(version, r.Minimum) < 0, high
 }
 
 // orcaRepo is one repository orca repo list --json lists.
@@ -46,8 +48,8 @@ type orcaRepo struct{ ID, Path, ExternalWorktreeVisibility string }
 
 // orcaChecks are doctor's checks of the user's Orca, against the user's settings u, whose file turns them off. Orca's
 // status is read here, once, so that a [[doctor.skip]] of orca skips its line and orca:clone still has the state.
-func orcaChecks(r *git.Repo, u settings) []check {
-	file := u.file
+func orcaChecks(r *git.Repo, u kroles.Settings) []check {
+	file := u.File
 	var status struct {
 		Result struct {
 			Runtime struct{ AppVersion, State string }
@@ -76,7 +78,7 @@ func orcaChecks(r *git.Repo, u settings) []check {
 			switch {
 			case !ready:
 				finding(line+": Orca's runtime is not ready", "start Orca", "you")
-			case !regexp.MustCompile(`^` + versionNumber + preRelease + `$`).MatchString(runtime.AppVersion):
+			case !regexp.MustCompile(`^` + release.VersionNumber + release.PreRelease + `$`).MatchString(runtime.AppVersion):
 				finding(line+": Orca's version is not a version", "install an Orca within the range", "you")
 			case low:
 				finding(line+": Orca is below the minimum", "install an Orca within the range", "you")
@@ -217,7 +219,7 @@ func orcaSettings(file string, approves bool) string {
 // configureOrca is setup's step for a user with orca.enabled and orca.configure on: through the running Orca, as its
 // settings window does, it moves each agent permission orca:settings fails on from full-access to own, one line each,
 // and names Orca's approvals switch, which no runtime call sets, when it differs from orca.supervisor_approves.
-func configureOrca(o report.IO, u settings) {
+func configureOrca(o report.IO, u kroles.Settings) {
 	if !u.Orca.Enabled || !u.Orca.Configure {
 		return
 	}
@@ -244,8 +246,8 @@ func configureOrca(o report.IO, u settings) {
 	var r struct{ Minimum, Maximum string }
 	_, _ = toml.Decode(orcaVersions, &r)
 	line, low, _ := orcaRange(orcaVersions, runtime.AppVersion)
-	if !regexp.MustCompile(`^`+versionNumber+preRelease+`$`).MatchString(runtime.AppVersion) || low ||
-		compareVersions(runtime.AppVersion, cmp.Or(r.Maximum, r.Minimum)) > 0 {
+	if !regexp.MustCompile(`^`+release.VersionNumber+release.PreRelease+`$`).MatchString(runtime.AppVersion) || low ||
+		release.CompareVersions(runtime.AppVersion, cmp.Or(r.Maximum, r.Minimum)) > 0 {
 		orcaRefused("Orca " + line + " is outside the versions its settings calls were read on")
 	}
 	var rt orcaRuntime
@@ -292,7 +294,7 @@ func configureOrca(o report.IO, u settings) {
 		fmt.Fprintln(o.Out, "Orca's "+key+": full-access -> own")
 	}
 	on := u.Orca.SupervisorApproves
-	if v, ok := orcaDocument(u.file)["orchestrationCoordinatorApprovalsEnabled"].(bool); !ok || v != on {
+	if v, ok := orcaDocument(u.File)["orchestrationCoordinatorApprovalsEnabled"].(bool); !ok || v != on {
 		fmt.Fprintf(
 			o.Out,
 			"Orca's orchestrationCoordinatorApprovalsEnabled: turn %s Let coordinators approve worker permission "+
