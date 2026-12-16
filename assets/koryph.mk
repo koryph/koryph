@@ -28,7 +28,7 @@ outdated: ## Show the running koryph version, the newest release and whether a n
 	koryph outdated
 upgrade: ## Move the flake's koryph input to the newest release, or V, and commit it on a plan's branch ([V=x.y.z])
 	koryph upgrade $(V)
-skill: ## Fetch a skill from a listed source, or place plan/<slug>'s pins (A="fetch SOURCE PATH [REF]"|"fetch NAME"|apply)
+skill: ## Fetch a listed source's skill, or place plan/<slug>'s pins (A="fetch SOURCE PATH [REF]"|"fetch NAME"|apply)
 	koryph skill $(A)
 setup: ## The owner's step: install the hooks in this clone
 	koryph setup
