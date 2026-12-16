@@ -310,6 +310,8 @@ acceptance criteria that check the use case.
     written.
   - An entry is malformed (F24): every command that reads the settings refuses, naming it.
   - A commit is made: the commit guard runs only the tools the project set to run there.
+  - A fetched skill's files go to no tool, and the width check skips them
+    ([skills](skills.md) F25).
 
 ### UC15 Change koryph itself
 
@@ -382,8 +384,9 @@ acceptance criteria that check the use case.
   product, test and doc lines, the product total and the independence level), and
   `koryph push` checks each range for it.
 - **F9 Network** (UC7, UC8, UC13; AC7). Only `koryph push`, `koryph release`,
-  `koryph remote`, `koryph outdated`, `koryph upgrade` and `koryph stats` run `git` or `ssh`
-  against another machine (N6); `koryph upgrade` also runs `nix`, which fetches the release.
+  `koryph remote`, `koryph outdated`, `koryph upgrade`, `koryph stats` and `koryph skill fetch`
+  run `git` or `ssh` against another machine (N6); `koryph upgrade` also runs `nix`, which
+  fetches the release.
 
 ### Roles and harnesses
 
@@ -446,7 +449,8 @@ acceptance criteria that check the use case.
   The card and the done commit give the three numbers. Tests and docs have no target: the
   reviewer judges each on what it covers. A change over its target merges only when the
   review note says what the extra product lines are for, which the reviewer has judged. No
-  count alone refuses a test, a doc line or a needed fix.
+  count alone refuses a test, a doc line or a needed fix. A fetched skill's files count as no
+  product, test or doc lines ([skills](skills.md) F25).
 - **F17 Over the cap** (UC6; AC22). Over `refinement.size_cap` times the target (default 2) the
   reviewer judges in its review whether each line over the cap is needed, and the change merges
   only with the owner's reason and an approver's key, never a delegate's.
@@ -478,7 +482,8 @@ acceptance criteria that check the use case.
   them.
 - **F23 Product total** (UC5, UC6, UC9; AC9, AC26). A project's product code is expected
   within `refinement.ceiling` lines, measured by git: the tracked files that no `refinement`
-  glob names as tests, docs or uncounted, `plans/` left out. The review card, each merge
+  glob names as tests, docs or uncounted, `plans/` and a fetched skill's files
+  ([skills](skills.md) F25) left out. The review card, each merge
   record and `koryph doctor` report the total, as a warning past the ceiling; it refuses
   nothing.
 
@@ -498,6 +503,7 @@ acceptance criteria that check the use case.
     formatters for shell, Nix and Markdown, and refuses, naming the tool, when a command is
     not on `PATH`.
   - A file goes to every tool whose glob matches it, in the order the entries are written.
+  - A fetched skill's files go to no tool ([skills](skills.md) F25).
     The built-in formatters keep their own files and their place in the commit guard.
   - Refused, naming the entry: no name or no check command; two entries with one name; a
     glob with brackets; an entry set to run in the commit guard without a glob, because the
@@ -563,7 +569,7 @@ says so.
   and exit status agree.
 
 - [x] AC7: the binary links no network client (`go list -deps` shows no `net/http`), and no
-  command other than `push`, `release`, `remote`, `outdated`, `upgrade` and `stats` runs `git` or `ssh`
+  command other than `push`, `release`, `remote`, `outdated`, `upgrade`, `stats` and `skill fetch` runs `git` or `ssh`
   against another machine; `upgrade` also runs `nix`, which fetches the release.
 
 - [x] AC8: the tests need no terminal, no network and no host configuration, and every clock
