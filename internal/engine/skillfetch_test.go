@@ -768,6 +768,39 @@ func TestSkillApply(t *testing.T) {
 	t.Run("apply refuses an approved plan whose two pins name one skill", func(t *testing.T) {
 		refused(t, `pin 2 names the skill "pruned" again`)
 	})
+	c.git("switch", "-q", "main")
+
+	// shaped publishes skill name with a reference at rel, fetches it with args and returns the pins: block.
+	shaped := func(name, rel string, args ...string) string {
+		s.publish(func() {
+			s.write("skills/"+name+"/SKILL.md", skill(name, "Shaped.", ""))
+			s.write("skills/"+name+"/references/"+rel, "# Topic\n")
+		})
+		out, _ := c.fetched(args...)
+		block, _, _ := pinned(t, out)
+		return block
+	}
+	c.install(t, "tofile", shaped("tofile", "topic/notes.md", s.address, "skills/tofile"))
+	fileBlock := shaped("tofile", "topic", "tofile")
+	c.pinPlan(t, "tofile", []string{".agents/skills/tofile/*", ".agents/skills.lock"}, fileBlock)
+	c.git("switch", "-q", "-c", "plan/tofile")
+	t.Run("an update that makes a folder a file is placed", func(t *testing.T) {
+		out, err := c.try("koryph", "skill", "apply")
+		if err != nil || c.id(t, "HEAD:.agents/skills/tofile") != pinField(fileBlock, "tree") {
+			t.Errorf("apply (%v):\n%s", err, out)
+		}
+	})
+	c.git("switch", "-q", "main")
+	c.install(t, "todir", shaped("todir", "topic", s.address, "skills/todir"))
+	dirBlock := shaped("todir", "topic/notes.md", "todir")
+	c.pinPlan(t, "todir", []string{".agents/skills/todir/*", ".agents/skills.lock"}, dirBlock)
+	c.git("switch", "-q", "-c", "plan/todir")
+	t.Run("a refused commit of an update that makes a file a folder leaves nothing staged", func(t *testing.T) {
+		refused(t, "the commit was refused", "GIT_AUTHOR_EMAIL=nobody@example.com")
+		if staged := c.ok(t, "diff", "--cached", "--name-only"); staged != "" {
+			t.Errorf("staged after the rollback:\n%s", staged)
+		}
+	})
 }
 
 func TestSkillsUncounted(t *testing.T) {

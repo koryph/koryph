@@ -546,7 +546,7 @@ func skillApply(r *git.Repo, o report.IO) {
 	// leave empty, and puts back those HEAD holds.
 	defer func() {
 		if stopped := recover(); stopped != nil {
-			r.Must(append([]string{"rm", "-q", "--cached", "--ignore-unmatch", "--"}, changed...)...)
+			r.Must(append([]string{"rm", "-rq", "--cached", "--ignore-unmatch", "--"}, changed...)...)
 			for _, f := range changed {
 				_ = os.Remove(filepath.Join(r.Top, f))
 				// Else doctor would find an empty skill folder with no SKILL.md.
@@ -601,7 +601,7 @@ func commitStaged(r *git.Repo, o report.IO, paths []string) {
 		return cmd.Run()
 	}
 	if err := errors.Join(run("", "read-tree", "HEAD"),
-		run("", append([]string{"rm", "-q", "--cached", "--ignore-unmatch", "--"}, paths...)...),
+		run("", append([]string{"rm", "-rq", "--cached", "--ignore-unmatch", "--"}, paths...)...),
 		run(entries, "update-index", "-z", "--index-info")); err != nil {
 		report.Fail("cannot stage the placed skills in a temporary index: %v", err)
 	}
