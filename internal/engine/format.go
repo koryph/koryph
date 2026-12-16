@@ -157,8 +157,9 @@ func fmtFiles(r *git.Repo, o report.IO, args []string) {
 
 func lint(r *git.Repo, o report.IO) {
 	c := ksettings.Load(r)
-	files, fetched := projectFiles(r), fetchedGlobs(r, "")
-	why, next := format(o, r.Top, files, false, c.Tool, fetched)
+	fetched := fetchedGlobs(r, "")
+	files := slices.DeleteFunc(projectFiles(r), func(p string) bool { return ksettings.Matches(p, fetched) })
+	why, next := format(o, r.Top, files, false, c.Tool, nil)
 	if gaps := docsIndex(r.Top); gaps != nil {
 		why, next = append(why, gaps...), append(next, "add the links")
 	}
@@ -167,8 +168,7 @@ func lint(r *git.Repo, o report.IO) {
 		b, err := os.ReadFile(filepath.Join(r.Top, p))
 		// Markdown's line breaks are its built-in formatter's; a file that is not UTF-8 text has no lines.
 		if err != nil || !utf8.Valid(b) || path.Ext(p) == ".md" || strings.HasPrefix(p, "plans/") ||
-			ksettings.Matches(p, c.Refinement.Docs) || ksettings.Matches(p, c.Refinement.Uncounted) ||
-			ksettings.Matches(p, fetched) {
+			ksettings.Matches(p, c.Refinement.Docs) || ksettings.Matches(p, c.Refinement.Uncounted) {
 			continue
 		}
 		for i, line := range strings.Split(string(b), "\n") {

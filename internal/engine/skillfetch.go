@@ -141,7 +141,6 @@ func readLock(r *git.Repo, rev string) []pin {
 	return pins
 }
 
-// writeLock writes pins to the lock in r's working tree, one [[skill]] table each, sorted by name.
 func writeLock(r *git.Repo, pins []pin) {
 	slices.SortFunc(pins, func(a, b pin) int { return strings.Compare(a.Name, b.Name) })
 	var b bytes.Buffer
@@ -297,11 +296,11 @@ func treeFiles(r *git.Repo, name, tree string) (files []skillFile, found []strin
 	return files, found
 }
 
-// treeReport is what the checks find in a skill's tree.
 type treeReport struct {
 	files []skillFile
-	// found refuse the skill; notes, of HTML comments and remote links, refuse nothing (F12).
-	found, notes         []string
+	// attrs is each file's diff attribute by its installed path; found refuse the skill.
+	attrs                map[string]string
+	found                []string
 	description, warning string
 }
 
@@ -317,7 +316,6 @@ func checkTree(r *git.Repo, c ksettings.Config, name, tree string) treeReport {
 	// The approver's diff shows paths relative to the skill's folder, which a root pattern written for
 	// .agents/skills/ does not reach: a file is text when either path says so.
 	attrs := map[string]string{}
-	var notes []string
 	for _, f := range files {
 		switch {
 		case both[f.path] == "set" || both[f.rel] == "set":
@@ -327,26 +325,18 @@ func checkTree(r *git.Repo, c ksettings.Config, name, tree string) treeReport {
 		default:
 			attrs[f.path] = "unspecified"
 		}
-		if text := string(f.data); shownAsText(f, attrs[f.path]) {
-			if strings.Contains(text, "<!--") {
-				notes = append(notes, blobLabel(f)+" holds an HTML comment")
-			}
-			if strings.Contains(text, "http://") || strings.Contains(text, "https://") {
-				notes = append(notes, blobLabel(f)+" holds a remote link")
-			}
-		}
 	}
 	more, description, warning := checkSkill(name, files, attrs, allowedFor(c, name), blobLabel)
-	return treeReport{files, append(found, more...), notes, description, warning}
+	return treeReport{files, attrs, append(found, more...), description, warning}
 }
 
 // readingCommands are the two git commands that read a pin's tree (F8), built from its name and tree and the main
-// branch alone: a list of every file with its mode, id and size, and a diff against the installed copy, or against
-// the empty tree for a new skill, read with the main branch's attributes.
-func readingCommands(r *git.Repo, name, tree string) []string {
-	main, folder := r.MainRef(), ksettings.SkillsDir+name
-	base := main + ":" + folder
-	if r.Must("ls-tree", main, "--", folder) == "" {
+// branch alone: a list of every file with its mode, id and size, and a diff against the installed copy when the main
+// branch holds the skill's folder, or else against the empty tree, read with the main branch's attributes.
+func readingCommands(r *git.Repo, name, tree string, onMain bool) []string {
+	main := r.MainRef()
+	base := main + ":" + ksettings.SkillsDir + name
+	if !onMain {
 		// Asked of git: the empty tree's id depends on the repository's hash format.
 		base = strings.TrimSpace(r.Must("hash-object", "-t", "tree", "/dev/null"))
 	}
@@ -433,7 +423,18 @@ func skillFetch(r *git.Repo, o report.IO, args []string) {
 		report.Refuse("the fetch", strings.Join(checked.found, "; "),
 			"fetch another skill or ref; an exception is the owner's, in [[skill.allow]]", "you")
 	}
-	warnings := checked.notes
+	// HTML comments and remote links are reported and refuse nothing (F12).
+	var warnings []string
+	for _, f := range checked.files {
+		if text := string(f.data); shownAsText(f, checked.attrs[f.path]) {
+			if strings.Contains(text, "<!--") {
+				warnings = append(warnings, blobLabel(f)+" holds an HTML comment")
+			}
+			if strings.Contains(text, "http://") || strings.Contains(text, "https://") {
+				warnings = append(warnings, blobLabel(f)+" holds a remote link")
+			}
+		}
+	}
 	if checked.warning != "" {
 		warnings = append(warnings, checked.warning)
 	}
@@ -451,7 +452,7 @@ func skillFetch(r *git.Repo, o report.IO, args []string) {
 		report.Fail("cannot print the pin: %v", err)
 	}
 	fmt.Fprintln(o.Out, "Read the tree with these two commands, built from the pin's name and tree:")
-	for _, command := range readingCommands(r, p.Name, p.Tree) {
+	for _, command := range readingCommands(r, p.Name, p.Tree, onMain) {
 		fmt.Fprintln(o.Out, "  "+command)
 	}
 }
