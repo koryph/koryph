@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/skills.md
-status: draft
+status: approved
 size: 445
 files:
   - internal/engine/skillfetch.go
