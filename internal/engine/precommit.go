@@ -69,7 +69,7 @@ func preCommit(r *git.Repo, o report.IO, author func() string) func() {
 			defer os.RemoveAll(index)
 			r.Must(append([]string{"checkout-index", "--prefix=" + index + "/", "--"}, paths...)...)
 			commit := slices.DeleteFunc(slices.Clone(c.Tool), func(k ksettings.Tool) bool { return !k.Commit })
-			if why, next := format(o, index, paths, false, commit); why != nil {
+			if why, next := format(o, index, paths, false, commit, fetchedGlobs(r, "")); why != nil {
 				for i := range why {
 					why[i] = "staged " + why[i]
 				}

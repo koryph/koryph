@@ -37,6 +37,12 @@ func skilled(t *testing.T) (c, w *repo) {
 	return c, w
 }
 
+// lockEntry is a lock's [[skill]] table for one fetched skill.
+func lockEntry(name, source, path, ref, commit, tree string) string {
+	return fmt.Sprintf("[[skill]]\nname = %q\nsource = %q\npath = %q\nref = %q\ncommit = %q\ntree = %q\n",
+		name, source, path, ref, commit, tree)
+}
+
 // link makes path in r a symbolic link to target.
 func (r *repo) link(target, path string) {
 	if err := os.MkdirAll(filepath.Join(r.dir, filepath.Dir(path)), 0o755); err != nil {
@@ -293,7 +299,10 @@ func TestSkillsFormat(t *testing.T) {
 		},
 		{"no name", "good", "---\ndescription: Good.\n---\n", `skill "good" has no name that is a string`},
 		{"name: 123 in a folder 123", "123", skill("123", "Good.", ""), `skill "123" has no name that is a string`},
-		{"a name other than the folder's", "good", skill("bad", "Good.", ""), `name is "bad", not its folder's`},
+		{
+			"a name other than the folder's", "good", skill("other", "Good.", ""),
+			`skill "good"'s name is not its folder's name`,
+		},
 		{"an upper-case name", "good", skill("Good", "Good.", ""), `skill "good"'s name is not 1 to 64 characters`},
 		{"a name of 65 characters", "good", skill(long(65, "a"), "Good.", ""), `skill "good"'s name is not 1 to 64`},
 		{"no description", "good", "---\nname: good\n---\n", `skill "good" has no description that is a string`},
@@ -447,4 +456,30 @@ func TestSkillsLink(t *testing.T) {
 	t.Run("a checkout without symbolic links fails and says so", func(t *testing.T) {
 		cloned("false").skillsFail(t, `\.claude/skills is a plain file: the checkout has no symbolic links and is not served`)
 	})
+}
+
+func TestSkillLock(t *testing.T) {
+	_, w := skilled(t)
+	lock := ".agents/skills.lock"
+	tree, commit := w.id(t, "HEAD:.agents/skills/good"), w.id(t, "HEAD")
+	entry := func(name, tree string) string {
+		return lockEntry(name, "https://example.com/skills.git", "skills/"+name, "HEAD", commit, tree)
+	}
+	w.write(lock, entry("good", tree))
+	t.Run("a placed skill whose committed tree is its lock entry's passes", func(t *testing.T) {
+		if line := w.skillsLine(t); line != "ok    skills: good" {
+			t.Errorf("skills: %q", line)
+		}
+	})
+	w.write(lock, entry("good", tree)+entry("gone", tree))
+	t.Run("a lock entry whose folder is gone fails, naming the skill", func(t *testing.T) {
+		w.skillsFail(t, `skill "gone" has a lock entry and no folder`)
+	})
+	w.write(lock, entry("good", w.id(t, "HEAD^{tree}")))
+	t.Run("a committed folder whose tree is not its lock entry's fails, naming the skill", func(t *testing.T) {
+		w.skillsFail(t, `skill "good"'s committed tree is not its lock entry's`)
+	})
+	w.write(lock, "[[skill]]\nname = \"good\"\n")
+	t.Run("a lock that does not read fails", func(t *testing.T) { w.skillsFail(t, `\.agents/skills\.lock does not read`) })
+	w.reset()
 }

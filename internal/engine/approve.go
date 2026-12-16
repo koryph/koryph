@@ -45,6 +45,9 @@ var Usage = []string{
 	"release next [VERSION]",
 	"outdated",
 	"upgrade [VERSION]",
+	"skill fetch SOURCE PATH [REF]",
+	"skill fetch NAME",
+	"skill apply",
 	"stats [--json]",
 }
 
@@ -108,6 +111,14 @@ func Command(name string, args []string, b Build, stdout, stderr io.Writer) (int
 	case "upgrade":
 		// Joined, an extra argument is refused as a version.
 		return run(func(r *git.Repo) { upgrade(r, o, b, strings.Join(args, " ")) }), true
+	case "skill":
+		switch {
+		case len(args) >= 2 && len(args) <= 4 && args[0] == "fetch":
+			return run(func(r *git.Repo) { skillFetch(r, o, args[1:]) }), true
+		case len(args) == 1 && args[0] == "apply":
+			return run(func(r *git.Repo) { skillApply(r, o) }), true
+		}
+		return usage(o, name), true
 	case "release":
 		if len(args) > 0 && args[0] == "next" {
 			return run(func(r *git.Repo) { releaseNext(r, o, strings.Join(args[1:], " ")) }), true
@@ -157,11 +168,14 @@ func Command(name string, args []string, b Build, stdout, stderr io.Writer) (int
 	return 0, false
 }
 
-// usage prints the line of Usage that names command on standard error and returns 2, the status
+// usage prints the lines of Usage that name command on standard error and returns 2, the status
 // of a usage error.
 func usage(o report.IO, command string) int {
-	i := slices.IndexFunc(Usage, func(line string) bool { return strings.Fields(line)[0] == command })
-	fmt.Fprintln(o.Err, "usage: koryph "+Usage[i])
+	for _, line := range Usage {
+		if strings.Fields(line)[0] == command {
+			fmt.Fprintln(o.Err, "usage: koryph "+line)
+		}
+	}
 	return 2
 }
 
@@ -203,6 +217,7 @@ func approve(r *git.Repo, o report.IO, slug string) {
 			"owner",
 		)
 	}
+	checkPins(r, "the approval", file, p)
 	key := r.SigningKey("the approval")
 	front, _, _ := strings.Cut(text, "\n---\n")
 	if len(statusLine.FindAllString(front, -1)) != 1 {

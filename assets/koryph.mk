@@ -5,7 +5,7 @@
 
 koryph_goal := $(.DEFAULT_GOAL)
 
-.PHONY: approve merge push review diff plan-status stats doctor outdated upgrade setup fmt lint remote \
+.PHONY: approve merge push review diff plan-status stats doctor outdated upgrade skill setup fmt lint remote \
  hosts host release
 
 approve: ## Approve plans/P.md in a signed commit; the owner's unless [autonomy] delegates it (P=slug)
@@ -28,6 +28,8 @@ outdated: ## Show the running koryph version, the newest release and whether a n
 	koryph outdated
 upgrade: ## Move the flake's koryph input to the newest release, or V, and commit it on a plan's branch ([V=x.y.z])
 	koryph upgrade $(V)
+skill: ## Fetch a skill from a listed source, or place plan/<slug>'s pins (A="fetch SOURCE PATH [REF]"|"fetch NAME"|apply)
+	koryph skill $(A)
 setup: ## The owner's step: install the hooks in this clone
 	koryph setup
 fmt:: ## Format project files with the built-in formatters and each [[tool]] write

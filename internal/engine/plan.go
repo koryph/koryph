@@ -34,6 +34,8 @@ type plan struct {
 	Issue  string
 	Files  []string
 	Skills []string
+	// Each fetched skill's pin, copied from koryph skill fetch's output.
+	Pins   []pin
 	Verify any // checked to be a list of commands at approval and when they run
 }
 

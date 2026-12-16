@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -165,15 +166,17 @@ func card(r *git.Repo, o report.IO, c ksettings.Config, slug, tip, main, note, l
 // count is the lines a range adds to product code, tests and docs, and removes from all three.
 type count struct{ product, tests, docs, removed int }
 
-// lines counts base..tip, plans/ left out. A path is uncounted, test, doc or product by the first
-// of refinement's uncounted, tests and docs globs it matches.
+// lines counts base..tip, plans/ and the files of the skills the lock at either end records left out
+// (specs/skills.md F25). A path is uncounted, test, doc or product by the first of refinement's
+// uncounted, tests and docs globs it matches.
 func lines(repo *git.Repo, c ksettings.Config, base, tip string) (n count) {
 	r := c.Refinement
+	fetched := slices.Concat(fetchedGlobs(repo, base), fetchedGlobs(repo, tip))
 	// -z leaves each path unquoted for the globs.
 	numstat := repo.Must("diff", "--numstat", "-z", "--no-renames", base, tip, "--", ".", ":(exclude)plans")
 	for _, line := range strings.Split(numstat, "\x00") {
 		f := strings.SplitN(line, "\t", 3)
-		if len(f) < 3 || ksettings.Matches(f[2], r.Uncounted) {
+		if len(f) < 3 || ksettings.Matches(f[2], r.Uncounted) || ksettings.Matches(f[2], fetched) {
 			continue
 		}
 		added, _ := strconv.Atoi(f[0]) // a binary file's - counts 0

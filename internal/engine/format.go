@@ -38,13 +38,21 @@ var shebang = regexp.MustCompile(`^#!.*[/ ](ba)?sh(\s|$)`)
 // format checks, or with write rewrites, the regular files at the paths rel under dir: one
 // command per built-in kind, then each tool in order on the files its glob matches. It returns
 // why the checks that failed did and what to do next. Files under .koryph/ keep their release's
-// format, which the project's tools may not match.
-func format(o report.IO, dir string, rel []string, write bool, tools []ksettings.Tool) (why, next []string) {
+// format, which the project's tools may not match, and files fetched matches keep their source's.
+func format(
+	o report.IO,
+	dir string,
+	rel []string,
+	write bool,
+	tools []ksettings.Tool,
+	fetched []string,
+) (why, next []string) {
 	var project []string
 	files := make([][]string, len(kinds))
 	for _, p := range rel {
 		f := filepath.Join(dir, p)
-		if info, err := os.Lstat(f); err != nil || !info.Mode().IsRegular() || strings.HasPrefix(p, ".koryph/") {
+		if info, err := os.Lstat(f); err != nil || !info.Mode().IsRegular() || strings.HasPrefix(p, ".koryph/") ||
+			ksettings.Matches(p, fetched) {
 			continue
 		}
 		project = append(project, p)
@@ -144,13 +152,13 @@ func fmtFiles(r *git.Repo, o report.IO, args []string) {
 		// Paths given limit each tool to them, so a tool that takes no files is left out.
 		tools = slices.DeleteFunc(slices.Clone(tools), func(k ksettings.Tool) bool { return k.Glob == "" })
 	}
-	format(o, top, files, true, tools)
+	format(o, top, files, true, tools, fetchedGlobs(r, ""))
 }
 
 func lint(r *git.Repo, o report.IO) {
 	c := ksettings.Load(r)
-	files := projectFiles(r)
-	why, next := format(o, r.Top, files, false, c.Tool)
+	files, fetched := projectFiles(r), fetchedGlobs(r, "")
+	why, next := format(o, r.Top, files, false, c.Tool, fetched)
 	if gaps := docsIndex(r.Top); gaps != nil {
 		why, next = append(why, gaps...), append(next, "add the links")
 	}
@@ -159,7 +167,8 @@ func lint(r *git.Repo, o report.IO) {
 		b, err := os.ReadFile(filepath.Join(r.Top, p))
 		// Markdown's line breaks are its built-in formatter's; a file that is not UTF-8 text has no lines.
 		if err != nil || !utf8.Valid(b) || path.Ext(p) == ".md" || strings.HasPrefix(p, "plans/") ||
-			ksettings.Matches(p, c.Refinement.Docs) || ksettings.Matches(p, c.Refinement.Uncounted) {
+			ksettings.Matches(p, c.Refinement.Docs) || ksettings.Matches(p, c.Refinement.Uncounted) ||
+			ksettings.Matches(p, fetched) {
 			continue
 		}
 		for i, line := range strings.Split(string(b), "\n") {

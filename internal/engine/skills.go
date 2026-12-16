@@ -34,11 +34,12 @@ var inlineShell = regexp.MustCompile("(?m)(?:^|[\\t\\n\\v\\f\\r\\x{85}\\p{Z}])!`
 
 var skillName = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
 
-// skillFile is a regular file of a skill: its path in the checkout and in the skill's folder.
+// skillFile is a regular file of a skill: its path in the checkout and in the skill's folder, and its blob's id
+// when it was read from a tree.
 type skillFile struct {
-	path, rel string
-	data      []byte
-	exec      bool
+	path, rel, blob string
+	data            []byte
+	exec            bool
 }
 
 // checkSkills is doctor's skills check of the working tree, untracked files included: what the
@@ -61,19 +62,19 @@ func checkSkills(r *git.Repo, c ksettings.Config) string {
 	}
 	skills, unread := readSkills(r.Top, root, index)
 	found = append(found, unread...)
-	attrs := diffAttrs(r.Top, skills)
+	found = append(found, lockFindings(r)...)
+	var paths []string
+	for _, files := range skills {
+		for _, f := range files {
+			paths = append(paths, f.path)
+		}
+	}
+	attrs := diffAttrs(r.Top, "", paths)
 	names := slices.Sorted(maps.Keys(skills))
 	total := 0
+	byPath := func(f skillFile) string { return strconv.Quote(f.path) }
 	for _, name := range names {
-		allowed := func(kind string) bool {
-			for _, a := range c.Skill.Allow {
-				if a.Name == name && slices.Contains(a.May, kind) {
-					return true
-				}
-			}
-			return false
-		}
-		f, description, warning := checkSkill(name, skills[name], attrs, allowed)
+		f, description, warning := checkSkill(name, skills[name], attrs, allowedFor(c, name), byPath)
 		found = append(found, f...)
 		total += utf8.RuneCountInString(description)
 		if warning != "" {
@@ -143,23 +144,64 @@ func readSkills(top, root string, index map[string]string) (map[string][]skillFi
 				return nil
 			}
 			executable := info.Mode()&0o111 != 0 || index[p] == "100755"
-			skills[skill] = append(skills[skill], skillFile{p, rel, data, executable})
+			skills[skill] = append(skills[skill], skillFile{path: p, rel: rel, data: data, exec: executable})
 		}
 		return nil
 	})
 	return skills, found
 }
 
-// diffAttrs is the value of git's diff attribute for each of the skills' files in the checkout at top.
-func diffAttrs(top string, skills map[string][]skillFile) map[string]string {
-	var paths strings.Builder
-	for _, files := range skills {
-		for _, f := range files {
-			paths.WriteString(f.path + "\x00")
+// lockFindings are doctor's findings on the lock in the working tree at r.Top: a lock that does not read, and each
+// entry whose folder is missing or whose tree as committed is not the entry's.
+func lockFindings(r *git.Repo) []string {
+	text, err := os.ReadFile(filepath.Join(r.Top, lockFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	var pins []pin
+	if err == nil {
+		pins, err = parseLock(r, string(text))
+	}
+	if err != nil {
+		return []string{lockFile + " does not read: " + err.Error()}
+	}
+	var found []string
+	for _, p := range pins {
+		skill := fmt.Sprintf("skill %q", p.Name)
+		folder := ksettings.SkillsDir + p.Name
+		if info, err := os.Stat(filepath.Join(r.Top, folder)); err != nil || !info.IsDir() {
+			found = append(found, skill+" has a lock entry and no folder")
+			continue
+		}
+		committed, _ := r.Run("rev-parse", "-q", "--verify", "--end-of-options", "HEAD:"+folder)
+		if strings.TrimSpace(committed) != p.Tree {
+			found = append(found, skill+"'s committed tree is not its lock entry's")
 		}
 	}
-	cmd := exec.Command("git", "check-attr", "-z", "--stdin", "diff")
-	cmd.Dir, cmd.Stdin = top, strings.NewReader(paths.String())
+	return found
+}
+
+// allowedFor reports whether a [[skill.allow]] entry of c lets skill name hold a kind of finding.
+func allowedFor(c ksettings.Config, name string) func(kind string) bool {
+	return func(kind string) bool {
+		for _, a := range c.Skill.Allow {
+			if a.Name == name && slices.Contains(a.May, kind) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// diffAttrs is the value of git's diff attribute for each of paths in the checkout at top, read from the working
+// tree's attribute files or, when source is a revision, from that revision's.
+func diffAttrs(top, source string, paths []string) map[string]string {
+	args := []string{"check-attr", "-z", "--stdin"}
+	if source != "" {
+		args = append(args, "--source", source)
+	}
+	cmd := exec.Command("git", append(args, "diff")...)
+	cmd.Dir, cmd.Stdin = top, strings.NewReader(strings.Join(paths, "\x00"))
 	out, err := cmd.Output()
 	if err != nil {
 		report.Fail("git check-attr failed: %v", err)
@@ -173,13 +215,14 @@ func diffAttrs(top string, skills map[string][]skillFile) map[string]string {
 }
 
 // checkSkill returns the findings in skill name's files, its description and a warning past the
-// format's line limit; attrs holds the files' diff attributes and allowed reports whether an
-// exception lifts a kind of finding.
+// format's line limit; attrs holds the files' diff attributes by path, allowed reports whether an
+// exception lifts a kind of finding, and label names a file in a finding.
 func checkSkill(
 	name string,
 	files []skillFile,
 	attrs map[string]string,
 	allowed func(kind string) bool,
+	label func(skillFile) string,
 ) (found []string, description, warning string) {
 	may := func(kind, why string) {
 		if !allowed(kind) {
@@ -189,21 +232,17 @@ func checkSkill(
 	var md []byte
 	for _, f := range files {
 		if strings.HasPrefix(f.rel, "scripts/") || f.exec || bytes.HasPrefix(f.data, []byte("#!")) {
-			may("scripts", fmt.Sprintf("%q is a script", f.path))
+			may("scripts", label(f)+" is a script")
 		}
 		if f.rel == "agents/openai.yaml" {
-			may("allowed-tools", fmt.Sprintf("%q declares tool dependencies", f.path))
+			may("allowed-tools", label(f)+" declares tool dependencies")
 		}
 		if path.Base(f.rel) == ".gitattributes" {
-			found = append(found, fmt.Sprintf("%q can change how git shows the skill's files", f.path))
+			found = append(found, label(f)+" can change how git shows the skill's files")
 		}
-		// git diff shows a file as text when its diff attribute is set, as binary when it is unset,
-		// and otherwise as binary when a NUL is among its first 8,000 bytes.
-		text := attrs[f.path] == "set" ||
-			attrs[f.path] != "unset" && bytes.IndexByte(f.data[:min(len(f.data), 8000)], 0) < 0
-		if text {
+		if shownAsText(f, attrs[f.path]) {
 			if r, ok := hiddenRune(string(f.data)); ok {
-				found = append(found, fmt.Sprintf("%q holds U+%04X", f.path, r))
+				found = append(found, fmt.Sprintf("%s holds U+%04X", label(f), r))
 			}
 		}
 		if f.rel == "SKILL.md" {
@@ -253,7 +292,8 @@ func checkSkill(
 	case !skillName.MatchString(n):
 		found = append(found, skill+"'s name is not 1 to 64 characters of a-z, 0-9 and -")
 	case n != name:
-		found = append(found, skill+"'s name is "+strconv.Quote(n)+", not its folder's name")
+		// The name is the content's text, which a fetch may not print.
+		found = append(found, skill+"'s name is not its folder's name")
 	}
 	switch d, ok := str("description"); {
 	case !ok:
@@ -266,6 +306,12 @@ func checkSkill(
 		description = d
 	}
 	return found, description, warning
+}
+
+// shownAsText reports whether git diff shows f as text given its diff attribute: as text when the attribute is set,
+// as binary when it is unset, and otherwise as binary when a NUL is among its first 8,000 bytes.
+func shownAsText(f skillFile, attr string) bool {
+	return attr == "set" || attr != "unset" && bytes.IndexByte(f.data[:min(len(f.data), 8000)], 0) < 0
 }
 
 // hiddenRune is the first character of text a terminal hides or that reorders what it shows: a tag,

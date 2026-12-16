@@ -445,6 +445,11 @@ func TestMergeSkills(t *testing.T) {
 		})
 		t.Run(slug+": an approver's key merges it", func(t *testing.T) { r.ok(t, merging(slug)...) })
 	}
+	// fetchedLock is a lock whose one entry, the skill fetched, names commit.
+	fetchedLock := func(commit string) string {
+		return lockEntry("fetched", "https://example.com/skills.git", "skills/fetched", "HEAD", commit,
+			strings.Repeat("f", 40))
+	}
 	r := delegated()
 	// A skill written by hand with the link, one placed as a fetch places it, a change, a removal, and
 	// the lock, the link and the two attribute files each on their own.
@@ -465,11 +470,13 @@ func TestMergeSkills(t *testing.T) {
 		}},
 		{"fetched", []string{".agents/skills/fetched/*", ".agents/skills.lock"}, func() {
 			r.stage(".agents/skills/fetched/SKILL.md", "# Fetched\n")
-			r.stage(".agents/skills.lock", "fetched\n")
+			r.stage(".agents/skills.lock", fetchedLock(strings.Repeat("1", 40)))
 		}},
 		{"change", []string{".agents/skills/hand/*"}, func() { r.stage(".agents/skills/hand/SKILL.md", "# Changed\n") }},
 		{"removal", []string{".agents/skills/hand/*"}, func() { r.git("rm", "-q", "-r", ".agents/skills/hand") }},
-		{"lock", []string{".agents/skills.lock"}, func() { r.stage(".agents/skills.lock", "changed\n") }},
+		{"lock", []string{".agents/skills.lock"}, func() {
+			r.stage(".agents/skills.lock", fetchedLock(strings.Repeat("2", 40)))
+		}},
 		{"link", []string{".claude/skills"}, func() { r.git("rm", "-q", ".claude/skills") }},
 		{"attributes", []string{".gitattributes"}, func() { r.stage(".gitattributes", "*.png binary\n") }},
 		{"agents-attributes", []string{".agents/.gitattributes"}, func() {
