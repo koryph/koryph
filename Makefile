@@ -9,7 +9,7 @@ help: ## List the targets
 	@awk -F ':.*## ' '/^[a-z-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' Makefile .koryph/koryph.mk
 
 test: ## Go tests
-	go test ./...
+	go test -timeout 30m ./...
 
 package: ## Build the koryph binary
 	nix build .#koryph

@@ -8,7 +8,7 @@
 
 | Target            | Runs                                                                        |
 | ----------------- | --------------------------------------------------------------------------- |
-| `make test`       | `go test ./...`: the engine's tests                                         |
+| `make test`       | `go test -timeout 30m ./...`: the engine's tests                            |
 | `make lint`       | `koryph lint`, `go vet ./...` included                                      |
 | `make package`    | `nix build .#koryph`: the package a project takes                           |
 | `make site-build` | `npm ci` and the site's build into `site/dist`, links between pages checked |
