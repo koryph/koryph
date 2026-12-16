@@ -1,8 +1,8 @@
 ---
 issue: none
 spec: specs/go-structure.md
-status: approved
-size: 1630
+status: draft
+size: 1670
 files:
   - internal/report/*
   - internal/git/*
@@ -19,7 +19,7 @@ verify:
   - o=$(go test -count=1 -v -run '^(TestFromSubdirectory|TestReview)$' ./internal/engine) && for n in TestFromSubdirectory TestReview; do printf '%s\n' "$o" | grep -q "^--- PASS[:] $n " || exit 1; done && printf '%s\n' "$o" | grep -q '^ *--- PASS[:] TestReview/review_run_from_a_subdirectory_prints_the_same_card '
   - o=$(go test -count=1 -v -run '^TestRoleFromSubdirectory$' ./internal/engine) && printf '%s\n' "$o" | grep -q '^--- PASS[:] TestRoleFromSubdirectory '
   - o=$(go test -count=1 -v -run '^(TestSlotLock|TestSupervisorReadFirst|TestStats[A-Za-z]*)$' ./internal/engine) && for n in TestSlotLock TestSupervisorReadFirst TestStats TestStatsRelease TestStatsBranches TestStatsText TestStatsCommand; do printf '%s\n' "$o" | grep -q "^--- PASS[:] $n " || exit 1; done && for f in TestSlotLock/remote_test.go TestSupervisorReadFirst/roles_test.go; do b=$(awk -v n="${f%%/*}" 'index($0, "func " n "(") == 1 {p=1} p {print} p && /^}/ {exit}' "internal/engine/${f#*/}") && test -n "$b" && ! printf '%s\n' "$b" | grep -qE 'newRepo|doctored|roled|clone[(]|[.](try|ok|fails|git|write|stage|read|commit)[(]|\b(keys|hooks|releases)\b|Command[(]"koryph"' || exit 1; done
-  - export LC_ALL=C && b=$(git merge-base main HEAD) && m=$(git log --format=%H --grep='^refactor(engine)[:] move report, git and settings into packages$' "$b..HEAD") && test -n "$m" && test "$(printf '%s\n' "$m" | wc -l)" -eq 1 && z() { sed -E '/^import [(]/,/^[)]/d; /^import ([a-z]+ )?"/d; s/^[[:space:]]+//; s/[[:space:]]+$//; s/[[:space:]]+/ /g; /^(package [a-z]+|\/\/ SPDX-[A-Za-z-]+[:] .*)?$/d; s#(^|[^/.A-Za-z0-9_])(report|git|settings|ksettings)[.]([A-Z])#\1\3#g' | tr '[:upper:]' '[:lower:]'; } && x() { awk -v w="$1" 'BEGIN {p = 0} /^func TestProtected[(]/ {p = 1} p == w {print} p && /^}/ {p = 0}'; } && c=$(git diff --name-status --no-renames "$m^" "$m" -- '*_test.go') && printf '%s\n' "$c" | grep -qE '^A[[:space:]]+internal/settings/settings_test[.]go$' && test -z "$(printf '%s\n' "$c" | grep -vE '^M[[:space:]]+internal/engine/[a-z0-9_]+_test[.]go$|^A[[:space:]]+internal/settings/settings_test[.]go$')" && test "$(git grep -h '^func Test[A-Za-z]*[(]' "$m" -- internal/engine internal/settings | grep -c '^func TestProtected[(]')" -eq 1 && p=$(git show "$m:internal/settings/settings_test.go" | z) && test -n "$p" && test "$p" = "$(git show "$m^:internal/engine/approve_test.go" | x 1 | z)" && for f in $(printf '%s\n' "$c" | sed -n 's/^M[[:space:]]*//p'); do a=$(git show "$m^:$f" | x 0 | z) && test -n "$a" && test "$a" = "$(git show "$m:$f" | x 0 | z)" || exit 1; done
+  - export LC_ALL=C && b=$(git merge-base main HEAD) && m=$(git log --format=%H --grep='^refactor(engine)[:] move report, git and settings into packages$' "$b..HEAD") && test -n "$m" && test "$(printf '%s\n' "$m" | wc -l)" -eq 1 && z() { sed -E '/^import [(]/,/^[)]/d; /^import ([a-z]+ )?"/d; s/^[[:space:]]+//; s/[[:space:]]+$//; s/[[:space:]]+/ /g; s/(^|[{ ,(])(Msg|Status)[:] /\1/g; /^(package [a-z]+|\/\/ SPDX-[A-Za-z-]+[:] .*)?$/d; s#(^|[^/.A-Za-z0-9_])(report|git|settings|ksettings)[.]([A-Z])#\1\3#g' | tr '[:upper:]' '[:lower:]'; } && x() { awk -v w="$1" 'BEGIN {p = 0} /^func TestProtected[(]/ {p = 1} p == w {print} p && /^}/ {p = 0}'; } && c=$(git diff --name-status --no-renames "$m^" "$m" -- '*_test.go') && printf '%s\n' "$c" | grep -qE '^A[[:space:]]+internal/settings/settings_test[.]go$' && test -z "$(printf '%s\n' "$c" | grep -vE '^M[[:space:]]+internal/engine/[a-z0-9_]+_test[.]go$|^A[[:space:]]+internal/settings/settings_test[.]go$')" && test "$(git grep -h '^func Test[A-Za-z]*[(]' "$m" -- internal/engine internal/settings | grep -c '^func TestProtected[(]')" -eq 1 && p=$(git show "$m:internal/settings/settings_test.go" | z) && test -n "$p" && test "$p" = "$(git show "$m^:internal/engine/approve_test.go" | x 1 | z)" && for f in $(printf '%s\n' "$c" | sed -n 's/^M[[:space:]]*//p'); do a=$(git show "$m^:$f" | x 0 | z) && test -n "$a" && test "$a" = "$(git show "$m:$f" | x 0 | z)" || exit 1; done
   - b=$(git merge-base main HEAD) && m=$(git log --format=%H --grep='^refactor(engine)[:] move report, git and settings into packages$' "$b..HEAD") && test -n "$m" && test "$(git rev-parse "$m^")" = "$b" && test "$(git rev-parse HEAD^)" = "$m" && test "$(git rev-list --count "$b..HEAD")" -eq 2 && test "$(git rev-list --count --merges "$b..HEAD")" -eq 0 && git grep -q 'os[.]Chdir' "$m" -- internal/settings && git grep -qE '^var flock[[:space:]]' "$m" -- internal/engine && d=$(mktemp -d) && trap 'rm -rf "$d"' EXIT && git archive "$m" | tar -x -C "$d" && (cd "$d" && go build ./... && go vet ./...)
   - s=$(sed -n 's/^size[:] *//p' plans/0172-move-report-git-settings.md) && n=$(git diff --numstat --no-renames "$(git merge-base main HEAD)" HEAD | awk '$3 ~ /[.]go$/ && $3 !~ /_test[.]go$/ {a+=$1} END{print a+0}') && echo "product lines $n of size $s" && test "$n" -le "$s"
   - o=$(go test -count=1 -v -run '^TestNoNetworkClient$' ./internal/engine) && printf '%s\n' "$o" | grep -q '^--- PASS[:] TestNoNetworkClient ' && git diff --quiet "$(git merge-base main HEAD)" HEAD -- go.mod go.sum
@@ -103,7 +103,7 @@ Packages): `git` becomes `git.Run`, `loadConfig` becomes `settings.Load`, `proje
    unkeyed fields"), so `stop{...}` at `doctor.go:20` and `stats.go:132`, `178` and `193`
    becomes `report.Stop{Msg: ..., Status: failed}` (lines the qualifier already changes), and
    the three entries of `kinds` (`format.go:35-43`) name `Glob:`, `Check:` and `Write:` (5 lines
-   more; `golines` leaves each within 120 characters). No test holds such a literal.
+   more; `golines` leaves each within 120 characters). One test holds such a literal, `report.Stop` in push_test.go, and it is keyed the same way; line 8 reads `Msg:` and `Status:` as part of the qualifier change.
    Nothing else changes, `loadConfig`'s `os.Chdir` and every package variable included.
 5. **Tests in `internal/engine`**: imports and qualifiers only (`refused` as `report.Refused`;
    `stats_test.go`'s `mainName`, `mainFrom`, `mainID` as `git.MainName`, ...; a `settings`
@@ -289,3 +289,7 @@ YAML string equal to its text, passes `sh -n` and holds no `: `.
 ## Owner answers
 
 The owner answered on 2026-12-16: every recommendation under "For the owner" is accepted as written (size 1630 without amending the spec; the export names; git.Repo, report.IO and engine.Build; the architecture page in row 4; TestSlotLock's own repository). Items 6 (the `ksettings` import name) and 7 (keyed fields in the move commit) are qualifier changes under F4 and follow the same answer.
+
+## Amendment, 2026-12-16
+
+Code review round 1 (research_notes/reviews/0172-code-r1.md) found three defects (a relative signing key read from the caller's directory, a repeated common-directory lookup, and `report.Stop` made an alias) and that lines hand-joined to fit `size:` read worse. The fixes restore `type Stop struct` with keyed fields, also in the one test literal, which line 8 now reads as a qualifier change, and put back the formatter's layout. They bring the measured product lines to 1,661, so `size:` is 1670; the reviewer judged an honest overrun better than compressed code.
