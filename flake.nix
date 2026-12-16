@@ -79,6 +79,7 @@
             packages = tools pkgs ++ [
               pkgs.go
               pkgs.golines
+              pkgs.go-tools
               pkgs.gnumake
               self.inputs.release.packages.${system}.koryph
             ];

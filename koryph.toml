@@ -30,6 +30,10 @@ commit = true
 name = "go vet"
 check = ["go", "vet", "./..."]
 
+[[tool]]
+name = "staticcheck"
+check = ["staticcheck", "./..."]
+
 [autonomy]
 approve = "delegate"
 merge = "delegate"
