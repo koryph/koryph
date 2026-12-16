@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/go-structure.md
-status: draft
+status: approved
 size: 3370
 files:
   - internal/engine/*
