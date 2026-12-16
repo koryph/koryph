@@ -2,17 +2,18 @@
 issue: none
 spec: specs/skills.md
 status: draft
-size: 440
+size: 445
 files:
   - internal/engine/skillfetch.go
   - internal/engine/skillfetch_test.go
   - internal/engine/skills.go
   - internal/engine/skills_test.go
   - internal/engine/merge_test.go
-  - internal/engine/config.go
+  - internal/settings/settings.go
   - internal/engine/plan.go
   - internal/engine/approve.go
   - internal/engine/format.go
+  - internal/engine/precommit.go
   - internal/engine/review.go
   - assets/koryph.mk
   - assets/roles/reviewer.md
@@ -77,8 +78,8 @@ flowchart TD
 
 ## Steps
 
-01. **The sources** (F4, UC1; AC1, AC14). `config.Skill` gains `Sources []string`
-    (`skill.sources`), empty by default. `policy()` refuses, as it refuses a malformed `[[tool]]`
+01. **The sources** (F4, UC1; AC1, AC14). `settings.Config`'s `Skill` gains
+    `Sources []string` (`skill.sources`), empty by default. `settings.Policy` refuses, as it refuses a malformed `[[tool]]`
     entry, an entry that is not one git repository's exact address: an absolute URL of scheme
     `https`, `ssh` or `file`, with a host for `https` and `ssh`, a non-empty path, no password in
     its user part, no query, no fragment, no white space or control character and not starting
@@ -90,7 +91,7 @@ flowchart TD
     front-matter list. A `pin` has `name`, `source`, `path`, `ref`, `commit` and `tree`, all
     strings: F7's four, the skill's name and the ref the lock records (F14). One function,
     `checkPins`, refuses a pin whose fields break step 3's rule or whose plan's `files:` do not
-    match `.agents/skills/<name>/SKILL.md` and `.agents/skills.lock` (by `matches`, as the commit
+    match `.agents/skills/<name>/SKILL.md` and `.agents/skills.lock` (by `settings.Matches`, as the commit
     guard reads `files:`); `koryph approve` runs it, so a malformed pin is never approved, and
     `koryph skill apply` runs it again. `plans.md` documents `pins:` as the field a fetched
     skill's plan carries, copied from the fetch's output, and that it is valid only in a plan
@@ -221,7 +222,8 @@ flowchart TD
     `koryph upgrade` restores its files. It prints `placed: <name> at tree <tree>` for each pin.
 
 11. **Commands** (F22). `Usage` gains `skill fetch SOURCE PATH [REF]`, `skill fetch NAME` and
-    `skill apply`; `Command` dispatches `skill` to them. Another subcommand or a wrong count of
+    `skill apply`; `Command` dispatches `skill` to them through its `run`, each taking the
+    `*git.Repo` and the `report.IO`, as the other commands do. Another subcommand or a wrong count of
     arguments prints the usage line, as for other commands. `assets/koryph.mk` gains, as every
     other command a person runs has one, the target
     `skill: ## Fetch a skill from a listed source, or place plan/<slug>'s pins (A="fetch SOURCE PATH [REF]"|"fetch NAME"|apply)`
@@ -235,8 +237,10 @@ flowchart TD
     entry's `tree`, each naming the skill. It runs no `git` against another machine.
 
 13. **Left alone by the project's tools** (F25; AC15). One function gives the globs
-    `.agents/skills/<name>/*` of the lock's entries at a revision. `format` skips the files they
-    match, read from the index, as it skips `.koryph/`, so `koryph fmt`, `koryph lint` and the
+    `.agents/skills/<name>/*` of the lock's entries at a revision, read through the `*git.Repo`.
+    `format` skips the files they match, read from the index, as it skips `.koryph/`; since it
+    takes no repository, it gains the globs as a parameter, which its callers `fmtFiles`, `lint`
+    and `preCommit` read with theirs. So `koryph fmt`, `koryph lint` and the
     commit guard leave a fetched skill's files to no built-in formatter and no `[[tool]]`;
     `lint`'s width guard skips them; `lines` leaves them out of every count, matched against
     the lock at the range's tip and at its base, so `total`, and with it doctor's and the
@@ -387,17 +391,18 @@ placed and the signed step that places exactly what an approver read.
 
 ## Expected size
 
-About 440 added lines of product code, as the merge gate counts them (added lines only, so
+About 445 added lines of product code, as the merge gate counts them (added lines only, so
 nothing removed offsets them): the sources and their address rule (20), the pin, the lock and
 their validation with the ref rule and `checkPins` (55), the source options of step 4 (10),
 reading a tree, the two-form attributes and the shared check hooks (45), the reports (10), the
 two reading commands (15), the fetch of a new skill and of an update with its refusals, the
 exact-name ref lookup and output (115), `apply` with its refusals, the `files:` check and
 restore (90), doctor's lock checks (25), the uncounted globs and their three uses (20), the
-commands and the make target (12): 417 new lines; and about 25 existing lines rewritten, each
+commands and the make target (12): 417 new lines; and about 28 existing lines rewritten, each
 counted as added: `checkSkill`'s file-naming parameter and its callers, `diffAttrs`' source,
-the `[[skill.allow]]` lookup moved out of `checkSkills`, the name finding's wording, and the
-calls in `format`, `lines` and `approve`, and the plan's front-matter type. The lines the
+the `[[skill.allow]]` lookup moved out of `checkSkills`, the name finding's wording, the calls
+in `lines` and `approve`, `format`'s globs parameter and its three callers (since 0172 `format`
+takes no repository, so the globs are read where one is), and the plan's front-matter type. The lines the
 moved lookup leaves behind are removals and lower nothing.
 
 The spec's row says about 250. Measured beside it: 0094 was sized 280 and finished at 326
