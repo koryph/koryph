@@ -47,8 +47,10 @@ func Command(name string, args []string) (int, bool) {
 	}
 	switch name {
 	case "approve":
-		// Joined, a missing or extra argument is refused as a plan name.
-		return run(name, func() { approve(strings.Join(args, " ")) }), true
+		if len(args) != 1 || strings.HasPrefix(args[0], "-") {
+			return usage(name), true
+		}
+		return run(name, func() { approve(args[0]) }), true
 	case "review", "merge":
 		args = append(args, "", "")
 		if args[1] != "" {
@@ -81,6 +83,9 @@ func Command(name string, args []string) (int, bool) {
 		// Joined, a missing or extra argument is refused as a version.
 		return run(name, func() { release(strings.Join(args, " ")) }), true
 	case "diff":
+		if len(args) > 1 || len(args) == 1 && strings.HasPrefix(args[0], "-") {
+			return usage(name), true
+		}
 		code := 0
 		status := run(name, func() { code = diff(strings.Join(args, " ")) })
 		return cmp.Or(status, code), true
@@ -116,6 +121,14 @@ func Command(name string, args []string) (int, bool) {
 		return run(name, func() { setHost(a[0], a[1]) }), true
 	}
 	return 0, false
+}
+
+// usage prints the line of Usage that names command on standard error and returns 2, the status
+// of a usage error.
+func usage(command string) int {
+	i := slices.IndexFunc(Usage, func(line string) bool { return strings.Fields(line)[0] == command })
+	fmt.Fprintln(os.Stderr, "usage: koryph "+Usage[i])
+	return 2
 }
 
 func requireCleanMain(what string) {

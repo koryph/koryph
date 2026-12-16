@@ -54,3 +54,8 @@ func TestDiff(t *testing.T) {
 		r.fails(t, `delta is not on PATH.*Next: enter the dev shell`, refusal, "PATH="+t.TempDir(), "koryph", "diff", "k")
 	})
 }
+
+func TestDiffUsage(t *testing.T) {
+	usageCases(t, "usage: koryph diff [PLAN]",
+		[]string{"diff", "a", "b"}, []string{"diff", "--help"}, []string{"diff", "-h"}, []string{"diff", "--stat"})
+}
