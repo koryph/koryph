@@ -8,10 +8,13 @@ package settings
 import (
 	"cmp"
 	"errors"
+	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/BurntSushi/toml"
 	"github.com/koryph/koryph/internal/git"
@@ -46,6 +49,8 @@ type Config struct {
 			Name, Reason string
 			May          []string
 		}
+		// The git repositories skills may be fetched from, each one exact address.
+		Sources []string
 	}
 	// The least independence a review must reach: one of Levels.
 	Review struct {
@@ -191,6 +196,15 @@ func Policy(repo *git.Repo) (Config, toml.MetaData) {
 			configRefuse(repo, entry+" needs may: one or more of "+strings.Join(kinds, ", "))
 		}
 	}
+	for i, address := range c.Skill.Sources {
+		why := sourceFault(address)
+		if why == "" && slices.Contains(c.Skill.Sources[:i], address) {
+			why = "is listed twice"
+		}
+		if why != "" {
+			configRefuse(repo, fmt.Sprintf("the skill.sources entry %q on %s %s", address, repo.Main, why))
+		}
+	}
 	// The float ranges are negated so NaN, which TOML allows, is refused too.
 	for _, bad := range []struct {
 		key, rng string
@@ -208,6 +222,32 @@ func Policy(repo *git.Repo) (Config, toml.MetaData) {
 		configRefuse(repo, "lint.width on "+repo.Main+" must be above 0")
 	}
 	return c, meta
+}
+
+// sourceFault is why address is not one git repository's exact address, or "" when it is: an absolute https, ssh
+// or file URL, with a host for https and ssh, a path, and no password, query or fragment.
+func sourceFault(address string) string {
+	u, err := url.Parse(address)
+	switch {
+	case strings.HasPrefix(address, "-"):
+		return "starts with -"
+	case strings.ContainsFunc(address, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }):
+		return "holds white space or a control character"
+	case err != nil || !slices.Contains([]string{"https", "ssh", "file"}, u.Scheme) ||
+		!strings.HasPrefix(address, u.Scheme+"://"):
+		return "is not an absolute https, ssh or file URL"
+	case u.Scheme != "file" && u.Hostname() == "":
+		return "names no host"
+	case u.Path == "" || u.Path == "/":
+		return "names no repository path"
+	}
+	if _, password := u.User.Password(); password {
+		return "holds a password"
+	}
+	if strings.ContainsAny(address, "?#") {
+		return "holds a query or a fragment"
+	}
+	return ""
 }
 
 const Scope = `[a-z0-9][a-z0-9._/-]*`
