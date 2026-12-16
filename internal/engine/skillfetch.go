@@ -78,20 +78,34 @@ func askFault(r *git.Repo, name, folder, ref string) string {
 	return ""
 }
 
-// checkPins refuses what unless each pin of plan p, plans/<slug>.md at file, keeps the pin's rule and is in a plan
-// whose files: match its skill's SKILL.md and the lock, as the commit guard reads files:.
+// pinsFault is the first of pins, counted from 1, that breaks the pin's rule or names the skill an earlier one
+// names, and why; 0 and "" when they all keep it. A plan's pins: and the lock both hold distinct names.
+func pinsFault(r *git.Repo, pins []pin) (int, string) {
+	for i, p := range pins {
+		if why := pinFault(r, p); why != "" {
+			return i + 1, why
+		}
+		if slices.ContainsFunc(pins[:i], func(q pin) bool { return q.Name == p.Name }) {
+			return i + 1, fmt.Sprintf("names the skill %q again", p.Name)
+		}
+	}
+	return 0, ""
+}
+
+// checkPins refuses what unless the pins of plan p, plans/<slug>.md at file, keep pinsFault's rule and are in a plan
+// whose files: match each skill's SKILL.md and the lock, as the commit guard reads files:.
 func checkPins(r *git.Repo, what, file string, p plan) {
-	for i, q := range p.Pins {
-		why := pinFault(r, q)
+	i, why := pinsFault(r, p.Pins)
+	for j, q := range p.Pins {
 		if md := ksettings.SkillsDir + q.Name + "/SKILL.md"; why == "" &&
 			!(ksettings.Matches(md, p.Files) && ksettings.Matches(lockFile, p.Files)) {
-			why = "is in a plan whose files: do not match " + md + " and " + lockFile
+			i, why = j+1, "is in a plan whose files: do not match "+md+" and "+lockFile
 		}
-		if why != "" {
-			report.Refuse(what, fmt.Sprintf("%s's pin %d %s", file, i+1, why),
-				"copy the pins: block koryph skill fetch printed, and list the skill's folder and "+lockFile+" in files:",
-				"owner")
-		}
+	}
+	if why != "" {
+		report.Refuse(what, fmt.Sprintf("%s's pin %d %s", file, i, why),
+			"copy the pins: block koryph skill fetch printed, and list the skill's folder and "+lockFile+" in files:",
+			"owner")
 	}
 }
 
@@ -107,13 +121,8 @@ func parseLock(r *git.Repo, text string) ([]pin, error) {
 	if unknown := meta.Undecoded(); len(unknown) > 0 {
 		return nil, fmt.Errorf("it has the unknown key %s", unknown[0])
 	}
-	for i, p := range lock.Skill {
-		if why := pinFault(r, p); why != "" {
-			return nil, fmt.Errorf("its entry %d %s", i+1, why)
-		}
-		if slices.ContainsFunc(lock.Skill[:i], func(q pin) bool { return q.Name == p.Name }) {
-			return nil, fmt.Errorf("it names the skill %q twice", p.Name)
-		}
+	if i, why := pinsFault(r, lock.Skill); why != "" {
+		return nil, fmt.Errorf("its entry %d %s", i, why)
 	}
 	return lock.Skill, nil
 }
@@ -178,12 +187,17 @@ func sourceGit(r *git.Repo, source string, args ...string) (string, error) {
 
 // resolve is the commit ref names at source and the name to fetch it by: a full object id is the commit itself;
 // HEAD is the source's HEAD, its default branch; any other ref is exactly one of its branch and its tag, a tag
-// peeled to its commit.
+// peeled to its commit by the ^{} line the source lists for an annotated tag.
 func resolve(r *git.Repo, source, ref string) (commit, name string) {
 	if objectID.MatchString(ref) {
 		return ref, ref
 	}
-	out, err := sourceGit(r, source, "ls-remote", "--end-of-options", source, ref)
+	branch, tag := "refs/heads/"+ref, "refs/tags/"+ref
+	names := []string{branch, tag, tag + "^{}"}
+	if ref == "HEAD" {
+		names = []string{"HEAD"}
+	}
+	out, err := sourceGit(r, source, slices.Concat([]string{"ls-remote", "--end-of-options", source}, names)...)
 	if err != nil {
 		report.Refuse("the fetch", source+" cannot be reached ("+err.Error()+")",
 			"check the address and the network, then fetch again", "you")
@@ -194,7 +208,6 @@ func resolve(r *git.Repo, source, ref string) (commit, name string) {
 			ids[name] = id
 		}
 	}
-	branch, tag := "refs/heads/"+ref, "refs/tags/"+ref
 	switch {
 	case ref == "HEAD" && ids["HEAD"] != "":
 		return ids["HEAD"], "HEAD"
@@ -228,8 +241,10 @@ func fetchObjects(r *git.Repo, source, name, commit string) {
 		report.Refuse("the fetch", source+" cannot be reached ("+err.Error()+")",
 			"check the address and the network, then fetch again", "you")
 	}
-	if _, code := r.Run("cat-file", "-e", commit+"^{commit}"); code != 0 {
-		report.Refuse("the fetch", "the ref moved at "+source+" between resolving it and fetching it", "fetch again", "you")
+	// The pin records this id as its commit, so it must name a commit itself, not a tag that peels to one.
+	if kind, _ := r.Run("cat-file", "-t", commit); strings.TrimSpace(kind) != "commit" {
+		report.Refuse("the fetch", "the ref moved at "+source+" between resolving it and fetching it, or "+commit+
+			" names no commit", "fetch again, by a branch, a tag or a commit", "you")
 	}
 }
 
@@ -465,23 +480,30 @@ func skillApply(r *git.Repo, o report.IO) {
 			ksettings.SkillsDir+" in a plan", "move them in a plan of their own, then koryph skill apply again", "you")
 	}
 	checkPins(r, "the apply", file, p)
-	// own are the lock and, when it is missing, the link; paths add each pin's folder.
 	makeLink := err != nil
-	own := []string{lockFile}
-	if makeLink {
-		own = append(own, ksettings.SkillsLink)
-	}
-	paths := slices.Clone(own)
+	paths := []string{lockFile, ksettings.SkillsLink}
 	for _, q := range p.Pins {
 		paths = append(paths, ksettings.SkillsDir+q.Name)
 	}
-	if r.Must(append([]string{"status", "--porcelain=v1", "--untracked-files=all", "--"}, paths...)...) != "" {
+	// Ignored files count too: the apply replaces each folder whole.
+	status := append([]string{"status", "--porcelain=v1", "--untracked-files=all", "--ignored", "--"}, paths...)
+	if r.Must(status...) != "" {
 		report.Refuse("the apply", "the skills' folders, the lock or the link have uncommitted changes",
 			"commit or discard them, then koryph skill apply again", "you")
 	}
 	locked := readLock(r, "HEAD")
-	// The paths it writes are checked against files: before anything changes, so the commit guard refuses none.
+	// changed are the paths the apply writes or removes, each checked against files: before anything changes, so the
+	// commit guard refuses none.
+	changed := []string{lockFile}
+	if makeLink {
+		changed = append(changed, ksettings.SkillsLink)
+	}
 	var outside []string
+	for _, f := range changed {
+		if !ksettings.Matches(f, p.Files) {
+			outside = append(outside, f)
+		}
+	}
 	for _, q := range p.Pins {
 		folder := ksettings.SkillsDir + q.Name
 		at, _ := r.Run("rev-parse", "-q", "--verify", "--end-of-options", q.Commit+":"+q.Path)
@@ -499,20 +521,19 @@ func skillApply(r *git.Repo, o report.IO) {
 		if checked.found != nil {
 			report.Refuse("the apply", strings.Join(checked.found, "; "), "ask the owner to replace the pin", "you")
 		}
-		for _, f := range checked.files {
+		// The installed copy's files, which the apply removes, came from a source too: each is named by its blob.
+		files := checked.files
+		installed := r.Must("ls-tree", "-r", "-z", "--format=%(objectname) %(path)", "HEAD", "--", folder+"/")
+		for _, entry := range strings.Split(installed, "\x00") {
+			if id, f, ok := strings.Cut(entry, " "); ok {
+				files = append(files, skillFile{path: f, blob: id})
+			}
+		}
+		for _, f := range files {
+			changed = append(changed, f.path)
 			if !ksettings.Matches(f.path, p.Files) {
 				outside = append(outside, blobLabel(f))
 			}
-		}
-		for _, f := range strings.Split(r.Must("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", folder+"/"), "\x00") {
-			if f != "" && !ksettings.Matches(f, p.Files) {
-				outside = append(outside, f)
-			}
-		}
-	}
-	for _, f := range own {
-		if !ksettings.Matches(f, p.Files) {
-			outside = append(outside, f)
 		}
 	}
 	if outside != nil {
@@ -520,14 +541,21 @@ func skillApply(r *git.Repo, o report.IO) {
 			"ask the owner to list them in the plan's files:", "owner")
 	}
 
-	// Every path was as committed, so whatever stops the apply from here puts them back from HEAD.
+	// Every changed path was as committed, so whatever stops the apply from here removes them, and the folders they
+	// leave empty, and puts back those HEAD holds.
 	defer func() {
 		if stopped := recover(); stopped != nil {
-			r.Must(append([]string{"rm", "-rq", "--cached", "--ignore-unmatch", "--"}, paths...)...)
-			for _, f := range paths {
-				_ = os.RemoveAll(filepath.Join(r.Top, f))
+			r.Must(append([]string{"rm", "-q", "--cached", "--ignore-unmatch", "--"}, changed...)...)
+			for _, f := range changed {
+				_ = os.Remove(filepath.Join(r.Top, f))
+				// Else doctor would find an empty skill folder with no SKILL.md.
+				for d := path.Dir(f); d != "."; d = path.Dir(d) {
+					if os.Remove(filepath.Join(r.Top, d)) != nil {
+						break
+					}
+				}
 			}
-			ls := append([]string{"ls-tree", "-z", "--name-only", "HEAD", "--"}, paths...)
+			ls := append([]string{"ls-tree", "-r", "-z", "--name-only", "HEAD", "--"}, changed...)
 			if committed := strings.FieldsFunc(r.Must(ls...), func(c rune) bool { return c == 0 }); committed != nil {
 				r.Must(append([]string{"checkout", "HEAD", "--"}, committed...)...)
 			}
@@ -548,15 +576,36 @@ func skillApply(r *git.Repo, o report.IO) {
 			report.Fail("cannot make %s: %v", ksettings.SkillsLink, err)
 		}
 	}
-	r.Must(append([]string{"add", "--"}, own...)...)
-	commit := exec.Command("git", append([]string{"commit", "-q", "-m", "chore(skills): place fetched skills", "--"},
-		paths...)...)
-	commit.Dir, commit.Stdout, commit.Stderr = r.Top, o.Out, o.Err
-	if err := commit.Run(); err != nil {
-		report.Refuse("the apply", "the commit was refused ("+err.Error()+", output above), so nothing is placed",
-			"fix what it reports, then koryph skill apply again", "you")
-	}
+	r.Must("add", "--", lockFile, ksettings.SkillsLink)
+	commitStaged(r, o, changed)
 	for _, q := range p.Pins {
 		fmt.Fprintf(o.Out, "placed: %s at tree %s\n", q.Name, q.Tree)
+	}
+}
+
+// commitStaged commits HEAD with the index's entries for paths alone, through the hooks. It builds that commit in a
+// temporary index, so git takes no file from the working tree, which a clean filter or an eol attribute would change,
+// and other staged changes stay staged.
+func commitStaged(r *git.Repo, o report.IO, paths []string) {
+	dir, err := os.MkdirTemp("", "koryph-apply")
+	if err != nil {
+		report.Fail("cannot make a temporary directory: %v", err)
+	}
+	defer os.RemoveAll(dir)
+	entries := r.Must(append([]string{"ls-files", "-s", "-z", "--"}, paths...)...)
+	run := func(stdin string, args ...string) error {
+		cmd := exec.Command("git", args...)
+		cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr = r.Top, strings.NewReader(stdin), o.Out, o.Err
+		cmd.Env = append(os.Environ(), "GIT_INDEX_FILE="+filepath.Join(dir, "index"))
+		return cmd.Run()
+	}
+	if err := errors.Join(run("", "read-tree", "HEAD"),
+		run("", append([]string{"rm", "-q", "--cached", "--ignore-unmatch", "--"}, paths...)...),
+		run(entries, "update-index", "-z", "--index-info")); err != nil {
+		report.Fail("cannot stage the placed skills in a temporary index: %v", err)
+	}
+	if err := run("", "commit", "-q", "-m", "chore(skills): place fetched skills"); err != nil {
+		report.Refuse("the apply", "the commit was refused ("+err.Error()+", output above), so nothing is placed",
+			"fix what it reports, then koryph skill apply again", "you")
 	}
 }

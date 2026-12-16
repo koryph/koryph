@@ -274,6 +274,13 @@ func TestSkillFetch(t *testing.T) {
 			t.Errorf("diff:\n%s", shown)
 		}
 	})
+	s.git("tag", "-a", "-m", "v1", "v1", s.base)
+	t.Run("an annotated tag pins the commit it names, not the tag", func(t *testing.T) {
+		out, code := c.fetched(s.address, "skills/good", "v1")
+		if block, commit, _ := pinned(t, out); code != 0 || commit != s.base || pinField(block, "ref") != "v1" {
+			t.Errorf("status %d, commit %s, not %s:\n%s", code, commit, s.base, out)
+		}
+	})
 
 	md := "skills/good/SKILL.md"
 	blob := func(rel string) string { return "the file with blob " + s.id(t, "HEAD:skills/good/"+rel) }
@@ -518,10 +525,11 @@ func TestSkillFetch(t *testing.T) {
 
 func TestSkillApply(t *testing.T) {
 	c, s := sourced(t)
-	// A SKILL.md mdformat would rewrite, and a reference line wider than lint.width.
+	// A SKILL.md mdformat would rewrite, a reference line wider than lint.width, and a file with CRLF line ends.
 	s.base = s.publish(func() {
 		s.write("skills/good/SKILL.md", skill("good", "Checks the fixture.", "* one\n* two\n"))
 		s.write("skills/good/references/wide.txt", strings.Repeat("x", 130)+"\n")
+		s.write("skills/good/references/crlf.txt", "one\r\ntwo\r\n")
 	})
 	out, _ := c.fetched(s.address, "skills/good")
 	block, _, tree := pinned(t, out)
@@ -537,15 +545,22 @@ func TestSkillApply(t *testing.T) {
 	_, _ = c.fetched(s.address, "skills/bad")
 	c.pinPlan(t, "bad", []string{".agents/skills/bad/*", ".agents/skills.lock", ".claude/skills"}, badBlock)
 
-	refused := func(t *testing.T, why string) {
+	// refused runs apply, with env, which must be refused with why and leave the checkout as it was.
+	refused := func(t *testing.T, why string, env ...string) string {
 		t.Helper()
 		before := c.ok(t, "status", "--porcelain") + c.id(t, "HEAD")
-		if out, err := c.try("koryph", "skill", "apply"); exitStatus(err) != 3 || !strings.Contains(out, why) {
+		out, err := c.try(append(env, "koryph", "skill", "apply")...)
+		if exitStatus(err) != 3 || !strings.Contains(out, why) {
 			t.Errorf("not refused with %q (%v):\n%s", why, err, out)
 		}
 		if after := c.ok(t, "status", "--porcelain") + c.id(t, "HEAD"); after != before {
 			t.Errorf("before:\n%s\nafter:\n%s", before, after)
 		}
+		return out
+	}
+	// info writes the clone's own info/<name>, of attributes or of ignored paths.
+	info := func(name, content string) {
+		c.write(strings.TrimSpace(c.ok(t, "rev-parse", "--git-path", "info/"+name)), content)
 	}
 	t.Run("on the main branch apply is refused", func(t *testing.T) { refused(t, "not a plan's branch") })
 	for _, p := range []struct{ slug, why string }{
@@ -568,9 +583,24 @@ func TestSkillApply(t *testing.T) {
 		}
 	})
 	c.remove(".claude/skills")
+	t.Run("a commit the hooks refuse leaves nothing apply placed", func(t *testing.T) {
+		refused(t, "the commit was refused", "GIT_AUTHOR_EMAIL=nobody@example.com")
+		for _, p := range []string{".agents/skills/good", ".claude/skills"} {
+			if _, err := os.Lstat(filepath.Join(c.dir, p)); err == nil {
+				t.Errorf("%s is left", p)
+			}
+		}
+	})
 
 	total := c.doctorTotal(t)
+	// A project's text eol=lf would rewrite the CRLF file were apply to add it from the working tree again.
+	info("attributes", "*.txt text eol=lf\n")
+	c.stage("docs/user/staged.md", "staged\n")
 	out, err := c.try("koryph", "skill", "apply")
+	staged := c.ok(t, "diff", "--cached", "--name-only")
+	info("attributes", "")
+	c.git("rm", "-q", "--cached", "docs/user/staged.md")
+	c.remove("docs/user/staged.md")
 	lock := c.read(".agents/skills.lock")
 	t.Run("apply commits the pinned tree, the lock entry and the link alone", func(t *testing.T) {
 		if err != nil || !strings.Contains(out, "placed: good at tree "+tree) || safe.MatchString(out) {
@@ -585,12 +615,16 @@ func TestSkillApply(t *testing.T) {
 			}
 		}
 		want := ".agents/skills.lock\n.agents/skills/good/SKILL.md\n.agents/skills/good/assets/logo.png\n" +
-			".agents/skills/good/references/wide.txt\n.agents/skills/good/references/" + marker + ".md\n.claude/skills\n"
+			".agents/skills/good/references/crlf.txt\n.agents/skills/good/references/wide.txt\n" +
+			".agents/skills/good/references/" + marker + ".md\n.claude/skills\n"
 		if got := c.ok(t, "show", "--name-only", "--format=", "HEAD"); got != want {
 			t.Errorf("the commit holds:\n%s", got)
 		}
 		if subject := c.ok(t, "log", "-1", "--format=%s"); subject != "chore(skills): place fetched skills\n" {
 			t.Errorf("subject %q", subject)
+		}
+		if staged != "docs/user/staged.md\n" {
+			t.Errorf("staged after the apply:\n%s", staged)
 		}
 	})
 	t.Run("lint passes and fmt leaves the fetched files as they were", func(t *testing.T) {
@@ -638,9 +672,30 @@ func TestSkillApply(t *testing.T) {
 	})
 	out, _ = c.fetched("good")
 	update, commit, moved := pinned(t, out)
+	good := ".agents/skills/good/"
+	c.pinPlan(t, "narrow", []string{good + "SKILL.md", good + "assets/*", good + "references/new.md",
+		good + "references/crlf.txt", good + "references/" + marker + ".md", ".agents/skills.lock"}, update)
+	c.git("switch", "-q", "-c", "plan/narrow")
+	t.Run("an update whose files: miss a file it removes is refused, naming the file by its blob", func(t *testing.T) {
+		out := refused(t, "files: do not match the file with blob "+c.id(t, "HEAD:"+good+"references/wide.txt"))
+		if strings.Contains(out, "wide.txt") {
+			t.Errorf("the refusal names a fetched path:\n%s", out)
+		}
+	})
+	c.git("switch", "-q", "main")
 	c.pinPlan(t, "update", all[:2], update)
 	c.git("gc", "-q", "--prune=now")
 	c.git("switch", "-q", "-c", "plan/update")
+	c.remove(".claude/skills")
+	c.link("elsewhere", ".claude/skills")
+	t.Run("a changed link is refused before anything changes", func(t *testing.T) { refused(t, "uncommitted changes") })
+	c.git("checkout", "--", ".claude/skills")
+	info("exclude", "*.local\n")
+	c.write(good+"notes.local", "mine\n")
+	t.Run("an ignored file in the skill's folder is refused before anything changes", func(t *testing.T) {
+		refused(t, "uncommitted changes")
+	})
+	c.remove(good + "notes.local")
 	before := c.objects(t)
 	fetch := "koryph skill fetch " + s.address + " skills/good " + commit
 	t.Run("an update whose tree was pruned is refused, naming the fetch that brings it back", func(t *testing.T) {
@@ -687,9 +742,11 @@ func TestSkillApply(t *testing.T) {
 	})
 	c.git("switch", "-q", "main")
 
+	twice := prunedBlock + strings.TrimPrefix(prunedBlock, "pins:\n")
 	for _, p := range []struct{ name, block string }{
 		{"a ref --upload-pack=x", strings.Replace(prunedBlock, "ref: HEAD", "ref: --upload-pack=x", 1)},
 		{"files: without the lock", prunedBlock},
+		{"the name of an earlier pin", twice},
 	} {
 		files := []string{".agents/skills/pruned/*", ".agents/skills.lock"}
 		if p.block == prunedBlock {
@@ -701,6 +758,16 @@ func TestSkillApply(t *testing.T) {
 			c.fails(t, "refused the approval: .*pin", refusal, approveAs("key", "refused")...)
 		})
 	}
+	front := "---\nstatus: %s\nsize: 1\nfiles:\n  - .agents/skills/pruned/*\n  - .agents/skills.lock\n" + twice +
+		"verify: []\n---\n"
+	c.onMain("plans/twice.md", fmt.Sprintf(front, "draft"))
+	c.stage("plans/twice.md", fmt.Sprintf(front, "approved"))
+	c.git("-c", "gpg.format=ssh", "-c", "user.signingkey="+filepath.Join(keys, "key"), "commit", "-q", "-S",
+		"--no-verify", "-m", "docs(plans): approve twice")
+	c.git("switch", "-q", "-c", "plan/twice")
+	t.Run("apply refuses an approved plan whose two pins name one skill", func(t *testing.T) {
+		refused(t, `pin 2 names the skill "pruned" again`)
+	})
 }
 
 func TestSkillsUncounted(t *testing.T) {
