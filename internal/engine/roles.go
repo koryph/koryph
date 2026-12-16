@@ -20,6 +20,9 @@ import (
 	"syscall"
 
 	"github.com/BurntSushi/toml"
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
+	ksettings "github.com/koryph/koryph/internal/settings"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -51,7 +54,7 @@ func userSettings() settings {
 	s.Orca.SupervisorApproves, s.Orca.Configure = true, true
 	meta, err := toml.DecodeFile(s.file, &s)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		fail("%s does not parse", s.file)
+		report.Fail("%s does not parse", s.file)
 	}
 	known, listed := []string{"claude", "codex", "grok"}, s.Harnesses
 	var unread []string
@@ -73,7 +76,7 @@ func userSettings() settings {
 		}
 	}
 	if slices.Sort(unread); unread != nil {
-		refuse(
+		report.Refuse(
 			"to use "+s.file,
 			"it has keys koryph does not read: "+strings.Join(unread, ", "),
 			"correct them in "+s.file,
@@ -81,7 +84,7 @@ func userSettings() settings {
 		)
 	}
 	if s.Orca.Reviewer != "" && s.Orca.Reviewer != "job" {
-		refuse(
+		report.Refuse(
 			"to use "+s.file,
 			"orca.reviewer is '"+s.Orca.Reviewer+"'; it takes only \"job\"",
 			"correct it in "+s.file,
@@ -136,9 +139,6 @@ func (s settings) model(h, role string) string {
 	return cmp.Or(m[role], m[rolePages()[role].Tier])
 }
 
-// levels are a review's independence, weakest first.
-var levels = []string{"session", "model", "harness"}
-
 // independence is the level the user's settings give a review, the line that states it, and the
 // next step when they give no harness.
 func (s settings) independence() (level int, line, next string) {
@@ -158,23 +158,23 @@ func (s settings) independence() (level int, line, next string) {
 			known = append(known, r[0]+" "+d)
 		}
 	}
-	if line = levels[level]; known != nil {
+	if line = ksettings.Levels[level]; known != nil {
 		line += " (" + strings.Join(known, ", ") + ")"
 	}
-	return level, printable(line, ""), next
+	return level, report.Printable(line, ""), next
 }
 
 // requireIndependence refuses what below the project's floor and returns the line.
-func requireIndependence(what string, c config, s settings) string {
+func requireIndependence(what string, c ksettings.Config, s settings) string {
 	level, line, next := s.independence()
-	if floor := c.Review.Independence; level < slices.Index(levels, floor) {
+	if floor := c.Review.Independence; level < slices.Index(ksettings.Levels, floor) {
 		lack := map[string]string{
 			"harness": "another harness for the reviewer",
 			"model":   "a model of its own for the reviewer beside a named one for the implementer",
 		}[floor]
-		refuse(
+		report.Refuse(
 			what,
-			"the settings reach "+line+", below review.independence "+floor+" on "+mainBranch(),
+			"the settings reach "+line+", below review.independence "+floor+" on "+git.MainBranch(),
 			cmp.Or(next, "set "+lack+" in "+s.file),
 			"you",
 		)
@@ -199,7 +199,7 @@ func rolePages() map[string]rolePage {
 		var r rolePage
 		front, _, _ := strings.Cut(strings.TrimPrefix(string(text), "---\n"), "\n---\n")
 		if yaml.Unmarshal([]byte(front), &r) != nil || r.Description == "" || !slices.Contains(tiers, r.Tier) {
-			fail("%s has no description or no tier planning, standard or fast in its front matter", page)
+			report.Fail("%s has no description or no tier planning, standard or fast in its front matter", page)
 		}
 		roles[strings.TrimSuffix(path.Base(page), ".md")] = r
 	}
@@ -239,7 +239,7 @@ func (s sources) page(p string) (string, bool) {
 }
 
 // projectPages checks [instructions] of c, keeping the text of each project page it names.
-func projectPages(c config) sources {
+func projectPages(c ksettings.Config) sources {
 	s := sources{
 		added:    map[string][]string{},
 		replaced: map[string]string{},
@@ -259,13 +259,13 @@ func projectPages(c config) sources {
 	// Pages are read through the checkout's top, where loadConfig moved, so no link leads outside it.
 	top, err := os.OpenRoot(".")
 	if err != nil {
-		fail("cannot open the checkout: %v", err)
+		report.Fail("cannot open the checkout: %v", err)
 	}
 	defer top.Close()
 	// project keeps the text of f if it is the exact path of a tracked file read as a regular file inside the checkout.
 	project := func(f any) bool {
 		p, _ := f.(string)
-		out, code := git("ls-files", "-z", "--", ":(literal)"+p)
+		out, code := git.Run("ls-files", "-z", "--", ":(literal)"+p)
 		if code != 0 || out != p+"\x00" {
 			return false
 		}
@@ -326,10 +326,10 @@ func projectPages(c config) sources {
 // require refuses while the check of [instructions] names an entry.
 func (s sources) require() {
 	if s.wrong != nil {
-		refuse(
-			"to use [instructions] of koryph.toml on "+mainBranch(),
+		report.Refuse(
+			"to use [instructions] of koryph.toml on "+git.MainBranch(),
 			strings.Join(s.wrong, "; "),
-			"restore each page in the checkout, or ask the owner to correct koryph.toml on "+mainBranch(),
+			"restore each page in the checkout, or ask the owner to correct koryph.toml on "+git.MainBranch(),
 			"you",
 		)
 	}
@@ -403,13 +403,13 @@ func instructions(role string, s sources, u settings, guides, skills []string) s
 func task(slug string) (string, plan) {
 	requireSlug("the task", slug)
 	p := readPlan(slug)
-	text, _ := onMain("plans/" + slug + ".md")
+	text, _ := git.OnMain("plans/" + slug + ".md")
 	where := "no worktree has it checked out"
-	if wt := strings.TrimSpace(must("for-each-ref", "--format=%(worktreepath)", "refs/heads/plan/"+slug)); wt != "" {
+	if wt := strings.TrimSpace(git.Must("for-each-ref", "--format=%(worktreepath)", "refs/heads/plan/"+slug)); wt != "" {
 		where = "checked out in " + wt
 	}
-	return "<task>\nplan: plans/" + slug + ".md, status " + p.Status + ", as " + mainBranch() + " holds it\nspec: " +
-		p.Spec + "\nbranch: plan/" + slug + ", " + where + "\nmain branch: " + mainBranch() + "\n\n" +
+	return "<task>\nplan: plans/" + slug + ".md, status " + p.Status + ", as " + git.MainBranch() + " holds it\nspec: " +
+		p.Spec + "\nbranch: plan/" + slug + ", " + where + "\nmain branch: " + git.MainBranch() + "\n\n" +
 		strings.TrimRight(text, "\n") + "\n</task>\n", p
 }
 
@@ -423,14 +423,14 @@ func role(command string, args []string) {
 	roles := rolePages()
 	r, ok := roles[name]
 	if !ok {
-		refuse(
+		report.Refuse(
 			"to start a role",
 			"there is no role '"+name+"'; the roles are "+strings.Join(slices.Sorted(maps.Keys(roles)), ", "),
 			"koryph "+command+" ROLE [PLAN]",
 			"you",
 		)
 	}
-	c := loadConfig()
+	c := ksettings.Load()
 	src := projectPages(c)
 	src.require()
 	// The task follows the instructions after a blank line; only the implementer's and the reviewer's start loads
@@ -442,10 +442,10 @@ func role(command string, args []string) {
 		work = "\n" + text
 		if name == "implementer" || name == "reviewer" {
 			if wrong := skillsWrong(slug, p); wrong != nil {
-				refuse(
+				report.Refuse(
 					"to start "+name,
 					strings.Join(wrong, "; "),
-					"correct skills: in plans/"+slug+".md on "+mainBranch()+", or install the skill through a plan",
+					"correct skills: in plans/"+slug+".md on "+git.MainBranch()+", or install the skill through a plan",
 					"owner",
 				)
 			}
@@ -461,7 +461,7 @@ func role(command string, args []string) {
 		fmt.Fprintln(os.Stderr, "koryph role: warning: "+w)
 	}
 	if len(s.Harnesses) == 0 {
-		refuse("to start "+name, "the user lists no known harness", "set harnesses in "+s.file, "you")
+		report.Refuse("to start "+name, "the user lists no known harness", "set harnesses in "+s.file, "you")
 	}
 	h := s.Roles[name]
 	var argv []string
@@ -490,7 +490,7 @@ func role(command string, args []string) {
 		j, _ := json.Marshal(agents)
 		// One argument of a command is limited to 128 KiB on Linux.
 		if len(j) > 120_000 {
-			refuse(
+			report.Refuse(
 				"to start "+name,
 				fmt.Sprintf("its Claude Code agents are %d bytes, over the 120,000 one argument may hold", len(j)),
 				"run the roles it starts in another harness (roles in "+s.file+")",
@@ -500,7 +500,9 @@ func role(command string, args []string) {
 		argv = []string{"claude", "--agents", string(j), "--agent", "koryph-" + name}
 		if !r.Write {
 			// The session's sandbox keeps the shell from writing to the clone or committing; it needs absolute paths.
-			deny := map[string]any{"denyWrite": []string{strings.TrimSpace(must("rev-parse", "--show-toplevel")), commonDir("")}}
+			deny := map[string]any{
+				"denyWrite": []string{strings.TrimSpace(git.Must("rev-parse", "--show-toplevel")), git.CommonDir("")},
+			}
 			sandbox, _ := json.Marshal(
 				map[string]any{
 					"sandbox": map[string]any{
@@ -536,5 +538,5 @@ func role(command string, args []string) {
 	if err == nil {
 		err = syscall.Exec(bin, argv, os.Environ())
 	}
-	fail("cannot start %s: %v", argv[0], err)
+	report.Fail("cannot start %s: %v", argv[0], err)
 }

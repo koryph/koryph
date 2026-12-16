@@ -11,6 +11,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
+	ksettings "github.com/koryph/koryph/internal/settings"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -33,7 +36,7 @@ func installedGuides() []guide {
 		}
 		front, ok := frontMatter(string(text))
 		if !ok || yaml.Unmarshal([]byte(front), &g) != nil {
-			fail("%s has no front matter that parses", page)
+			report.Fail("%s has no front matter that parses", page)
 		}
 		name := strings.TrimSuffix(path.Base(page), ".md")
 		guides = append(guides, guide{name, ".koryph/" + page, g.Covers, g.Description})
@@ -47,17 +50,18 @@ func installedGuides() []guide {
 // that matches one of the plan's files: entries read as a path, or a file tracked on main that an entry matches.
 func planGuides(p plan, off []string) []string {
 	paths := slices.Clone(p.Files)
-	if mainID != "" {
-		tracked := strings.TrimSuffix(must("ls-tree", "-r", "-z", "--name-only", mainID), "\x00")
+	if git.MainID != "" {
+		tracked := strings.TrimSuffix(git.Must("ls-tree", "-r", "-z", "--name-only", git.MainID), "\x00")
 		for _, f := range strings.Split(tracked, "\x00") {
-			if matches(f, p.Files) {
+			if ksettings.Matches(f, p.Files) {
 				paths = append(paths, f)
 			}
 		}
 	}
 	var loaded []string
 	for _, g := range installedGuides() {
-		if !slices.Contains(off, g.name) && slices.ContainsFunc(paths, func(f string) bool { return matches(f, g.covers) }) {
+		if !slices.Contains(off, g.name) &&
+			slices.ContainsFunc(paths, func(f string) bool { return ksettings.Matches(f, g.covers) }) {
 			loaded = append(loaded, g.path)
 		}
 	}
@@ -89,9 +93,9 @@ func skillsWrong(slug string, p plan) []string {
 	}
 	for _, name := range p.Skills {
 		// A name that is no skill's, such as one with a slash, is not installed whatever folder it leads to.
-		if info, err := os.Stat(skillsDir + name); !skillName.MatchString(name) || err != nil || !info.IsDir() {
+		if info, err := os.Stat(ksettings.SkillsDir + name); !skillName.MatchString(name) || err != nil || !info.IsDir() {
 			wrong = append(wrong, "plans/"+slug+".md names the skill "+name+
-				", which is not installed (no folder "+skillsDir+name+"/)")
+				", which is not installed (no folder "+ksettings.SkillsDir+name+"/)")
 		}
 	}
 	return wrong
@@ -100,5 +104,5 @@ func skillsWrong(slug string, p plan) []string {
 // skillLine is the line a start holds for a skill its plan names.
 func skillLine(name string) string {
 	return "The plan names the skill `" + name + "`: invoke it by its name or, where this session cannot invoke " +
-		"skills, read `" + skillsDir + name + "/SKILL.md`."
+		"skills, read `" + ksettings.SkillsDir + name + "/SKILL.md`."
 }

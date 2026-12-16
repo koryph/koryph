@@ -17,15 +17,18 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
 )
 
 // collected enters r and returns collectStats's figures as a new run of koryph release 1.2.3 reads them:
 // the main branch's name and commit unread, as a process starts with them.
 func (r *repo) collected(t *testing.T) stats {
-	name, from, id, stamp, release := mainName, mainFrom, mainID, Stamp, Release
-	t.Cleanup(func() { mainName, mainFrom, mainID, Stamp, Release = name, from, id, stamp, release })
+	name, from, id, stamp, release := git.MainName, git.MainFrom, git.MainID, Stamp, Release
+	t.Cleanup(func() { git.MainName, git.MainFrom, git.MainID, Stamp, Release = name, from, id, stamp, release })
 	t.Chdir(r.dir)
-	mainName, mainFrom, mainID, Stamp, Release = "", "", "", "1.2.3 abc1234", "1.2.3"
+	git.MainName, git.MainFrom, git.MainID, Stamp, Release = "", "", "", "1.2.3 abc1234", "1.2.3"
 	return collectStats()
 }
 
@@ -550,7 +553,7 @@ func TestStatsCommand(t *testing.T) {
 		for dir, why := range map[string]string{t.TempDir(): "this is not a git clone",
 			trunk.dir: "the clone has no branch main"} {
 			out, errs, status := stdoutOf(t, dir, bin, "stats")
-			if out != "" || status != refused || !refusal.MatchString(errs) || !strings.Contains(errs, why) {
+			if out != "" || status != report.Refused || !refusal.MatchString(errs) || !strings.Contains(errs, why) {
 				t.Errorf("in %s: exit %d\n%s%s", dir, status, out, errs)
 			}
 		}
@@ -586,7 +589,7 @@ func TestStatsCommand(t *testing.T) {
 			!strings.Contains(out, want) {
 			t.Errorf("JSON: exit %d\n%s", status, out)
 		}
-		if _, errs, status := koryph("outdated"); status != refused || !strings.Contains(errs, why) {
+		if _, errs, status := koryph("outdated"); status != report.Refused || !strings.Contains(errs, why) {
 			t.Errorf("outdated: exit %d\n%s", status, errs)
 		}
 	})

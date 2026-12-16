@@ -15,30 +15,21 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
+	ksettings "github.com/koryph/koryph/internal/settings"
 )
-
-// formatter runs check or write with the files of its glob appended; no shell parses them.
-type formatter struct {
-	Glob         string
-	Check, Write []string
-}
-
-// projectTool is a [[tool]] entry of koryph.toml; without a glob it runs once, with no files appended.
-type projectTool struct {
-	Name string
-	formatter
-	Commit bool
-}
 
 // kinds are the built-in formatters, each file going to the first that matches; the first also
 // takes an extensionless shell script.
-var kinds = []formatter{
-	{"*.sh", []string{"shfmt", "-i", "2", "-ci", "-d"}, []string{"shfmt", "-i", "2", "-ci", "-w"}},
-	{"*.nix", []string{"nixfmt", "--check"}, []string{"nixfmt"}},
+var kinds = []ksettings.Formatter{
+	{Glob: "*.sh", Check: []string{"shfmt", "-i", "2", "-ci", "-d"}, Write: []string{"shfmt", "-i", "2", "-ci", "-w"}},
+	{Glob: "*.nix", Check: []string{"nixfmt", "--check"}, Write: []string{"nixfmt"}},
 	{
-		"*.md",
-		[]string{"mdformat", "--wrap", "keep", "--number", "--check"},
-		[]string{"mdformat", "--wrap", "keep", "--number"},
+		Glob:  "*.md",
+		Check: []string{"mdformat", "--wrap", "keep", "--number", "--check"},
+		Write: []string{"mdformat", "--wrap", "keep", "--number"},
 	},
 }
 
@@ -48,7 +39,7 @@ var shebang = regexp.MustCompile(`^#!.*[/ ](ba)?sh(\s|$)`)
 // command per built-in kind, then each tool in order on the files its glob matches. It returns
 // why the checks that failed did and what to do next. Files under .koryph/ keep their release's
 // format, which the project's tools may not match.
-func format(dir string, rel []string, write bool, tools []projectTool) (why, next []string) {
+func format(dir string, rel []string, write bool, tools []ksettings.Tool) (why, next []string) {
 	var project []string
 	files := make([][]string, len(kinds))
 	for _, p := range rel {
@@ -57,7 +48,7 @@ func format(dir string, rel []string, write bool, tools []projectTool) (why, nex
 			continue
 		}
 		project = append(project, p)
-		i := slices.IndexFunc(kinds, func(k formatter) bool { return matches(p, []string{k.Glob}) })
+		i := slices.IndexFunc(kinds, func(k ksettings.Formatter) bool { return ksettings.Matches(p, []string{k.Glob}) })
 		if path.Ext(p) == "" {
 			// A file that does not open is a nil *os.File, which reads nothing.
 			h, _ := os.Open(f)
@@ -84,14 +75,14 @@ func format(dir string, rel []string, write bool, tools []projectTool) (why, nex
 	for _, k := range tools {
 		var mine []string
 		for _, p := range project {
-			if matches(p, []string{k.Glob}) {
+			if ksettings.Matches(p, []string{k.Glob}) {
 				mine = append(mine, p)
 			}
 		}
 		if write && len(k.Write) == 0 || k.Glob != "" && mine == nil {
 			continue
 		}
-		if runFormatter("to run "+k.Name, dir, k.formatter, mine, write) {
+		if runFormatter("to run "+k.Name, dir, k.Formatter, mine, write) {
 			continue
 		}
 		if len(k.Write) > 0 {
@@ -109,35 +100,35 @@ func format(dir string, rel []string, write bool, tools []projectTool) (why, nex
 
 // runFormatter runs k's check, or with write its write, from dir with files appended, and reports
 // whether it passed.
-func runFormatter(what, dir string, k formatter, files []string, write bool) bool {
+func runFormatter(what, dir string, k ksettings.Formatter, files []string, write bool) bool {
 	args := k.Check
 	if write {
 		args = k.Write
 	}
 	cmd := exec.Command(args[0], slices.Concat(args[1:], files)...)
 	if cmd.Err != nil {
-		refuse(what, args[0]+" is not on PATH", "enter the dev shell", "you")
+		report.Refuse(what, args[0]+" is not on PATH", "enter the dev shell", "you")
 	}
 	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, os.Stdout, os.Stderr
 	// In a check a command's own exit status means a finding; anything else is a failure.
 	err := cmd.Run()
 	if err != nil && (write || !errors.As(err, new(*exec.ExitError))) {
-		fail("%s failed: %v", strings.Join(args, " "), err)
+		report.Fail("%s failed: %v", strings.Join(args, " "), err)
 	}
 	return err == nil
 }
 
 func projectFiles() []string {
 	return strings.Split(
-		strings.TrimSuffix(must("ls-files", "-z", "--cached", "--others", "--exclude-standard"), "\x00"),
+		strings.TrimSuffix(git.Must("ls-files", "-z", "--cached", "--others", "--exclude-standard"), "\x00"),
 		"\x00",
 	)
 }
 
 func fmtFiles(args []string) {
-	c := loadConfig()
+	c := ksettings.Load()
 	var files []string
-	top := strings.TrimSpace(must("rev-parse", "--show-toplevel"))
+	top := strings.TrimSpace(git.Must("rev-parse", "--show-toplevel"))
 	for _, a := range args {
 		// git's top has its symlinks resolved, so a path must too to be relative to it.
 		if real, err := filepath.EvalSymlinks(a); err == nil {
@@ -151,13 +142,13 @@ func fmtFiles(args []string) {
 		files = projectFiles()
 	} else {
 		// Paths given limit each tool to them, so a tool that takes no files is left out.
-		tools = slices.DeleteFunc(slices.Clone(tools), func(k projectTool) bool { return k.Glob == "" })
+		tools = slices.DeleteFunc(slices.Clone(tools), func(k ksettings.Tool) bool { return k.Glob == "" })
 	}
 	format(".", files, true, tools)
 }
 
 func lint() {
-	c := loadConfig()
+	c := ksettings.Load()
 	files := projectFiles()
 	why, next := format(".", files, false, c.Tool)
 	if gaps := docsIndex(); gaps != nil {
@@ -168,7 +159,7 @@ func lint() {
 		b, err := os.ReadFile(p)
 		// Markdown's line breaks are its built-in formatter's; a file that is not UTF-8 text has no lines.
 		if err != nil || !utf8.Valid(b) || path.Ext(p) == ".md" || strings.HasPrefix(p, "plans/") ||
-			matches(p, c.Refinement.Docs) || matches(p, c.Refinement.Uncounted) {
+			ksettings.Matches(p, c.Refinement.Docs) || ksettings.Matches(p, c.Refinement.Uncounted) {
 			continue
 		}
 		for i, line := range strings.Split(string(b), "\n") {
@@ -181,7 +172,7 @@ func lint() {
 		why, next = append(why, wide...), append(next, "split the wide lines")
 	}
 	if why != nil {
-		refuse("the check", strings.Join(why, "; "), strings.Join(next, ", then "), "you")
+		report.Refuse("the check", strings.Join(why, "; "), strings.Join(next, ", then "), "you")
 	}
 }
 
@@ -222,7 +213,7 @@ func docsIndex() (gaps []string) {
 		return nil
 	})
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		fail("cannot read docs/: %v", err)
+		report.Fail("cannot read docs/: %v", err)
 	}
 	return gaps
 }

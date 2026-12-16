@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"github.com/koryph/koryph/internal/report"
 )
 
 //go:embed orca-versions.toml
@@ -114,7 +115,7 @@ func orcaDocument(file string) map[string]any {
 	db := filepath.Join(os.Getenv("HOME"), "Library/Application Support/Orca/profiles/local-default/profile-state.db")
 	dir, err := os.MkdirTemp("", "koryph-orca-")
 	if err != nil {
-		fail("cannot make a temporary directory: %v", err)
+		report.Fail("cannot make a temporary directory: %v", err)
 	}
 	defer os.RemoveAll(dir)
 	var copyErr error
@@ -234,7 +235,7 @@ func configureOrca(u settings) {
 		err = errors.New("runtime " + runtime.State)
 	}
 	if err != nil {
-		refuse("to set Orca's settings", "Orca's runtime cannot be reached ("+err.Error()+")",
+		report.Refuse("to set Orca's settings", "Orca's runtime cannot be reached ("+err.Error()+")",
 			"start Orca, then run koryph setup again", "owner")
 	}
 	// Orca's settings calls are internal, so they are made only on the versions they were read or run on: from the
@@ -252,7 +253,7 @@ func configureOrca(u settings) {
 		err = json.Unmarshal(b, &rt)
 	}
 	if err != nil {
-		refuse("to set Orca's settings", "Orca's runtime cannot be reached ("+err.Error()+")",
+		report.Refuse("to set Orca's settings", "Orca's runtime cannot be reached ("+err.Error()+")",
 			"start Orca, then run koryph setup again", "owner")
 	}
 	type launch struct {
@@ -299,7 +300,7 @@ func configureOrca(u settings) {
 
 // orcaRefused refuses setup's step for Orca for why, once Orca may have been reached.
 func orcaRefused(why string) {
-	refuse("to set Orca's settings", why, "run koryph doctor, and set in Orca's settings what it names", "owner")
+	report.Refuse("to set Orca's settings", why, "run koryph doctor, and set in Orca's settings what it names", "owner")
 }
 
 // orcaRuntime is Orca's runtime file: where it listens and its token.
@@ -321,7 +322,7 @@ func orcaCall(rt orcaRuntime, method string, params, result any) {
 	}
 	conn, err := net.Dial("unix", endpoint)
 	if err != nil {
-		refuse("to set Orca's settings", "Orca's runtime cannot be reached ("+err.Error()+")",
+		report.Refuse("to set Orca's settings", "Orca's runtime cannot be reached ("+err.Error()+")",
 			"start Orca, then run koryph setup again", "owner")
 	}
 	defer conn.Close()

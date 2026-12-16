@@ -13,33 +13,46 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
+	ksettings "github.com/koryph/koryph/internal/settings"
 )
 
 // upgrade moves the flake's koryph input to release v, the newest when v is empty, and commits the two flake files.
 func upgrade(v string) {
-	loadConfig()
-	if b := branch(); !strings.HasPrefix(b, "plan/") {
-		refuse("the upgrade", "the checkout is on '"+b+"', not a plan's branch",
+	ksettings.Load()
+	if b := git.Branch(); !strings.HasPrefix(b, "plan/") {
+		report.Refuse("the upgrade", "the checkout is on '"+b+"', not a plan's branch",
 			"run koryph upgrade on the plan/<slug> branch of an approved plan", "you")
 	}
-	if must("status", "--porcelain=v1", "--", "flake.nix", "flake.lock") != "" {
-		refuse("the upgrade", "flake.nix or flake.lock has uncommitted changes",
+	if git.Must("status", "--porcelain=v1", "--", "flake.nix", "flake.lock") != "" {
+		report.Refuse("the upgrade", "flake.nix or flake.lock has uncommitted changes",
 			"commit or discard them, then koryph upgrade again", "you")
 	}
 	// With no uncommitted change, a file git lists is as committed, so the restore below can take it from HEAD.
 	for _, f := range []string{"flake.nix", "flake.lock"} {
-		if must("ls-files", "--", f) == "" {
-			refuse("the upgrade", f+" is not committed", "lock koryph's input and commit flake.nix and flake.lock first", "you")
+		if git.Must("ls-files", "--", f) == "" {
+			report.Refuse(
+				"the upgrade",
+				f+" is not committed",
+				"lock koryph's input and commit flake.nix and flake.lock first",
+				"you",
+			)
 		}
 	}
 	if v != "" && !regexp.MustCompile(`^`+versionNumber+`$`).MatchString(v) {
-		refuse("the upgrade", "'"+v+"' is not a version MAJOR.MINOR.PATCH, written without a leading v",
+		report.Refuse("the upgrade", "'"+v+"' is not a version MAJOR.MINOR.PATCH, written without a leading v",
 			"koryph upgrade [<version>]", "you")
 	}
 	newest, all := releaseTags("the upgrade", "upgrade")
 	if v = cmp.Or(v, newest); !slices.Contains(all, v) {
-		refuse("the upgrade", "koryph's repository "+Repository+" has no release"+map[bool]string{true: " v" + v}[v != ""],
-			"name a released version, or wait for one (koryph outdated shows the newest)", "you")
+		report.Refuse(
+			"the upgrade",
+			"koryph's repository "+Repository+" has no release"+map[bool]string{true: " v" + v}[v != ""],
+			"name a released version, or wait for one (koryph outdated shows the newest)",
+			"you",
+		)
 	}
 	// koryph's input is the one string ending in the repository's owner/name and a release tag:
 	// github:owner/name/v<version>, or a git URL's ?ref=v<version> or ?ref=refs/tags/v<version>.
@@ -49,8 +62,12 @@ func upgrade(v string) {
 	found := regexp.MustCompile(`"[^"\n]*[:/]`+regexp.QuoteMeta(name)+`(?:\.git)?(?:/|\?ref=(?:refs/tags/)?)v(`+
 		versionNumber+`)"`).FindAllSubmatchIndex(text, -1)
 	if len(found) != 1 {
-		refuse("the upgrade", fmt.Sprintf("flake.nix has %d strings naming %s at a release tag, not one", len(found), name),
-			"write koryph's input as one string such as \"github:"+name+"/v"+v+"\"", "you")
+		report.Refuse(
+			"the upgrade",
+			fmt.Sprintf("flake.nix has %d strings naming %s at a release tag, not one", len(found), name),
+			"write koryph's input as one string such as \"github:"+name+"/v"+v+"\"",
+			"you",
+		)
 	}
 	at, end := found[0][2], found[0][3]
 	old := string(text[at:end])
@@ -61,18 +78,18 @@ func upgrade(v string) {
 	// Both files were as committed, so whatever stops the upgrade from here puts them back from HEAD.
 	defer func() {
 		if r := recover(); r != nil {
-			must("checkout", "HEAD", "--", "flake.nix", "flake.lock")
+			git.Must("checkout", "HEAD", "--", "flake.nix", "flake.lock")
 			panic(r)
 		}
 	}()
 	if err := os.WriteFile("flake.nix", slices.Concat(text[:at], []byte(v), text[end:]), 0o644); err != nil {
-		fail("cannot write flake.nix: %v", err)
+		report.Fail("cannot write flake.nix: %v", err)
 	}
 	step := func(why string, args ...string) {
 		cmd := exec.Command(args[0], args[1:]...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		if err := cmd.Run(); err != nil {
-			refuse("the upgrade", why+" ("+err.Error()+", output above), so flake.nix and flake.lock are as they were",
+			report.Refuse("the upgrade", why+" ("+err.Error()+", output above), so flake.nix and flake.lock are as they were",
 				"fix what it reports, then koryph upgrade again", "you")
 		}
 	}
@@ -98,7 +115,7 @@ func upgrade(v string) {
 			(o.Owner+"/"+o.Repo == name || ends.MatchString(o.URL))
 	}
 	if !tagged {
-		refuse("the upgrade", "flake.lock holds no direct input naming "+name+" at v"+v+" after nix flake lock, "+
+		report.Refuse("the upgrade", "flake.lock holds no direct input naming "+name+" at v"+v+" after nix flake lock, "+
 			"so the string rewritten in flake.nix is not the input nix locks, and flake.nix and flake.lock are as they were",
 			"write koryph's input as one string such as \"github:"+name+"/v"+v+"\" and remove any other, "+
 				"a commented-out one included", "you")

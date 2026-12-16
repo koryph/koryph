@@ -12,6 +12,10 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
+	ksettings "github.com/koryph/koryph/internal/settings"
 )
 
 // Assets and Stamp are set by main: the embedded files, and the version and a piece of the
@@ -35,13 +39,8 @@ var hookNames = []string{"pre-commit", "commit-msg", "pre-push", "pre-applypatch
 
 func hookCall(name string) string { return "#!/bin/sh\nexec koryph hook " + name + " \"$@\"\n" }
 
-// commonDir is path in the clone's git directory, which every worktree shares.
-func commonDir(path string) string {
-	return filepath.Join(strings.TrimSpace(must("rev-parse", "--path-format=absolute", "--git-common-dir")), path)
-}
-
 func hooksPath() (value, origin string) {
-	out, _ := git("config", "--show-origin", "--get", "core.hooksPath")
+	out, _ := git.Run("config", "--show-origin", "--get", "core.hooksPath")
 	origin, value, _ = strings.Cut(strings.TrimSpace(out), "\t")
 	return value, origin
 }
@@ -68,28 +67,38 @@ func hooksInstalled(dir string) bool {
 
 func installHooks(args []string) {
 	if len(args) > 1 {
-		refuse("the setup", "it takes at most one argument, the main branch's name", "koryph setup [<branch>]", "owner")
+		report.Refuse(
+			"the setup",
+			"it takes at most one argument, the main branch's name",
+			"koryph setup [<branch>]",
+			"owner",
+		)
 	}
 	if len(args) == 1 {
-		if _, code := git("show-ref", "--verify", "--quiet", "refs/heads/"+args[0]); code != 0 {
-			refuse("the setup", "there is no branch '"+args[0]+"' here", "name a local branch, or create it first", "owner")
+		if _, code := git.Run("show-ref", "--verify", "--quiet", "refs/heads/"+args[0]); code != 0 {
+			report.Refuse(
+				"the setup",
+				"there is no branch '"+args[0]+"' here",
+				"name a local branch, or create it first",
+				"owner",
+			)
 		}
-		if out, _ := git("config", "--local", "--get", "koryph.main"); strings.TrimSpace(out) != args[0] {
-			must("config", "--local", "koryph.main", args[0])
+		if out, _ := git.Run("config", "--local", "--get", "koryph.main"); strings.TrimSpace(out) != args[0] {
+			git.Must("config", "--local", "koryph.main", args[0])
 		}
 	}
-	dir := commonDir("hooks")
+	dir := git.CommonDir("hooks")
 	if hooksInstalled(dir) {
 		fmt.Println("hooks already installed: " + dir)
 		return
 	}
 	if p, origin := hooksPath(); p != "" && p != dir {
-		refuse("the setup", "core.hooksPath is set to "+p+" ("+origin+"), so git would not run the hooks in "+dir,
+		report.Refuse("the setup", "core.hooksPath is set to "+p+" ("+origin+"), so git would not run the hooks in "+dir,
 			"git config --unset core.hooksPath", "owner")
 	}
 	for _, h := range hookNames {
 		if exists, ours, _ := readHook(dir, h); exists && !ours {
-			refuse("the setup", filepath.Join(dir, h)+" exists and is not koryph's", "remove or move it", "owner")
+			report.Refuse("the setup", filepath.Join(dir, h)+" exists and is not koryph's", "remove or move it", "owner")
 		}
 	}
 	wrote(dir, os.MkdirAll(dir, 0o755))
@@ -105,7 +114,7 @@ func installHooks(args []string) {
 
 func wrote(path string, err error) {
 	if err != nil {
-		fail("cannot write %s: %v", path, err)
+		report.Fail("cannot write %s: %v", path, err)
 	}
 }
 
@@ -113,8 +122,8 @@ func wrote(path string, err error) {
 func generate(top, what, why string) {
 	dir := filepath.Join(top, ".koryph")
 	if drift(dir) != "" {
-		if must("-C", top, "ls-files", "--", ".koryph") != "" {
-			refuse(what, why, "remove them from the repository through a plan first", "owner")
+		if git.Must("-C", top, "ls-files", "--", ".koryph") != "" {
+			report.Refuse(what, why, "remove them from the repository through a plan first", "owner")
 		}
 		wrote(dir, os.RemoveAll(dir))
 		wrote(dir, os.CopyFS(dir, Assets))
@@ -125,7 +134,7 @@ func generate(top, what, why string) {
 
 // enter is what a dev shell runs on entry; Command ignores its status so the shell never fails.
 func enter() {
-	top, code := git("rev-parse", "--show-toplevel")
+	top, code := git.Run("rev-parse", "--show-toplevel")
 	if code != 0 {
 		return
 	}
@@ -136,9 +145,9 @@ func enter() {
 	)
 	exclude("/.koryph/")
 	// loadConfig also moves to the top, where the paths of koryph 0.1.0's sub-agent files start.
-	loadConfig()
+	ksettings.Load()
 	// Untracked files, ignored ones included; the glob's * does not cross a /.
-	for _, p := range strings.Split(must("ls-files", "-o", "-z", "--", ":(glob).claude/agents/koryph-*.md"), "\x00") {
+	for _, p := range strings.Split(git.Must("ls-files", "-o", "-z", "--", ":(glob).claude/agents/koryph-*.md"), "\x00") {
 		role := strings.TrimSuffix(strings.TrimPrefix(p, ".claude/agents/koryph-"), ".md")
 		description, ok := legacyRoles[role]
 		// 0.1.0 wrote regular files; a link is a contributor's, whatever it leads to.
@@ -155,7 +164,7 @@ func enter() {
 			wrote(p, os.Remove(p))
 		}
 	}
-	if !hooksInstalled(commonDir("hooks")) {
+	if !hooksInstalled(git.CommonDir("hooks")) {
 		fmt.Fprintln(os.Stderr, "koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)")
 	}
 }
@@ -190,7 +199,7 @@ func drift(dir string) string {
 }
 
 func exclude(line string) {
-	file := commonDir("info/exclude")
+	file := git.CommonDir("info/exclude")
 	text, _ := os.ReadFile(file)
 	if lines := strings.Split(string(text), "\n"); !slices.Contains(lines, line) {
 		if lines[len(lines)-1] != "" {

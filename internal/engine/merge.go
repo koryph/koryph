@@ -11,44 +11,63 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
+	ksettings "github.com/koryph/koryph/internal/settings"
 )
 
 func merge(slug, note string) {
-	c := loadConfig()
+	c := ksettings.Load()
 	requireSlug("the merge", slug)
-	requireCleanMain("the merge")
+	git.RequireCleanMain("the merge")
 	if note == "" {
-		refuse("the merge", "no note was given", "koryph merge "+slug+" <NOTE>, NOTE being the reviewer's note", "you")
+		report.Refuse("the merge", "no note was given", "koryph merge "+slug+" <NOTE>, NOTE being the reviewer's note", "you")
 	}
 	level := requireIndependence("the merge", c, userSettings())
-	key := signingKey("the merge")
-	out, code := git("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
+	key := git.SigningKey("the merge")
+	out, code := git.Run("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
 	if code != 0 {
 		// A merge deletes the branch, so a merged plan says so; any other plan, or none, has no branch.
-		if text, planned := onMain("plans/" + slug + ".md"); planned {
+		if text, planned := git.OnMain("plans/" + slug + ".md"); planned {
 			if p, err := parsePlan(slug, text, false); err == nil && p.Status == "done" {
 				refuseMerged(slug)
 			}
 		}
-		refuse("the merge", "there is no branch plan/"+slug, "name an existing plan branch", "owner")
+		report.Refuse("the merge", "there is no branch plan/"+slug, "name an existing plan branch", "owner")
 	}
-	orig, base := strings.TrimSpace(out), mainID
-	out, code = git("merge-base", base, orig)
+	orig, base := strings.TrimSpace(out), git.MainID
+	out, code = git.Run("merge-base", base, orig)
 	if code != 0 {
-		refuse("the merge", "plan/"+slug+" shares no history with "+mainBranch(), "branch it from "+mainBranch(), "owner")
+		report.Refuse(
+			"the merge",
+			"plan/"+slug+" shares no history with "+git.MainBranch(),
+			"branch it from "+git.MainBranch(),
+			"owner",
+		)
 	}
 	fork := strings.TrimSpace(out)
 	p := approvedPlan(slug, c)
-	oversize := strings.TrimSpace(printable(os.Getenv("OVERSIZE"), ""))
+	oversize := strings.TrimSpace(report.Printable(os.Getenv("OVERSIZE"), ""))
 	// The placeholder pasted as it is states no reason, as for the note's lines (stated).
 	if oversize == "<reason>" {
 		oversize = ""
 	}
 	if p.size() == 0 {
-		refuse("the merge", "plans/"+slug+".md states no size", "have the owner amend the plan on "+mainBranch(), "owner")
+		report.Refuse(
+			"the merge",
+			"plans/"+slug+".md states no size",
+			"have the owner amend the plan on "+git.MainBranch(),
+			"owner",
+		)
 	}
-	if n := lines(c, fork, orig); float64(n.product) > c.Refinement.SizeCap*float64(p.size())+eps && oversize == "" {
-		refuse("the merge", fmt.Sprintf("plan/%s adds %d lines of product code, over %g times its size: %d",
+	if n := lines(
+		c,
+		fork,
+		orig,
+	); float64(n.product) > c.Refinement.SizeCap*float64(p.size())+ksettings.Eps &&
+		oversize == "" {
+		report.Refuse("the merge", fmt.Sprintf("plan/%s adds %d lines of product code, over %g times its size: %d",
 			slug, n.product, c.Refinement.SizeCap, p.size()),
 			"have the reviewer state whether each line over the cap is needed; "+
 				"merge with OVERSIZE=<reason> and an approver's key", "owner")
@@ -64,40 +83,40 @@ func merge(slug, note string) {
 	}
 	n, all, body, used := card(c, slug, tip, base, note, level)
 	if strings.TrimSpace(body) == "" {
-		refuse("the note", "'"+note+"' is empty", "pass the reviewer's note as a Markdown file", "you")
-	} else if scissors.MatchString(body) {
-		refuse(
+		report.Refuse("the note", "'"+note+"' is empty", "pass the reviewer's note as a Markdown file", "you")
+	} else if git.Scissors.MatchString(body) {
+		report.Refuse(
 			"the note",
 			"'"+note+"' holds a scissors line, which would hide the done commit's trailers",
 			"remove that line from the note",
 			"you",
 		)
 	} else if n.product > p.size() && !stated(body, "Over target:") {
-		refuse("the merge", fmt.Sprintf("plan/%s adds %d lines of product code, over its size: %d, "+
+		report.Refuse("the merge", fmt.Sprintf("plan/%s adds %d lines of product code, over its size: %d, "+
 			"and no line of the note starts 'Over target: ' with a reason", slug, n.product, p.size()),
 			"have the reviewer add to the note a line 'Over target: ' and what the extra product lines are for", "you")
 	} else if used < 0 {
-		refuse("the merge",
+		report.Refuse("the merge",
 			"the note does not hold exactly one line 'Fix cycles: <n>' whose <n> koryph reads as a whole number",
 			"have the reviewer write in the note one line 'Fix cycles: ' and the fix cycles the plan used", "you")
 	} else if used > c.Refinement.FixCycles && !stated(body, "Past the cycles:") {
-		refuse("the merge", fmt.Sprintf("the note states %d fix cycles, over refinement.fix_cycles: %d, "+
+		report.Refuse("the merge", fmt.Sprintf("the note states %d fix cycles, over refinement.fix_cycles: %d, "+
 			"and no line of the note starts 'Past the cycles: ' with a reason", used, c.Refinement.FixCycles),
 			"have the reviewer add to the note a line 'Past the cycles: ' and why the plan needed them", "you")
 	}
 	if c.Autonomy["merge"] == "owner" {
-		confirm("the merge", tip, "Fast-forward "+mainBranch()+" to plan/"+slug+"?")
+		report.Confirm("the merge", tip, "Fast-forward "+git.MainBranch()+" to plan/"+slug+"?")
 	}
-	if strings.TrimSpace(must("rev-parse", "--verify", mainRef()+"^{commit}")) != base {
-		refuse(
+	if strings.TrimSpace(git.Must("rev-parse", "--verify", git.MainRef()+"^{commit}")) != base {
+		report.Refuse(
 			"the merge",
-			mainBranch()+" moved after the card was printed, so nothing was done",
+			git.MainBranch()+" moved after the card was printed, so nothing was done",
 			"koryph merge "+slug+" <NOTE> again",
 			"owner",
 		)
 	}
 	// The confirmed commit, not whatever the branch points at by now.
-	must("merge", "--quiet", "--ff-only", tip)
+	git.Must("merge", "--quiet", "--ff-only", tip)
 	message := fmt.Sprintf("docs(plans): mark %s done\n\n%s\n\nProduct: %d\nTests: %d\nDocs: %d\n"+
 		"Size: %d\nTotal: %d\nBase: %s\nIndependence: %s\n", slug, body, n.product, n.tests, n.docs, p.size(),
 		all, base, level)
@@ -109,8 +128,8 @@ func merge(slug, note string) {
 	// since it was read (commits nobody confirmed), stays.
 	ref := "refs/heads/plan/" + slug
 	code = 1
-	if strings.TrimSpace(must("for-each-ref", "--format=%(worktreepath)", ref)) == "" {
-		_, code = git("update-ref", "-d", ref, orig)
+	if strings.TrimSpace(git.Must("for-each-ref", "--format=%(worktreepath)", ref)) == "" {
+		_, code = git.Run("update-ref", "-d", ref, orig)
 	}
 	if code != 0 {
 		fmt.Printf("plan/%s is checked out or has moved; remove it when done: git branch -D plan/%s\n", slug, slug)
@@ -131,28 +150,28 @@ func checkCommits(slug string, p plan, rng string) {
 		slug,
 		p,
 		strings.FieldsFunc(
-			must("log", "--format=", "--name-only", "-z", "--no-renames", rng),
+			git.Must("log", "--format=", "--name-only", "-z", "--no-renames", rng),
 			func(r rune) bool { return r == 0 },
 		),
 	)
-	emails := strings.Split(must("log", "--format=%ae", rng), "\n")
+	emails := strings.Split(git.Must("log", "--format=%ae", rng), "\n")
 	for _, email := range emails[:len(emails)-1] { // an empty address is a record too
 		requireAuthor(email)
 	}
-	if must("rev-list", "--merges", rng) != "" {
-		refuse("the merge", "plan/"+slug+" contains merge commits", "rebase it onto "+mainBranch(), "owner")
+	if git.Must("rev-list", "--merges", rng) != "" {
+		report.Refuse("the merge", "plan/"+slug+" contains merge commits", "rebase it onto "+git.MainBranch(), "owner")
 	}
-	if m := doneRecord.FindStringSubmatch(must("log", "--abbrev=12", "--format=%h %s", rng)); m != nil {
-		refuse(
+	if m := doneRecord.FindStringSubmatch(git.Must("log", "--abbrev=12", "--format=%h %s", rng)); m != nil {
+		report.Refuse(
 			"the merge",
 			"commit "+m[1]+" has the subject of a done record, which only koryph merge writes",
 			"reword it on the branch",
 			"you",
 		)
 	}
-	for _, id := range strings.Fields(must("rev-list", rng)) {
+	for _, id := range strings.Fields(git.Must("rev-list", rng)) {
 		if planOf(id) != slug {
-			refuse("the merge", fmt.Sprintf("commit %.12s does not carry the trailer Plan: plans/%s.md", id, slug),
+			report.Refuse("the merge", fmt.Sprintf("commit %.12s does not carry the trailer Plan: plans/%s.md", id, slug),
 				"amend it on plan/"+slug+" (git commit --amend), where the commit-msg hook adds the trailer", "you")
 		}
 	}
@@ -160,9 +179,9 @@ func checkCommits(slug string, p plan, rng string) {
 
 func rebaseAndVerify(slug string, p plan, base, tip string) string {
 	if !p.listed() {
-		refuse(
+		report.Refuse(
 			"the merge",
-			"verify: in plans/"+slug+".md on "+mainBranch()+" is not a list of commands",
+			"verify: in plans/"+slug+".md on "+git.MainBranch()+" is not a list of commands",
 			"list each command as one string",
 			"owner",
 		)
@@ -170,23 +189,23 @@ func rebaseAndVerify(slug string, p plan, base, tip string) string {
 	commands := p.Verify.([]any)
 	wt, err := os.MkdirTemp("", "koryph-merge")
 	if err != nil {
-		fail("cannot make a temporary directory: %v", err)
+		report.Fail("cannot make a temporary directory: %v", err)
 	}
 	defer os.RemoveAll(wt)
-	must("worktree", "add", "--quiet", "--detach", wt, tip)
-	defer must("worktree", "remove", "--force", wt)
+	git.Must("worktree", "add", "--quiet", "--detach", wt, tip)
+	defer git.Must("worktree", "remove", "--force", wt)
 	// Author dates make the rebased ids reproducible.
-	if _, code := git("-C", wt, "rebase", "--quiet", "--committer-date-is-author-date", base); code != 0 {
-		refuse(
+	if _, code := git.Run("-C", wt, "rebase", "--quiet", "--committer-date-is-author-date", base); code != 0 {
+		report.Refuse(
 			"the merge",
-			"plan/"+slug+" conflicts with "+mainBranch(),
+			"plan/"+slug+" conflicts with "+git.MainBranch(),
 			"resolve it on the branch, then koryph merge "+slug+" <NOTE> again",
 			"owner",
 		)
 	}
 	// Read before any command runs: a commit a verify command makes is not what was verified.
-	rebased := strings.TrimSpace(must("-C", wt, "rev-parse", "HEAD"))
-	generate(wt, "the merge", "plan/"+slug+" rebased onto "+mainBranch()+
+	rebased := strings.TrimSpace(git.Must("-C", wt, "rev-parse", "HEAD"))
+	generate(wt, "the merge", "plan/"+slug+" rebased onto "+git.MainBranch()+
 		" tracks files under .koryph/, which the merge writes before verify: runs")
 	for _, command := range commands {
 		fmt.Println("verify: " + command.(string))
@@ -194,19 +213,19 @@ func rebaseAndVerify(slug string, p plan, base, tip string) string {
 		cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Env = wt, os.Stdout, os.Stderr, verifyEnv()
 		var exit *exec.ExitError
 		if err := cmd.Run(); errors.As(err, &exit) {
-			refuse(
+			report.Refuse(
 				"the merge",
 				fmt.Sprintf(
 					"verify command '%s' failed with exit status %d (output above), so %s is unchanged",
 					command,
 					exit.ExitCode(),
-					mainBranch(),
+					git.MainBranch(),
 				),
 				"have plan/"+slug+" fixed, then koryph merge "+slug+" <NOTE> again",
 				"owner",
 			)
 		} else if err != nil {
-			fail("cannot run verify command '%s': %v", command, err)
+			report.Fail("cannot run verify command '%s': %v", command, err)
 		}
 	}
 	return rebased

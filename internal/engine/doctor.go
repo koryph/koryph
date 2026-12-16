@@ -13,11 +13,15 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
+	ksettings "github.com/koryph/koryph/internal/settings"
 )
 
 // finding stops one of doctor's own checks: why, then what to do next and who does it.
 func finding(why, next, who string) {
-	panic(stop{why + ". Next: " + next + " (" + who + ")", failed})
+	panic(report.Stop{Msg: why + ". Next: " + next + " (" + who + ")", Status: report.Failed})
 }
 
 // skipped ends a check as skip with its text, which is not a finding.
@@ -44,11 +48,11 @@ func tool(name string) check {
 func doctor() int {
 	// Loaded before the checks so [[doctor.skip]] covers each; when koryph.toml does not load, that
 	// is the config check's finding and the zero config stands in: nothing skipped, no step delegated.
-	var c config
+	var c ksettings.Config
 	var loadErr any
 	func() {
 		defer func() { loadErr = recover() }()
-		c = loadConfig()
+		c = ksettings.Load()
 	}()
 	var u settings
 	var userErr any
@@ -61,7 +65,7 @@ func doctor() int {
 			b, _ := os.ReadFile(".koryph/VERSION")
 			if p := drift(".koryph"); p != "" {
 				next, who := "enter the dev shell (koryph enter)", "you"
-				if tracked, _ := git("ls-files", "--", ".koryph"); tracked != "" {
+				if tracked, _ := git.Run("ls-files", "--", ".koryph"); tracked != "" {
 					next, who = "remove the tracked files under .koryph/ from the repository through a plan first", "owner"
 				}
 				why := ".koryph/" + p + " differs from this koryph's embedded files"
@@ -74,21 +78,21 @@ func doctor() int {
 			return Stamp
 		}},
 		{"hooks", func() string {
-			if !hooksInstalled(commonDir("hooks")) {
+			if !hooksInstalled(git.CommonDir("hooks")) {
 				finding("the hooks are not enabled in this clone", "koryph setup", "owner")
 			}
 			return ""
 		}},
 		{"main", func() string {
-			name := mainBranch()
-			return name + " (" + mainFrom + ")"
+			name := git.MainBranch()
+			return name + " (" + git.MainFrom + ")"
 		}},
 		tool("git"), tool("gitleaks"), tool("ssh-keygen"),
 		{"config", func() string {
-			if s, ok := loadErr.(stop); ok && s.status == failed {
+			if s, ok := loadErr.(report.Stop); ok && s.Status == report.Failed {
 				finding(
-					strings.TrimSuffix(s.msg, ". Next: koryph doctor"),
-					"ask the owner to correct koryph.toml on "+mainBranch(),
+					strings.TrimSuffix(s.Msg, ". Next: koryph doctor"),
+					"ask the owner to correct koryph.toml on "+git.MainBranch(),
 					"owner",
 				)
 			} else if loadErr != nil {
@@ -124,11 +128,11 @@ func doctor() int {
 		{"trust", func() string {
 			var bad []string
 			for _, f := range []string{"trust/approvers", "trust/authors", "trust/delegates"} {
-				text, ok := onMain(f)
+				text, ok := git.OnMain(f)
 				if !ok && f != "trust/delegates" {
 					finding(
-						"there is no "+f+" on "+mainBranch(),
-						"the owner commits "+f+" on "+mainBranch()+" in a clone where koryph setup has not yet run",
+						"there is no "+f+" on "+git.MainBranch(),
+						"the owner commits "+f+" on "+git.MainBranch()+" in a clone where koryph setup has not yet run",
 						"owner",
 					)
 				}
@@ -147,16 +151,16 @@ func doctor() int {
 			}
 			if bad != nil {
 				finding(
-					"unreadable entries on "+mainBranch()+": "+strings.Join(bad, ", "),
+					"unreadable entries on "+git.MainBranch()+": "+strings.Join(bad, ", "),
 					"ask the owner to correct them",
 					"owner",
 				)
 			}
-			requireAuthor(identAuthor())
+			requireAuthor(git.IdentAuthor())
 			return ""
 		}},
 		{"plan", func() string {
-			slug, ok := strings.CutPrefix(branch(), "plan/")
+			slug, ok := strings.CutPrefix(git.Branch(), "plan/")
 			if !ok {
 				return "not on a plan/<slug> branch"
 			}
@@ -169,16 +173,16 @@ func doctor() int {
 			if m := regexp.MustCompile(`(?m)^branch refs/heads/(.*)$`).FindStringSubmatch(first); m != nil {
 				b = m[1]
 			}
-			if b != mainBranch() {
+			if b != git.MainBranch() {
 				finding(
-					"the primary checkout "+path+" is on '"+b+"', not "+mainBranch(),
-					"switch it back (git -C "+path+" switch "+mainBranch()+")",
+					"the primary checkout "+path+" is on '"+b+"', not "+git.MainBranch(),
+					"switch it back (git -C "+path+" switch "+git.MainBranch()+")",
 					"you",
 				)
 			}
 			// --no-optional-locks: status must not refresh the index, since doctor only reads.
 			if changed := strings.TrimRight(
-				must("-C", path, "--no-optional-locks", "status", "--porcelain"),
+				git.Must("-C", path, "--no-optional-locks", "status", "--porcelain"),
 				"\n",
 			); changed != "" {
 				finding("the primary checkout "+path+" has uncommitted changes in "+
@@ -192,12 +196,12 @@ func doctor() int {
 			if loadErr != nil {
 				panic(skipped("koryph.toml did not load, so no plan's skills are read"))
 			}
-			if mainID == "" {
+			if git.MainID == "" {
 				return ""
 			}
 			var wrong []string
 			for _, slug := range planSlugs() {
-				text, _ := onMain("plans/" + slug + ".md")
+				text, _ := git.OnMain("plans/" + slug + ".md")
 				// A plan that does not parse is named, since its skills cannot be read.
 				if p, err := parsePlan(slug, text, true); err != nil {
 					wrong = append(wrong, err.Error())
@@ -208,7 +212,7 @@ func doctor() int {
 			if wrong != nil {
 				finding(
 					strings.Join(wrong, "; "),
-					"correct skills: in the plan on "+mainBranch()+", or install the skill through a plan",
+					"correct skills: in the plan on "+git.MainBranch()+", or install the skill through a plan",
 					"owner",
 				)
 			}
@@ -224,14 +228,14 @@ func doctor() int {
 			}
 			for _, off := range c.Guides.Off {
 				if !slices.Contains(names, off) {
-					unknown = append(unknown, "[guides] off in koryph.toml on "+mainBranch()+" names "+off+
+					unknown = append(unknown, "[guides] off in koryph.toml on "+git.MainBranch()+" names "+off+
 						", which is no installed guide")
 				}
 			}
 			if unknown != nil {
 				finding(
 					strings.Join(unknown, "; ")+"; the guides are "+strings.Join(names, ", "),
-					"ask the owner to correct koryph.toml on "+mainBranch(),
+					"ask the owner to correct koryph.toml on "+git.MainBranch(),
 					"owner",
 				)
 			}
@@ -285,7 +289,7 @@ func doctor() int {
 			waive := func(rule string) bool {
 				i := slices.IndexFunc(
 					c.Harness.Waive,
-					func(w waiver) bool { return w.Harness == "claude" && w.Rule == rule && w.Reason != "" },
+					func(w ksettings.Waiver) bool { return w.Harness == "claude" && w.Rule == rule && w.Reason != "" },
 				)
 				if i >= 0 {
 					waived = append(waived, rule+": "+c.Harness.Waive[i].Reason)
@@ -342,12 +346,17 @@ func doctor() int {
 			panic(userErr)
 		}
 		return requireIndependence("the review", c, u)
-	}}, check{"signing-key", func() string { signingKey("to sign"); return "" }})
+	}}, check{"signing-key", func() string { git.SigningKey("to sign"); return "" }})
 	findings := 0
 	for _, ch := range checks {
-		if i := slices.IndexFunc(c.Doctor.Skip, func(s skip) bool { return s.Check == ch.name && s.Reason != "" }); i >= 0 {
+		if i := slices.IndexFunc(
+			c.Doctor.Skip,
+			func(s ksettings.Skip) bool { return s.Check == ch.name && s.Reason != "" },
+		); i >= 0 {
 			say("skip  ", ch.name, c.Doctor.Skip[i].Reason)
-		} else if !runCheck(ch) {
+		} else if !runCheck(
+			ch,
+		) {
 			findings++
 		}
 	}
@@ -361,7 +370,7 @@ func doctor() int {
 
 // primaryCheckout is the primary checkout's path and its entry in git worktree list --porcelain.
 func primaryCheckout() (path, entry string) {
-	entry, _, _ = strings.Cut(must("worktree", "list", "--porcelain"), "\n\n")
+	entry, _, _ = strings.Cut(git.Must("worktree", "list", "--porcelain"), "\n\n")
 	path, _, _ = strings.Cut(strings.TrimPrefix(entry, "worktree "), "\n")
 	return path, entry
 }
@@ -375,8 +384,8 @@ func say(label, name, text string) {
 func runCheck(ch check) (passed bool) {
 	defer func() {
 		r := recover()
-		s, isStop := r.(stop)
-		why := strings.TrimSuffix(s.msg, ". Next: koryph doctor")
+		s, isStop := r.(report.Stop)
+		why := strings.TrimSuffix(s.Msg, ". Next: koryph doctor")
 		skip, isSkip := r.(skipped)
 		warn, isWarn := r.(warned)
 		switch {
@@ -387,7 +396,7 @@ func runCheck(ch check) (passed bool) {
 		case isWarn:
 			say("warn  ", ch.name, string(warn))
 			passed = true
-		case s.status == refused && ch.name == "signing-key":
+		case s.Status == report.Refused && ch.name == "signing-key":
 			say("owner ", ch.name, why+"; whoever approves, merges or releases needs one")
 			passed = true
 		case isStop:

@@ -16,6 +16,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/koryph/koryph/internal/report"
 )
 
 const hostsPool = "# alias platform state slots\n" +
@@ -97,7 +99,7 @@ func TestRemote(t *testing.T) {
 		for _, name := range []string{"", " "} {
 			var exit *exec.ExitError
 			if out, err := r.try(append(env, "koryph", "host", name, "on")...); !errors.As(err, &exit) ||
-				exit.ExitCode() != refused || !strings.Contains(out, "the host name is empty") {
+				exit.ExitCode() != report.Refused || !strings.Contains(out, "the host name is empty") {
 				t.Errorf("koryph host %q (%v):\n%s", name, err, out)
 			}
 			if b, _ := os.ReadFile(pool); string(b) != indented {

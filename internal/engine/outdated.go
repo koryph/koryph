@@ -9,6 +9,9 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
 )
 
 // Repository and Release are set by main: koryph's repository address, and the running version in a build
@@ -61,9 +64,9 @@ func compareVersions(a, b string) int {
 // returns the newest release, empty when there is none, every release, and whether the repository was reached.
 func koryphReleases(what string) (newest string, all []string, reached bool) {
 	if Repository == "" {
-		refuse(what, "this build names no repository", "use a koryph built by its flake", "you")
+		report.Refuse(what, "this build names no repository", "use a koryph built by its flake", "you")
 	}
-	out, code := git("ls-remote", "--refs", "--tags", Repository)
+	out, code := git.Run("ls-remote", "--refs", "--tags", Repository)
 	if code != 0 {
 		return "", nil, false
 	}
@@ -81,7 +84,7 @@ func koryphReleases(what string) (newest string, all []string, reached bool) {
 func releaseTags(what, command string) (string, []string) {
 	newest, all, reached := koryphReleases(what)
 	if !reached {
-		refuse(what, "koryph's repository "+Repository+" cannot be reached",
+		report.Refuse(what, "koryph's repository "+Repository+" cannot be reached",
 			"check the network, then koryph "+command+" again", "you")
 	}
 	return newest, all

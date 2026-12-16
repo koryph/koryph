@@ -21,13 +21,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
+	ksettings "github.com/koryph/koryph/internal/settings"
 	"go.yaml.in/yaml/v3"
-)
-
-// A project's skills are the folders in skillsDir; Claude Code reads them through skillsLink.
-const (
-	skillsDir  = ".agents/skills/"
-	skillsLink = ".claude/skills"
 )
 
 // Claude Code's inline shell in SKILL.md: !` at a line's start or after white space, Unicode's
@@ -47,18 +44,18 @@ type skillFile struct {
 // checkSkills is doctor's skills check of the working tree, untracked files included: what the
 // contents rule refuses less c's exceptions, hidden content, the format and the link. It names the
 // skills, warns past the format's limits and fails on a finding. It writes nothing.
-func checkSkills(c config) string {
-	root := strings.TrimSuffix(skillsDir, "/")
+func checkSkills(c ksettings.Config) string {
+	root := strings.TrimSuffix(ksettings.SkillsDir, "/")
 	// <mode> <object> <stage>\t<path>; the modes say what a checkout without links or execute bits hides.
 	index := map[string]string{}
-	for _, entry := range strings.Split(must("ls-files", "-s", "-z", "--", root, skillsLink), "\x00") {
+	for _, entry := range strings.Split(git.Must("ls-files", "-s", "-z", "--", root, ksettings.SkillsLink), "\x00") {
 		if meta, p, ok := strings.Cut(entry, "\t"); ok {
 			index[p] = meta[:6]
 		}
 	}
 	var found, warnings []string
 	for _, p := range slices.Sorted(maps.Keys(index)) {
-		if index[p] == "160000" && (p == root || strings.HasPrefix(p, skillsDir)) {
+		if index[p] == "160000" && (p == root || strings.HasPrefix(p, ksettings.SkillsDir)) {
 			found = append(found, fmt.Sprintf("%q is a submodule entry", p))
 		}
 	}
@@ -86,7 +83,7 @@ func checkSkills(c config) string {
 	if total > 8000 {
 		warnings = append(warnings, fmt.Sprintf("the skills' descriptions hold %d characters together, over 8,000", total))
 	}
-	if why := linkFinding(index[skillsLink]); len(names) > 0 && why != "" {
+	if why := linkFinding(index[ksettings.SkillsLink]); len(names) > 0 && why != "" {
 		found = append(found, why)
 	}
 	if found != nil {
@@ -122,7 +119,7 @@ func readSkills(root string, index map[string]string) (map[string][]skillFile, [
 			}
 			return nil
 		}
-		in, under := strings.CutPrefix(p, skillsDir)
+		in, under := strings.CutPrefix(p, ksettings.SkillsDir)
 		skill, rel, nested := strings.Cut(in, "/")
 		switch {
 		case index[p] == "160000":
@@ -164,7 +161,7 @@ func diffAttrs(skills map[string][]skillFile) map[string]string {
 	cmd.Stdin = strings.NewReader(paths.String())
 	out, err := cmd.Output()
 	if err != nil {
-		fail("git check-attr failed: %v", err)
+		report.Fail("git check-attr failed: %v", err)
 	}
 	// <path>\0diff\0<value>\0 for each path.
 	attrs := map[string]string{}
@@ -290,23 +287,23 @@ func hiddenRune(text string) (rune, bool) {
 // linkFinding is what is wrong with skillsLink, whose index mode is mode, or "" when it is the
 // tracked relative link to skillsDir.
 func linkFinding(mode string) string {
-	want := "../" + strings.TrimSuffix(skillsDir, "/")
-	info, err := os.Lstat(skillsLink)
-	target, _ := os.Readlink(skillsLink)
+	want := "../" + strings.TrimSuffix(ksettings.SkillsDir, "/")
+	info, err := os.Lstat(ksettings.SkillsLink)
+	target, _ := os.Readlink(ksettings.SkillsLink)
 	isLink := err == nil && info.Mode()&fs.ModeSymlink != 0
 	switch {
 	case err != nil:
-		return skillsLink + " is missing: make it with ln -s " + want + " " + skillsLink
+		return ksettings.SkillsLink + " is missing: make it with ln -s " + want + " " + ksettings.SkillsLink
 	case info.IsDir():
-		return skillsLink + " is a real directory: move its skills into " + skillsDir + " in a plan"
+		return ksettings.SkillsLink + " is a real directory: move its skills into " + ksettings.SkillsDir + " in a plan"
 	case isLink && target != want:
-		return skillsLink + " links to " + strconv.Quote(target) + ", not " + want
+		return ksettings.SkillsLink + " links to " + strconv.Quote(target) + ", not " + want
 	case isLink && mode != "120000":
-		return skillsLink + " is not tracked as a symbolic link"
+		return ksettings.SkillsLink + " is not tracked as a symbolic link"
 	case isLink:
 		return ""
 	case mode == "120000":
-		return skillsLink + " is a plain file: the checkout has no symbolic links and is not served"
+		return ksettings.SkillsLink + " is a plain file: the checkout has no symbolic links and is not served"
 	}
-	return skillsLink + " is not a symbolic link"
+	return ksettings.SkillsLink + " is not a symbolic link"
 }

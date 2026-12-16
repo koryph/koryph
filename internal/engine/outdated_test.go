@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/koryph/koryph/internal/report"
 )
 
 // The tests' koryph, version 1.2.3, is linked to the repository releases, which this test creates; each step
@@ -24,8 +26,8 @@ func TestOutdated(t *testing.T) {
 		away.fails(t, "refused the release check: koryph's repository "+releases+" cannot be reached", refusal,
 			"koryph", "outdated")
 		if _, err := away.try("koryph", "outdated"); !errors.As(err, new(*exec.ExitError)) ||
-			err.(*exec.ExitError).ExitCode() != refused {
-			t.Errorf("outdated: %v, not exit status %d", err, refused)
+			err.(*exec.ExitError).ExitCode() != report.Refused {
+			t.Errorf("outdated: %v, not exit status %d", err, report.Refused)
 		}
 	})
 	away.git("init", "-q", releases)

@@ -10,20 +10,23 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"unicode"
+
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
+	ksettings "github.com/koryph/koryph/internal/settings"
 )
 
 func review(slug, note string) {
-	c := loadConfig()
+	c := ksettings.Load()
 	_, level, _ := userSettings().independence()
-	card(c, slug, planTip("the review", slug), mainID, note, level)
+	card(c, slug, planTip("the review", slug), git.MainID, note, level)
 }
 
 func planTip(what, slug string) string {
 	requireSlug(what, slug)
-	tip, code := git("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
+	tip, code := git.Run("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
 	if code != 0 {
-		refuse(what, "there is no branch plan/"+slug, "name an existing plan branch", "you")
+		report.Refuse(what, "there is no branch plan/"+slug, "name an existing plan branch", "you")
 	}
 	return strings.TrimSpace(tip)
 }
@@ -31,16 +34,28 @@ func planTip(what, slug string) string {
 func diff(slug string) int {
 	view := exec.Command("delta", "--side-by-side")
 	if view.Err != nil {
-		refuse("the diff", "delta is not on PATH", "enter the dev shell", "you")
+		report.Refuse("the diff", "delta is not on PATH", "enter the dev shell", "you")
 	}
-	loadConfig()
+	ksettings.Load()
 	if slug == "" {
-		b := branch()
+		b := git.Branch()
 		if slug = strings.TrimPrefix(b, "plan/"); slug == b {
-			refuse("the diff", "the checkout is on '"+b+"', not a plan branch", "name the plan: koryph diff <slug>", "you")
+			report.Refuse(
+				"the diff",
+				"the checkout is on '"+b+"', not a plan branch",
+				"name the plan: koryph diff <slug>",
+				"you",
+			)
 		}
 	}
-	d := exec.Command("git", "--no-pager", "diff", "--no-color", "--no-ext-diff", mainID+"..."+planTip("the diff", slug))
+	d := exec.Command(
+		"git",
+		"--no-pager",
+		"diff",
+		"--no-color",
+		"--no-ext-diff",
+		git.MainID+"..."+planTip("the diff", slug),
+	)
 	pipe, _ := d.StdoutPipe()
 	view.Stdin, view.Stdout, view.Stderr, d.Stderr = pipe, os.Stdout, os.Stderr, os.Stderr
 	_ = d.Start()
@@ -57,18 +72,18 @@ func diff(slug string) int {
 // card prints what merging tip into main brings for plan slug. note is the path of the reviewer's
 // note, or empty; level states the review's independence. It returns the lines counted, tip's product total,
 // the claims as printed, and the count on the note's one Fix cycles: line, or -1 without exactly one valid count.
-func card(c config, slug, tip, main, note, level string) (count, int, string, int) {
+func card(c ksettings.Config, slug, tip, main, note, level string) (count, int, string, int) {
 	var claims []byte
 	if note != "" {
 		var err error
 		if claims, err = os.ReadFile(note); err != nil {
-			refuse("the note", "'"+note+"' is not a readable file", "pass the reviewer's note as a Markdown file", "you")
+			report.Refuse("the note", "'"+note+"' is not a readable file", "pass the reviewer's note as a Markdown file", "you")
 		}
 	}
 	p := readPlan(slug)
-	out, code := git("merge-base", main, tip)
+	out, code := git.Run("merge-base", main, tip)
 	if code != 0 {
-		fail("plan/%s shares no history with %s", slug, mainBranch())
+		report.Fail("plan/%s shares no history with %s", slug, git.MainBranch())
 	}
 	base := strings.TrimSpace(out)
 	n := lines(c, base, tip)
@@ -77,32 +92,32 @@ func card(c config, slug, tip, main, note, level string) (count, int, string, in
 	if size := p.size(); size > 0 {
 		ratio = fmt.Sprintf("%.2fx of the expected %d", float64(n.product)/float64(size), size)
 	}
-	fmt.Printf("plan/%s against %s\n", slug, mainBranch())
+	fmt.Printf("plan/%s against %s\n", slug, git.MainBranch())
 	fmt.Printf("size     %d product lines added, %s; tests +%d, docs +%d, removed -%d; the tip holds %d product lines\n",
 		n.product, ratio, n.tests, n.docs, n.removed, all)
 	fmt.Printf("cycles   %d allowed by refinement.fix_cycles; more need a 'Past the cycles:' line in the note\n",
 		c.Refinement.FixCycles)
-	fmt.Printf("files    in: inside the files: of plans/%s.md on %s; OUT: outside\n", slug, mainBranch())
-	for _, path := range strings.FieldsFunc(must("diff", "--name-only", "-z", "--no-renames", base, tip),
+	fmt.Printf("files    in: inside the files: of plans/%s.md on %s; OUT: outside\n", slug, git.MainBranch())
+	for _, path := range strings.FieldsFunc(git.Must("diff", "--name-only", "-z", "--no-renames", base, tip),
 		func(r rune) bool { return r == 0 }) {
 		mark := "OUT"
-		if matches(path, p.Files) {
+		if ksettings.Matches(path, p.Files) {
 			mark = "in"
 		}
-		fmt.Printf("  %-4s %s\n", mark, printable(path, ""))
+		fmt.Printf("  %-4s %s\n", mark, report.Printable(path, ""))
 	}
-	fmt.Print("commits\n" + printable(must("log", "--abbrev=12", "--format=  %h %s", base+".."+tip), "\n"))
+	fmt.Print("commits\n" + report.Printable(git.Must("log", "--abbrev=12", "--format=  %h %s", base+".."+tip), "\n"))
 	if base == main {
-		fmt.Printf("rebase   none needed: plan/%s is on top of %s\n", slug, mainBranch())
+		fmt.Printf("rebase   none needed: plan/%s is on top of %s\n", slug, git.MainBranch())
 	} else {
 		fmt.Printf(
 			"rebase   %s has moved: koryph merge rebases plan/%s and runs the plan's verify commands first\n",
-			mainBranch(),
+			git.MainBranch(),
 			slug,
 		)
 	}
 	fmt.Println("independence " + level)
-	text := strings.TrimRight(printable(string(claims), "\t\n"), "\n")
+	text := strings.TrimRight(report.Printable(string(claims), "\t\n"), "\n")
 	if note == "" {
 		fmt.Println("claims   none: no note was given")
 	} else {
@@ -149,21 +164,21 @@ type count struct{ product, tests, docs, removed int }
 
 // lines counts base..tip, plans/ left out. A path is uncounted, test, doc or product by the first
 // of refinement's uncounted, tests and docs globs it matches.
-func lines(c config, base, tip string) (n count) {
+func lines(c ksettings.Config, base, tip string) (n count) {
 	r := c.Refinement
 	// -z leaves each path unquoted for the globs.
-	numstat := must("diff", "--numstat", "-z", "--no-renames", base, tip, "--", ".", ":(exclude)plans")
+	numstat := git.Must("diff", "--numstat", "-z", "--no-renames", base, tip, "--", ".", ":(exclude)plans")
 	for _, line := range strings.Split(numstat, "\x00") {
 		f := strings.SplitN(line, "\t", 3)
-		if len(f) < 3 || matches(f[2], r.Uncounted) {
+		if len(f) < 3 || ksettings.Matches(f[2], r.Uncounted) {
 			continue
 		}
 		added, _ := strconv.Atoi(f[0]) // a binary file's - counts 0
 		removed, _ := strconv.Atoi(f[1])
 		switch {
-		case matches(f[2], r.Tests):
+		case ksettings.Matches(f[2], r.Tests):
 			n.tests += added
-		case matches(f[2], r.Docs):
+		case ksettings.Matches(f[2], r.Docs):
 			n.docs += added
 		default:
 			n.product += added
@@ -174,18 +189,8 @@ func lines(c config, base, tip string) (n count) {
 }
 
 // total is every line tip holds, counted as lines counts them.
-func total(c config, tip string) count {
+func total(c ksettings.Config, tip string) count {
 	// Asked of git, not written out: the empty tree's id depends on the repository's hash format.
-	empty := strings.TrimSpace(must("hash-object", "-t", "tree", "/dev/null"))
+	empty := strings.TrimSpace(git.Must("hash-object", "-t", "tree", "/dev/null"))
 	return lines(c, empty, tip)
-}
-
-// printable drops control characters but keep's: one could redraw or forge a row of the card.
-func printable(s, keep string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) && !strings.ContainsRune(keep, r) {
-			return -1
-		}
-		return r
-	}, s)
 }

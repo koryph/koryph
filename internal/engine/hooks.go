@@ -13,23 +13,25 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
-)
 
-const scope = `[a-z0-9][a-z0-9._/-]*`
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
+	ksettings "github.com/koryph/koryph/internal/settings"
+)
 
 // Hook runs git hook name with git's arguments and returns its exit status.
 func Hook(name string, args []string) int {
 	hooks := map[string]func(){
-		"pre-commit":     preCommit(identAuthor),
+		"pre-commit":     preCommit(git.IdentAuthor),
 		"pre-applypatch": preCommit(patchAuthor),
 		"commit-msg":     func() { commitMsg(args[0]) },
 		"applypatch-msg": func() { commitMsg(args[0]) },
 		"pre-push":       prePush,
 	}
-	return run(name, func() {
+	return report.Run(name, func() {
 		hook, ok := hooks[name]
 		if !ok {
-			fail("there is no hook %s", name)
+			report.Fail("there is no hook %s", name)
 		}
 		hook()
 	})
@@ -44,30 +46,28 @@ func secretScan(args ...string) {
 	err := cmd.Run()
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && exit.ExitCode() == 99 {
-		refuse("the change", "gitleaks found what looks like a secret (redacted above)",
+		report.Refuse("the change", "gitleaks found what looks like a secret (redacted above)",
 			"remove it from the commits; the owner decides whether it is a false positive", "owner")
 	} else if err != nil {
-		fail("gitleaks failed: %v", err)
+		report.Fail("gitleaks failed: %v", err)
 	}
 }
-
-var scissors = regexp.MustCompile(`(?m)^# -+ >8 -+[ \t]*$`)
 
 // commitMsg checks the subject and adds the trailers the branch's plan decides.
 func commitMsg(file string) {
 	text, err := os.ReadFile(file)
 	if err != nil {
-		fail("cannot read the commit message: %v", err)
+		report.Fail("cannot read the commit message: %v", err)
 	}
 	// The first non-comment line above the `git commit -v` cut line: the diff below it is not part
 	// of the message, so none of its lines may stand in for a missing subject.
-	above := scissors.Split(string(text), 2)[0]
+	above := git.Scissors.Split(string(text), 2)[0]
 	subject := regexp.MustCompile(`(?m)^([^#\n].*)?$`).FindString(above)
-	c := loadConfig()
-	m := regexp.MustCompile(`^(` + strings.Join(c.Commit.Types, "|") + `)(\((` + scope + `)\))?!?: [^ ]`).
+	c := ksettings.Load()
+	m := regexp.MustCompile(`^(` + strings.Join(c.Commit.Types, "|") + `)(\((` + ksettings.Scope + `)\))?!?: [^ ]`).
 		FindStringSubmatch(subject)
 	if m == nil {
-		refuse(
+		report.Refuse(
 			"the commit",
 			fmt.Sprintf("the subject is not Conventional Commits <type>(<scope>)!: <subject> (types: %s; got: '%s')",
 				strings.Join(c.Commit.Types, ", "), subject),
@@ -76,18 +76,22 @@ func commitMsg(file string) {
 		)
 	}
 	if m[3] != "" && len(c.Commit.Scopes) > 0 && !slices.Contains(c.Commit.Scopes, m[3]) {
-		refuse("the commit", fmt.Sprintf("scope '%s' is not in commit.scopes: %s", m[3], strings.Join(c.Commit.Scopes, ", ")),
-			"use one of those scopes", "you")
+		report.Refuse(
+			"the commit",
+			fmt.Sprintf("scope '%s' is not in commit.scopes: %s", m[3], strings.Join(c.Commit.Scopes, ", ")),
+			"use one of those scopes",
+			"you",
+		)
 	}
 	if n := utf8.RuneCountInString(subject); n > c.Commit.SubjectMax {
-		refuse(
+		report.Refuse(
 			"the commit",
 			fmt.Sprintf("the subject is %d characters; keep it to %d", n, c.Commit.SubjectMax),
 			"shorten the subject",
 			"you",
 		)
 	}
-	slug, onPlan := strings.CutPrefix(branch(), "plan/")
+	slug, onPlan := strings.CutPrefix(git.Branch(), "plan/")
 	if !onPlan {
 		return
 	}
@@ -97,11 +101,11 @@ func commitMsg(file string) {
 	}
 	// The plan decides these trailers; any already present, in any spelling, must agree.
 	want, present := map[string]string{"plan": plan, "issue": issue}, map[string]bool{}
-	for _, line := range strings.Split(must("interpret-trailers", "--no-divider", "--parse", file), "\n") {
+	for _, line := range strings.Split(git.Must("interpret-trailers", "--no-divider", "--parse", file), "\n") {
 		key, _, _ := strings.Cut(line, ":")
 		_, value, _ := strings.Cut(line, ": ")
 		if w, ok := want[strings.ToLower(key)]; ok && value != w {
-			refuse(
+			report.Refuse(
 				"the commit message",
 				fmt.Sprintf("'%s' disagrees, and Plan and Issue trailers come from the branch's plan (%s)", line, w),
 				"remove that trailer; the hook adds the right one",
@@ -118,7 +122,7 @@ func commitMsg(file string) {
 		add = append(add, "--trailer", "Issue: "+issue)
 	}
 	if len(add) > 0 {
-		must(append(append([]string{"interpret-trailers", "--no-divider", "--in-place", "--if-missing", "add",
+		git.Must(append(append([]string{"interpret-trailers", "--no-divider", "--in-place", "--if-missing", "add",
 			"--if-exists", "add", "--where", "end"}, add...), file)...)
 	}
 }
@@ -130,12 +134,17 @@ func prePush() {
 	for lines.Scan() {
 		f := strings.Split(lines.Text(), " ")
 		if len(f) != 4 || slices.Contains(f, "") {
-			fail("cannot read the push line '%s'", lines.Text())
+			report.Fail("cannot read the push line '%s'", lines.Text())
 		}
 		local, remoteRef, remote := f[1], f[2], f[3]
 		if strings.Trim(local, "0") == "" {
-			if remoteRef == mainRef() {
-				refuse("the push", "deleting "+mainBranch()+" on the remote is not allowed", "push to another branch", "you")
+			if remoteRef == git.MainRef() {
+				report.Refuse(
+					"the push",
+					"deleting "+git.MainBranch()+" on the remote is not allowed",
+					"push to another branch",
+					"you",
+				)
 			}
 			continue
 		}
@@ -145,52 +154,52 @@ func prePush() {
 		// Scan what the ref's old tip lacks; a new ref, or an old tip this clone lacks, in full.
 		scan := local
 		if remote != "" {
-			if _, code := git("cat-file", "-e", remote+"^{commit}"); code == 0 {
+			if _, code := git.Run("cat-file", "-e", remote+"^{commit}"); code == 0 {
 				scan = remote + ".." + local
 			}
 		}
 		// On main the old tip is in this clone once it is an ancestor, so the scanned range is the pushed one.
-		if remoteRef == mainRef() && remote != "" {
-			if _, code := git("merge-base", "--is-ancestor", remote, local); code != 0 {
-				refuse(
+		if remoteRef == git.MainRef() && remote != "" {
+			if _, code := git.Run("merge-base", "--is-ancestor", remote, local); code != 0 {
+				report.Refuse(
 					"the push",
-					"it is not a fast-forward of origin/"+mainBranch(),
+					"it is not a fast-forward of origin/"+git.MainBranch(),
 					"the owner decides how to reconcile the two",
 					"owner",
 				)
 			}
 		}
-		if remoteRef == mainRef() && must("rev-list", "--merges", scan) != "" {
-			refuse(
+		if remoteRef == git.MainRef() && git.Must("rev-list", "--merges", scan) != "" {
+			report.Refuse(
 				"the push",
-				"the range contains merge commits, and "+mainBranch()+" stays linear",
-				"make the branch linear (git rebase "+mainBranch()+") before merging it",
+				"the range contains merge commits, and "+git.MainBranch()+" stays linear",
+				"make the branch linear (git rebase "+git.MainBranch()+") before merging it",
 				"you",
 			)
 		}
 		// A first push of main is not walked: history from before koryph has no record.
-		if remoteRef == mainRef() && remote != "" {
+		if remoteRef == git.MainRef() && remote != "" {
 			requireRecord(remote, local)
 		}
 		// gitleaks exits 0 on a range git cannot walk, so check the range first.
-		must("rev-list", "--quiet", scan)
+		git.Must("rev-list", "--quiet", scan)
 		secretScan("--log-opts=" + scan)
 	}
 	if lines.Err() != nil {
-		fail("cannot read the refs to push: %v", lines.Err())
+		report.Fail("cannot read the refs to push: %v", lines.Err())
 	}
 }
 
 // patchAuthor is the author git am leaves in author-script, not in the environment, where the
 // author check would see the committer instead. git writes the value shell-quoted.
 func patchAuthor() string {
-	text, err := os.ReadFile(strings.TrimSpace(must("rev-parse", "--git-path", "rebase-apply/author-script")))
+	text, err := os.ReadFile(strings.TrimSpace(git.Must("rev-parse", "--git-path", "rebase-apply/author-script")))
 	if err != nil {
-		fail("cannot read git am's author script: %v", err)
+		report.Fail("cannot read git am's author script: %v", err)
 	}
 	m := regexp.MustCompile(`(?m)^GIT_AUTHOR_EMAIL=('[^'\n]*'$)?`).FindAllStringSubmatch(string(text), -1)
 	if len(m) != 1 || m[0][1] == "" {
-		refuse("the patch", "its author address is not in the form GIT_AUTHOR_EMAIL='...' that koryph reads",
+		report.Refuse("the patch", "its author address is not in the form GIT_AUTHOR_EMAIL='...' that koryph reads",
 			"apply it with a plain author address", "you")
 	}
 	return strings.Trim(m[0][1], "'")

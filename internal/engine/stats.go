@@ -10,6 +10,10 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
+	ksettings "github.com/koryph/koryph/internal/settings"
 )
 
 // stats is the figures of a project. A figure that cannot be read holds the reason in its Error,
@@ -111,25 +115,25 @@ type planBranchStats struct {
 // collectStats reads the figures of the clone in the working directory.
 func collectStats() stats {
 	var s stats
-	var c config
+	var c ksettings.Config
 	// loadConfig sets mainID before it decodes koryph.toml, so only the lines need the config.
-	s.Lines.Error = reason(func() { c = loadConfig() })
+	s.Lines.Error = reason(func() { c = ksettings.Load() })
 	s.Release.Last.Error = reason(func() {
 		var l lastReleaseStats
-		last, _ := mergedReleaseTags(mainID)
-		since := mainID
+		last, _ := mergedReleaseTags(git.MainID)
+		since := git.MainID
 		if last != "" {
 			l.Tag = "v" + last
-			since = "refs/tags/" + l.Tag + ".." + mainID
+			since = "refs/tags/" + l.Tag + ".." + git.MainID
 		}
-		l.Commits, _ = strconv.Atoi(strings.TrimSpace(must("rev-list", "--count", since)))
+		l.Commits, _ = strconv.Atoi(strings.TrimSpace(git.Must("rev-list", "--count", since)))
 		s.Release.Last = l
 	})
 	s.Version.Error = reason(func() {
-		project, ok := onMain("VERSION")
+		project, ok := git.OnMain("VERSION")
 		if !ok && s.Release.Last.Error != "" {
 			// Without VERSION the version is the last release, which is then unknown, not none.
-			panic(stop{s.Release.Last.Error, failed})
+			panic(report.Stop{Msg: s.Release.Last.Error, Status: report.Failed})
 		}
 		if !ok {
 			project = s.Release.Last.Tag
@@ -139,7 +143,7 @@ func collectStats() stats {
 	})
 	if s.Lines.Error == "" {
 		s.Lines.Error = reason(func() {
-			head := strings.TrimSpace(must("rev-parse", "HEAD"))
+			head := strings.TrimSpace(git.Must("rev-parse", "HEAD"))
 			n := total(c, head)
 			s.Lines = lineStats{
 				Commit:  head,
@@ -165,7 +169,7 @@ func collectStats() stats {
 				p.Draft++
 			case "approved":
 				p.Approved++
-				_, code := git("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
+				_, code := git.Run("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
 				p.ApprovedPlans = append(p.ApprovedPlans, approvedPlanStats{slug, code == 0})
 			case "done":
 				p.Done++
@@ -175,22 +179,22 @@ func collectStats() stats {
 			}
 		}
 		if first != "" {
-			panic(stop{first, failed})
+			panic(report.Stop{Msg: first, Status: report.Failed})
 		}
 		s.Plans = p
 	})
-	origin := "origin/" + mainBranch()
-	if _, code := git("remote", "get-url", "origin"); code != 0 {
+	origin := "origin/" + git.MainBranch()
+	if _, code := git.Run("remote", "get-url", "origin"); code != 0 {
 		s.Release.Origin.Error = "the clone has no remote origin"
-	} else if id, code := git("rev-parse", "--verify", "--quiet", "refs/remotes/"+origin+"^{commit}"); code != 0 {
+	} else if id, code := git.Run("rev-parse", "--verify", "--quiet", "refs/remotes/"+origin+"^{commit}"); code != 0 {
 		s.Release.Origin.Error = "the clone holds no copy of " + origin + "; git fetch origin makes one"
 	} else {
-		s.Release.Origin.Equal = strings.TrimSpace(id) == mainID
+		s.Release.Origin.Equal = strings.TrimSpace(id) == git.MainID
 	}
 	s.Release.Koryph.Error = reason(func() {
 		newest, _, reached := koryphReleases("the release check")
 		if !reached {
-			panic(stop{"koryph's repository " + Repository + " cannot be reached", failed})
+			panic(report.Stop{Msg: "koryph's repository " + Repository + " cannot be reached", Status: report.Failed})
 		}
 		s.Release.Koryph = koryphReleaseStats{Running: Release, Newest: newest, Newer: newerRelease(newest)}
 	})
@@ -200,7 +204,7 @@ func collectStats() stats {
 	if s.Plans.Error == "" || len(unread) > 0 {
 		s.Branches.Error = reason(func() {
 			b := branchStats{Plan: []planBranchStats{}}
-			refs := must("for-each-ref", "--format=%(refname:lstrip=3)%00%(worktreepath)", "refs/heads/plan/")
+			refs := git.Must("for-each-ref", "--format=%(refname:lstrip=3)%00%(worktreepath)", "refs/heads/plan/")
 			for line := range strings.Lines(refs) {
 				slug, worktree, _ := strings.Cut(strings.TrimSuffix(line, "\n"), "\x00")
 				state := "open"
@@ -247,17 +251,17 @@ func statsCommand(args []string) int {
 		fmt.Print(statsHelp)
 		return 0
 	}
-	return run("stats", func() { printStats(asJSON) })
+	return report.Run("stats", func() { printStats(asJSON) })
 }
 
 // printStats prints the figures of the clone in the working directory, as one JSON object when asJSON.
 func printStats(asJSON bool) {
-	if _, code := git("rev-parse", "--git-dir"); code != 0 {
-		refuse("the stats", "this is not a git clone", "run koryph stats in a project's clone", "you")
+	if _, code := git.Run("rev-parse", "--git-dir"); code != 0 {
+		report.Refuse("the stats", "this is not a git clone", "run koryph stats in a project's clone", "you")
 	}
-	if _, code := git("rev-parse", "-q", "--verify", mainRef()+"^{commit}"); code != 0 {
-		refuse("the stats", "the clone has no branch "+mainBranch(),
-			"create it from origin's (git branch "+mainBranch()+" origin/"+mainBranch()+")", "you")
+	if _, code := git.Run("rev-parse", "-q", "--verify", git.MainRef()+"^{commit}"); code != 0 {
+		report.Refuse("the stats", "the clone has no branch "+git.MainBranch(),
+			"create it from origin's (git branch "+git.MainBranch()+" origin/"+git.MainBranch()+")", "you")
 	}
 	s := collectStats()
 	if asJSON {
@@ -334,8 +338,8 @@ func reason(read func()) (why string) {
 	defer func() {
 		switch r := recover().(type) {
 		case nil:
-		case stop:
-			why = r.msg
+		case report.Stop:
+			why = r.Msg
 		default:
 			panic(r)
 		}

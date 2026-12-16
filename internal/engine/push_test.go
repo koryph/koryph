@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/koryph/koryph/internal/report"
 )
 
 // remote adds an empty bare repository to r as remote name.
@@ -382,7 +384,7 @@ func TestPushDelegate(t *testing.T) {
 func TestConfirmAnswer(t *testing.T) {
 	stopped := func(answer string) (s any) {
 		defer func() { s = recover() }()
-		answered("the push", strings.NewReader(answer))
+		report.Answered("the push", strings.NewReader(answer))
 		return nil
 	}
 	for _, a := range []string{"y", "Y", "yes", "YES", "Yes", " y "} {
@@ -394,9 +396,9 @@ func TestConfirmAnswer(t *testing.T) {
 			})
 		}
 	}
-	want := stop{
-		"refused the push: it was not confirmed, so nothing was done. Next: run it again and answer y (owner)",
-		refused,
+	want := report.Stop{
+		Msg:    "refused the push: it was not confirmed, so nothing was done. Next: run it again and answer y (owner)",
+		Status: report.Refused,
 	}
 	for _, answer := range []string{"", "\n", "n", "no", "ye", "yy", "yess", "yes please", "n\ny"} {
 		t.Run(fmt.Sprintf("%q is refused", answer), func(t *testing.T) {
