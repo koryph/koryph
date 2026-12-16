@@ -381,6 +381,7 @@ flowchart TB
       prompt Orca refuses to let you answer stays with the owner. While it is off, answer none:
       the prompt is the owner's. With `orca.enabled` on, `koryph doctor` fails while Orca's
       setting differs (F20).
+  13. Never reopen a supervisor or worker with Orca's resume: start it again with `koryph role`.
 
 ### Limits koryph accepts or reports
 
@@ -399,6 +400,9 @@ flowchart TB
     chosen for the whole machine (observed). Accepted: koryph reads and writes none of them.
   - Orca restarts unasked and releases about daily; telemetry, public artifact links and
     automatic updates are on for a new install (observed; read). Reported: F15.
+  - Orca's resume of a koryph session restarts it as `claude --resume` without `koryph role`'s
+    `--agents` and `--agent`, so its role and tool limits are gone (plan 0128's recorded run).
+    Accepted: rule 13.
   - Not run, so not known: the paths the page's
     [Limits](../assets/docs/orca.md#limits) lists as not yet run.
 

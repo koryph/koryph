@@ -52,6 +52,8 @@ orca terminal create --worktree "path:$clone" --title "sup-$plan" \
 
 Keep the `handle` it prints. A command the supervisor runs itself that the project's settings ask about waits on its terminal for your answer.
 
+Never reopen a supervisor or worker with Orca's resume: start it again with `koryph role`. Orca's resume restarts the session without the role and its tool limits.
+
 ## The reviewer as a job
 
 Set `orca.reviewer` as [configuration](config.md#the-users-settings) says.

@@ -80,6 +80,7 @@ sub-agent for, is a worker: the role line, interactive, handed its Task.
     Orca refuses to let you answer stays with the owner. While it is off, answer none: the
     prompt is the owner's. With `orca.enabled` on, `koryph doctor` fails while Orca's setting
     differs.
+13. Never reopen a supervisor or worker with Orca's resume: start it again with `koryph role`.
 
 ## Limits
 
@@ -103,3 +104,5 @@ sub-agent for, is a worker: the role line, interactive, handed its Task.
   signing inside an Orca terminal.
 - A worker's permission prompt left to the person while Orca's setting is off was answered, in
   plan 0128's recorded run, only hours past its checkpoint.
+- Orca's resume of a koryph session restarts it as `claude --resume` without `koryph role`'s
+  `--agents` and `--agent`, so its role and tool limits are gone (rule 13).
