@@ -114,28 +114,29 @@ func wrote(path string, err error) {
 }
 
 // generate writes .koryph/ at top as entry does, refusing what, for reason why, when top tracks files there.
-func generate(r *git.Repo, b Build, top, what, why string) {
+func generate(r *git.Repo, assets fs.FS, stamp, top, what, why string) {
 	dir := filepath.Join(top, ".koryph")
-	if drift(b, dir) != "" {
+	if drift(assets, stamp, dir) != "" {
 		if r.Must("-C", top, "ls-files", "--", ".koryph") != "" {
 			report.Refuse(what, why, "remove them from the repository through a plan first", "owner")
 		}
 		wrote(dir, os.RemoveAll(dir))
-		wrote(dir, os.CopyFS(dir, b.Assets))
+		wrote(dir, os.CopyFS(dir, assets))
 		// VERSION last: a write cut short is redone at the next entry.
-		wrote(dir, os.WriteFile(filepath.Join(dir, "VERSION"), []byte(b.Stamp+"\n"), 0o644))
+		wrote(dir, os.WriteFile(filepath.Join(dir, "VERSION"), []byte(stamp+"\n"), 0o644))
 	}
 }
 
 // enter is what a dev shell runs on entry; Command ignores its status so the shell never fails.
-func enter(r *git.Repo, o report.IO, b Build) {
+func enter(r *git.Repo, o report.IO, assets fs.FS, stamp string) {
 	top, code := r.Run("rev-parse", "--show-toplevel")
 	if code != 0 {
 		return
 	}
 	generate(
 		r,
-		b,
+		assets,
+		stamp,
 		strings.TrimSpace(top),
 		"the entry",
 		".koryph/ holds files tracked in this repository, which entering would replace",
@@ -168,9 +169,9 @@ func enter(r *git.Repo, o report.IO, b Build) {
 
 // drift is the first path, in sorted order, at which dir differs from what enter writes: each embedded file, VERSION
 // holding this build's stamp, and no other file. It is "" when there is none.
-func drift(b Build, dir string) string {
+func drift(assets fs.FS, stamp, dir string) string {
 	paths := []string{"VERSION"}
-	for _, root := range []fs.FS{b.Assets, os.DirFS(dir)} {
+	for _, root := range []fs.FS{assets, os.DirFS(dir)} {
 		_ = fs.WalkDir(root, ".", func(p string, d fs.DirEntry, err error) error {
 			if err == nil && !d.IsDir() {
 				paths = append(paths, p)
@@ -180,9 +181,9 @@ func drift(b Build, dir string) string {
 	}
 	slices.Sort(paths)
 	for _, p := range slices.Compact(paths) {
-		want, err := []byte(b.Stamp+"\n"), error(nil)
+		want, err := []byte(stamp+"\n"), error(nil)
 		if p != "VERSION" {
-			want, err = fs.ReadFile(b.Assets, p)
+			want, err = fs.ReadFile(assets, p)
 		}
 		// Nothing is expected at p, so the file there is not read.
 		if err != nil {

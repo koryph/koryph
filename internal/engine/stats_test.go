@@ -25,7 +25,7 @@ import (
 // collected returns collectStats's figures of r as a new run of koryph release 1.2.3 reads them, with koryph's
 // repository at address: the main branch's name and commit read afresh, as a process starts with them.
 func (r *repo) collected(address string) stats {
-	return collectStats(git.Open(r.dir, ""), Build{Stamp: "1.2.3 abc1234", Repository: address, Release: "1.2.3"})
+	return collectStats(git.Open(r.dir, ""), "1.2.3 abc1234", address, "1.2.3")
 }
 
 // releasesAt makes an empty git repository for koryph's releases and returns its address.

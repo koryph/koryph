@@ -111,8 +111,8 @@ type planBranchStats struct {
 	Error    string `json:"error,omitempty"`
 }
 
-// collectStats reads the figures of the clone r, for the running koryph b.
-func collectStats(r *git.Repo, b Build) stats {
+// collectStats reads the figures of the clone r, for the running koryph of stamp, repository and running.
+func collectStats(r *git.Repo, stamp, repository, running string) stats {
 	var s stats
 	var c ksettings.Config
 	// ksettings.Load sets r.MainID before it decodes koryph.toml, so only the lines need the config.
@@ -137,7 +137,7 @@ func collectStats(r *git.Repo, b Build) stats {
 		if !ok {
 			project = s.Release.Last.Tag
 		}
-		koryph, _, _ := strings.Cut(b.Stamp, " ")
+		koryph, _, _ := strings.Cut(stamp, " ")
 		s.Version = versionStats{Project: strings.TrimSpace(project), Koryph: koryph}
 	})
 	if s.Lines.Error == "" {
@@ -191,11 +191,11 @@ func collectStats(r *git.Repo, b Build) stats {
 		s.Release.Origin.Equal = strings.TrimSpace(id) == r.MainID
 	}
 	s.Release.Koryph.Error = reason(func() {
-		newest, _, reached := koryphReleases(r, b, "the release check")
+		newest, _, reached := koryphReleases(r, repository, "the release check")
 		if !reached {
-			panic(report.Stop{Msg: "koryph's repository " + b.Repository + " cannot be reached", Status: report.Failed})
+			panic(report.Stop{Msg: "koryph's repository " + repository + " cannot be reached", Status: report.Failed})
 		}
-		s.Release.Koryph = koryphReleaseStats{Running: b.Release, Newest: newest, Newer: newerRelease(b, newest)}
+		s.Release.Koryph = koryphReleaseStats{Running: running, Newest: newest, Newer: newerRelease(running, newest)}
 	})
 	// A branch's state is its plan's status, so without the plans it cannot be read; a plan that does not parse
 	// leaves only its own branch unknown.
@@ -230,7 +230,12 @@ Exit status: 0, also when a figure cannot be read; 2 for a usage error; 3 refuse
 `
 
 // statsCommand reads the flags before the first operand, then prints the help or, through run, the figures.
-func statsCommand(o report.IO, b Build, args []string, run func(body func(r *git.Repo)) int) int {
+func statsCommand(
+	o report.IO,
+	stamp, repository, running string,
+	args []string,
+	run func(body func(r *git.Repo)) int,
+) int {
 	asJSON, help := false, false
 	for _, a := range args {
 		if !strings.HasPrefix(a, "-") {
@@ -250,11 +255,11 @@ func statsCommand(o report.IO, b Build, args []string, run func(body func(r *git
 		fmt.Fprint(o.Out, statsHelp)
 		return 0
 	}
-	return run(func(r *git.Repo) { printStats(r, o, b, asJSON) })
+	return run(func(r *git.Repo) { printStats(r, o, stamp, repository, running, asJSON) })
 }
 
 // printStats prints the figures of the clone r, as one JSON object when asJSON.
-func printStats(r *git.Repo, o report.IO, b Build, asJSON bool) {
+func printStats(r *git.Repo, o report.IO, stamp, repository, running string, asJSON bool) {
 	if _, code := r.Run("rev-parse", "--git-dir"); code != 0 {
 		report.Refuse("the stats", "this is not a git clone", "run koryph stats in a project's clone", "you")
 	}
@@ -262,7 +267,7 @@ func printStats(r *git.Repo, o report.IO, b Build, asJSON bool) {
 		report.Refuse("the stats", "the clone has no branch "+r.Main,
 			"create it from origin's (git branch "+r.Main+" origin/"+r.Main+")", "you")
 	}
-	s := collectStats(r, b)
+	s := collectStats(r, stamp, repository, running)
 	if asJSON {
 		json.NewEncoder(o.Out).Encode(s)
 		return

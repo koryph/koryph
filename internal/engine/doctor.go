@@ -64,7 +64,7 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 	checks := []check{
 		{"version", func() string {
 			version, _ := os.ReadFile(filepath.Join(r.Top, ".koryph/VERSION"))
-			if p := drift(b, filepath.Join(r.Top, ".koryph")); p != "" {
+			if p := drift(b.Assets, b.Stamp, filepath.Join(r.Top, ".koryph")); p != "" {
 				next, who := "enter the dev shell (koryph enter)", "you"
 				if tracked, _ := r.Run("ls-files", "--", ".koryph"); tracked != "" {
 					next, who = "remove the tracked files under .koryph/ from the repository through a plan first", "owner"

@@ -21,7 +21,7 @@ import (
 )
 
 // upgrade moves the flake's koryph input to release v, the newest when v is empty, and commits the two flake files.
-func upgrade(r *git.Repo, o report.IO, b Build, v string) {
+func upgrade(r *git.Repo, o report.IO, repository, v string) {
 	ksettings.Load(r)
 	if b := r.Branch(); !strings.HasPrefix(b, "plan/") {
 		report.Refuse("the upgrade", "the checkout is on '"+b+"', not a plan's branch",
@@ -46,18 +46,18 @@ func upgrade(r *git.Repo, o report.IO, b Build, v string) {
 		report.Refuse("the upgrade", "'"+v+"' is not a version MAJOR.MINOR.PATCH, written without a leading v",
 			"koryph upgrade [<version>]", "you")
 	}
-	newest, all := releaseTags(r, b, "the upgrade", "upgrade")
+	newest, all := releaseTags(r, repository, "the upgrade", "upgrade")
 	if v = cmp.Or(v, newest); !slices.Contains(all, v) {
 		report.Refuse(
 			"the upgrade",
-			"koryph's repository "+b.Repository+" has no release"+map[bool]string{true: " v" + v}[v != ""],
+			"koryph's repository "+repository+" has no release"+map[bool]string{true: " v" + v}[v != ""],
 			"name a released version, or wait for one (koryph outdated shows the newest)",
 			"you",
 		)
 	}
 	// koryph's input is the one string ending in the repository's owner/name and a release tag:
 	// github:owner/name/v<version>, or a git URL's ?ref=v<version> or ?ref=refs/tags/v<version>.
-	repo := strings.TrimSuffix(strings.TrimSuffix(b.Repository, "/"), ".git")
+	repo := strings.TrimSuffix(strings.TrimSuffix(repository, "/"), ".git")
 	name := path.Base(path.Dir(repo)) + "/" + path.Base(repo)
 	text, _ := os.ReadFile(filepath.Join(r.Top, "flake.nix"))
 	found := regexp.MustCompile(`"[^"\n]*[:/]`+regexp.QuoteMeta(name)+`(?:\.git)?(?:/|\?ref=(?:refs/tags/)?)v(`+

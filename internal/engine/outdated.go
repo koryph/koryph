@@ -58,11 +58,11 @@ func compareVersions(a, b string) int {
 
 // koryphReleases reads the release tags of koryph's repository, refused as what when this build names none; it
 // returns the newest release, empty when there is none, every release, and whether the repository was reached.
-func koryphReleases(r *git.Repo, b Build, what string) (newest string, all []string, reached bool) {
-	if b.Repository == "" {
+func koryphReleases(r *git.Repo, repository, what string) (newest string, all []string, reached bool) {
+	if repository == "" {
 		report.Refuse(what, "this build names no repository", "use a koryph built by its flake", "you")
 	}
-	out, code := r.Run("ls-remote", "--refs", "--tags", b.Repository)
+	out, code := r.Run("ls-remote", "--refs", "--tags", repository)
 	if code != 0 {
 		return "", nil, false
 	}
@@ -77,25 +77,25 @@ func koryphReleases(r *git.Repo, b Build, what string) (newest string, all []str
 }
 
 // releaseTags is koryphReleases for command, refused as what when the repository cannot be reached.
-func releaseTags(r *git.Repo, b Build, what, command string) (string, []string) {
-	newest, all, reached := koryphReleases(r, b, what)
+func releaseTags(r *git.Repo, repository, what, command string) (string, []string) {
+	newest, all, reached := koryphReleases(r, repository, what)
 	if !reached {
-		report.Refuse(what, "koryph's repository "+b.Repository+" cannot be reached",
+		report.Refuse(what, "koryph's repository "+repository+" cannot be reached",
 			"check the network, then koryph "+command+" again", "you")
 	}
 	return newest, all
 }
 
 // newerRelease is whether newest is a release newer than the running koryph's; never in a development build.
-func newerRelease(b Build, newest string) bool {
-	return b.Release != "" && newest != "" && compareVersions(newest, b.Release) > 0
+func newerRelease(running, newest string) bool {
+	return running != "" && newest != "" && compareVersions(newest, running) > 0
 }
 
-func checkRelease(r *git.Repo, o report.IO, b Build) {
-	newest, _ := releaseTags(r, b, "the release check", "outdated")
-	fmt.Fprintf(o.Out, "running  %s\nnewest   %s\n", cmp.Or(b.Release, "development build, no release to compare"),
+func checkRelease(r *git.Repo, o report.IO, repository, running string) {
+	newest, _ := releaseTags(r, repository, "the release check", "outdated")
+	fmt.Fprintf(o.Out, "running  %s\nnewest   %s\n", cmp.Or(running, "development build, no release to compare"),
 		cmp.Or(newest, "none, the repository has no release"))
-	if b.Release != "" {
-		fmt.Fprintf(o.Out, "newer    %s\n", map[bool]string{true: "yes", false: "no"}[newerRelease(b, newest)])
+	if running != "" {
+		fmt.Fprintf(o.Out, "newer    %s\n", map[bool]string{true: "yes", false: "no"}[newerRelease(running, newest)])
 	}
 }

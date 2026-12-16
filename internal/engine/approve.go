@@ -105,12 +105,12 @@ func Command(name string, args []string, b Build, stdout, stderr io.Writer) (int
 	case "push":
 		return run(func(r *git.Repo) { push(r, o) }), true
 	case "outdated":
-		return run(func(r *git.Repo) { checkRelease(r, o, b) }), true
+		return run(func(r *git.Repo) { checkRelease(r, o, b.Repository, b.Release) }), true
 	case "stats":
-		return statsCommand(o, b, args, run), true
+		return statsCommand(o, b.Stamp, b.Repository, b.Release, args, run), true
 	case "upgrade":
 		// Joined, an extra argument is refused as a version.
-		return run(func(r *git.Repo) { upgrade(r, o, b, strings.Join(args, " ")) }), true
+		return run(func(r *git.Repo) { upgrade(r, o, b.Repository, strings.Join(args, " ")) }), true
 	case "skill":
 		switch {
 		case len(args) >= 2 && len(args) <= 4 && args[0] == "fetch":
@@ -137,7 +137,7 @@ func Command(name string, args []string, b Build, stdout, stderr io.Writer) (int
 	case "setup":
 		return run(func(r *git.Repo) { installHooks(r, o, args); configureOrca(o, userSettings(user, b.Assets)) }), true
 	case "enter":
-		run(func(r *git.Repo) { enter(r, o, b) })
+		run(func(r *git.Repo) { enter(r, o, b.Assets, b.Stamp) })
 		return 0, true
 	case "remote":
 		a, code := append(args, "", "", ""), 0

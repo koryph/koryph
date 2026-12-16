@@ -208,7 +208,7 @@ func rebaseAndVerify(r *git.Repo, o report.IO, b Build, slug string, p plan, bas
 	}
 	// Read before any command runs: a commit a verify command makes is not what was verified.
 	rebased := strings.TrimSpace(r.Must("-C", wt, "rev-parse", "HEAD"))
-	generate(r, b, wt, "the merge", "plan/"+slug+" rebased onto "+r.Main+
+	generate(r, b.Assets, b.Stamp, wt, "the merge", "plan/"+slug+" rebased onto "+r.Main+
 		" tracks files under .koryph/, which the merge writes before verify: runs")
 	for _, command := range commands {
 		fmt.Fprintln(o.Out, "verify: "+command.(string))
