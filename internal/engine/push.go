@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"cmp"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"slices"
@@ -59,7 +60,7 @@ func push() {
 }
 
 // confirm refuses what unless CONFIRM is a prefix of id at least 12 characters long or, without
-// CONFIRM, the owner answers y to question on the terminal.
+// CONFIRM, the owner answers y or yes to question on the terminal.
 func confirm(what, id, question string) {
 	token := id[:12]
 	if c := os.Getenv("CONFIRM"); c != "" {
@@ -68,14 +69,19 @@ func confirm(what, id, question string) {
 				"check the listing above, then re-run with CONFIRM="+token, "owner")
 		}
 	} else if tty, err := os.Open("/dev/tty"); err == nil {
+		defer tty.Close()
 		fmt.Fprintf(os.Stderr, "%s [y/N] ", question)
-		answer, _ := bufio.NewReader(tty).ReadString('\n')
-		tty.Close()
-		if strings.TrimSpace(answer) != "y" {
-			refuse(what, "it was not confirmed, so nothing was done", "run it again and answer y", "owner")
-		}
+		answered(what, tty)
 	} else {
 		refuse(what, "there is no terminal to confirm on", "re-run with CONFIRM="+token, "owner")
+	}
+}
+
+// answered refuses what unless the first line of in is y or yes, in either case, with space around it ignored.
+func answered(what string, in io.Reader) {
+	answer, _ := bufio.NewReader(in).ReadString('\n')
+	if a := strings.TrimSpace(answer); !strings.EqualFold(a, "y") && !strings.EqualFold(a, "yes") {
+		refuse(what, "it was not confirmed, so nothing was done", "run it again and answer y", "owner")
 	}
 }
 

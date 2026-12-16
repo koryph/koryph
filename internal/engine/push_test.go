@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -376,4 +377,32 @@ func TestPushDelegate(t *testing.T) {
 	t.Run("and is refused without CONFIRM while the setting is owner", func(t *testing.T) {
 		r.fails(t, "there is no terminal to confirm on", refusal, "koryph", "push")
 	})
+}
+
+func TestConfirmAnswer(t *testing.T) {
+	stopped := func(answer string) (s any) {
+		defer func() { s = recover() }()
+		answered("the push", strings.NewReader(answer))
+		return nil
+	}
+	for _, a := range []string{"y", "Y", "yes", "YES", "Yes", " y "} {
+		for _, answer := range []string{a, a + "\n"} {
+			t.Run(fmt.Sprintf("%q is taken", answer), func(t *testing.T) {
+				if s := stopped(answer); s != nil {
+					t.Errorf("stopped with %v", s)
+				}
+			})
+		}
+	}
+	want := stop{
+		"refused the push: it was not confirmed, so nothing was done. Next: run it again and answer y (owner)",
+		refused,
+	}
+	for _, answer := range []string{"", "\n", "n", "no", "ye", "yy", "yess", "yes please", "n\ny"} {
+		t.Run(fmt.Sprintf("%q is refused", answer), func(t *testing.T) {
+			if s := stopped(answer); s != want {
+				t.Errorf("stopped with %v, want %v", s, want)
+			}
+		})
+	}
 }

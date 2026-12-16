@@ -62,7 +62,7 @@ flowchart LR
 Only the owner (and planning sessions the owner runs) commits `specs/`, `plans/` and `docs/`
 directly on `main`.
 
-An owner-mode merge or push and every release require confirmation. Answer `y` on a terminal or set
+An owner-mode merge or push and every release require confirmation. Answer `y` or `yes`, in upper or lower case, on a terminal or set
 `CONFIRM` to a prefix of at least 12 characters of the plan tip being merged or the `main` commit
 being pushed or tagged.
 
