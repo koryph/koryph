@@ -39,7 +39,7 @@ var shebang = regexp.MustCompile(`^#!.*[/ ](ba)?sh(\s|$)`)
 // command per built-in kind, then each tool in order on the files its glob matches. It returns
 // why the checks that failed did and what to do next. Files under .koryph/ keep their release's
 // format, which the project's tools may not match.
-func format(dir string, rel []string, write bool, tools []ksettings.Tool) (why, next []string) {
+func format(o report.IO, dir string, rel []string, write bool, tools []ksettings.Tool) (why, next []string) {
 	var project []string
 	files := make([][]string, len(kinds))
 	for _, p := range rel {
@@ -65,7 +65,7 @@ func format(dir string, rel []string, write bool, tools []ksettings.Tool) (why, 
 	}
 	unformatted := false
 	for i, k := range kinds {
-		if files[i] != nil && !runFormatter("to format", dir, k, files[i], write) {
+		if files[i] != nil && !runFormatter(o, "to format", dir, k, files[i], write) {
 			unformatted = true
 		}
 	}
@@ -82,7 +82,7 @@ func format(dir string, rel []string, write bool, tools []ksettings.Tool) (why, 
 		if write && len(k.Write) == 0 || k.Glob != "" && mine == nil {
 			continue
 		}
-		if runFormatter("to run "+k.Name, dir, k.Formatter, mine, write) {
+		if runFormatter(o, "to run "+k.Name, dir, k.Formatter, mine, write) {
 			continue
 		}
 		if len(k.Write) > 0 {
@@ -100,7 +100,7 @@ func format(dir string, rel []string, write bool, tools []ksettings.Tool) (why, 
 
 // runFormatter runs k's check, or with write its write, from dir with files appended, and reports
 // whether it passed.
-func runFormatter(what, dir string, k ksettings.Formatter, files []string, write bool) bool {
+func runFormatter(o report.IO, what, dir string, k ksettings.Formatter, files []string, write bool) bool {
 	args := k.Check
 	if write {
 		args = k.Write
@@ -109,7 +109,7 @@ func runFormatter(what, dir string, k ksettings.Formatter, files []string, write
 	if cmd.Err != nil {
 		report.Refuse(what, args[0]+" is not on PATH", "enter the dev shell", "you")
 	}
-	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, os.Stdout, os.Stderr
+	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, o.Out, o.Err
 	// In a check a command's own exit status means a finding; anything else is a failure.
 	err := cmd.Run()
 	if err != nil && (write || !errors.As(err, new(*exec.ExitError))) {
@@ -118,17 +118,17 @@ func runFormatter(what, dir string, k ksettings.Formatter, files []string, write
 	return err == nil
 }
 
-func projectFiles() []string {
+func projectFiles(r *git.Repo) []string {
 	return strings.Split(
-		strings.TrimSuffix(git.Must("ls-files", "-z", "--cached", "--others", "--exclude-standard"), "\x00"),
+		strings.TrimSuffix(r.Must("ls-files", "-z", "--cached", "--others", "--exclude-standard"), "\x00"),
 		"\x00",
 	)
 }
 
-func fmtFiles(args []string) {
-	c := ksettings.Load()
+func fmtFiles(r *git.Repo, o report.IO, args []string) {
+	c := ksettings.Load(r)
 	var files []string
-	top := strings.TrimSpace(git.Must("rev-parse", "--show-toplevel"))
+	top := strings.TrimSpace(r.Must("rev-parse", "--show-toplevel"))
 	for _, a := range args {
 		// git's top has its symlinks resolved, so a path must too to be relative to it.
 		if real, err := filepath.EvalSymlinks(a); err == nil {
@@ -139,24 +139,24 @@ func fmtFiles(args []string) {
 	}
 	tools := c.Tool
 	if files == nil {
-		files = projectFiles()
+		files = projectFiles(r)
 	} else {
 		// Paths given limit each tool to them, so a tool that takes no files is left out.
 		tools = slices.DeleteFunc(slices.Clone(tools), func(k ksettings.Tool) bool { return k.Glob == "" })
 	}
-	format(".", files, true, tools)
+	format(o, top, files, true, tools)
 }
 
-func lint() {
-	c := ksettings.Load()
-	files := projectFiles()
-	why, next := format(".", files, false, c.Tool)
-	if gaps := docsIndex(); gaps != nil {
+func lint(r *git.Repo, o report.IO) {
+	c := ksettings.Load(r)
+	files := projectFiles(r)
+	why, next := format(o, r.Top, files, false, c.Tool)
+	if gaps := docsIndex(r.Top); gaps != nil {
 		why, next = append(why, gaps...), append(next, "add the links")
 	}
 	var wide []string
 	for _, p := range files {
-		b, err := os.ReadFile(p)
+		b, err := os.ReadFile(filepath.Join(r.Top, p))
 		// Markdown's line breaks are its built-in formatter's; a file that is not UTF-8 text has no lines.
 		if err != nil || !utf8.Valid(b) || path.Ext(p) == ".md" || strings.HasPrefix(p, "plans/") ||
 			ksettings.Matches(p, c.Refinement.Docs) || ksettings.Matches(p, c.Refinement.Uncounted) {
@@ -182,10 +182,11 @@ var (
 	link     = regexp.MustCompile(`\]\(([^)]*)\)`)
 )
 
-// docsIndex lists each page under docs/ that the README.md beside it does not link, and each
+// docsIndex lists each page under docs/ at top that the README.md beside it does not link, and each
 // directory's README.md that its parent's does not; docs/README.md needs no link.
-func docsIndex() (gaps []string) {
-	err := filepath.WalkDir("docs", func(p string, d fs.DirEntry, err error) error {
+func docsIndex(top string) (gaps []string) {
+	err := filepath.WalkDir(filepath.Join(top, "docs"), func(file string, d fs.DirEntry, err error) error {
+		p, _ := filepath.Rel(top, file)
 		if err != nil || d.IsDir() || path.Ext(p) != ".md" || p == "docs/README.md" {
 			return err
 		}
@@ -194,7 +195,7 @@ func docsIndex() (gaps []string) {
 			parent, name := path.Split(strings.TrimSuffix(dir, "/"))
 			dir, want = parent, name+"/README.md"
 		}
-		b, _ := os.ReadFile(dir + "README.md")
+		b, _ := os.ReadFile(filepath.Join(top, dir+"README.md"))
 		var links []string
 		fenced := false
 		// Link-shaped text in a fenced block or a code span is an example, not a link.

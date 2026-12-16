@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -20,19 +21,19 @@ import (
 )
 
 // upgrade moves the flake's koryph input to release v, the newest when v is empty, and commits the two flake files.
-func upgrade(v string) {
-	ksettings.Load()
-	if b := git.Branch(); !strings.HasPrefix(b, "plan/") {
+func upgrade(r *git.Repo, o report.IO, b Build, v string) {
+	ksettings.Load(r)
+	if b := r.Branch(); !strings.HasPrefix(b, "plan/") {
 		report.Refuse("the upgrade", "the checkout is on '"+b+"', not a plan's branch",
 			"run koryph upgrade on the plan/<slug> branch of an approved plan", "you")
 	}
-	if git.Must("status", "--porcelain=v1", "--", "flake.nix", "flake.lock") != "" {
+	if r.Must("status", "--porcelain=v1", "--", "flake.nix", "flake.lock") != "" {
 		report.Refuse("the upgrade", "flake.nix or flake.lock has uncommitted changes",
 			"commit or discard them, then koryph upgrade again", "you")
 	}
 	// With no uncommitted change, a file git lists is as committed, so the restore below can take it from HEAD.
 	for _, f := range []string{"flake.nix", "flake.lock"} {
-		if git.Must("ls-files", "--", f) == "" {
+		if r.Must("ls-files", "--", f) == "" {
 			report.Refuse(
 				"the upgrade",
 				f+" is not committed",
@@ -45,20 +46,20 @@ func upgrade(v string) {
 		report.Refuse("the upgrade", "'"+v+"' is not a version MAJOR.MINOR.PATCH, written without a leading v",
 			"koryph upgrade [<version>]", "you")
 	}
-	newest, all := releaseTags("the upgrade", "upgrade")
+	newest, all := releaseTags(r, b, "the upgrade", "upgrade")
 	if v = cmp.Or(v, newest); !slices.Contains(all, v) {
 		report.Refuse(
 			"the upgrade",
-			"koryph's repository "+Repository+" has no release"+map[bool]string{true: " v" + v}[v != ""],
+			"koryph's repository "+b.Repository+" has no release"+map[bool]string{true: " v" + v}[v != ""],
 			"name a released version, or wait for one (koryph outdated shows the newest)",
 			"you",
 		)
 	}
 	// koryph's input is the one string ending in the repository's owner/name and a release tag:
 	// github:owner/name/v<version>, or a git URL's ?ref=v<version> or ?ref=refs/tags/v<version>.
-	repo := strings.TrimSuffix(strings.TrimSuffix(Repository, "/"), ".git")
+	repo := strings.TrimSuffix(strings.TrimSuffix(b.Repository, "/"), ".git")
 	name := path.Base(path.Dir(repo)) + "/" + path.Base(repo)
-	text, _ := os.ReadFile("flake.nix")
+	text, _ := os.ReadFile(filepath.Join(r.Top, "flake.nix"))
 	found := regexp.MustCompile(`"[^"\n]*[:/]`+regexp.QuoteMeta(name)+`(?:\.git)?(?:/|\?ref=(?:refs/tags/)?)v(`+
 		versionNumber+`)"`).FindAllSubmatchIndex(text, -1)
 	if len(found) != 1 {
@@ -72,22 +73,26 @@ func upgrade(v string) {
 	at, end := found[0][2], found[0][3]
 	old := string(text[at:end])
 	if old == v {
-		fmt.Println("at koryph v" + v + " already: nothing changed")
+		fmt.Fprintln(o.Out, "at koryph v"+v+" already: nothing changed")
 		return
 	}
 	// Both files were as committed, so whatever stops the upgrade from here puts them back from HEAD.
 	defer func() {
-		if r := recover(); r != nil {
-			git.Must("checkout", "HEAD", "--", "flake.nix", "flake.lock")
-			panic(r)
+		if stopped := recover(); stopped != nil {
+			r.Must("checkout", "HEAD", "--", "flake.nix", "flake.lock")
+			panic(stopped)
 		}
 	}()
-	if err := os.WriteFile("flake.nix", slices.Concat(text[:at], []byte(v), text[end:]), 0o644); err != nil {
+	if err := os.WriteFile(
+		filepath.Join(r.Top, "flake.nix"),
+		slices.Concat(text[:at], []byte(v), text[end:]),
+		0o644,
+	); err != nil {
 		report.Fail("cannot write flake.nix: %v", err)
 	}
 	step := func(why string, args ...string) {
 		cmd := exec.Command(args[0], args[1:]...)
-		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		cmd.Dir, cmd.Stdout, cmd.Stderr = r.Top, o.Out, o.Err
 		if err := cmd.Run(); err != nil {
 			report.Refuse("the upgrade", why+" ("+err.Error()+", output above), so flake.nix and flake.lock are as they were",
 				"fix what it reports, then koryph upgrade again", "you")
@@ -103,7 +108,7 @@ func upgrade(v string) {
 			Original struct{ Owner, Repo, URL, Ref string }
 		}
 	}
-	data, _ := os.ReadFile("flake.lock")
+	data, _ := os.ReadFile(filepath.Join(r.Top, "flake.lock"))
 	_ = json.Unmarshal(data, &lock)
 	ends := regexp.MustCompile(`[:/]` + regexp.QuoteMeta(name) + `(?:\.git)?$`)
 	tagged := false
@@ -123,5 +128,5 @@ func upgrade(v string) {
 	// A commit naming paths takes those alone; anything else staged stays staged.
 	step("the commit was refused", "git", "commit", "-q", "-m", "build(deps): koryph v"+old+" to v"+v,
 		"--", "flake.nix", "flake.lock")
-	fmt.Printf("upgraded: koryph v%s to v%s\n", old, v)
+	fmt.Fprintf(o.Out, "upgraded: koryph v%s to v%s\n", old, v)
 }

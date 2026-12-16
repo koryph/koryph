@@ -44,11 +44,11 @@ type skillFile struct {
 // checkSkills is doctor's skills check of the working tree, untracked files included: what the
 // contents rule refuses less c's exceptions, hidden content, the format and the link. It names the
 // skills, warns past the format's limits and fails on a finding. It writes nothing.
-func checkSkills(c ksettings.Config) string {
+func checkSkills(r *git.Repo, c ksettings.Config) string {
 	root := strings.TrimSuffix(ksettings.SkillsDir, "/")
 	// <mode> <object> <stage>\t<path>; the modes say what a checkout without links or execute bits hides.
 	index := map[string]string{}
-	for _, entry := range strings.Split(git.Must("ls-files", "-s", "-z", "--", root, ksettings.SkillsLink), "\x00") {
+	for _, entry := range strings.Split(r.Must("ls-files", "-s", "-z", "--", root, ksettings.SkillsLink), "\x00") {
 		if meta, p, ok := strings.Cut(entry, "\t"); ok {
 			index[p] = meta[:6]
 		}
@@ -59,9 +59,9 @@ func checkSkills(c ksettings.Config) string {
 			found = append(found, fmt.Sprintf("%q is a submodule entry", p))
 		}
 	}
-	skills, unread := readSkills(root, index)
+	skills, unread := readSkills(r.Top, root, index)
 	found = append(found, unread...)
-	attrs := diffAttrs(skills)
+	attrs := diffAttrs(r.Top, skills)
 	names := slices.Sorted(maps.Keys(skills))
 	total := 0
 	for _, name := range names {
@@ -83,7 +83,7 @@ func checkSkills(c ksettings.Config) string {
 	if total > 8000 {
 		warnings = append(warnings, fmt.Sprintf("the skills' descriptions hold %d characters together, over 8,000", total))
 	}
-	if why := linkFinding(index[ksettings.SkillsLink]); len(names) > 0 && why != "" {
+	if why := linkFinding(r.Top, index[ksettings.SkillsLink]); len(names) > 0 && why != "" {
 		found = append(found, why)
 	}
 	if found != nil {
@@ -99,10 +99,10 @@ func checkSkills(c ksettings.Config) string {
 	return cmp.Or(strings.Join(names, ", "), "none")
 }
 
-// readSkills walks root, following no link and entering no submodule entry, and returns each
+// readSkills walks root in the checkout at top, following no link and entering no submodule entry, and returns each
 // skill's regular files, read, and why any path could not be. A folder directly under root is a
 // skill; a file there is in none and is not read.
-func readSkills(root string, index map[string]string) (map[string][]skillFile, []string) {
+func readSkills(top, root string, index map[string]string) (map[string][]skillFile, []string) {
 	skills := map[string][]skillFile{}
 	var found []string
 	// A directory's SkipDir skips its contents; a file's would skip the rest of its directory.
@@ -112,7 +112,8 @@ func readSkills(root string, index map[string]string) (map[string][]skillFile, [
 		}
 		return nil
 	}
-	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(filepath.Join(top, root), func(file string, d fs.DirEntry, err error) error {
+		p, _ := filepath.Rel(top, file)
 		if err != nil {
 			if p != root || !errors.Is(err, fs.ErrNotExist) {
 				found = append(found, fmt.Sprintf("cannot read %q", p))
@@ -135,7 +136,7 @@ func readSkills(root string, index map[string]string) (map[string][]skillFile, [
 		case !d.Type().IsRegular():
 			found = append(found, fmt.Sprintf("%q is not a file, a directory or a link", p))
 		case under && nested:
-			data, err := os.ReadFile(p)
+			data, err := os.ReadFile(file)
 			info, infoErr := d.Info()
 			if err != nil || infoErr != nil {
 				found = append(found, fmt.Sprintf("cannot read %q", p))
@@ -149,8 +150,8 @@ func readSkills(root string, index map[string]string) (map[string][]skillFile, [
 	return skills, found
 }
 
-// diffAttrs is the value of git's diff attribute for each of the skills' files.
-func diffAttrs(skills map[string][]skillFile) map[string]string {
+// diffAttrs is the value of git's diff attribute for each of the skills' files in the checkout at top.
+func diffAttrs(top string, skills map[string][]skillFile) map[string]string {
 	var paths strings.Builder
 	for _, files := range skills {
 		for _, f := range files {
@@ -158,7 +159,7 @@ func diffAttrs(skills map[string][]skillFile) map[string]string {
 		}
 	}
 	cmd := exec.Command("git", "check-attr", "-z", "--stdin", "diff")
-	cmd.Stdin = strings.NewReader(paths.String())
+	cmd.Dir, cmd.Stdin = top, strings.NewReader(paths.String())
 	out, err := cmd.Output()
 	if err != nil {
 		report.Fail("git check-attr failed: %v", err)
@@ -284,12 +285,12 @@ func hiddenRune(text string) (rune, bool) {
 	return 0, false
 }
 
-// linkFinding is what is wrong with skillsLink, whose index mode is mode, or "" when it is the
+// linkFinding is what is wrong with skillsLink in the checkout at top, whose index mode is mode, or "" when it is the
 // tracked relative link to skillsDir.
-func linkFinding(mode string) string {
+func linkFinding(top, mode string) string {
 	want := "../" + strings.TrimSuffix(ksettings.SkillsDir, "/")
-	info, err := os.Lstat(ksettings.SkillsLink)
-	target, _ := os.Readlink(ksettings.SkillsLink)
+	info, err := os.Lstat(filepath.Join(top, ksettings.SkillsLink))
+	target, _ := os.Readlink(filepath.Join(top, ksettings.SkillsLink))
 	isLink := err == nil && info.Mode()&fs.ModeSymlink != 0
 	switch {
 	case err != nil:

@@ -17,61 +17,93 @@ import (
 	"github.com/koryph/koryph/internal/report"
 )
 
-// Run runs git in the working directory and returns its standard output and exit status.
-func Run(args ...string) (string, int) {
-	out, err := exec.Command("git", args...).Output()
+// Repo is the repository a command runs in, read once when the command starts.
+type Repo struct {
+	// Dir is the directory the command was called from; Top is the checkout's top, or Dir outside a checkout.
+	Top, Dir string
+	// Common is the absolute common git directory, which every worktree shares; empty where git does not give it.
+	Common string
+	// Main is the main branch's name and MainFrom where the name comes from.
+	Main, MainFrom string
+	// MainID is main's commit, set once by settings.Load so a run reads one revision; empty without main.
+	MainID string
+	// signingKey overrides git's signing key when set (PLAN_SIGNING_KEY).
+	signingKey string
+	// commonCode and commonErr are git's exit status and what kept it from running where Open could not read Common.
+	commonCode int
+	commonErr  error
+}
+
+// Open reads the repository the directory dir is in; signingKey overrides git's signing key when it is set. Where git
+// cannot run, a command fails at its first use of git, not here.
+func Open(dir, signingKey string) *Repo {
+	r := &Repo{Dir: dir, Top: dir, signingKey: signingKey, Main: "main", MainFrom: "the default"}
+	// quiet is git's trimmed output, or empty where git fails or cannot run.
+	quiet := func(args ...string) string {
+		if out, code, err := r.run(args...); code == 0 && err == nil {
+			return strings.TrimSpace(out)
+		}
+		return ""
+	}
+	r.Top = cmp.Or(quiet("rev-parse", "--show-toplevel"), dir)
+	if out, code, err := r.run("rev-parse", "--path-format=absolute", "--git-common-dir"); code == 0 && err == nil {
+		r.Common = strings.TrimSpace(out)
+	} else {
+		r.commonCode, r.commonErr = code, err
+	}
+	if main := quiet("config", "--local", "--get", "koryph.main"); main != "" {
+		r.Main, r.MainFrom = main, "koryph.main in the clone's git config"
+	} else if head := quiet("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"); head != "" {
+		r.Main, r.MainFrom = strings.TrimPrefix(head, "origin/"), "origin/HEAD"
+	}
+	return r
+}
+
+// run runs git in the checkout's top and returns its standard output, its exit status and what kept it from running.
+func (r *Repo) run(args ...string) (string, int, error) {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = r.Top
+	out, err := cmd.Output()
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
-		return string(out), exit.ExitCode()
+		return string(out), exit.ExitCode(), nil
 	}
+	return string(out), 0, err
+}
+
+// Run runs git in the checkout's top and returns its standard output and exit status.
+func (r *Repo) Run(args ...string) (string, int) {
+	out, code, err := r.run(args...)
 	if err != nil {
 		report.Fail("cannot run git: %v", err)
 	}
-	return string(out), 0
+	return out, code
 }
 
 // Must runs git and fails unless it succeeds.
-func Must(args ...string) string {
-	out, code := Run(args...)
+func (r *Repo) Must(args ...string) string {
+	out, code := r.Run(args...)
 	if code != 0 {
 		report.Fail("git %s failed with exit status %d", args[0], code)
 	}
 	return out
 }
 
-var MainName, MainFrom string
-
-func MainBranch() string {
-	if MainName == "" {
-		MainName, MainFrom = "main", "the default"
-		if out, code := Run("config", "--local", "--get", "koryph.main"); code == 0 {
-			MainName, MainFrom = strings.TrimSpace(out), "koryph.main in the clone's git config"
-		} else if out, code := Run("symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"); code == 0 {
-			MainName, MainFrom = strings.TrimPrefix(strings.TrimSpace(out), "origin/"), "origin/HEAD"
-		}
-	}
-	return MainName
-}
-
-// Policy is read from the main branch by its full name: a tag of that name must not stand in.
-func MainRef() string { return "refs/heads/" + MainBranch() }
-
-// MainID is main's commit, set once by loadConfig so a run reads one revision; empty without main.
-// The pre-push check sets it to a done commit's Base: while it checks that commit's signature.
-var MainID string
+// MainRef is main's full name: policy is read from the main branch by it, so a tag of that name must not stand in.
+func (r *Repo) MainRef() string { return "refs/heads/" + r.Main }
 
 // OnMain returns path as committed on main, and whether it is there. Without main it is absent;
 // with main, a failed lookup or read stops the command instead of reading as absent.
-func OnMain(path string) (string, bool) {
-	if MainID == "" || Must("ls-tree", MainID, "--", path) == "" {
+func (r *Repo) OnMain(path string) (string, bool) {
+	if r.MainID == "" || r.Must("ls-tree", r.MainID, "--", path) == "" {
 		return "", false
 	}
-	return Must("show", MainID+":"+path), true
+	return r.Must("show", r.MainID+":"+path), true
 }
 
 // Branch is the checkout's branch, or (detached).
-func Branch() string {
-	ref, code := Run("symbolic-ref", "--quiet", "HEAD")
+func (r *Repo) Branch() string {
+	ref, code := r.Run("symbolic-ref", "--quiet", "HEAD")
 	switch code {
 	case 0:
 		return strings.TrimPrefix(strings.TrimSpace(ref), "refs/heads/")
@@ -83,22 +115,31 @@ func Branch() string {
 }
 
 // IdentAuthor is the author git exports to the hook's environment, --author included.
-func IdentAuthor() string {
-	_, rest, _ := strings.Cut(Must("var", "GIT_AUTHOR_IDENT"), "<")
+func (r *Repo) IdentAuthor() string {
+	_, rest, _ := strings.Cut(r.Must("var", "GIT_AUTHOR_IDENT"), "<")
 	email, _, _ := strings.Cut(rest, ">")
 	return email
 }
 
 // CommonDir is path in the clone's git directory, which every worktree shares.
-func CommonDir(path string) string {
-	return filepath.Join(strings.TrimSpace(Must("rev-parse", "--path-format=absolute", "--git-common-dir")), path)
+func (r *Repo) CommonDir(path string) string {
+	if r.Common == "" && r.commonErr != nil {
+		report.Fail("cannot run git: %v", r.commonErr)
+	} else if r.Common == "" {
+		report.Fail("git rev-parse failed with exit status %d", r.commonCode)
+	}
+	return filepath.Join(r.Common, path)
 }
 
-// SigningKey is git's signing key, unless PLAN_SIGNING_KEY overrides it for this run.
-func SigningKey(what string) string {
-	out, _ := Run("config", "--get", "user.signingkey")
+// SigningKey is git's signing key, unless the key Open was given overrides it for this run.
+func (r *Repo) SigningKey(what string) string {
+	out, _ := r.Run("config", "--get", "user.signingkey")
 	key := regexp.MustCompile(`^~`).
-		ReplaceAllLiteralString(cmp.Or(os.Getenv("PLAN_SIGNING_KEY"), strings.TrimSpace(out)), os.Getenv("HOME"))
+		ReplaceAllLiteralString(cmp.Or(r.signingKey, strings.TrimSpace(out)), os.Getenv("HOME"))
+	// git signs in the checkout's top, so a relative key is read from there too.
+	if !filepath.IsAbs(key) {
+		key = filepath.Join(r.Top, key)
+	}
 	if _, err := os.ReadFile(key); err != nil {
 		report.Refuse(
 			what,
@@ -110,13 +151,13 @@ func SigningKey(what string) string {
 	return key
 }
 
-func RequireCleanMain(what string) {
-	if b := Branch(); b != MainBranch() {
-		report.Refuse(what, "the checkout is on '"+b+"', not "+MainBranch(), "git switch "+MainBranch(), "owner")
+func (r *Repo) RequireCleanMain(what string) {
+	if b := r.Branch(); b != r.Main {
+		report.Refuse(what, "the checkout is on '"+b+"', not "+r.Main, "git switch "+r.Main, "owner")
 	}
 	// Both status columns count: a staged edit the working tree undoes is a change too.
 	if changed := strings.TrimRight(
-		Must("status", "--porcelain=v1", "--untracked-files=no", "--no-renames"),
+		r.Must("status", "--porcelain=v1", "--untracked-files=no", "--no-renames"),
 		"\n",
 	); changed != "" {
 		report.Refuse(
@@ -130,7 +171,9 @@ func RequireCleanMain(what string) {
 			"owner",
 		)
 	}
-	if _, err := os.Stat(strings.TrimSpace(Must("rev-parse", "--git-path", "rebase-apply/applying"))); err == nil {
+	if _, err := os.Stat(
+		strings.TrimSpace(r.Must("rev-parse", "--path-format=absolute", "--git-path", "rebase-apply/applying")),
+	); err == nil {
 		report.Refuse(what, "a git am is in progress", "finish it (git am --continue) or abort it (git am --abort)", "owner")
 	}
 }
@@ -138,10 +181,10 @@ func RequireCleanMain(what string) {
 var Scissors = regexp.MustCompile(`(?m)^# -+ >8 -+[ \t]*$`)
 
 // SignedBy reports whether commit carries an SSH signature by a key in allowed, an allowed-signers text.
-func SignedBy(commit, allowed string) bool {
+func (r *Repo) SignedBy(commit, allowed string) bool {
 	// G alone would also accept an OpenPGP signature the local keyring trusts; the verified key's
 	// fingerprint shows the kind (SSH: SHA256:..., OpenPGP: a hex key id).
-	out, code := WithSigners(allowed, "log", "-1", "--format=%G? %GK", commit)
+	out, code := r.WithSigners(allowed, "log", "-1", "--format=%G? %GK", commit)
 	if code != 0 {
 		report.Fail("git log of %s's signature failed with exit status %d", commit, code)
 	}
@@ -150,7 +193,7 @@ func SignedBy(commit, allowed string) bool {
 }
 
 // WithSigners runs git verifying SSH signatures against allowed, and returns its output and exit status.
-func WithSigners(allowed string, args ...string) (string, int) {
+func (r *Repo) WithSigners(allowed string, args ...string) (string, int) {
 	signers, err := os.CreateTemp("", "koryph-signers")
 	if err == nil {
 		defer os.Remove(signers.Name())
@@ -158,7 +201,7 @@ func WithSigners(allowed string, args ...string) (string, int) {
 		err = errors.Join(err, signers.Close())
 	}
 	if err != nil {
-		report.Fail("cannot write %s's approvers to a temporary file: %v", MainBranch(), err)
+		report.Fail("cannot write %s's approvers to a temporary file: %v", r.Main, err)
 	}
-	return Run(append([]string{"-c", "gpg.ssh.allowedSignersFile=" + signers.Name()}, args...)...)
+	return r.Run(append([]string{"-c", "gpg.ssh.allowedSignersFile=" + signers.Name()}, args...)...)
 }

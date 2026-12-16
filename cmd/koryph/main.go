@@ -27,12 +27,12 @@ func main() {
 	if tools != "" && !strings.HasPrefix(path+sep, tools+sep) {
 		os.Setenv("PATH", strings.Join(append([]string{tools}, filepath.SplitList(path)...), sep))
 	}
-	engine.Assets, engine.Stamp, engine.Repository = assets.FS, version+" "+source, repository
+	b := engine.Build{Assets: assets.FS, Stamp: version + " " + source, Repository: repository}
 	if commit != "" {
-		engine.Release = version
+		b.Release = version
 	}
 	if len(os.Args) > 2 && os.Args[1] == "hook" {
-		os.Exit(engine.Hook(os.Args[2], os.Args[3:]))
+		os.Exit(engine.Hook(os.Args[2], os.Args[3:], os.Stdout, os.Stderr))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "version" {
 		fmt.Printf("koryph %s\n", version)
@@ -46,7 +46,7 @@ func main() {
 	}
 	out, status := os.Stdout, 0
 	if len(os.Args) > 1 {
-		if status, ok := engine.Command(os.Args[1], os.Args[2:]); ok {
+		if status, ok := engine.Command(os.Args[1], os.Args[2:], b, os.Stdout, os.Stderr); ok {
 			os.Exit(status)
 		}
 		out, status = os.Stderr, 2

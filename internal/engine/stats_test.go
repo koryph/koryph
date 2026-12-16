@@ -22,24 +22,17 @@ import (
 	"github.com/koryph/koryph/internal/report"
 )
 
-// collected enters r and returns collectStats's figures as a new run of koryph release 1.2.3 reads them:
-// the main branch's name and commit unread, as a process starts with them.
-func (r *repo) collected(t *testing.T) stats {
-	name, from, id, stamp, release := git.MainName, git.MainFrom, git.MainID, Stamp, Release
-	t.Cleanup(func() { git.MainName, git.MainFrom, git.MainID, Stamp, Release = name, from, id, stamp, release })
-	t.Chdir(r.dir)
-	git.MainName, git.MainFrom, git.MainID, Stamp, Release = "", "", "", "1.2.3 abc1234", "1.2.3"
-	return collectStats()
+// collected returns collectStats's figures of r as a new run of koryph release 1.2.3 reads them, with koryph's
+// repository at address: the main branch's name and commit read afresh, as a process starts with them.
+func (r *repo) collected(address string) stats {
+	return collectStats(git.Open(r.dir, ""), Build{Stamp: "1.2.3 abc1234", Repository: address, Release: "1.2.3"})
 }
 
-// releasesAt makes koryph's repository an empty git repository for the rest of t and returns it.
-func releasesAt(t *testing.T) *repo {
-	repository := Repository
-	t.Cleanup(func() { Repository = repository })
+// releasesAt makes an empty git repository for koryph's releases and returns its address.
+func releasesAt(t *testing.T) string {
 	rel := &repo{t, t.TempDir()}
 	rel.git("init", "-q")
-	Repository = rel.dir
-	return rel
+	return rel.dir
 }
 
 // jsonIs checks that s encodes as want.
@@ -61,11 +54,11 @@ func (r *repo) doctorTotal(t *testing.T) int {
 }
 
 func TestStats(t *testing.T) {
-	releasesAt(t)
+	address := releasesAt(t)
 	// newRepo's product lines: Makefile 1, trust/approvers 4, trust/authors 2.
 	t.Run("the version is VERSION as committed on main, and the running koryph's", func(t *testing.T) {
 		r := newRepo(t)
-		s := r.collected(t)
+		s := r.collected(address)
 		if s.Version != (versionStats{Koryph: "1.2.3"}) {
 			t.Errorf("with no VERSION: %+v", s.Version)
 		}
@@ -78,11 +71,11 @@ func TestStats(t *testing.T) {
 			`"branches":{"plan":[]}}`,
 			r.id(t, "HEAD")))
 		r.write("VERSION", "0.9.0\n")
-		if s := r.collected(t); s.Version != (versionStats{Koryph: "1.2.3"}) {
+		if s := r.collected(address); s.Version != (versionStats{Koryph: "1.2.3"}) {
 			t.Errorf("with VERSION uncommitted: %+v", s.Version)
 		}
 		r.onMain("VERSION", " 0.9.0\n")
-		if s := r.collected(t); s.Version != (versionStats{Project: "0.9.0", Koryph: "1.2.3"}) {
+		if s := r.collected(address); s.Version != (versionStats{Project: "0.9.0", Koryph: "1.2.3"}) {
 			t.Errorf("with VERSION on main: %+v", s.Version)
 		}
 	})
@@ -99,7 +92,7 @@ func TestStats(t *testing.T) {
 			r.onMain("gen/x.go", strings.Repeat("gen\n", 6))
 			r.onMain("plans/x.txt", strings.Repeat("plan\n", 7))
 			r.write("src/untracked.go", strings.Repeat("new\n", 8))
-			s := r.collected(t)
+			s := r.collected(address)
 			// Makefile's line and a.go's three.
 			want := lineStats{Commit: r.id(t, "main"), Product: 4, Tests: 4, Docs: 5}
 			if s.Lines != want {
@@ -111,7 +104,7 @@ func TestStats(t *testing.T) {
 			r.approved(t, "b", plain)
 			r.startBranch("b")
 			r.commit(t)
-			s = r.collected(t)
+			s = r.collected(address)
 			// startBranch's docs/user/b.md.
 			want = lineStats{Commit: r.id(t, "HEAD"), Product: 4, Tests: 4, Docs: 6}
 			if s.Lines != want || want.Commit == r.id(t, "main") {
@@ -137,12 +130,12 @@ func TestStats(t *testing.T) {
 		r.ok(t, merging("g", "CONFIRM="+r.id(t, "plan/g"))...)
 		done := r.id(t, "main")
 		record := strings.TrimSpace(r.ok(t, "log", "-1", "--format=%(trailers:key=Total,valueonly)", done))
-		if s := r.collected(t); strconv.Itoa(s.Lines.Product) != record || s.Lines.Ceiling != 4 {
+		if s := r.collected(address); strconv.Itoa(s.Lines.Product) != record || s.Lines.Ceiling != 4 {
 			t.Errorf("at the done commit: %+v, record's Total: %s", s.Lines, record)
 		}
 		r.onMain("koryph.toml", globs+"ceiling = 1\n")
 		r.git("switch", "-q", "--detach", done)
-		s := r.collected(t)
+		s := r.collected(address)
 		if strconv.Itoa(s.Lines.Product) != record || s.Lines.Commit != done || s.Lines.Ceiling != 1 ||
 			s.Lines.Error != "" {
 			t.Errorf("with the ceiling lowered below it: %+v, record's Total: %s", s.Lines, record)
@@ -159,7 +152,7 @@ func TestStats(t *testing.T) {
 		r.plan("e", "wip", false)
 		r.onMain("plans/README.md", "# Plans\n")
 		r.git("branch", "plan/c")
-		s := r.collected(t)
+		s := r.collected(address)
 		listed := map[string]int{}
 		for _, line := range strings.Split(strings.TrimSpace(r.ok(t, "koryph", "status")), "\n") {
 			status := strings.Fields(line)[0]
@@ -187,7 +180,7 @@ func TestStats(t *testing.T) {
 			r.id(t, "HEAD")))
 
 		r.onMain("koryph.toml", "[refinement\n")
-		s = r.collected(t)
+		s = r.collected(address)
 		if s.Lines != (lineStats{Error: "koryph.toml on main does not parse. Next: koryph doctor"}) {
 			t.Errorf("lines with koryph.toml unparsed: %+v", s.Lines)
 		}
@@ -200,7 +193,7 @@ func TestStats(t *testing.T) {
 		r := newRepo(t)
 		r.plan("a", "draft", false)
 		r.onMain("plans/bad.md", "---\nstatus: [\n---\n")
-		s := r.collected(t)
+		s := r.collected(address)
 		if want := (planStats{Error: "plans/bad.md on main does not parse. Next: koryph doctor"}); !reflect.DeepEqual(
 			s.Plans,
 			want,
@@ -218,7 +211,7 @@ func TestStats(t *testing.T) {
 		r.onMain("plans/open.md", "---\nstatus: approved\n\n# open\n")
 		r.git("branch", "plan/a")
 		r.git("branch", "plan/open")
-		jsonIs(t, r.collected(t), fmt.Sprintf(`{"version":{"project":"","koryph":"1.2.3"},`+
+		jsonIs(t, r.collected(address), fmt.Sprintf(`{"version":{"project":"","koryph":"1.2.3"},`+
 			`"lines":{"commit":"%s","product":7,"tests":0,"docs":0},`+
 			`"plans":{"draft":0,"approved":0,"done":0,"other":0,"approved_plans":null,"other_plans":null,`+
 			`"error":"plans/open.md on main opens its front matter and never closes it. Next: koryph doctor"},`+
@@ -231,19 +224,17 @@ func TestStats(t *testing.T) {
 		shows(t, r.ok(t, "koryph", "status"), `^ {11}plans/open\.md$`, `^draft +plans/a\.md$`)
 		for _, text := range []string{"---", "---\n"} {
 			r.onMain("plans/open.md", text)
-			if s := r.collected(t); !strings.HasPrefix(s.Plans.Error, "plans/open.md on main opens its front matter") {
+			if s := r.collected(address); !strings.HasPrefix(s.Plans.Error, "plans/open.md on main opens its front matter") {
 				t.Errorf("%q: %+v", text, s.Plans)
 			}
 		}
 		r.onMain("plans/open.md", "---\nstatus: draft\n---")
-		if s := r.collected(t); s.Plans.Error != "" || s.Plans.Draft != 2 {
+		if s := r.collected(address); s.Plans.Error != "" || s.Plans.Draft != 2 {
 			t.Errorf("closed on the file's last line: %+v", s.Plans)
 		}
 		shows(t, r.ok(t, "koryph", "status"), `^draft +plans/open\.md$`)
 		r.onMain("plans/empty.md", "---\n---\n")
-		if s := r.collected(
-			t,
-		); s.Plans.Error != "" ||
+		if s := r.collected(address); s.Plans.Error != "" ||
 			!reflect.DeepEqual(s.Plans.OtherPlans, []otherPlanStats{{"empty", ""}}) {
 			t.Errorf("an empty front matter: %+v", s.Plans)
 		}
@@ -262,7 +253,7 @@ func encoded(v any) string {
 }
 
 func TestStatsRelease(t *testing.T) {
-	releasesAt(t)
+	address := releasesAt(t)
 	t.Run(
 		"the last release is the newest stable tag merged into main, and the commits since it count",
 		func(t *testing.T) {
@@ -273,7 +264,7 @@ func TestStatsRelease(t *testing.T) {
 			if r.id(t, "HEAD") == r.id(t, "main") {
 				t.Fatal("HEAD is main")
 			}
-			s := r.collected(t)
+			s := r.collected(address)
 			if s.Release.Last != (lastReleaseStats{Tag: "v0.2.0", Commits: 3}) {
 				t.Errorf("last release: %+v", s.Release.Last)
 			}
@@ -282,7 +273,7 @@ func TestStatsRelease(t *testing.T) {
 			}
 			r.git("switch", "-q", "main")
 			r.onMain("VERSION", "0.9.0\n")
-			if s := r.collected(t); s.Version.Project != "0.9.0" || s.Release.Last.Tag != "v0.2.0" {
+			if s := r.collected(address); s.Version.Project != "0.9.0" || s.Release.Last.Tag != "v0.2.0" {
 				t.Errorf("with VERSION on main: %+v", s)
 			}
 		},
@@ -296,7 +287,7 @@ func TestStatsRelease(t *testing.T) {
 			"only a pre-release":          history(t, "feat: a", "v0.1.0-rc.1", "feat: b"),
 			"a release on another branch": unmerged,
 		} {
-			s := r.collected(t)
+			s := r.collected(address)
 			n, _ := strconv.Atoi(strings.TrimSpace(r.ok(t, "rev-list", "--count", "main")))
 			if s.Release.Last != (lastReleaseStats{Commits: n}) {
 				t.Errorf("%s: %+v, not %d commits", name, s.Release.Last, n)
@@ -319,7 +310,7 @@ func TestStatsRelease(t *testing.T) {
 		}
 		r.ok(t, "ls-tree", "main")
 		why := "git rev-list failed with exit status 128. Next: koryph doctor"
-		jsonIs(t, r.collected(t), fmt.Sprintf(`{"version":{"project":"","koryph":"","error":"%s"},`+
+		jsonIs(t, r.collected(address), fmt.Sprintf(`{"version":{"project":"","koryph":"","error":"%s"},`+
 			`"lines":{"commit":"%s","product":7,"tests":0,"docs":0},`+
 			`"plans":{"draft":0,"approved":0,"done":0,"other":0,"approved_plans":[],"other_plans":[]},`+
 			`"release":{"last":{"tag":"","commits":0,"error":"%s"},`+
@@ -334,11 +325,11 @@ func TestStatsRelease(t *testing.T) {
 		r.git("remote", "add", "origin", filepath.Join(t.TempDir(), "absent"))
 		at := r.id(t, "main")
 		r.git("update-ref", "refs/remotes/origin/main", at)
-		if got := encoded(r.collected(t).Release.Origin); got != `{"equal":true}` {
+		if got := encoded(r.collected(address).Release.Origin); got != `{"equal":true}` {
 			t.Errorf("at origin's: %s", got)
 		}
 		r.onMain("a.md", "a\n")
-		if got := encoded(r.collected(t).Release.Origin); got != `{"equal":false}` {
+		if got := encoded(r.collected(address).Release.Origin); got != `{"equal":false}` {
 			t.Errorf("past origin's: %s", got)
 		}
 		if got := r.id(t, "refs/remotes/origin/main"); got != at {
@@ -348,12 +339,12 @@ func TestStatsRelease(t *testing.T) {
 
 	t.Run("no origin, or no copy of origin's main, is said", func(t *testing.T) {
 		r := newRepo(t)
-		if got := r.collected(t).Release.Origin; got != (originStats{Error: "the clone has no remote origin"}) {
+		if got := r.collected(address).Release.Origin; got != (originStats{Error: "the clone has no remote origin"}) {
 			t.Errorf("no origin: %+v", got)
 		}
 		r.git("remote", "add", "origin", filepath.Join(t.TempDir(), "absent"))
 		want := originStats{Error: "the clone holds no copy of origin/main; git fetch origin makes one"}
-		if got := r.collected(t).Release.Origin; got != want {
+		if got := r.collected(address).Release.Origin; got != want {
 			t.Errorf("no copy of origin's main: %+v", got)
 		}
 	})
@@ -387,7 +378,7 @@ func TestStatsBranches(t *testing.T) {
 		}
 		return p
 	}
-	s := r.collected(t)
+	s := r.collected("")
 	for i := range s.Branches.Plan {
 		s.Branches.Plan[i].Worktree = real(s.Branches.Plan[i].Worktree)
 	}
@@ -401,7 +392,8 @@ func TestStatsBranches(t *testing.T) {
 }
 
 func TestStatsText(t *testing.T) {
-	rel := releasesAt(t)
+	address := releasesAt(t)
+	rel := &repo{t, address}
 	rel.git("-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-q", "--allow-empty", "-m", "r")
 	rel.git("tag", "v1.9.0")
 	rel.git("tag", "v2.0.0-rc.1")
@@ -419,7 +411,7 @@ func TestStatsText(t *testing.T) {
 		r.git("worktree", "add", "-q", filepath.Join(t.TempDir(), "b"), "plan/b")
 		r.git("remote", "add", "origin", filepath.Join(t.TempDir(), "absent"))
 		r.git("update-ref", "refs/remotes/origin/main", "main")
-		s := r.collected(t)
+		s := r.collected(address)
 		want := fmt.Sprintf(`version   project v0.1.0, koryph 1.2.3
 
 lines     at %s
@@ -469,7 +461,7 @@ branches  2 plan branches
 no plan   plan/ghost
 unknown   plan/open, %s
 `, r.id(t, "HEAD"), why, why)
-		if got := r.collected(t).text(); got != want {
+		if got := r.collected(address).text(); got != want {
 			t.Errorf("text:\n%s\nnot\n%s", got, want)
 		}
 	})

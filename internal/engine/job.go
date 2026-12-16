@@ -22,7 +22,7 @@ import (
 
 var jobName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
-func runJob(name string, words []string) int {
+func runJob(repo *git.Repo, o report.IO, name string, words []string) int {
 	if !jobName.MatchString(name) || name == "." || name == ".." {
 		report.Refuse("the job", "bad job name '"+name+"'", "name it with letters, digits, _ . - (not . or ..)", "you")
 	}
@@ -30,7 +30,7 @@ func runJob(name string, words []string) int {
 		report.Refuse("the job", "no command line was given", "koryph job "+name+" LINE..., or '' for an empty one", "you")
 	}
 	line := strings.Join(words, " ")
-	locks := git.CommonDir("koryph/job-locks")
+	locks := repo.CommonDir("koryph/job-locks")
 	_ = os.MkdirAll(locks, 0o755)
 	held, err := os.OpenFile(filepath.Join(locks, name), os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
@@ -45,8 +45,8 @@ func runJob(name string, words []string) int {
 	} else if err != nil {
 		report.Fail("cannot lock job %s: %v", name, err)
 	}
-	dir := git.CommonDir("koryph/jobs/" + name)
-	commit, code := git.Run("rev-parse", "--verify", "--quiet", "HEAD")
+	dir := repo.CommonDir("koryph/jobs/" + name)
+	commit, code := repo.Run("rev-parse", "--verify", "--quiet", "HEAD")
 	if code != 0 {
 		commit = "none\n"
 	}
@@ -80,7 +80,7 @@ func runJob(name string, words []string) int {
 	keep := func(b []byte) {
 		_, _ = out.Write(b)
 		if shown {
-			_, err := os.Stdout.Write(b)
+			_, err := o.Out.Write(b)
 			shown = err == nil
 		}
 	}
@@ -144,8 +144,8 @@ wait:
 	return exit.ExitStatus()
 }
 
-func listJobs() {
-	records, locks := git.CommonDir("koryph/jobs"), git.CommonDir("koryph/job-locks")
+func listJobs(r *git.Repo, o report.IO) {
+	records, locks := r.CommonDir("koryph/jobs"), r.CommonDir("koryph/job-locks")
 	entries, _ := os.ReadDir(records)
 	for _, e := range entries {
 		commit, _ := os.ReadFile(filepath.Join(records, e.Name(), "commit"))
@@ -160,6 +160,6 @@ func listJobs() {
 			}
 			f.Close()
 		}
-		fmt.Println(e.Name(), strings.TrimSpace(string(commit)), state)
+		fmt.Fprintln(o.Out, e.Name(), strings.TrimSpace(string(commit)), state)
 	}
 }

@@ -1170,11 +1170,9 @@ func TestRoleOrcaPage(t *testing.T) {
 			}
 		}
 	})
-	t.Run("only the supervisor's page links it, outside its Read first: list", func(t *testing.T) {
-		supervisor := c.read(".koryph/roles/supervisor.md")
-		if !strings.Contains(supervisor, "](../docs/orca.md)") ||
-			slices.Contains(readFirst(supervisor, ".koryph/roles/supervisor.md"), ".koryph/docs/orca.md") {
-			t.Errorf(".koryph/roles/supervisor.md does not link the Orca page outside Read first:\n%s", supervisor)
+	t.Run("only the supervisor's page links it", func(t *testing.T) {
+		if supervisor := c.read(".koryph/roles/supervisor.md"); !strings.Contains(supervisor, "](../docs/orca.md)") {
+			t.Errorf(".koryph/roles/supervisor.md does not link the Orca page:\n%s", supervisor)
 		}
 		for _, r := range roles {
 			if r != "supervisor" && strings.Contains(c.read(".koryph/roles/"+r+".md"), "docs/orca.md") {
@@ -1182,6 +1180,33 @@ func TestRoleOrcaPage(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestSupervisorReadFirst checks that the embedded supervisor page links the Orca page outside its Read first: list.
+func TestSupervisorReadFirst(t *testing.T) {
+	page, err := fs.ReadFile(assets.FS, "roles/supervisor.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(readFirst(string(page), ".koryph/roles/supervisor.md"), ".koryph/docs/orca.md") {
+		t.Errorf("roles/supervisor.md lists .koryph/docs/orca.md under Read first:\n%s", page)
+	}
+}
+
+// TestRoleFromSubdirectory runs koryph role from docs/user: the harness starts in the checkout's top, and its exit
+// status is the command's.
+func TestRoleFromSubdirectory(t *testing.T) {
+	c, env := roled(t, "harnesses = [\"codex\"]\n")
+	c.write("../stub/codex", "#!/bin/sh\npwd -P >\"$0.dir\"\nexit 7\n")
+	cmd := exec.Command("koryph", "role", "implementer")
+	cmd.Dir, cmd.Env = filepath.Join(c.dir, "docs", "user"), append(os.Environ(), env...)
+	var exit *exec.ExitError
+	if out, err := cmd.CombinedOutput(); !errors.As(err, &exit) || exit.ExitCode() != 7 {
+		t.Errorf("koryph role from docs/user: %v, not exit status 7\n%s", err, out)
+	}
+	if top, _ := filepath.EvalSymlinks(c.dir); strings.TrimSpace(c.read("../stub/codex.dir")) != top {
+		t.Errorf("the harness started in %q, not %s", c.read("../stub/codex.dir"), top)
+	}
 }
 
 func TestRoleOrcaApprovals(t *testing.T) {

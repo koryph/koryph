@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"github.com/koryph/koryph/internal/git"
 	"github.com/koryph/koryph/internal/report"
 )
 
@@ -45,7 +46,7 @@ type orcaRepo struct{ ID, Path, ExternalWorktreeVisibility string }
 
 // orcaChecks are doctor's checks of the user's Orca, against the user's settings u, whose file turns them off. Orca's
 // status is read here, once, so that a [[doctor.skip]] of orca skips its line and orca:clone still has the state.
-func orcaChecks(u settings) []check {
+func orcaChecks(r *git.Repo, u settings) []check {
 	file := u.file
 	var status struct {
 		Result struct {
@@ -90,7 +91,7 @@ func orcaChecks(u settings) []check {
 			if !ready {
 				panic(skipped("Orca's runtime is not ready"))
 			}
-			clone, _ := primaryCheckout()
+			clone, _ := primaryCheckout(r)
 			add := "; to list it: orca repo add --path " + clone + " --json"
 			var list struct{ Result struct{ Repos []orcaRepo } }
 			if out, err := exec.Command("orca", "repo", "list", "--json").Output(); err != nil ||
@@ -216,7 +217,7 @@ func orcaSettings(file string, approves bool) string {
 // configureOrca is setup's step for a user with orca.enabled and orca.configure on: through the running Orca, as its
 // settings window does, it moves each agent permission orca:settings fails on from full-access to own, one line each,
 // and names Orca's approvals switch, which no runtime call sets, when it differs from orca.supervisor_approves.
-func configureOrca(u settings) {
+func configureOrca(o report.IO, u settings) {
 	if !u.Orca.Enabled || !u.Orca.Configure {
 		return
 	}
@@ -288,13 +289,17 @@ func configureOrca(u settings) {
 		if permission(got, agent) != "own" {
 			orcaRefused("Orca's runtime answered settings.mutateAgentLaunch with " + key + " not own")
 		}
-		fmt.Println("Orca's " + key + ": full-access -> own")
+		fmt.Fprintln(o.Out, "Orca's "+key+": full-access -> own")
 	}
 	on := u.Orca.SupervisorApproves
 	if v, ok := orcaDocument(u.file)["orchestrationCoordinatorApprovalsEnabled"].(bool); !ok || v != on {
-		fmt.Printf("Orca's orchestrationCoordinatorApprovalsEnabled: turn %s Let coordinators approve worker permission "+
-			"prompts in Orca's settings, as orca.supervisor_approves is %t; no call of Orca's runtime sets it\n",
-			map[bool]string{true: "on", false: "off"}[on], on)
+		fmt.Fprintf(
+			o.Out,
+			"Orca's orchestrationCoordinatorApprovalsEnabled: turn %s Let coordinators approve worker permission "+
+				"prompts in Orca's settings, as orca.supervisor_approves is %t; no call of Orca's runtime sets it\n",
+			map[bool]string{true: "on", false: "off"}[on],
+			on,
+		)
 	}
 }
 

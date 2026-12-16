@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -45,54 +46,54 @@ func tool(name string) check {
 }
 
 // doctor prints one status line per check of the installation, then the verdict, and returns the exit status.
-func doctor() int {
+func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 	// Loaded before the checks so [[doctor.skip]] covers each; when koryph.toml does not load, that
 	// is the config check's finding and the zero config stands in: nothing skipped, no step delegated.
 	var c ksettings.Config
 	var loadErr any
 	func() {
 		defer func() { loadErr = recover() }()
-		c = ksettings.Load()
+		c = ksettings.Load(r)
 	}()
 	var u settings
 	var userErr any
 	func() {
 		defer func() { userErr = recover() }()
-		u = userSettings()
+		u = userSettings(user, b.Assets)
 	}()
 	checks := []check{
 		{"version", func() string {
-			b, _ := os.ReadFile(".koryph/VERSION")
-			if p := drift(".koryph"); p != "" {
+			version, _ := os.ReadFile(filepath.Join(r.Top, ".koryph/VERSION"))
+			if p := drift(b, filepath.Join(r.Top, ".koryph")); p != "" {
 				next, who := "enter the dev shell (koryph enter)", "you"
-				if tracked, _ := git.Run("ls-files", "--", ".koryph"); tracked != "" {
+				if tracked, _ := r.Run("ls-files", "--", ".koryph"); tracked != "" {
 					next, who = "remove the tracked files under .koryph/ from the repository through a plan first", "owner"
 				}
 				why := ".koryph/" + p + " differs from this koryph's embedded files"
-				if string(b) != Stamp+"\n" {
+				if string(version) != b.Stamp+"\n" {
 					why = fmt.Sprintf(".koryph/VERSION says .koryph/ was written by %s, not by this koryph (%s)",
-						cmp.Or(strings.TrimSpace(string(b)), "nothing"), Stamp)
+						cmp.Or(strings.TrimSpace(string(version)), "nothing"), b.Stamp)
 				}
 				finding(why, next, who)
 			}
-			return Stamp
+			return b.Stamp
 		}},
 		{"hooks", func() string {
-			if !hooksInstalled(git.CommonDir("hooks")) {
+			if !hooksInstalled(r, r.CommonDir("hooks")) {
 				finding("the hooks are not enabled in this clone", "koryph setup", "owner")
 			}
 			return ""
 		}},
 		{"main", func() string {
-			name := git.MainBranch()
-			return name + " (" + git.MainFrom + ")"
+			name := r.Main
+			return name + " (" + r.MainFrom + ")"
 		}},
 		tool("git"), tool("gitleaks"), tool("ssh-keygen"),
 		{"config", func() string {
 			if s, ok := loadErr.(report.Stop); ok && s.Status == report.Failed {
 				finding(
 					strings.TrimSuffix(s.Msg, ". Next: koryph doctor"),
-					"ask the owner to correct koryph.toml on "+git.MainBranch(),
+					"ask the owner to correct koryph.toml on "+r.Main,
 					"owner",
 				)
 			} else if loadErr != nil {
@@ -119,7 +120,7 @@ func doctor() int {
 			if loadErr != nil {
 				panic(skipped("koryph.toml did not load, so no total is counted"))
 			}
-			n := total(c, "HEAD").product
+			n := total(r, c, "HEAD").product
 			if c.Refinement.Ceiling > 0 && n > c.Refinement.Ceiling {
 				panic(warned(fmt.Sprintf("HEAD holds %d product lines, over refinement.ceiling: %d", n, c.Refinement.Ceiling)))
 			}
@@ -128,11 +129,11 @@ func doctor() int {
 		{"trust", func() string {
 			var bad []string
 			for _, f := range []string{"trust/approvers", "trust/authors", "trust/delegates"} {
-				text, ok := git.OnMain(f)
+				text, ok := r.OnMain(f)
 				if !ok && f != "trust/delegates" {
 					finding(
-						"there is no "+f+" on "+git.MainBranch(),
-						"the owner commits "+f+" on "+git.MainBranch()+" in a clone where koryph setup has not yet run",
+						"there is no "+f+" on "+r.Main,
+						"the owner commits "+f+" on "+r.Main+" in a clone where koryph setup has not yet run",
 						"owner",
 					)
 				}
@@ -151,38 +152,38 @@ func doctor() int {
 			}
 			if bad != nil {
 				finding(
-					"unreadable entries on "+git.MainBranch()+": "+strings.Join(bad, ", "),
+					"unreadable entries on "+r.Main+": "+strings.Join(bad, ", "),
 					"ask the owner to correct them",
 					"owner",
 				)
 			}
-			requireAuthor(git.IdentAuthor())
+			requireAuthor(r, r.IdentAuthor())
 			return ""
 		}},
 		{"plan", func() string {
-			slug, ok := strings.CutPrefix(git.Branch(), "plan/")
+			slug, ok := strings.CutPrefix(r.Branch(), "plan/")
 			if !ok {
 				return "not on a plan/<slug> branch"
 			}
-			approvedPlan(slug, c)
+			approvedPlan(r, slug, c)
 			return ""
 		}},
 		{"primary", func() string {
-			path, first := primaryCheckout()
+			path, first := primaryCheckout(r)
 			b := "(detached)"
 			if m := regexp.MustCompile(`(?m)^branch refs/heads/(.*)$`).FindStringSubmatch(first); m != nil {
 				b = m[1]
 			}
-			if b != git.MainBranch() {
+			if b != r.Main {
 				finding(
-					"the primary checkout "+path+" is on '"+b+"', not "+git.MainBranch(),
-					"switch it back (git -C "+path+" switch "+git.MainBranch()+")",
+					"the primary checkout "+path+" is on '"+b+"', not "+r.Main,
+					"switch it back (git -C "+path+" switch "+r.Main+")",
 					"you",
 				)
 			}
 			// --no-optional-locks: status must not refresh the index, since doctor only reads.
 			if changed := strings.TrimRight(
-				git.Must("-C", path, "--no-optional-locks", "status", "--porcelain"),
+				r.Must("-C", path, "--no-optional-locks", "status", "--porcelain"),
 				"\n",
 			); changed != "" {
 				finding("the primary checkout "+path+" has uncommitted changes in "+
@@ -191,28 +192,28 @@ func doctor() int {
 			}
 			return ""
 		}},
-		{"skills", func() string { return checkSkills(c) }},
+		{"skills", func() string { return checkSkills(r, c) }},
 		{"plan-skills", func() string {
 			if loadErr != nil {
 				panic(skipped("koryph.toml did not load, so no plan's skills are read"))
 			}
-			if git.MainID == "" {
+			if r.MainID == "" {
 				return ""
 			}
 			var wrong []string
-			for _, slug := range planSlugs() {
-				text, _ := git.OnMain("plans/" + slug + ".md")
+			for _, slug := range planSlugs(r) {
+				text, _ := r.OnMain("plans/" + slug + ".md")
 				// A plan that does not parse is named, since its skills cannot be read.
-				if p, err := parsePlan(slug, text, true); err != nil {
+				if p, err := parsePlan(r, slug, text, true); err != nil {
 					wrong = append(wrong, err.Error())
 				} else if p.Status != "done" {
-					wrong = append(wrong, skillsWrong(slug, p)...)
+					wrong = append(wrong, skillsWrong(r.Top, slug, p)...)
 				}
 			}
 			if wrong != nil {
 				finding(
 					strings.Join(wrong, "; "),
-					"correct skills: in the plan on "+git.MainBranch()+", or install the skill through a plan",
+					"correct skills: in the plan on "+r.Main+", or install the skill through a plan",
 					"owner",
 				)
 			}
@@ -223,19 +224,19 @@ func doctor() int {
 				panic(skipped("koryph.toml did not load, so [guides] is not read"))
 			}
 			var names, unknown []string
-			for _, g := range installedGuides() {
+			for _, g := range installedGuides(b.Assets) {
 				names = append(names, g.name)
 			}
 			for _, off := range c.Guides.Off {
 				if !slices.Contains(names, off) {
-					unknown = append(unknown, "[guides] off in koryph.toml on "+git.MainBranch()+" names "+off+
+					unknown = append(unknown, "[guides] off in koryph.toml on "+r.Main+" names "+off+
 						", which is no installed guide")
 				}
 			}
 			if unknown != nil {
 				finding(
 					strings.Join(unknown, "; ")+"; the guides are "+strings.Join(names, ", "),
-					"ask the owner to correct koryph.toml on "+git.MainBranch(),
+					"ask the owner to correct koryph.toml on "+r.Main,
 					"owner",
 				)
 			}
@@ -245,7 +246,7 @@ func doctor() int {
 			return "off: " + strings.Join(c.Guides.Off, ", ")
 		}},
 		{"pointer", func() string {
-			if b, _ := os.ReadFile("AGENTS.md"); !strings.Contains(string(b), ".koryph/AGENTS.md") {
+			if b, _ := os.ReadFile(filepath.Join(r.Top, "AGENTS.md")); !strings.Contains(string(b), ".koryph/AGENTS.md") {
 				finding("AGENTS.md does not point at .koryph/AGENTS.md", "add the pointer line", "you")
 			}
 			return ""
@@ -261,12 +262,12 @@ func doctor() int {
 			return line
 		}},
 	}
-	src := projectPages(c)
+	src := projectPages(r, c, b.Assets)
 	for _, line := range src.listed {
 		checks = append(checks, check{"instructions", func() string { return line }})
 	}
 	if src.wrong != nil {
-		checks = append(checks, check{"instructions", func() string { src.require(); return "" }})
+		checks = append(checks, check{"instructions", func() string { src.require(r); return "" }})
 	}
 	if slices.Contains(u.Harnesses, "claude") {
 		checks = append(checks, check{"harness:claude", func() string {
@@ -274,9 +275,10 @@ func doctor() int {
 				Permissions                struct{ Ask, Deny []string }
 				DisableSkillShellExecution bool
 			}
-			b, _ := fs.ReadFile(Assets, "harness/claude/settings.json")
-			_ = json.Unmarshal(b, &base)
-			if b, err := os.ReadFile(".claude/settings.json"); err == nil && json.Unmarshal(b, &have) != nil {
+			settings, _ := fs.ReadFile(b.Assets, "harness/claude/settings.json")
+			_ = json.Unmarshal(settings, &base)
+			local, err := os.ReadFile(filepath.Join(r.Top, ".claude/settings.json"))
+			if err == nil && json.Unmarshal(local, &have) != nil {
 				finding(".claude/settings.json is not JSON", "correct .claude/settings.json", "you")
 			}
 			var unwaived, waived []string
@@ -312,7 +314,7 @@ func doctor() int {
 					}
 					if !waive(rule) {
 						// Above the check's line, one per line: a missing baseline can be dozens of rules.
-						fmt.Println("      " + kind + " " + rule)
+						fmt.Fprintln(o.Out, "      "+kind+" "+rule)
 						missing[kind]++
 					}
 				}
@@ -339,49 +341,50 @@ func doctor() int {
 		}})
 	}
 	if u.Orca.Enabled {
-		checks = append(checks, orcaChecks(u)...)
+		checks = append(checks, orcaChecks(r, u)...)
 	}
 	checks = append(checks, check{"review", func() string {
 		if userErr != nil {
 			panic(userErr)
 		}
-		return requireIndependence("the review", c, u)
-	}}, check{"signing-key", func() string { git.SigningKey("to sign"); return "" }})
+		return requireIndependence(r, "the review", c, u)
+	}}, check{"signing-key", func() string { r.SigningKey("to sign"); return "" }})
 	findings := 0
 	for _, ch := range checks {
 		if i := slices.IndexFunc(
 			c.Doctor.Skip,
 			func(s ksettings.Skip) bool { return s.Check == ch.name && s.Reason != "" },
 		); i >= 0 {
-			say("skip  ", ch.name, c.Doctor.Skip[i].Reason)
+			say(o, "skip  ", ch.name, c.Doctor.Skip[i].Reason)
 		} else if !runCheck(
+			o,
 			ch,
 		) {
 			findings++
 		}
 	}
 	if findings > 0 {
-		fmt.Printf("installation BROKEN: %d findings\n", findings)
+		fmt.Fprintf(o.Out, "installation BROKEN: %d findings\n", findings)
 		return 1
 	}
-	fmt.Println("installation OK: a refusal is policy, not breakage")
+	fmt.Fprintln(o.Out, "installation OK: a refusal is policy, not breakage")
 	return 0
 }
 
 // primaryCheckout is the primary checkout's path and its entry in git worktree list --porcelain.
-func primaryCheckout() (path, entry string) {
-	entry, _, _ = strings.Cut(git.Must("worktree", "list", "--porcelain"), "\n\n")
+func primaryCheckout(r *git.Repo) (path, entry string) {
+	entry, _, _ = strings.Cut(r.Must("worktree", "list", "--porcelain"), "\n\n")
 	path, _, _ = strings.Cut(strings.TrimPrefix(entry, "worktree "), "\n")
 	return path, entry
 }
 
 // say prints a check's line; a text holding line breaks stays on that one line.
-func say(label, name, text string) {
-	fmt.Println(strings.TrimSuffix(label+name+": "+strings.ReplaceAll(strings.TrimSpace(text), "\n", "; "), ": "))
+func say(o report.IO, label, name, text string) {
+	fmt.Fprintln(o.Out, strings.TrimSuffix(label+name+": "+strings.ReplaceAll(strings.TrimSpace(text), "\n", "; "), ": "))
 }
 
 // runCheck prints ch's line and reports whether it passed; only a refusal of the signing key is the owner's.
-func runCheck(ch check) (passed bool) {
+func runCheck(o report.IO, ch check) (passed bool) {
 	defer func() {
 		r := recover()
 		s, isStop := r.(report.Stop)
@@ -391,20 +394,20 @@ func runCheck(ch check) (passed bool) {
 		switch {
 		case r == nil:
 		case isSkip:
-			say("skip  ", ch.name, string(skip))
+			say(o, "skip  ", ch.name, string(skip))
 			passed = true
 		case isWarn:
-			say("warn  ", ch.name, string(warn))
+			say(o, "warn  ", ch.name, string(warn))
 			passed = true
 		case s.Status == report.Refused && ch.name == "signing-key":
-			say("owner ", ch.name, why+"; whoever approves, merges or releases needs one")
+			say(o, "owner ", ch.name, why+"; whoever approves, merges or releases needs one")
 			passed = true
 		case isStop:
-			say("FAIL  ", ch.name, why)
+			say(o, "FAIL  ", ch.name, why)
 		default:
-			say("FAIL  ", ch.name, fmt.Sprintf("stopped unexpectedly (%v)", r))
+			say(o, "FAIL  ", ch.name, fmt.Sprintf("stopped unexpectedly (%v)", r))
 		}
 	}()
-	say("ok    ", ch.name, ch.run())
+	say(o, "ok    ", ch.name, ch.run())
 	return true
 }

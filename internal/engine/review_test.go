@@ -149,3 +149,77 @@ func TestReview(t *testing.T) {
 		shows(t, card, `^  Proposed, not built$`, `^  - a --dry-run option$`)
 	})
 }
+
+// TestFromSubdirectory runs status, fmt with a relative path and merge with a relative note from docs/user, each
+// against the same from the top.
+func TestFromSubdirectory(t *testing.T) {
+	r := newRepo(t)
+	// sub runs koryph in docs/user with env added, and returns its output.
+	sub := func(t *testing.T, env []string, args ...string) string {
+		cmd := exec.Command("koryph", args...)
+		cmd.Dir, cmd.Env = filepath.Join(r.dir, "docs", "user"), append(os.Environ(), env...)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Errorf("koryph %v from docs/user: %v\n%s", args, err, out)
+		}
+		return string(out)
+	}
+	r.plan("d", "draft", false)
+	t.Run("status prints the same", func(t *testing.T) {
+		if out := sub(t, nil, "status"); out != r.ok(t, "koryph", "status") || !strings.Contains(out, "plans/d.md") {
+			t.Errorf("from docs/user:\n%s", out)
+		}
+	})
+	r.write("docs/user/a.md", "#  A\n")
+	r.write("docs/user/b.md", "#  A\n")
+	t.Run("fmt with a relative path formats that file", func(t *testing.T) {
+		sub(t, nil, "fmt", "a.md")
+		r.ok(t, "koryph", "fmt", "docs/user/b.md")
+		if a := r.read("docs/user/a.md"); a != "# A\n" || a != r.read("docs/user/b.md") {
+			t.Errorf("a.md %q, b.md %q", a, r.read("docs/user/b.md"))
+		}
+	})
+	r.write("note.md", "fine\nFix cycles: 0\n")
+	body := func(slug string) string {
+		return r.ok(t, "log", "-1", "--format=%b", "--grep=^docs(plans): mark "+slug+" done$", "main")
+	}
+	// A signing key relative to the checkout's top, which docs/user does not hold.
+	top, err := filepath.EvalSymlinks(r.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := filepath.EvalSymlinks(filepath.Join(keys, "key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	relative, err := filepath.Rel(top, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, slug := range []string{"p", "q", "s"} {
+		r.approved(t, slug, plain)
+		r.startBranch(slug)
+		r.commit(t)
+		r.git("switch", "-q", "main")
+		env := []string{"PLAN_SIGNING_KEY=" + filepath.Join(keys, "key"), "CONFIRM=" + r.id(t, "plan/"+slug)[:12]}
+		switch slug {
+		case "p":
+			r.ok(t, append(env, "koryph", "merge", slug, "note.md")...)
+		case "q":
+			sub(t, env, "merge", slug, "../../note.md")
+		default:
+			sub(t, append(env, "PLAN_SIGNING_KEY="+relative), "merge", slug, "../../note.md")
+		}
+	}
+	t.Run("merge with a relative note merges, and the done commit's body is the note", func(t *testing.T) {
+		if q := body("q"); !strings.HasPrefix(q, "fine\nFix cycles: 0\n\n") ||
+			strings.Split(q, "Base:")[0] != strings.Split(body("p"), "Base:")[0] {
+			t.Errorf("from docs/user:\n%s\nfrom the top:\n%s", q, body("p"))
+		}
+	})
+	t.Run("merge with a signing key relative to the top merges", func(t *testing.T) {
+		if s := body("s"); strings.Split(s, "Base:")[0] != strings.Split(body("p"), "Base:")[0] {
+			t.Errorf("from docs/user:\n%s\nfrom the top:\n%s", s, body("p"))
+		}
+	})
+}

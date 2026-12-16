@@ -681,11 +681,11 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
 - [ ] AC2: after its move `settings` imports no group but `report` and `git`, and each
   declaration of F2's table is in the group the table names before any group that uses it
   moves.
-- [ ] AC3: no product code assigns a package variable after start, and none changes the
+- [x] AC3: no product code assigns a package variable after start, and none changes the
   working directory but `role` before it becomes the harness; `status`, `review` with a
   relative note, `fmt` with a relative path and `merge` with a relative note, each run from a
   subdirectory of the project, do what they do from its top.
-- [ ] AC4: `koryph role`, run from a subdirectory, becomes a stand-in for the harness whose
+- [x] AC4: `koryph role`, run from a subdirectory, becomes a stand-in for the harness whose
   working directory is the checkout's top and whose exit status is the command's.
 - [ ] AC5: once row 2 of the order merges, the slot lock's probe and `TestRoleOrcaPage`'s
   `readFirst` assertion replace no package variable and use none of the end-to-end suite's

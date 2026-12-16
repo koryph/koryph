@@ -41,16 +41,13 @@ type settings struct {
 	}
 	file     string
 	warnings []string
+	// pages are the role pages, whose tiers model reads.
+	pages map[string]rolePage
 }
 
-func userSettings() settings {
-	s := settings{
-		file: filepath.Join(
-			cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(os.Getenv("HOME"), ".config")),
-			"koryph",
-			"tiers.toml",
-		),
-	}
+// userSettings reads tiers.toml in the user's settings directory user, against the role pages in assets.
+func userSettings(user string, assets fs.FS) settings {
+	s := settings{file: filepath.Join(user, "tiers.toml"), pages: rolePages(assets)}
 	s.Orca.SupervisorApproves, s.Orca.Configure = true, true
 	meta, err := toml.DecodeFile(s.file, &s)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -65,7 +62,7 @@ func userSettings() settings {
 			unread = append(unread, k.String())
 		}
 	}
-	pages := rolePages()
+	pages := s.pages
 	for table, keys := range map[string]map[string]string{
 		"roles": s.Roles, "claude": s.Claude, "codex": s.Codex, "grok": s.Grok,
 	} {
@@ -136,7 +133,7 @@ func userSettings() settings {
 // model is role's model in harness h: its own, else its tier's.
 func (s settings) model(h, role string) string {
 	m := map[string]map[string]string{"claude": s.Claude, "codex": s.Codex, "grok": s.Grok}[h]
-	return cmp.Or(m[role], m[rolePages()[role].Tier])
+	return cmp.Or(m[role], m[s.pages[role].Tier])
 }
 
 // independence is the level the user's settings give a review, the line that states it, and the
@@ -165,7 +162,7 @@ func (s settings) independence() (level int, line, next string) {
 }
 
 // requireIndependence refuses what below the project's floor and returns the line.
-func requireIndependence(what string, c ksettings.Config, s settings) string {
+func requireIndependence(r *git.Repo, what string, c ksettings.Config, s settings) string {
 	level, line, next := s.independence()
 	if floor := c.Review.Independence; level < slices.Index(ksettings.Levels, floor) {
 		lack := map[string]string{
@@ -174,7 +171,7 @@ func requireIndependence(what string, c ksettings.Config, s settings) string {
 		}[floor]
 		report.Refuse(
 			what,
-			"the settings reach "+line+", below review.independence "+floor+" on "+git.MainBranch(),
+			"the settings reach "+line+", below review.independence "+floor+" on "+r.Main,
 			cmp.Or(next, "set "+lack+" in "+s.file),
 			"you",
 		)
@@ -191,11 +188,11 @@ type rolePage struct {
 	Starts []string
 }
 
-func rolePages() map[string]rolePage {
+func rolePages(assets fs.FS) map[string]rolePage {
 	roles := map[string]rolePage{}
-	pages, _ := fs.Glob(Assets, "roles/*.md")
+	pages, _ := fs.Glob(assets, "roles/*.md")
 	for _, page := range pages {
-		text, _ := fs.ReadFile(Assets, page)
+		text, _ := fs.ReadFile(assets, page)
 		var r rolePage
 		front, _, _ := strings.Cut(strings.TrimPrefix(string(text), "---\n"), "\n---\n")
 		if yaml.Unmarshal([]byte(front), &r) != nil || r.Description == "" || !slices.Contains(tiers, r.Tier) {
@@ -225,6 +222,8 @@ type sources struct {
 	text          map[string]string
 	listed, wrong []string
 	off           []string
+	// assets holds the installed pages.
+	assets fs.FS
 }
 
 // page is the text of the page at p, a path from the project's top: a project page as the checkout held it when
@@ -234,30 +233,31 @@ func (s sources) page(p string) (string, bool) {
 		return text, true
 	}
 	installed, ok := strings.CutPrefix(p, ".koryph/")
-	b, err := fs.ReadFile(Assets, installed)
+	b, err := fs.ReadFile(s.assets, installed)
 	return string(b), ok && err == nil && path.Ext(p) == ".md"
 }
 
 // projectPages checks [instructions] of c, keeping the text of each project page it names.
-func projectPages(c ksettings.Config) sources {
+func projectPages(r *git.Repo, c ksettings.Config, assets fs.FS) sources {
 	s := sources{
 		added:    map[string][]string{},
 		replaced: map[string]string{},
 		text:     map[string]string{},
 		off:      c.Guides.Off,
+		assets:   assets,
 	}
-	roles := rolePages()
+	roles := rolePages(assets)
 	composed := []string{".koryph/AGENTS.md"}
 	for r := range roles {
 		own := ".koryph/roles/" + r + ".md"
 		text, _ := s.page(own)
 		composed = append(append(composed, own), readFirst(text, own)...)
 	}
-	for _, g := range installedGuides() {
+	for _, g := range installedGuides(assets) {
 		composed = append(composed, g.path)
 	}
-	// Pages are read through the checkout's top, where loadConfig moved, so no link leads outside it.
-	top, err := os.OpenRoot(".")
+	// Pages are read through the checkout's top, so no link leads outside it.
+	top, err := os.OpenRoot(r.Top)
 	if err != nil {
 		report.Fail("cannot open the checkout: %v", err)
 	}
@@ -265,7 +265,7 @@ func projectPages(c ksettings.Config) sources {
 	// project keeps the text of f if it is the exact path of a tracked file read as a regular file inside the checkout.
 	project := func(f any) bool {
 		p, _ := f.(string)
-		out, code := git.Run("ls-files", "-z", "--", ":(literal)"+p)
+		out, code := r.Run("ls-files", "-z", "--", ":(literal)"+p)
 		if code != 0 || out != p+"\x00" {
 			return false
 		}
@@ -324,12 +324,12 @@ func projectPages(c ksettings.Config) sources {
 }
 
 // require refuses while the check of [instructions] names an entry.
-func (s sources) require() {
+func (s sources) require(r *git.Repo) {
 	if s.wrong != nil {
 		report.Refuse(
-			"to use [instructions] of koryph.toml on "+git.MainBranch(),
+			"to use [instructions] of koryph.toml on "+r.Main,
 			strings.Join(s.wrong, "; "),
-			"restore each page in the checkout, or ask the owner to correct koryph.toml on "+git.MainBranch(),
+			"restore each page in the checkout, or ask the owner to correct koryph.toml on "+r.Main,
 			"you",
 		)
 	}
@@ -383,7 +383,7 @@ func instructions(role string, s sources, u settings, guides, skills []string) s
 		b += "\n<" + tag + " path=\"" + p + "\"" + attr + ">\n" + strings.TrimSpace(text) + "\n</" + tag + ">\n"
 	}
 	if role == "planner" {
-		b += guideIndex(s.off)
+		b += guideIndex(s.assets, s.off)
 	}
 	if len(skills) > 0 {
 		b += "\n"
@@ -400,28 +400,28 @@ func instructions(role string, s sources, u settings, guides, skills []string) s
 }
 
 // task is plan slug's task as the main branch holds it, and the plan; a plan main does not hold is refused.
-func task(slug string) (string, plan) {
+func task(r *git.Repo, slug string) (string, plan) {
 	requireSlug("the task", slug)
-	p := readPlan(slug)
-	text, _ := git.OnMain("plans/" + slug + ".md")
+	p := readPlan(r, slug)
+	text, _ := r.OnMain("plans/" + slug + ".md")
 	where := "no worktree has it checked out"
-	if wt := strings.TrimSpace(git.Must("for-each-ref", "--format=%(worktreepath)", "refs/heads/plan/"+slug)); wt != "" {
+	if wt := strings.TrimSpace(r.Must("for-each-ref", "--format=%(worktreepath)", "refs/heads/plan/"+slug)); wt != "" {
 		where = "checked out in " + wt
 	}
-	return "<task>\nplan: plans/" + slug + ".md, status " + p.Status + ", as " + git.MainBranch() + " holds it\nspec: " +
-		p.Spec + "\nbranch: plan/" + slug + ", " + where + "\nmain branch: " + git.MainBranch() + "\n\n" +
+	return "<task>\nplan: plans/" + slug + ".md, status " + p.Status + ", as " + r.Main + " holds it\nspec: " +
+		p.Spec + "\nbranch: plan/" + slug + ", " + where + "\nmain branch: " + r.Main + "\n\n" +
 		strings.TrimRight(text, "\n") + "\n</task>\n", p
 }
 
 // role starts ROLE [PLAN] in its harness in koryph's place; as brief it prints the text instead and starts nothing.
-func role(command string, args []string) {
+func role(r *git.Repo, o report.IO, assets fs.FS, user, command string, args []string) {
 	// Joined, a missing or extra argument is refused as a role.
 	name, slug := strings.Join(args, " "), ""
 	if len(args) == 2 {
 		name, slug = args[0], args[1]
 	}
-	roles := rolePages()
-	r, ok := roles[name]
+	roles := rolePages(assets)
+	page, ok := roles[name]
 	if !ok {
 		report.Refuse(
 			"to start a role",
@@ -430,35 +430,35 @@ func role(command string, args []string) {
 			"you",
 		)
 	}
-	c := ksettings.Load()
-	src := projectPages(c)
-	src.require()
+	c := ksettings.Load(r)
+	src := projectPages(r, c, assets)
+	src.require(r)
 	// The task follows the instructions after a blank line; only the implementer's and the reviewer's start loads
 	// what the plan names.
 	var work string
 	var guides, skills []string
 	if slug != "" {
-		text, p := task(slug)
+		text, p := task(r, slug)
 		work = "\n" + text
 		if name == "implementer" || name == "reviewer" {
-			if wrong := skillsWrong(slug, p); wrong != nil {
+			if wrong := skillsWrong(r.Top, slug, p); wrong != nil {
 				report.Refuse(
 					"to start "+name,
 					strings.Join(wrong, "; "),
-					"correct skills: in plans/"+slug+".md on "+git.MainBranch()+", or install the skill through a plan",
+					"correct skills: in plans/"+slug+".md on "+r.Main+", or install the skill through a plan",
 					"owner",
 				)
 			}
-			guides, skills = planGuides(p, c.Guides.Off), p.Skills
+			guides, skills = planGuides(r, assets, p, c.Guides.Off), p.Skills
 		}
 	}
-	s := userSettings()
+	s := userSettings(user, assets)
 	if command == "brief" {
-		fmt.Print(instructions(name, src, s, guides, skills) + work)
+		fmt.Fprint(o.Out, instructions(name, src, s, guides, skills)+work)
 		return
 	}
 	for _, w := range s.warnings {
-		fmt.Fprintln(os.Stderr, "koryph role: warning: "+w)
+		fmt.Fprintln(o.Err, "koryph role: warning: "+w)
 	}
 	if len(s.Harnesses) == 0 {
 		report.Refuse("to start "+name, "the user lists no known harness", "set harnesses in "+s.file, "you")
@@ -467,7 +467,7 @@ func role(command string, args []string) {
 	var argv []string
 	if h == "claude" {
 		agents := map[string]any{}
-		for _, a := range append([]string{name}, r.Starts...) {
+		for _, a := range append([]string{name}, page.Starts...) {
 			// With orca.reviewer = "job" the reviewer runs once, as a recorded job, not as a sub-agent.
 			if s.Roles[a] != "claude" || a == "reviewer" && a != name && s.Orca.Reviewer == "job" {
 				continue
@@ -498,10 +498,10 @@ func role(command string, args []string) {
 			)
 		}
 		argv = []string{"claude", "--agents", string(j), "--agent", "koryph-" + name}
-		if !r.Write {
+		if !page.Write {
 			// The session's sandbox keeps the shell from writing to the clone or committing; it needs absolute paths.
 			deny := map[string]any{
-				"denyWrite": []string{strings.TrimSpace(git.Must("rev-parse", "--show-toplevel")), git.CommonDir("")},
+				"denyWrite": []string{strings.TrimSpace(r.Must("rev-parse", "--show-toplevel")), r.CommonDir("")},
 			}
 			sandbox, _ := json.Marshal(
 				map[string]any{
@@ -528,7 +528,7 @@ func role(command string, args []string) {
 			"codex": {"codex exec", "workspace-write", ""},
 			"grok":  {"grok", "workspace", "--single"},
 		}[h]
-		argv = append(strings.Fields(cmd[0]), "--sandbox", map[bool]string{false: "read-only", true: cmd[1]}[r.Write])
+		argv = append(strings.Fields(cmd[0]), "--sandbox", map[bool]string{false: "read-only", true: cmd[1]}[page.Write])
 		if m := s.model(h, name); m != "" {
 			argv = append(argv, "--model", m)
 		}
@@ -536,6 +536,10 @@ func role(command string, args []string) {
 	}
 	bin, err := exec.LookPath(argv[0])
 	if err == nil {
+		// The harness takes koryph's place, and its working directory with it.
+		if err := os.Chdir(r.Top); err != nil {
+			report.Fail("cannot change to the repository's top: %v", err)
+		}
 		err = syscall.Exec(bin, argv, os.Environ())
 	}
 	report.Fail("cannot start %s: %v", argv[0], err)

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -25,11 +26,11 @@ type guide struct {
 }
 
 // installedGuides are the guide pages this koryph embeds, in name order.
-func installedGuides() []guide {
-	pages, _ := fs.Glob(Assets, "docs/guides/*.md")
+func installedGuides(assets fs.FS) []guide {
+	pages, _ := fs.Glob(assets, "docs/guides/*.md")
 	var guides []guide
 	for _, page := range pages {
-		text, _ := fs.ReadFile(Assets, page)
+		text, _ := fs.ReadFile(assets, page)
 		var g struct {
 			Covers      []string
 			Description string
@@ -48,10 +49,10 @@ func installedGuides() []guide {
 
 // planGuides are the installed paths of the plan's guides, in name order: each guide off does not name with a pattern
 // that matches one of the plan's files: entries read as a path, or a file tracked on main that an entry matches.
-func planGuides(p plan, off []string) []string {
+func planGuides(r *git.Repo, assets fs.FS, p plan, off []string) []string {
 	paths := slices.Clone(p.Files)
-	if git.MainID != "" {
-		tracked := strings.TrimSuffix(git.Must("ls-tree", "-r", "-z", "--name-only", git.MainID), "\x00")
+	if r.MainID != "" {
+		tracked := strings.TrimSuffix(r.Must("ls-tree", "-r", "-z", "--name-only", r.MainID), "\x00")
 		for _, f := range strings.Split(tracked, "\x00") {
 			if ksettings.Matches(f, p.Files) {
 				paths = append(paths, f)
@@ -59,7 +60,7 @@ func planGuides(p plan, off []string) []string {
 		}
 	}
 	var loaded []string
-	for _, g := range installedGuides() {
+	for _, g := range installedGuides(assets) {
 		if !slices.Contains(off, g.name) &&
 			slices.ContainsFunc(paths, func(f string) bool { return ksettings.Matches(f, g.covers) }) {
 			loaded = append(loaded, g.path)
@@ -69,11 +70,11 @@ func planGuides(p plan, off []string) []string {
 }
 
 // guideIndex is the planner's index of the installed guides, one line each, those off names marked.
-func guideIndex(off []string) string {
+func guideIndex(assets fs.FS, off []string) string {
 	b := "\n<guides>\nThe guide pages, each at .koryph/docs/guides/<name>.md. A plan's files: load each guide that " +
 		"is not off and one of whose patterns matches an entry read as a path, or a file tracked on the main branch " +
 		"that an entry matches.\n\n"
-	for _, g := range installedGuides() {
+	for _, g := range installedGuides(assets) {
 		name := g.name
 		if slices.Contains(off, g.name) {
 			name += " (off)"
@@ -84,8 +85,8 @@ func guideIndex(off []string) string {
 }
 
 // skillsWrong is what is wrong with plan slug's skills: list: more than three names, and each name with no folder
-// in the checkout's skills directory.
-func skillsWrong(slug string, p plan) []string {
+// in the skills directory of the checkout at top.
+func skillsWrong(top, slug string, p plan) []string {
 	var wrong []string
 	if len(p.Skills) > 3 {
 		wrong = append(wrong, fmt.Sprintf("plans/%s.md names %d skills under skills:, over the three a plan may name",
@@ -93,7 +94,10 @@ func skillsWrong(slug string, p plan) []string {
 	}
 	for _, name := range p.Skills {
 		// A name that is no skill's, such as one with a slash, is not installed whatever folder it leads to.
-		if info, err := os.Stat(ksettings.SkillsDir + name); !skillName.MatchString(name) || err != nil || !info.IsDir() {
+		if info, err := os.Stat(
+			filepath.Join(top, ksettings.SkillsDir+name),
+		); !skillName.MatchString(name) || err != nil ||
+			!info.IsDir() {
 			wrong = append(wrong, "plans/"+slug+".md names the skill "+name+
 				", which is not installed (no folder "+ksettings.SkillsDir+name+"/)")
 		}

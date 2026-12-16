@@ -52,17 +52,17 @@ func (p plan) size() int {
 	return n
 }
 
-func readPlan(slug string) plan { return planOnMain(slug, false) }
+func readPlan(r *git.Repo, slug string) plan { return planOnMain(r, slug, false) }
 
 // planOnMain reads plans/<slug>.md on main. A text without front matter is a plan with no fields
 // unless strict, which also fails one that opens its front matter and never closes it.
-func planOnMain(slug string, strict bool) plan {
-	text, ok := git.OnMain("plans/" + slug + ".md")
+func planOnMain(r *git.Repo, slug string, strict bool) plan {
+	text, ok := r.OnMain("plans/" + slug + ".md")
 	if !ok {
-		report.Refuse("work on plan/"+slug, "there is no plans/"+slug+".md on "+git.MainBranch(),
-			"the owner commits the plan on "+git.MainBranch()+" and runs koryph approve "+slug, "owner")
+		report.Refuse("work on plan/"+slug, "there is no plans/"+slug+".md on "+r.Main,
+			"the owner commits the plan on "+r.Main+" and runs koryph approve "+slug, "owner")
 	}
-	p, err := parsePlan(slug, text, strict)
+	p, err := parsePlan(r, slug, text, strict)
 	if err != nil {
 		report.Fail("%v", err)
 	}
@@ -70,22 +70,22 @@ func planOnMain(slug string, strict bool) plan {
 }
 
 // parsePlan reads text as plans/<slug>.md on main, as planOnMain does.
-func parsePlan(slug, text string, strict bool) (plan, error) {
+func parsePlan(r *git.Repo, slug, text string, strict bool) (plan, error) {
 	var p plan
 	front, ok := frontMatter(text)
 	if strict && !ok && (text == "---" || strings.HasPrefix(text, "---\n")) {
-		return p, fmt.Errorf("plans/%s.md on %s opens its front matter and never closes it", slug, git.MainBranch())
+		return p, fmt.Errorf("plans/%s.md on %s opens its front matter and never closes it", slug, r.Main)
 	}
 	if ok && yaml.Unmarshal([]byte(front), &p) != nil {
-		return p, fmt.Errorf("plans/%s.md on %s does not parse", slug, git.MainBranch())
+		return p, fmt.Errorf("plans/%s.md on %s does not parse", slug, r.Main)
 	}
 	return p, nil
 }
 
 // planSlugs are the slugs of the plans on main, README left out, in git's order.
-func planSlugs() []string {
+func planSlugs(r *git.Repo) []string {
 	var slugs []string
-	for _, f := range strings.Split(git.Must("ls-tree", "-z", "--name-only", git.MainID, "plans/"), "\x00") {
+	for _, f := range strings.Split(r.Must("ls-tree", "-z", "--name-only", r.MainID, "plans/"), "\x00") {
 		if slug, ok := strings.CutSuffix(strings.TrimPrefix(f, "plans/"), ".md"); ok && slug != "README" {
 			slugs = append(slugs, slug)
 		}
@@ -104,25 +104,25 @@ func frontMatter(text string) (string, bool) {
 	return strings.Join(lines[1:end+1], "\n"), true
 }
 
-func refuseMerged(slug string) {
+func refuseMerged(r *git.Repo, slug string) {
 	report.Refuse(
 		"work on plan/"+slug,
-		fmt.Sprintf("plans/%s.md on %s has status: done, so it is already merged", slug, git.MainBranch()),
+		fmt.Sprintf("plans/%s.md on %s has status: done, so it is already merged", slug, r.Main),
 		"koryph push, if origin lacks it; further work takes a new plan",
 		"owner",
 	)
 }
 
 // approvedPlan returns the plan for slug when it is approved and the approval is signed.
-func approvedPlan(slug string, c ksettings.Config) plan {
-	p := readPlan(slug)
+func approvedPlan(r *git.Repo, slug string, c ksettings.Config) plan {
+	p := readPlan(r, slug)
 	if p.Status == "done" {
-		refuseMerged(slug)
+		refuseMerged(r, slug)
 	}
 	if p.Status != "approved" {
 		report.Refuse(
 			"work on plan/"+slug,
-			fmt.Sprintf("plans/%s.md on %s has status '%s', not 'approved'", slug, git.MainBranch(), p.Status),
+			fmt.Sprintf("plans/%s.md on %s has status '%s', not 'approved'", slug, r.Main, p.Status),
 			"koryph approve "+slug,
 			"owner",
 		)
@@ -130,12 +130,12 @@ func approvedPlan(slug string, c ksettings.Config) plan {
 	// The approval is the plan's last change on main, so any edit after it fails too, signed or not.
 	file := "plans/" + slug + ".md"
 	id, subject, _ := strings.Cut(
-		strings.TrimSpace(git.Must("log", "-1", "--first-parent", "--format=%H %s", git.MainID, "--", file)),
+		strings.TrimSpace(r.Must("log", "-1", "--first-parent", "--format=%H %s", r.MainID, "--", file)),
 		" ",
 	)
 	// It changes the status line alone: an amended approval keeps the subject and may carry an edit.
-	statusOnly := git.Must("diff", "--numstat", "--no-renames", id+"^", id) == "1\t1\t"+file+"\n" &&
-		strings.Contains(git.Must("diff", "-U0", id+"^", id), "\n+status: approved\n")
+	statusOnly := r.Must("diff", "--numstat", "--no-renames", id+"^", id) == "1\t1\t"+file+"\n" &&
+		strings.Contains(r.Must("diff", "-U0", id+"^", id), "\n+status: approved\n")
 	if subject != "docs(plans): approve "+slug || !statusOnly {
 		report.Refuse(
 			"work on plan/"+slug,
@@ -144,26 +144,26 @@ func approvedPlan(slug string, c ksettings.Config) plan {
 			"owner",
 		)
 	}
-	requireSigned("approve", slug, id, p.Files, c, false)
+	requireSigned(r, "approve", slug, id, p.Files, c, false)
 	return p
 }
 
 // requireSigned refuses unless commit, plan slug's last change, is signed by a key that counts for
 // step: main's approvers always; main's delegates only when autonomy.<step> on main is delegate,
 // no glob of the plan's files reaches a protected path, and the step is not an oversize merge.
-func requireSigned(step, slug, commit string, files []string, c ksettings.Config, oversize bool) {
+func requireSigned(r *git.Repo, step, slug, commit string, files []string, c ksettings.Config, oversize bool) {
 	file := "plans/" + slug + ".md"
 	// Without a trust list nothing can be verified, so nothing is approved.
-	approvers, ok := git.OnMain("trust/approvers")
+	approvers, ok := r.OnMain("trust/approvers")
 	if !ok {
-		report.Refuse(file, "there is no trust/approvers on "+git.MainBranch()+", so no approval can be verified",
-			"the owner commits trust/approvers on "+git.MainBranch()+" in a clone where koryph setup has not yet run", "owner")
+		report.Refuse(file, "there is no trust/approvers on "+r.Main+", so no approval can be verified",
+			"the owner commits trust/approvers on "+r.Main+" in a clone where koryph setup has not yet run", "owner")
 	}
-	if delegates, ok := git.OnMain("trust/delegates"); ok && c.Autonomy[step] == "delegate" && !oversize &&
+	if delegates, ok := r.OnMain("trust/delegates"); ok && c.Autonomy[step] == "delegate" && !oversize &&
 		!slices.ContainsFunc(files, ksettings.ReachesProtected) {
 		approvers += "\n" + delegates
 	}
-	if !git.SignedBy(commit, approvers) {
+	if !r.SignedBy(commit, approvers) {
 		report.Refuse(
 			file,
 			fmt.Sprintf("it was last changed by %.7s, which is not signed by a key in trust/approvers", commit),
@@ -175,11 +175,11 @@ func requireSigned(step, slug, commit string, files []string, c ksettings.Config
 
 // requireAuthor refuses an author who is not a principal in main's trust lists (an approver is
 // also an author). An author email is self-declared, so options on its line are not read.
-func requireAuthor(email string) {
+func requireAuthor(r *git.Repo, email string) {
 	var lists string
 	found := false
 	for _, f := range []string{"trust/approvers", "trust/authors"} {
-		if text, ok := git.OnMain(f); ok {
+		if text, ok := r.OnMain(f); ok {
 			lists += text + "\n"
 			found = true
 		}
@@ -187,8 +187,8 @@ func requireAuthor(email string) {
 	if !found {
 		report.Refuse(
 			"the commit",
-			"there is no trust/approvers or trust/authors on "+git.MainBranch()+", so no author can be checked",
-			"the owner commits the trust lists on "+git.MainBranch()+" in a clone where koryph setup has not yet run",
+			"there is no trust/approvers or trust/authors on "+r.Main+", so no author can be checked",
+			"the owner commits the trust lists on "+r.Main+" in a clone where koryph setup has not yet run",
 			"owner",
 		)
 	}

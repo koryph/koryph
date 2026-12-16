@@ -17,19 +17,19 @@ import (
 var conventional = regexp.MustCompile(`^([a-z0-9-]+)(?:\(([^()]+)\))?(!?): (.+)$`)
 
 // releaseNext prints the next version, v when named, and the notes of the commits since the last release.
-func releaseNext(v string) {
+func releaseNext(r *git.Repo, o report.IO, v string) {
 	if v != "" && !regexp.MustCompile(`^`+versionNumber+preRelease+`$`).MatchString(v) {
 		report.Refuse("the next release", "'"+v+"' is not a version MAJOR.MINOR.PATCH with an optional -pre.release part, "+
 			"written without a leading v", "koryph release next [<version>]", "owner")
 	}
-	last, newest := mergedReleaseTags("HEAD")
+	last, newest := mergedReleaseTags(r, "HEAD")
 	since := "HEAD"
 	if last != "" {
 		since = "v" + last + "..HEAD"
 	}
 	// Newest commit first; a message holds no NUL, and an abbreviated id no unit separator.
 	notes := map[string][]string{}
-	for _, record := range strings.Split(git.Must("log", "-z", "--format=%h%x1f%B", since), "\x00") {
+	for _, record := range strings.Split(r.Must("log", "-z", "--format=%h%x1f%B", since), "\x00") {
 		id, message, _ := strings.Cut(record, "\x1f")
 		subject, body, _ := strings.Cut(message, "\n")
 		m := conventional.FindStringSubmatch(subject)
@@ -52,7 +52,7 @@ func releaseNext(v string) {
 	if v == "" {
 		v = nextVersion(last, notes)
 	}
-	if git.Must("tag", "--list", "v"+v) != "" {
+	if r.Must("tag", "--list", "v"+v) != "" {
 		report.Refuse("the next release", "the tag v"+v+" already exists",
 			"name a version that has no tag: koryph release next <version>", "owner")
 	}
@@ -69,14 +69,14 @@ func releaseNext(v string) {
 	if text == "" {
 		text = "\nNo breaking changes, features or fixes in this release.\n"
 	}
-	fmt.Print("version " + v + "\n" + text)
+	fmt.Fprint(o.Out, "version "+v+"\n"+text)
 }
 
 // mergedReleaseTags returns the newest release tag merged into rev that is not a pre-release, and the
 // newest of them all, as versions without the leading v; empty when there is none.
-func mergedReleaseTags(rev string) (last, newest string) {
+func mergedReleaseTags(r *git.Repo, rev string) (last, newest string) {
 	tags := regexp.MustCompile(`(?m)^v(` + versionNumber + preRelease + `)$`)
-	for _, m := range tags.FindAllStringSubmatch(git.Must("tag", "--merged", rev), -1) {
+	for _, m := range tags.FindAllStringSubmatch(r.Must("tag", "--merged", rev), -1) {
 		if !strings.Contains(m[1], "-") && (last == "" || compareVersions(m[1], last) > 0) {
 			last = m[1]
 		}

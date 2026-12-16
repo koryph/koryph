@@ -8,7 +8,6 @@ package settings
 import (
 	"cmp"
 	"errors"
-	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -48,7 +47,7 @@ type Config struct {
 			May          []string
 		}
 	}
-	// The least independence a review must reach: one of levels.
+	// The least independence a review must reach: one of Levels.
 	Review struct {
 		Independence string
 	}
@@ -77,27 +76,21 @@ type Skip struct{ Check, Reason string }
 
 type Waiver struct{ Harness, Rule, Reason string }
 
-func configRefuse(why string) {
-	report.Refuse("to use koryph.toml", why, "ask the owner to correct koryph.toml on "+git.MainBranch(), "owner")
+func configRefuse(repo *git.Repo, why string) {
+	report.Refuse("to use koryph.toml", why, "ask the owner to correct koryph.toml on "+repo.Main, "owner")
 }
 
-// Load reads koryph.toml from main. No file is the defaults; no main is the defaults only
+// Load reads koryph.toml from main and sets repo.MainID. No file is the defaults; no main is the defaults only
 // before the first commit, so a clone without main cannot fall back to them.
-func Load() Config {
-	// git reads paths from where it runs, so every command runs from the top (a NOTE is made absolute first).
-	if top, code := git.Run("rev-parse", "--show-toplevel"); code == 0 {
-		if err := os.Chdir(strings.TrimSpace(top)); err != nil {
-			report.Fail("cannot change to the repository's top: %v", err)
+func Load(repo *git.Repo) Config {
+	id, code := repo.Run("rev-parse", "-q", "--verify", repo.MainRef()+"^{commit}")
+	if repo.MainID = strings.TrimSpace(id); code != 0 {
+		if _, code := repo.Run("rev-parse", "-q", "--verify", "HEAD"); code == 0 {
+			report.Refuse("to read koryph.toml", "there is no branch "+repo.Main+" to read it from",
+				"create it from origin's (git branch "+repo.Main+" origin/"+repo.Main+")", "you")
 		}
 	}
-	id, code := git.Run("rev-parse", "-q", "--verify", git.MainRef()+"^{commit}")
-	if git.MainID = strings.TrimSpace(id); code != 0 {
-		if _, code := git.Run("rev-parse", "-q", "--verify", "HEAD"); code == 0 {
-			report.Refuse("to read koryph.toml", "there is no branch "+git.MainBranch()+" to read it from",
-				"create it from origin's (git branch "+git.MainBranch()+" origin/"+git.MainBranch()+")", "you")
-		}
-	}
-	c, meta := Policy()
+	c, meta := Policy(repo)
 	// Only main's own policy is refused for a key koryph does not know: a done commit's Base: keeps
 	// the keys the koryph of its merge ignored.
 	var unknown []string
@@ -114,14 +107,14 @@ func Load() Config {
 		}
 	}
 	if slices.Sort(unknown); unknown != nil {
-		configRefuse(strings.Join(unknown, ", "))
+		configRefuse(repo, strings.Join(unknown, ", "))
 	}
 	return c
 }
 
-// Policy is koryph.toml as main has it at mainID, checked but for unknown keys, with the
+// Policy is koryph.toml as main has it at repo.MainID, checked but for unknown keys, with the
 // decoding's metadata; the defaults without the file.
-func Policy() (Config, toml.MetaData) {
+func Policy(repo *git.Repo) (Config, toml.MetaData) {
 	var c Config
 	c.Workflow.DirectOnMain = []string{"specs/*", "plans/*", "docs/*"}
 	c.Commit.Types = strings.Fields("feat fix docs style refactor perf test build ci chore revert")
@@ -131,71 +124,71 @@ func Policy() (Config, toml.MetaData) {
 	r := &c.Refinement
 	r.SizeCap, r.FixCycles, r.Docs = 2, 3, []string{"*.md"}
 	c.Lint.Width = 120
-	text, ok := git.OnMain("koryph.toml")
+	text, ok := repo.OnMain("koryph.toml")
 	if !ok {
 		return c, toml.MetaData{}
 	}
 	// Decoding replaces the defaults only when the key is set; an empty list is a value.
 	meta, err := toml.Decode(text, &c)
 	if errors.As(err, new(toml.ParseError)) {
-		report.Fail("koryph.toml on %s does not parse", git.MainBranch())
+		report.Fail("koryph.toml on %s does not parse", repo.Main)
 	} else if err != nil {
 		// A value of the wrong type; the message names the key.
-		configRefuse(strings.TrimPrefix(err.Error(), "toml: "))
+		configRefuse(repo, strings.TrimPrefix(err.Error(), "toml: "))
 	}
 	for _, g := range c.Workflow.DirectOnMain {
 		if g == "" || strings.Contains(g, "\n") {
-			configRefuse("every item of workflow.direct_on_main on " + git.MainBranch() + " must be a non-empty one-line string")
+			configRefuse(repo, "every item of workflow.direct_on_main on "+repo.Main+" must be a non-empty one-line string")
 		}
 	}
 	// Types and scopes are spliced into a regex or matched whole, so each must be a plain word.
 	word := regexp.MustCompile(`^[a-z0-9-]+$`)
 	if len(c.Commit.Types) == 0 ||
 		slices.ContainsFunc(c.Commit.Types, func(t string) bool { return !word.MatchString(t) }) {
-		configRefuse("commit.types on " + git.MainBranch() + " must be lowercase words")
+		configRefuse(repo, "commit.types on "+repo.Main+" must be lowercase words")
 	}
 	if slices.ContainsFunc(
 		c.Commit.Scopes,
 		func(s string) bool { return !regexp.MustCompile(`^` + Scope + `$`).MatchString(s) },
 	) {
-		configRefuse("commit.scopes on " + git.MainBranch() + " must be scope names")
+		configRefuse(repo, "commit.scopes on "+repo.Main+" must be scope names")
 	}
 	if c.Commit.SubjectMax < 0 {
-		configRefuse("commit.subject_max on " + git.MainBranch() + " must be a number")
+		configRefuse(repo, "commit.subject_max on "+repo.Main+" must be a number")
 	}
 	for _, step := range []string{"approve", "merge", "push"} {
 		if c.Autonomy[step] != "owner" && c.Autonomy[step] != "delegate" {
-			configRefuse("autonomy." + step + " on " + git.MainBranch() + " must be owner or delegate")
+			configRefuse(repo, "autonomy."+step+" on "+repo.Main+" must be owner or delegate")
 		}
 	}
 	if !slices.Contains(Levels, c.Review.Independence) {
-		configRefuse("review.independence on " + git.MainBranch() + " must be harness, model or session")
+		configRefuse(repo, "review.independence on "+repo.Main+" must be harness, model or session")
 	}
 	for i, k := range c.Tool {
 		// An entry without a name is named by its place among the entries.
-		entry := "the [[tool]] entry " + cmp.Or(k.Name, strconv.Itoa(i+1)) + " in koryph.toml on " + git.MainBranch()
+		entry := "the [[tool]] entry " + cmp.Or(k.Name, strconv.Itoa(i+1)) + " in koryph.toml on " + repo.Main
 		switch {
 		case k.Name == "":
-			configRefuse(entry + " needs a name")
+			configRefuse(repo, entry+" needs a name")
 		case len(k.Check) == 0 || k.Check[0] == "":
-			configRefuse(entry + " needs a check")
+			configRefuse(repo, entry+" needs a check")
 		case slices.ContainsFunc(c.Tool[:i], func(o Tool) bool { return o.Name == k.Name }):
-			configRefuse(entry + " has the name of an earlier entry")
+			configRefuse(repo, entry+" has the name of an earlier entry")
 		case strings.ContainsAny(k.Glob, "[]"):
-			configRefuse(entry + " has a glob, which takes only * and ?, not brackets")
+			configRefuse(repo, entry+" has a glob, which takes only * and ?, not brackets")
 		case k.Commit && k.Glob == "":
 			// The commit guard holds only the staged files, so a tool that takes none cannot run there.
-			configRefuse(entry + " runs in the commit guard only with a glob")
+			configRefuse(repo, entry+" runs in the commit guard only with a glob")
 		}
 	}
 	for i, a := range c.Skill.Allow {
-		entry := "the [[skill.allow]] entry " + cmp.Or(a.Name, strconv.Itoa(i+1)) + " in koryph.toml on " + git.MainBranch()
+		entry := "the [[skill.allow]] entry " + cmp.Or(a.Name, strconv.Itoa(i+1)) + " in koryph.toml on " + repo.Main
 		kinds := []string{"scripts", "allowed-tools", "hooks", "shell"}
 		switch {
 		case a.Name == "":
-			configRefuse(entry + " needs a name")
+			configRefuse(repo, entry+" needs a name")
 		case len(a.May) == 0 || slices.ContainsFunc(a.May, func(m string) bool { return !slices.Contains(kinds, m) }):
-			configRefuse(entry + " needs may: one or more of " + strings.Join(kinds, ", "))
+			configRefuse(repo, entry+" needs may: one or more of "+strings.Join(kinds, ", "))
 		}
 	}
 	// The float ranges are negated so NaN, which TOML allows, is refused too.
@@ -208,11 +201,11 @@ func Policy() (Config, toml.MetaData) {
 		{"ceiling", "at least 0", r.Ceiling < 0},
 	} {
 		if bad.out {
-			configRefuse("refinement." + bad.key + " on " + git.MainBranch() + " must be " + bad.rng)
+			configRefuse(repo, "refinement."+bad.key+" on "+repo.Main+" must be "+bad.rng)
 		}
 	}
 	if c.Lint.Width <= 0 {
-		configRefuse("lint.width on " + git.MainBranch() + " must be above 0")
+		configRefuse(repo, "lint.width on "+repo.Main+" must be above 0")
 	}
 	return c, meta
 }
@@ -260,7 +253,7 @@ var protected = []string{
 	".agents/.gitattributes",
 }
 
-// ReachesProtected reports whether glob, by the rules of matches, can match a protected path: a
+// ReachesProtected reports whether glob, by the rules of Matches, can match a protected path: a
 // file when the glob matches it, a directory when some path under it could match the glob.
 func ReachesProtected(glob string) bool {
 	before, _, star := strings.Cut(glob, "*")
@@ -278,7 +271,7 @@ func ReachesProtected(glob string) bool {
 	})
 }
 
-// A project's skills are the folders in skillsDir; Claude Code reads them through skillsLink.
+// A project's skills are the folders in SkillsDir; Claude Code reads them through SkillsLink.
 const (
 	SkillsDir  = ".agents/skills/"
 	SkillsLink = ".claude/skills"

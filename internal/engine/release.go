@@ -15,8 +15,8 @@ import (
 	ksettings "github.com/koryph/koryph/internal/settings"
 )
 
-func release(v string) {
-	ksettings.Load()
+func release(r *git.Repo, o report.IO, v string) {
+	ksettings.Load(r)
 	if !regexp.MustCompile(`^` + versionNumber + preRelease + `$`).MatchString(v) {
 		report.Refuse(
 			"the release",
@@ -26,27 +26,27 @@ func release(v string) {
 		)
 	}
 	tag := "v" + v
-	git.RequireCleanMain("the release")
-	if remote, code := git.Run("ls-remote", "origin", git.MainRef()); code != 0 {
+	r.RequireCleanMain("the release")
+	if remote, code := r.Run("ls-remote", "origin", r.MainRef()); code != 0 {
 		report.Refuse(
 			"the release",
 			"origin cannot be reached",
 			"check the network and origin's URL, then koryph release "+v+" again",
 			"owner",
 		)
-	} else if !strings.Contains("\n"+remote, "\n"+git.MainID+"\t"+git.MainRef()+"\n") {
+	} else if !strings.Contains("\n"+remote, "\n"+r.MainID+"\t"+r.MainRef()+"\n") {
 		report.Refuse(
 			"the release",
-			git.MainBranch()+" is not equal to origin/"+git.MainBranch(),
+			r.Main+" is not equal to origin/"+r.Main,
 			"koryph push first, or fetch what origin has",
 			"owner",
 		)
 	}
-	if file, ok := git.OnMain("VERSION"); ok && strings.TrimRight(file, "\n") != v {
+	if file, ok := r.OnMain("VERSION"); ok && strings.TrimRight(file, "\n") != v {
 		report.Refuse("the release", "'"+v+"' is not VERSION ("+strings.TrimRight(file, "\n")+")",
 			"set VERSION in a plan, merge and push it, then koryph release $(cat VERSION)", "owner")
 	}
-	if git.Must("tag", "--list", tag) != "" || git.Must("ls-remote", "--tags", "origin", "refs/tags/"+tag) != "" {
+	if r.Must("tag", "--list", tag) != "" || r.Must("ls-remote", "--tags", "origin", "refs/tags/"+tag) != "" {
 		report.Refuse(
 			"the release",
 			"the tag "+tag+" already exists",
@@ -59,15 +59,15 @@ func release(v string) {
 		"-c",
 		"gpg.format=ssh",
 		"-c",
-		"user.signingkey="+git.SigningKey("the release"),
+		"user.signingkey="+r.SigningKey("the release"),
 		"tag",
 		"-s",
 		"-m",
 		v,
 		tag,
-		git.MainID,
+		r.MainID,
 	)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr = r.Top, os.Stdin, o.Out, o.Err
 	if err := cmd.Run(); err != nil {
 		report.Fail("the signed tag %s failed (%v)", tag, err)
 	}
@@ -75,23 +75,23 @@ func release(v string) {
 	pushed := false
 	defer func() {
 		if !pushed {
-			git.Run("tag", "-d", tag)
+			r.Run("tag", "-d", tag)
 		}
 	}()
 	// The approvers alone: no [autonomy] setting lets a delegate's key count.
-	approvers, _ := git.OnMain("trust/approvers")
-	if _, code := git.WithSigners(approvers, "tag", "-v", tag); code != 0 {
+	approvers, _ := r.OnMain("trust/approvers")
+	if _, code := r.WithSigners(approvers, "tag", "-v", tag); code != 0 {
 		report.Refuse(
 			"the release",
-			"the tag's signature does not verify against trust/approvers on "+git.MainBranch(),
+			"the tag's signature does not verify against trust/approvers on "+r.Main,
 			"sign with a key listed there",
 			"owner",
 		)
 	}
-	fmt.Print(git.Must("--no-pager", "show", "--no-patch", tag))
-	report.Confirm("the release", git.MainID, "Push tag "+tag+"?")
+	fmt.Fprint(o.Out, r.Must("--no-pager", "show", "--no-patch", tag))
+	report.Confirm(o, "the release", r.MainID, "Push tag "+tag+"?")
 	cmd = exec.Command("git", "push", "origin", "refs/tags/"+tag)
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	cmd.Dir, cmd.Stdout, cmd.Stderr = r.Top, o.Out, o.Err
 	if err := cmd.Run(); err != nil {
 		report.Refuse(
 			"the release",

@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"regexp"
@@ -19,30 +20,32 @@ import (
 	ksettings "github.com/koryph/koryph/internal/settings"
 )
 
-// Hook runs git hook name with git's arguments and returns its exit status.
-func Hook(name string, args []string) int {
-	hooks := map[string]func(){
-		"pre-commit":     preCommit(git.IdentAuthor),
-		"pre-applypatch": preCommit(patchAuthor),
-		"commit-msg":     func() { commitMsg(args[0]) },
-		"applypatch-msg": func() { commitMsg(args[0]) },
-		"pre-push":       prePush,
+// Hook runs git hook name with git's arguments, writing to stdout and stderr, and returns its exit status.
+func Hook(name string, args []string, stdout, stderr io.Writer) int {
+	dir, _ := os.Getwd()
+	key, o := os.Getenv("PLAN_SIGNING_KEY"), report.IO{Out: stdout, Err: stderr}
+	hooks := map[string]func(r *git.Repo){
+		"pre-commit":     func(r *git.Repo) { preCommit(r, o, r.IdentAuthor)() },
+		"pre-applypatch": func(r *git.Repo) { preCommit(r, o, func() string { return patchAuthor(r) })() },
+		"commit-msg":     func(r *git.Repo) { commitMsg(r, args[0]) },
+		"applypatch-msg": func(r *git.Repo) { commitMsg(r, args[0]) },
+		"pre-push":       func(r *git.Repo) { prePush(r, o) },
 	}
-	return report.Run(name, func() {
+	return report.Run(o, name, func() {
 		hook, ok := hooks[name]
 		if !ok {
 			report.Fail("there is no hook %s", name)
 		}
-		hook()
+		hook(git.Open(dir, key))
 	})
 }
 
 // secretScan runs gitleaks with its findings on the terminal.
-func secretScan(args ...string) {
+func secretScan(r *git.Repo, o report.IO, args ...string) {
 	cmd := exec.Command(
 		"gitleaks",
 		append([]string{"git", "--no-banner", "--redact", "--log-level", "warn", "--exit-code", "99"}, args...)...)
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	cmd.Dir, cmd.Stdout, cmd.Stderr = r.Top, o.Out, o.Err
 	err := cmd.Run()
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && exit.ExitCode() == 99 {
@@ -54,7 +57,7 @@ func secretScan(args ...string) {
 }
 
 // commitMsg checks the subject and adds the trailers the branch's plan decides.
-func commitMsg(file string) {
+func commitMsg(r *git.Repo, file string) {
 	text, err := os.ReadFile(file)
 	if err != nil {
 		report.Fail("cannot read the commit message: %v", err)
@@ -63,7 +66,7 @@ func commitMsg(file string) {
 	// of the message, so none of its lines may stand in for a missing subject.
 	above := git.Scissors.Split(string(text), 2)[0]
 	subject := regexp.MustCompile(`(?m)^([^#\n].*)?$`).FindString(above)
-	c := ksettings.Load()
+	c := ksettings.Load(r)
 	m := regexp.MustCompile(`^(` + strings.Join(c.Commit.Types, "|") + `)(\((` + ksettings.Scope + `)\))?!?: [^ ]`).
 		FindStringSubmatch(subject)
 	if m == nil {
@@ -91,17 +94,17 @@ func commitMsg(file string) {
 			"you",
 		)
 	}
-	slug, onPlan := strings.CutPrefix(git.Branch(), "plan/")
+	slug, onPlan := strings.CutPrefix(r.Branch(), "plan/")
 	if !onPlan {
 		return
 	}
-	plan, issue := "plans/"+slug+".md", readPlan(slug).Issue
+	plan, issue := "plans/"+slug+".md", readPlan(r, slug).Issue
 	if issue == "" {
 		issue = "none"
 	}
 	// The plan decides these trailers; any already present, in any spelling, must agree.
 	want, present := map[string]string{"plan": plan, "issue": issue}, map[string]bool{}
-	for _, line := range strings.Split(git.Must("interpret-trailers", "--no-divider", "--parse", file), "\n") {
+	for _, line := range strings.Split(r.Must("interpret-trailers", "--no-divider", "--parse", file), "\n") {
 		key, _, _ := strings.Cut(line, ":")
 		_, value, _ := strings.Cut(line, ": ")
 		if w, ok := want[strings.ToLower(key)]; ok && value != w {
@@ -122,14 +125,14 @@ func commitMsg(file string) {
 		add = append(add, "--trailer", "Issue: "+issue)
 	}
 	if len(add) > 0 {
-		git.Must(append(append([]string{"interpret-trailers", "--no-divider", "--in-place", "--if-missing", "add",
+		r.Must(append(append([]string{"interpret-trailers", "--no-divider", "--in-place", "--if-missing", "add",
 			"--if-exists", "add", "--where", "end"}, add...), file)...)
 	}
 }
 
 // prePush keeps main a linear fast-forward that is never deleted and holds only recorded changes,
 // and scans every pushed range.
-func prePush() {
+func prePush(r *git.Repo, o report.IO) {
 	lines := bufio.NewScanner(os.Stdin)
 	for lines.Scan() {
 		f := strings.Split(lines.Text(), " ")
@@ -138,10 +141,10 @@ func prePush() {
 		}
 		local, remoteRef, remote := f[1], f[2], f[3]
 		if strings.Trim(local, "0") == "" {
-			if remoteRef == git.MainRef() {
+			if remoteRef == r.MainRef() {
 				report.Refuse(
 					"the push",
-					"deleting "+git.MainBranch()+" on the remote is not allowed",
+					"deleting "+r.Main+" on the remote is not allowed",
 					"push to another branch",
 					"you",
 				)
@@ -154,36 +157,36 @@ func prePush() {
 		// Scan what the ref's old tip lacks; a new ref, or an old tip this clone lacks, in full.
 		scan := local
 		if remote != "" {
-			if _, code := git.Run("cat-file", "-e", remote+"^{commit}"); code == 0 {
+			if _, code := r.Run("cat-file", "-e", remote+"^{commit}"); code == 0 {
 				scan = remote + ".." + local
 			}
 		}
 		// On main the old tip is in this clone once it is an ancestor, so the scanned range is the pushed one.
-		if remoteRef == git.MainRef() && remote != "" {
-			if _, code := git.Run("merge-base", "--is-ancestor", remote, local); code != 0 {
+		if remoteRef == r.MainRef() && remote != "" {
+			if _, code := r.Run("merge-base", "--is-ancestor", remote, local); code != 0 {
 				report.Refuse(
 					"the push",
-					"it is not a fast-forward of origin/"+git.MainBranch(),
+					"it is not a fast-forward of origin/"+r.Main,
 					"the owner decides how to reconcile the two",
 					"owner",
 				)
 			}
 		}
-		if remoteRef == git.MainRef() && git.Must("rev-list", "--merges", scan) != "" {
+		if remoteRef == r.MainRef() && r.Must("rev-list", "--merges", scan) != "" {
 			report.Refuse(
 				"the push",
-				"the range contains merge commits, and "+git.MainBranch()+" stays linear",
-				"make the branch linear (git rebase "+git.MainBranch()+") before merging it",
+				"the range contains merge commits, and "+r.Main+" stays linear",
+				"make the branch linear (git rebase "+r.Main+") before merging it",
 				"you",
 			)
 		}
 		// A first push of main is not walked: history from before koryph has no record.
-		if remoteRef == git.MainRef() && remote != "" {
-			requireRecord(remote, local)
+		if remoteRef == r.MainRef() && remote != "" {
+			requireRecord(r, remote, local)
 		}
 		// gitleaks exits 0 on a range git cannot walk, so check the range first.
-		git.Must("rev-list", "--quiet", scan)
-		secretScan("--log-opts=" + scan)
+		r.Must("rev-list", "--quiet", scan)
+		secretScan(r, o, "--log-opts="+scan)
 	}
 	if lines.Err() != nil {
 		report.Fail("cannot read the refs to push: %v", lines.Err())
@@ -192,8 +195,10 @@ func prePush() {
 
 // patchAuthor is the author git am leaves in author-script, not in the environment, where the
 // author check would see the committer instead. git writes the value shell-quoted.
-func patchAuthor() string {
-	text, err := os.ReadFile(strings.TrimSpace(git.Must("rev-parse", "--git-path", "rebase-apply/author-script")))
+func patchAuthor(r *git.Repo) string {
+	text, err := os.ReadFile(
+		strings.TrimSpace(r.Must("rev-parse", "--path-format=absolute", "--git-path", "rebase-apply/author-script")),
+	)
 	if err != nil {
 		report.Fail("cannot read git am's author script: %v", err)
 	}
