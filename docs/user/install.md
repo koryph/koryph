@@ -158,6 +158,7 @@ include .koryph/koryph.mk
 | `doctor`      | `koryph doctor`                                |
 | `outdated`    | `koryph outdated`                              |
 | `upgrade`     | `koryph upgrade $(V)`                          |
+| `skill`       | `koryph skill $(A)`                            |
 | `setup`       | `koryph setup`                                 |
 | `fmt`         | `koryph fmt`                                   |
 | `lint`        | `koryph lint`                                  |

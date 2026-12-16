@@ -10,6 +10,8 @@ to read ([spec](../../specs/skills.md), [decision](../decisions/0005-skills.md))
 
 ```mermaid
 flowchart LR
+  F[koryph skill fetch<br/>from a listed source] --> P[the pin in a plan,<br/>read and approved]
+  P --> A[koryph skill apply<br/>on plan/slug] --> S
   S[.agents/skills/name/<br/>on the main branch] --> C[Codex reads .agents/skills/]
   S --> L[.claude/skills,<br/>a tracked relative link] --> H[Claude Code reads it]
   L -.-> G[Grok: not yet measured]
@@ -36,8 +38,82 @@ Whether Grok reads the project's skills through the link is not yet measured.
    missing.
 3. An approver reads the change and merges the plan with their own key.
 
-A change or a removal of a skill is a plan under the same rule. Fetching a skill from a source
-the project lists: **Status:** planned.
+A change or a removal of a skill is a plan under the same rule.
+
+## Fetching a skill
+
+**A source.** `skill.sources` in `koryph.toml` on the main branch lists the git repositories
+skills may come from ([configuration](config.md#koryphtoml)). It is empty by default and koryph
+ships none; a plan adds one.
+
+**The fetch.** `koryph skill fetch <source> <path> [<ref>]` fetches a new skill. `<path>` is the
+skill's folder in the source, its last element the skill's name; `<ref>` is a branch, a tag or a
+full commit id, and the source's default branch (`HEAD`) when none is given. git runs against the
+source with only its own scheme allowed and no redirect followed, and fetches the commit into the
+clone's object store alone: no working-tree file, branch, tag or setting is written, and the
+clone is not made shallow.
+koryph then runs doctor's checks of the contents, hidden content and format on the folder's tree,
+with the main branch's attributes and exceptions; a finding names a file by its blob id, never by
+its path, and refuses the fetch, as does a name already installed. HTML comments and remote links
+are reported; a `SKILL.md` over 500 lines, and the descriptions of the installed skills and this
+one over 8,000 characters together, are warnings. It prints the pin as a `pins:` block to copy
+into the plan, then the two commands that read the tree, and no text of the content.
+
+**Reading it.** The approver, and the reviewer that screens the plan before the approval
+(`koryph role reviewer <plan>`), build the two commands from the pin's `name` and `tree` alone,
+never copying one from the plan:
+
+```sh
+git ls-tree -r -l --full-tree <tree>
+git --attr-source=refs/heads/<main> diff --no-ext-diff --no-textconv <base> <tree>
+```
+
+`<base>` is `refs/heads/<main>:.agents/skills/<name>` when the main branch holds that folder, and
+otherwise the empty tree, whose id `git hash-object -t tree /dev/null` prints. The first lists
+every file with its mode, id and size; the second shows every file added, removed or changed
+against the installed copy. A file git shows as binary is read by its size and id alone.
+
+**Placing it.** The plan lists `.agents/skills/<name>/*`, `.agents/skills.lock` and, while the
+link is missing, `.claude/skills`; an approver's key approves it. On its branch
+`koryph skill apply` places each pin's tree, writes its lock entry and makes the link when it is
+missing, then commits those paths alone as `chore(skills): place fetched skills` through the
+hooks and prints `placed: <name> at tree <tree>`. It fetches nothing. Placing nothing, it
+refuses: off a plan's branch; a plan not approved or with no pin; `.claude/skills` as a real
+directory; uncommitted changes in those paths; a malformed pin, or `files:` that miss a path it
+would write; a tree the object store lacks, naming the `koryph skill fetch` by the pin's commit
+that brings it back; a folder with no lock entry; and any finding of the checks. Whatever stops it
+after it began puts the paths back as committed.
+
+**The lock.** `.agents/skills.lock` holds one `[[skill]]` table per fetched skill, with exactly
+`name`, `source`, `path`, `ref`, `commit` and `tree`. `koryph doctor` fails a lock that does not
+read, an entry with no folder and a folder whose committed tree is not its entry's. A fetched
+skill's files go to no formatter or `[[tool]]`, the width check skips them, and they count as no
+product, test or doc lines.
+
+**An update.** `koryph skill fetch <name>` takes the source, path and ref from the lock on the
+main branch, so an entry of ref `HEAD` follows the source's default branch. It refuses a skill
+with no lock entry, a source no longer listed and an installed tree that is not its entry's. A
+folder whose tree is unchanged is reported so, whatever else changed in the source; otherwise the
+checks run as for a new skill, and the diff command shows the change against the installed copy.
+
+Known limits:
+
+- A file is checked as text when its installed path or its path in the folder, which the diff
+  shows, says text: a root `.gitattributes` pattern written for `.agents/skills/` does not reach
+  the second.
+- A user's git configuration can still rewrite an address within its scheme; the pin's commit and
+  tree still bind what is placed.
+- Fetched objects stay until git prunes them, and a fetch downloads every object of the ref's
+  history the clone lacks.
+- The ref is looked up and fetched in two calls: when the commit looked up is not in the store
+  after the fetch, the fetch is refused, and fetching again takes the new one.
+- Fetching by a commit id needs a source that serves it; one that does not is refused as no longer
+  holding the commit.
+- A refusal of an unreachable or redirecting source quotes git, which may not say which.
+- A fetched skill changed by hand and not committed passes doctor, which compares the committed
+  tree. The lock's own lines count as product code.
+- In Codex's default sandbox, with no network and `.git` and `.agents` read-only, the fetch and
+  `apply` fail.
 
 ## The approver's key
 
