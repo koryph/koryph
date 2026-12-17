@@ -245,10 +245,15 @@ func Run(r *git.Repo, o report.IO, assets fs.FS, stamp, user string) int {
 					"owner",
 				)
 			}
-			if len(c.Guides.Off) == 0 {
-				return "none off"
+			line := "none off"
+			if len(c.Guides.Off) > 0 {
+				line = "off: " + strings.Join(c.Guides.Off, ", ")
 			}
-			return "off: " + strings.Join(c.Guides.Off, ", ")
+			// A major no version page lists, or a declaration koryph cannot read, is worth knowing and breaks nothing.
+			if gaps := roles.VersionGaps(r, assets, c.Guides.Off); gaps != nil {
+				panic(warned(line + "\n" + strings.Join(gaps, "\n")))
+			}
+			return line
 		}},
 		{"pointer", func() string {
 			if b, _ := os.ReadFile(filepath.Join(r.Top, "AGENTS.md")); !strings.Contains(string(b), ".koryph/AGENTS.md") {
