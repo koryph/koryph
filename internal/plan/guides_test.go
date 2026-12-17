@@ -98,9 +98,14 @@ func TestGuides(t *testing.T) {
 		t.Run(page, func(t *testing.T) {
 			text, _ := fs.ReadFile(assets.FS, page)
 			front, ok := FrontMatter(string(text))
+			// versions: is decoded as koryph reads it, so a source it cannot read fails here.
 			var g struct {
 				Covers      []string
 				Description string
+				Versions    []struct {
+					Name, File string
+					Fields     []string
+				}
 			}
 			if err := yaml.Unmarshal([]byte(front), &g); !ok || err != nil {
 				t.Fatalf("no front matter, or it does not parse: %v", err)
@@ -155,8 +160,9 @@ func versionProblems(fsys fs.FS) (pages, problems []string) {
 				Fields     []string
 			}
 		}
-		// Whether a guide's front matter parses is TestGuides' check.
-		_ = yaml.Unmarshal([]byte(front), &v)
+		if err := yaml.Unmarshal([]byte(front), &v); err != nil {
+			problems = append(problems, fmt.Sprintf("%s: its versions: does not decode: %v", g, err))
+		}
 		for _, src := range v.Versions {
 			if src.Name == "" || !strings.HasSuffix(src.File, ".json") && !strings.HasSuffix(src.File, ".toml") ||
 				len(src.Fields) == 0 {

@@ -146,6 +146,10 @@ func every(t *testing.T, c *repo, bin string, fsys fs.FS) {
 				}
 				doc = doc[k].(map[string]any)
 			}
+			// Guides that share the file and field declare the union of their ranges.
+			if earlier, ok := doc[keys[len(keys)-1]].(string); ok {
+				ranges = append([]string{earlier}, ranges...)
+			}
 			doc[keys[len(keys)-1]] = strings.Join(ranges, " || ")
 		}
 		for _, p := range listed {
