@@ -360,7 +360,10 @@ func instructions(
 	first := readFirst(ownText, ownFrom)
 	// A guide the role's page reads first stays where that list puts it.
 	guides = slices.DeleteFunc(slices.Clone(guides), func(g string) bool { return slices.Contains(first, g) })
-	var order []string
+	var order, selected []string
+	for _, pages := range versions {
+		selected = append(selected, pages...)
+	}
 	for _, p := range slices.Concat(
 		[]string{".koryph/AGENTS.md"},
 		s.added["all"],
@@ -369,7 +372,11 @@ func instructions(
 		[]string{own},
 		s.added[role],
 	) {
-		// A guide brings its version pages wherever it stands; a page keeps its first place.
+		// A version page the plan selects stands right after its guide, even where a page reads it first; any other
+		// page keeps its first place.
+		if slices.Contains(selected, p) {
+			continue
+		}
 		for _, q := range append([]string{p}, versions[p]...) {
 			if !slices.Contains(order, q) {
 				order = append(order, q)

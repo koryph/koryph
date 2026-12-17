@@ -855,6 +855,15 @@ func TestGuideLoading(t *testing.T) {
 				}
 			}
 		}
+		// A page read first that is also a version page the plan selects follows its guide.
+		gc.onMain("docs/dev/impl2.md", "# Our implementer\n\nRead first:\n\n- [zz 2](../../.koryph/docs/guides/zz/zz-2.md)\n"+
+			"- [zz](../../.koryph/docs/guides/zz.md)\n\nImplement.\n")
+		want := []string{"shared-rules .koryph/AGENTS.md", "page .koryph/docs/guides/zz.md",
+			"page .koryph/docs/guides/zz/zz-2.md", "role .koryph/roles/implementer.md replaced-by=\"docs/dev/impl2.md\""}
+		if got := tagged(start("[instructions.replace]\n\"roles/implementer.md\" = \"docs/dev/impl2.md\"\n")); !slices.Equal(
+			got, want) {
+			t.Errorf("with page 2 read before the guide the start holds %q, not %q", got, want)
+		}
 	})
 
 	t.Run("AC49 the fields of the nearest declaring file, read as ranges", func(t *testing.T) {
@@ -902,6 +911,13 @@ func TestGuideLoading(t *testing.T) {
 		want := warns("app/zz.json does not parse as JSON, so the zz guide reads no version from it")
 		if got := guidesLine(t, gc, genv, bin); got != want {
 			t.Errorf("doctor with app/zz.json not parsing: %q, not %q", got, want)
+		}
+		// A field present as null is present and unreadable: the search stops at app/zz.json.
+		gc.onMain("app/zz.json", "{\"dependencies\": {\"zz\": null}}\n")
+		_, instr = briefWith(t, gc, genv, bin, "implementer", "forty-nine")
+		zzHolds(t, "app/zz.json holding null", instr, fsys)
+		if got, want := guidesLine(t, gc, genv, bin), warns(unreadable("dependencies.zz", "null")); got != want {
+			t.Errorf("doctor with dependencies.zz null: %q, not %q", got, want)
 		}
 	})
 
