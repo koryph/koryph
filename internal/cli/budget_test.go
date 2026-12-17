@@ -4,9 +4,12 @@
 package cli
 
 import (
+	"bytes"
 	"cmp"
+	"encoding/json"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -14,6 +17,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/BurntSushi/toml"
 	"github.com/koryph/koryph/assets"
 )
 
@@ -99,6 +103,80 @@ func measure(role, start string) (string, []string) {
 		role, lines, len(start), rules, sharedLines, cmp.Or(strings.Join(twice, ", "), "none")), over
 }
 
+// every reports the implementer's and the reviewer's start, printed by the koryph at bin in c, with every guide and
+// version page of fsys composed in, and the lines of each version page; it requires each page once and checks no
+// ceiling (specs/language-guides.md AC23).
+func every(t *testing.T, c *repo, bin string, fsys fs.FS) {
+	t.Helper()
+	guides, _ := fs.Glob(fsys, "docs/guides/*.md")
+	text := "---\nspec: specs/x.md\nstatus: approved\nfiles:\n"
+	var pages []string
+	// Each declaring file's document, by its path: the first field of each source holds the first major of that
+	// source of every page, so every page applies at the path its guide's first pattern matches.
+	declared := map[string]map[string]any{}
+	for _, g := range guides {
+		front := guideFront(fsys, g)
+		for _, pattern := range front.Covers {
+			text += "  - " + strconv.Quote(pattern) + "\n"
+		}
+		listed := versionPages(fsys, strings.TrimSuffix(path.Base(g), ".md"))
+		if listed == nil {
+			continue
+		}
+		at := strings.NewReplacer("*", "x", "?", "x").Replace(front.Covers[0])
+		text += "  - " + strconv.Quote(at) + "\n"
+		for _, src := range front.Versions {
+			var ranges []string
+			for _, p := range listed {
+				if i := slices.IndexFunc(p.lists, func(l string) bool { return strings.HasPrefix(l, src.Name+" ") }); i >= 0 {
+					ranges = append(ranges, "^"+strings.TrimPrefix(p.lists[i], src.Name+" ")+".0.0")
+				}
+			}
+			if ranges == nil {
+				continue
+			}
+			file := path.Join(path.Dir(at), src.File)
+			if declared[file] == nil {
+				declared[file] = map[string]any{}
+			}
+			doc, keys := declared[file], strings.Split(src.Fields[0], ".")
+			for _, k := range keys[:len(keys)-1] {
+				if doc[k] == nil {
+					doc[k] = map[string]any{}
+				}
+				doc = doc[k].(map[string]any)
+			}
+			doc[keys[len(keys)-1]] = strings.Join(ranges, " || ")
+		}
+		for _, p := range listed {
+			pages = append(pages, p.path)
+		}
+	}
+	for _, file := range slices.Sorted(maps.Keys(declared)) {
+		var b bytes.Buffer
+		if path.Ext(file) == ".toml" {
+			_ = toml.NewEncoder(&b).Encode(declared[file])
+		} else {
+			_ = json.NewEncoder(&b).Encode(declared[file])
+		}
+		c.onMain(file, b.String())
+	}
+	c.onMain("plans/every.md", text+"---\n\n# Every guide\n")
+	for _, r := range []string{"implementer", "reviewer"} {
+		instr, _, _ := strings.Cut(c.ok(t, bin, "brief", r, "every"), "\n<task>\n")
+		for _, p := range append(slices.Clone(guides), pages...) {
+			if strings.Count(instr, pageElement(fsys, p)) != 1 {
+				t.Errorf("koryph brief %s every does not hold %s once", r, p)
+			}
+		}
+		report, _ := measure(r, instr)
+		t.Log("budget: " + r + " with every guide and version page: " + strings.TrimPrefix(report, r+": "))
+	}
+	for _, p := range pages {
+		t.Logf("budget: %s: %d lines", p, strings.Count(pageElement(fsys, p), "\n")-1)
+	}
+}
+
 // TestBudget measures each role's start without a plan, printed by koryph brief over the pages koryph ships, and
 // fails for each ceiling one passes.
 func TestBudget(t *testing.T) {
@@ -112,26 +190,10 @@ func TestBudget(t *testing.T) {
 			t.Error(o)
 		}
 	}
-	// With every guide composed the starts are reported, and no ceiling is checked (specs/language-guides.md AC23).
-	guides, _ := fs.Glob(assets.FS, "docs/guides/*.md")
-	every := "---\nspec: specs/x.md\nstatus: approved\nfiles:\n"
-	for _, g := range guides {
-		covers, _ := guideFront(g)
-		for _, pattern := range covers {
-			every += "  - " + strconv.Quote(pattern) + "\n"
-		}
-	}
-	c.onMain("plans/every.md", every+"---\n\n# Every guide\n")
-	for _, r := range []string{"implementer", "reviewer"} {
-		instr, _, _ := strings.Cut(c.ok(t, "koryph", "brief", r, "every"), "\n<task>\n")
-		for _, g := range guides {
-			if name := strings.TrimSuffix(path.Base(g), ".md"); strings.Count(instr, guideElement(name)) != 1 {
-				t.Errorf("koryph brief %s every does not hold the %s guide once", r, name)
-			}
-		}
-		report, _ := measure(r, instr)
-		t.Log("budget: " + r + " with every guide: " + strings.TrimPrefix(report, r+": "))
-	}
+	every(t, c, "koryph", assets.FS)
+	bin := guided(t, "zz 1")
+	gc, _ := guidedRepo(t, bin, "")
+	every(t, gc, bin, zzFS("zz 1"))
 	t.Run("a start at its ceilings is within them, and one past each fails", func(t *testing.T) {
 		start := func(shared, lines, bytes int) string {
 			s := "\n<shared-rules path=\"a\">\n" + strings.Repeat("\n", shared-2) + "</shared-rules>\n" +

@@ -69,17 +69,32 @@ func setup(tmp string) error {
 			return err
 		}
 	}
-	if out, err := exec.Command("go", "build",
-		"-ldflags", "-X main.version=1.2.3 -X main.commit=c0ffee -X main.source=abc1234 -X 'main.repository="+releases+"'",
-		"-o", filepath.Join(bin, "koryph"), "../../cmd/koryph").
-		CombinedOutput(); err != nil {
-		return fmt.Errorf("%v: %s", err, out)
+	if err := buildKoryph(filepath.Join(bin, "koryph"), ""); err != nil {
+		return err
 	}
 	for _, k := range []string{"key", "other1", "other2", "stranger", "author", "delegate"} {
 		if out, err := exec.Command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", k, "-f", filepath.Join(keys, k)).
 			CombinedOutput(); err != nil {
 			return fmt.Errorf("%v: %s", err, out)
 		}
+	}
+	return nil
+}
+
+// buildKoryph builds koryph at out, with the go build overlay file overlay when it is not empty.
+func buildKoryph(out, overlay string) error {
+	args := []string{
+		"build",
+		"-ldflags",
+		"-X main.version=1.2.3 -X main.commit=c0ffee -X main.source=abc1234 -X 'main.repository=" + releases + "'",
+		"-o",
+		out,
+	}
+	if overlay != "" {
+		args = append(args, "-overlay", overlay)
+	}
+	if b, err := exec.Command("go", append(args, "../../cmd/koryph")...).CombinedOutput(); err != nil {
+		return fmt.Errorf("%v: %s", err, b)
 	}
 	return nil
 }
@@ -127,14 +142,14 @@ func (r *repo) write(path, content string) {
 	}
 }
 
-// try runs git, or koryph or make when that is the first argument; leading KEY=value arguments are added
-// to its environment.
+// try runs git, or koryph, make or a program at an absolute path when that is the first argument; leading KEY=value
+// arguments are added to its environment.
 func (r *repo) try(args ...string) (string, error) {
 	env := append(os.Environ(), "MAKEFLAGS=", "MFLAGS=", "MAKELEVEL=", "LC_ALL=C")
 	for ; strings.Contains(args[0], "="); args = args[1:] {
 		env = append(env, args[0])
 	}
-	if args[0] != "koryph" && args[0] != "make" {
+	if args[0] != "koryph" && args[0] != "make" && !filepath.IsAbs(args[0]) {
 		args = append([]string{"git"}, args...)
 	}
 	cmd := exec.Command(args[0], args[1:]...)
