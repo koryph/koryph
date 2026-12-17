@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/language-guides.md
-status: approved
+status: done
 size: 5
 files:
   - flake.nix
