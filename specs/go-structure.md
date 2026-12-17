@@ -18,8 +18,24 @@ Every statement is the owner's decision of 2026-12-06, on the
 one of the spike's two analyses that the other does not dispute. The grouping of the moves into
 three plans, the drafting of a move's plan while the move before builds, plans building and
 merging one at a time, and the homes of the code added since the spike are the owner's
-decisions of 2026-12-14. The spike's notes are in `../research_notes/Go code review spike/`,
-beside the repository.
+decisions of 2026-12-14. Returned errors in one plan in place of three, help with completion
+in one plan and progress with diagnostics in one plan, which makes the nine rows after the last
+move five, are the owner's decision of 2026-12-17. So are, the same day: rows 5 to 9 as one
+plan, built on one branch with one commit for each row in the row order, reviewed as a whole and
+tested as a whole, while row 4 stays a plan of its own; row 5's work may use a temporary
+panicking form while it builds, and leaves none; and a review that stops with findings open
+splits the plan after the last row it passes. On the questions of that plan the owner decided,
+the same day: a failed undoing is reported alike for the cleanups of a skill's apply and of
+merge's temporary worktree, which came after the spike (F8); masking covers the values koryph
+reads at its entry and what it composes from them (F22); every word starting with `-` before a
+command's first operand keeps today's rejection unless it is `-h` or the command's own flag as
+spelt today (F16); and once this spec's last plan merges, its use cases and requirements become
+links to the docs in a plan after Kinetavo adopts koryph, an exception to the
+[specs](../assets/docs/specs.md#status) rule for this spec. F16's table is corrected to what
+the commands do today for the arities of `approve` and `diff`, and gains `skill`, added after
+the spike: a correction of fact, not a change of behaviour. N1 is restated, its figure being
+already passed. The spike's notes are in
+`../research_notes/Go code review spike/`, beside the repository.
 
 This spec's subject is how the code is organised, so it names package groups and the
 declarations two groups share. Where any other function goes is each plan's.
@@ -358,31 +374,22 @@ flowchart LR
   refusal is a typed error holding the four parts of [project](project.md) N5; a failure is
   its own type. No refusal or failure is raised by panic. A crash is still caught where it is
   today: a doctor check's is its `FAIL` line ([engine](engine.md) UC9 1a), and any other ends
-  the command with status 4. Converted in the three batches of the
-  [order](#order-of-building), and between them:
-  - a function is converted only when everything it calls is, so no converted function has a
-    panic of a refusal or a failure pass through it;
-  - a converted function that code of a later batch still calls keeps a panicking form until
-    that batch. The form calls the returning one and raises its error as the panic of today,
-    so the message and the status are the same by either path, and each is defined once;
-  - a step that undoes its work converts whole, with its cleanup (F8), in the last batch.
-    Until then its `recover` runs the cleanup as today: `commitStatus` still resets the main
-    branch when the signature check, converted in the first batch, refuses through its
-    panicking form;
-  - `koryph brief` and `koryph role` dispatch to one function, `role`. It converts in the
-    first batch, for both commands, so it needs no panicking form itself; one sits on each
-    function it calls that code of a later batch calls too, as `loadConfig` is;
-  - the command's entry maps a returned error and a panic to the same line and status until
-    the last batch, which removes every panicking form. What remains catches crashes alone.
+  the command with status 4. Converted in row 5's commit of the
+  [order](#order-of-building), so no panicking form is kept between plans:
+  - a step that undoes its work converts whole, with its cleanup (F8);
+  - row 5's work may use a temporary panicking form while it builds; its commit keeps none, and
+    what remains of the command's entry's `recover` catches crashes alone.
 - **F7 One exit mapping** (UC1, UC5; AC7, AC19). One place turns a returned error into the
   line on standard error and the exit status. Every message and status stays as it is, with
   two approved changes: F8 and F9.
 - **F8 Explicit cleanup** (UC1; AC8, AC9). A step that undoes its work when it stops does so
   in its own code, where today it relies on the panic passing through: the main branch reset
   after a status commit that does not count, a release's tag deleted, an upgrade's flake
-  files restored ([engine](engine.md) N9). Changed: when the undoing fails too, the line
-  reports the first failure and then the undoing's, and the status is the first's. Today:
-  - a failing reset or restore replaces the first failure, which is lost;
+  files restored ([engine](engine.md) N9), a skill's apply removing what it wrote, and merge's
+  temporary worktree removed. Changed: when the undoing fails too, the line reports the first
+  failure and then the undoing's, and the status is the first's; it then does not say the state
+  was restored, but that it may not be as before. Today:
+  - a failing reset, restore or removal replaces the first failure, which is lost;
   - a failing deletion of a release's tag is ignored: the first failure stands, and nothing
     says the tag is still there.
 - **F9 git's own words** (UC7; AC10). Changed: a failure of a `git` child says what git wrote
@@ -448,8 +455,11 @@ flowchart LR
   | `koryph` alone                                                                       | The command list on standard output, 0                                                                                                                                                                      |
   | A name that is no command, the empty one included; `hook` with no name               | The command list on standard error, 2                                                                                                                                                                       |
   | `hook` with a name that is no hook, the empty one included                           | A failure, 4                                                                                                                                                                                                |
-  | `approve`, `release`                                                                 | The operands are joined: none, an empty one or one too many is refused as a bad plan name or version, 3                                                                                                     |
-  | `diff`, `upgrade`, `release next`                                                    | The operands are joined: one too many is refused the same way, 3; none is allowed, and an empty one is none                                                                                                 |
+  | `approve`                                                                            | None, more than one, or one that starts with `-`, is a usage error, 2; an empty one is refused as a bad plan name, 3                                                                                        |
+  | `release`                                                                            | The operands are joined: none, an empty one or one too many is refused as a bad version, 3                                                                                                                  |
+  | `diff`                                                                               | None is allowed, and an empty one is none; more than one, or one that starts with `-`, is a usage error, 2                                                                                                  |
+  | `upgrade`, `release next`                                                            | The operands are joined: one too many is refused as a bad version, 3; none is allowed, and an empty one is none                                                                                             |
+  | `skill`                                                                              | `fetch` with one to three operands, or `apply` with none; any other arity, no subcommand or another one is a usage error, 2                                                                                 |
   | `review`, `merge`                                                                    | A missing or empty plan, and for `merge` a missing or empty note, is refused, 3; operands past the second are ignored                                                                                       |
   | `role`, `brief`                                                                      | None, an empty role, or more than two operands is refused as a role's name, 3; an empty plan is no plan                                                                                                     |
   | `setup`                                                                              | More than one is refused, 3; an empty one is refused as a branch that does not exist, 3                                                                                                                     |
@@ -460,7 +470,10 @@ flowchart LR
   | `status`, `stats`, `push`, `lint`, `doctor`, `outdated`, `enter`, `hosts`, `version` | Operands are ignored; `stats` takes one flag, `--json`                                                                                                                                                      |
 
   One call changes: a word that starts with `-`, stands before a command's first operand and is
-  no flag of that command is a usage error, 2. Today such a word is an operand.
+  no flag of that command is a usage error, 2. Today such a word is an operand. Every such word
+  is checked before any is acted on, as `stats` does today: it is `-h` or one of the command's
+  flags spelt as its help spells it (`stats --json`), and any other spelling, `--`, a lone `-`
+  and a flag with `=` included, is a usage error, 2, beside `-h` too.
 
 - **F17 Raw tails, verb first** (UC3, UC5; AC17). What follows `koryph hook <name>` is git's
   own arguments, passed on unparsed, and the hook reads koryph's standard input as git gave
@@ -527,10 +540,12 @@ flowchart LR
     as a commit message or a role's instructions, as its length;
   - a `verify:` step is named by its plan's path and its number, a job's line by the job's
     name and a `[[tool]]` command by its tool's name; none of the three lines is printed, in
-    a progress record either;
-  - no environment value is printed, and that wins over the first rule: a value koryph
-    composes into an argument, as it does the signing key's path from `PLAN_SIGNING_KEY`, is
-    masked there too;
+    a progress record or a refusal's record either;
+  - no child's environment is recorded. The values koryph reads at its entry (`CONFIRM`,
+    `OVERSIZE`, `PLAN_SIGNING_KEY` and the user's settings directory) are masked wherever they
+    stand in a record, and so is an argument koryph composes from one, as the signing key's
+    path from `PLAN_SIGNING_KEY`; this wins over the first rule. Other environment variables
+    are not looked for, so a directory under `HOME` is printed;
   - known limit: a secret a child prints itself is not masked.
 - **F23 No file** (UC7; AC27). Progress and diagnostics are written while a command runs and
   kept nowhere: koryph writes no log file and has no option to.
@@ -564,9 +579,9 @@ decision.
 
 | Id  | Category        | Requirement                                                                                                                                            | Observed by                         | Gate |
 | --- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------- | ---- |
-| N1  | Maintainability | Product total after the build order: estimated 5,400 to 5,950 lines, within [project](project.md) N3                                                   | `koryph doctor`, each merge record  | no   |
+| N1  | Maintainability | Product total after the build order: measured at the last plan's merge, within [project](project.md) N3                                                | `koryph doctor`, each merge record  | no   |
 | N2  | Maintainability | Go modules beyond the TOML and YAML parsers: 0                                                                                                         | `go.mod`, at each plan's review     | no   |
-| N3  | Security        | Environment values, `verify:` lines, job lines and tool commands in a diagnostics record: 0                                                            | the test of AC25                    | no   |
+| N3  | Security        | Values koryph reads at its entry, `verify:` lines, job lines and tool commands in a diagnostics record: 0                                              | the test of AC25                    | no   |
 | N4  | Storage         | Files koryph writes for progress or diagnostics: 0                                                                                                     | the test of AC27                    | no   |
 | N5  | Maintainability | The binary's growth: to be measured. The spike's probe of two commands on `flag` with a table added 34,224 bytes; nothing of this spec is measured yet | the record of the plan that adds it | no   |
 
@@ -604,22 +619,26 @@ Two inherited targets gate, and this spec changes neither:
   settings keys, doctor's check names) stands. Every approved change of what a command prints
   or returns:
 
-  | Change                                                                                                                                                                                                     | Requirement |
-  | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-  | Merge's `verify: <command>` line leaves standard output for a progress line on standard error that shows the command                                                                                       | F19         |
-  | `koryph remote`'s two lines on standard error start `koryph remote:` in place of `remote:`                                                                                                                 | F19         |
-  | New progress lines on standard error: merge's rebase, a release's signing and push, `koryph upgrade` before `nix` fetches                                                                                  | F19         |
-  | A failing `git` child's line gains what git wrote on standard error                                                                                                                                        | F9          |
-  | When a step's undoing fails too, the first failure is reported with the undoing's after it. Today a failing reset or restore replaces the first, and a failing deletion of a release's tag is not reported | F8          |
-  | The command list gains each command's summary                                                                                                                                                              | F13         |
-  | `koryph help`, `-h` on every command and `koryph completion` exist                                                                                                                                         | F13, F15    |
-  | A word starting with `-` before the first operand that is no flag of the command is a usage error, 2, where it is an operand today                                                                         | F16         |
-  | With `KORYPH_DEBUG` set, records on standard error; in JSON mode progress and refusals as records too                                                                                                      | F21, F22    |
+  | Change                                                                                                                                                                                                                                                                                                              | Requirement |
+  | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+  | Merge's `verify: <command>` line leaves standard output for a progress line on standard error that shows the command                                                                                                                                                                                                | F19         |
+  | `koryph remote`'s two lines on standard error start `koryph remote:` in place of `remote:`                                                                                                                                                                                                                          | F19         |
+  | New progress lines on standard error: merge's rebase, a release's signing and push, `koryph upgrade` before `nix` fetches                                                                                                                                                                                           | F19         |
+  | A failing `git` child's line gains what git wrote on standard error                                                                                                                                                                                                                                                 | F9          |
+  | When a step's undoing fails too, the first failure is reported with the undoing's after it, and the line does not say the state was restored. Today a failing reset, restore or removal (a skill's apply, merge's temporary worktree) replaces the first, and a failing deletion of a release's tag is not reported | F8          |
+  | The command list gains each command's summary                                                                                                                                                                                                                                                                       | F13         |
+  | `koryph help`, `-h` on every command and `koryph completion` exist                                                                                                                                                                                                                                                  | F13, F15    |
+  | A word starting with `-` before the first operand that is no flag of the command is a usage error, 2, where it is an operand today                                                                                                                                                                                  | F16         |
+  | With `KORYPH_DEBUG` set, records on standard error; in JSON mode progress and refusals as records too                                                                                                                                                                                                               | F21, F22    |
 
 ## Order of building
 
-Each row is one plan. A row's plan may be drafted and reviewed while the row before builds;
-rows build and merge one at a time, and a move builds only as F4 allows. Sizes are added
+Rows 1 to 4 are one plan each. A row's plan may be drafted and reviewed while the row before
+builds; they build and merge one at a time, and a move builds only as F4 allows. Rows 5 to 9
+are one plan, which forks once row 4 has merged: one branch with one commit for each row, in
+the row order, reviewed as a whole and tested as a whole. A fix made in review names the row
+it fixes. If the review stops with gating findings open, the owner splits the plan after the
+last row with none open: those rows merge, and the rest become another plan. Sizes are added
 product lines. A move's is gross: the read-only analysis's estimate for its groups, raised by
 the lines their files have gained since and by the files added since. The planner measures
 each before approval.
@@ -629,31 +648,30 @@ flowchart LR
   R[1 the size rule] --> A[2 report, git, settings;<br/>then the state]
   A --> B[3 plan, setup, format, roles,<br/>job, hook, release with stats]
   B --> C[4 workflow, doctor, cli;<br/>internal/engine gone]
-  C --> E[5 to 8: returned errors,<br/>types, splits]
-  E --> T[9 test tables]
-  T --> H[10, 11: help, completion]
-  H --> P[12, 13: progress, diagnostics]
+  C --> E
+  subgraph S[one plan, a commit for each row]
+    E[5 returned errors,<br/>one batch] --> Y[6 types, splits]
+    Y --> T[7 test tables]
+    T --> H[8 help, completion]
+    H --> P[9 progress, diagnostics]
+  end
 ```
 
-| #   | Plan                                                                                                                                                                                                                                                    | `size:`                                                              |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 1   | The size rule on the planner's page and in the review's refinement (F27)                                                                                                                                                                                | 1; it adds no product line                                           |
-| 2   | Move `report`, `git` and `settings`, with the declarations F2 gives them; then, in its own commit, state passed in, the slot lock's probe and `TestRoleOrcaPage`'s case on their own, the stats tests' state passed in, and `role`'s directory (F3, F4) | about 900 to 1,250: the moves 700 to 900 gross, the state 200 to 340 |
-| 3   | Move `plan` with the declarations F2 gives it; then `setup`, `format`, `roles`, `job`, `hook` and `release`, `koryph stats` with it                                                                                                                     | about 2,750 to 3,450 gross                                           |
-| 4   | Move `workflow` and `doctor`, the Orca and skills checks with it; move the dispatch and the end-to-end suite into `cli`; `internal/engine` is gone (F1)                                                                                                 | about 1,850 to 2,200 gross                                           |
-| 5   | Returned errors, batch 1: the shared groups, what only reads (`status`, `review`, `diff`, `doctor`, `outdated`, `lint`, `hosts`, the job listing), `brief` and `role`, which are one function, and the hooks; git's own words (F6, F7, F9)              | 300 to 490                                                           |
-| 6   | Returned errors, batch 2: `setup`, `enter`, `fmt`, `host`, `remote`, `job` (F6)                                                                                                                                                                         | 75 to 125                                                            |
-| 7   | Returned errors, batch 3: `approve`, `merge`, `push`, `release`, `release next`, `upgrade`, `stats`; explicit cleanup (F6, F8)                                                                                                                          | 240 to 390                                                           |
-| 8   | Typed boundaries and the split functions (F10, F11)                                                                                                                                                                                                     | 150 to 240                                                           |
-| 9   | Test tables and shared helpers (F24 to F26)                                                                                                                                                                                                             | 1; it adds no product line; tests about -60 to -300                  |
-| 10  | The command table and help, with the decision record (F12 to F14, F16, F17)                                                                                                                                                                             | 150 to 250                                                           |
-| 11  | Completion: command names and plan slugs, for bash and zsh (F15)                                                                                                                                                                                        | 60 to 90                                                             |
-| 12  | Progress (F18 to F20)                                                                                                                                                                                                                                   | 65 to 110                                                            |
-| 13  | Diagnostics, with the N8 sentence (F21 to F23)                                                                                                                                                                                                          | 160 to 250                                                           |
+| #   | Plan                                                                                                                                                                                                                                                                                                                                                                                     | `size:`                                                              |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 1   | The size rule on the planner's page and in the review's refinement (F27)                                                                                                                                                                                                                                                                                                                 | 1; it adds no product line                                           |
+| 2   | Move `report`, `git` and `settings`, with the declarations F2 gives them; then, in its own commit, state passed in, the slot lock's probe and `TestRoleOrcaPage`'s case on their own, the stats tests' state passed in, and `role`'s directory (F3, F4)                                                                                                                                  | about 900 to 1,250: the moves 700 to 900 gross, the state 200 to 340 |
+| 3   | Move `plan` with the declarations F2 gives it; then `setup`, `format`, `roles`, `job`, `hook` and `release`, `koryph stats` with it                                                                                                                                                                                                                                                      | about 2,750 to 3,450 gross                                           |
+| 4   | Move `workflow` and `doctor`, the Orca and skills checks with it; move the dispatch and the end-to-end suite into `cli`; `internal/engine` is gone (F1)                                                                                                                                                                                                                                  | about 1,850 to 2,200 gross                                           |
+| 5   | Returned errors in one batch: the shared groups, every command (`status`, `review`, `diff`, `doctor`, `outdated`, `lint`, `hosts`, the job listing, `brief` and `role`, which are one function, `setup`, `enter`, `fmt`, `host`, `remote`, `job`, `approve`, `merge`, `push`, `release`, `release next`, `upgrade`, `stats`) and the hooks; explicit cleanup; git's own words (F6 to F9) | 615 to 1,005                                                         |
+| 6   | Typed boundaries and the split functions (F10, F11)                                                                                                                                                                                                                                                                                                                                      | 150 to 240                                                           |
+| 7   | Test tables and shared helpers (F24 to F26)                                                                                                                                                                                                                                                                                                                                              | 1; it adds no product line; tests about -60 to -300                  |
+| 8   | The command table and help, with the decision record; completion: command names and plan slugs, for bash and zsh (F12 to F17)                                                                                                                                                                                                                                                            | 210 to 340                                                           |
+| 9   | Progress, and diagnostics with the N8 sentence (F18 to F23)                                                                                                                                                                                                                                                                                                                              | 225 to 360                                                           |
 
 How the figures were reached:
 
-- Rows 1 and 9 add no product line. `koryph approve` refuses a plan without a positive
+- Rows 1 and 7 add no product line. `koryph approve` refuses a plan without a positive
   `size:`, so each states 1.
 - Row 2: the read-only analysis estimated 450 to 650 for `settings` and the state. `config.go`
   was 215 lines; with the declarations of F2 and the call sites that gain a qualifier its move
@@ -666,8 +684,23 @@ How the figures were reached:
   `stats.go` 345, and about 8 call sites in `orca.go` and `skills.go`.
 - Row 4: the analysis's 1,070 to 1,410 for `workflow`, `doctor` and the dispatch, plus 40
   lines their files gained, `orca.go` 427, `orca-versions.toml` 6 and `skills.go` 312.
-- Rows 5 to 7: the read-only analysis estimated 620 to 1,000 for all returned errors. It is
-  divided by each batch's share of the 242 calls that stop a command today: 118, 30 and 94.
+- Row 5: the read-only analysis estimated 620 to 1,000 for all returned errors. The three
+  batches this row replaces divided it by each one's share of the 242 calls that stop a
+  command today, 118, 30 and 94, into 300 to 490, 75 to 125 and 240 to 390; the row states
+  their sum, 615 to 1,005, which differs from the analysis's figure by that rounding alone.
+  The panicking forms the three batches would have written and removed are not written, and
+  the range is not lowered for them: the analysis priced returned errors whole, with no
+  separate figure for those forms.
+- Row 8: help with the command table, 150 to 250, and completion, 60 to 90, as two rows
+  estimated them; completion's names come from the table (F12), and both are the `cli`
+  group's.
+- Row 9: progress, 65 to 110, and diagnostics, 160 to 250, as two rows estimated them; both
+  sit where koryph runs a child.
+- Rows 5 to 9 add 1,200 to 1,945, as the nine rows they replace did, so N1 stands.
+- Rows 5 to 9 keep these figures as the parts of their one plan, whose `size:` the planner
+  measures at the code of the day. On 2026-12-17, at `004c60d`, it was 2,400: the parts scaled
+  to 277 calls that stop a command, against the 242 above, and to the commands added since,
+  1,500 to 2,600.
 
 The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state about 5,500 to
 6,900; their net is measured by each plan.
@@ -698,17 +731,17 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
 
 ### Errors and types
 
-- [ ] AC7: after the last batch no refusal or failure is raised by panic, and `recover`
-  remains only where a crash is reported (a doctor check, a command's entry); after each
-  earlier batch a panicking form remains only for a function that code of a later batch
-  calls; after each batch every existing test of a refusal's or a failure's text and exit
-  status passes unchanged, but those F8 and F9 change.
-- [ ] AC8: after each batch the existing tests of an approval, a merge, a release and an
+- [ ] AC7: from row 5's commit on, and when the plan merges, no refusal or failure is raised by
+  panic, no panicking form remains, and `recover` remains only where a crash is reported (a
+  doctor check, a command's entry); at row 5's commit every existing test of a refusal's or a
+  failure's text and exit status passes unchanged, but those F8 and F9 change.
+- [ ] AC8: at row 5's commit the existing tests of an approval, a merge, a release and an
   upgrade that stop part-way pass unchanged: the main branch, the tag and the flake's files
-  are as before the step.
+  are as before the step; when the plan merges they still pass.
 - [ ] AC9: for each undoing of F8, the reset, the tag's deletion and the restore, with its
   step made to fail and the undoing made to fail too, the line on standard error holds the
-  first failure and then the undoing's, and the exit status is the first's.
+  first failure and then the undoing's, says the state may not be as before and not that it
+  was restored, and the exit status is the first's.
 - [ ] AC10: with a `git` child made to fail, koryph's failure line holds the text git wrote
   on standard error, the subcommand and the exit status.
 - [ ] AC11: a plan whose `verify:` is not a list of commands is refused by `koryph approve`
@@ -765,11 +798,11 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
   are the injected clock's.
 - [ ] AC24: with diagnostics on, `koryph role` writes one record for the harness it becomes,
   with its program and directory and with no exit status and no duration.
-- [ ] AC25: with a marker in an environment value, in the path `PLAN_SIGNING_KEY` gives, in
-  a `verify:` line, in a job's line and in a `[[tool]]` command, no record holds the marker,
+- [ ] AC25: with a marker in each value koryph reads at its entry, in the path
+  `PLAN_SIGNING_KEY` gives, in a `verify:` line, in a job's line and in a `[[tool]]` command, no record holds the marker,
   in text or in JSON, a child command's, a progress record and a refusal's record alike: the
   records name the plan's path and the step's number, the job and the tool; an argument
-  koryph composed from no environment value is in its record, and one over 256 bytes is
+  koryph composed from none of those values is in its record, and one over 256 bytes is
   there as its length.
 - [ ] AC26: with diagnostics off, text and JSON, the bytes are the same for one child of each
   routing of F20: what a `verify:` line writes to each stream, what koryph reads from a
