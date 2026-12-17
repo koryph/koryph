@@ -42,7 +42,7 @@ still reads the key, and keep it first on `PATH` for the git hooks as well as fo
 | `[[skill.allow]]` `name`, `may`, `reason`             | none                                                           | A skill and what it may hold beyond instructions and references: one or more of `scripts`, `allowed-tools`, `hooks` and `shell` in `may` ([skills](skills.md#exceptions-and-the-shell-waiver)). An entry without `name`, with an empty or missing `may` or another value in it stops the command; without a reason `koryph doctor` warns |
 | `skill.sources`                                       | `[]`                                                           | The git repositories skills are fetched from ([skills](skills.md#fetching-a-skill)), each matched as written: an absolute `https`, `ssh` or `file` URL, with a host for `https` and `ssh` and a repository path, without a password, a query, a fragment, white space or a leading `-`, listed once. Any other entry stops the command   |
 | `[instructions]` `all`, `<role>`, `replace`           | none                                                           | Project pages a role is composed from; see [project instructions](#project-instructions)                                                                                                                                                                                                                                                 |
-| `[guides]` `off`                                      | `[]`                                                           | Installed guides no plan's files load; a name that is no installed guide fails doctor's `guides` check                                                                                                                                                                                                                                   |
+| `[guides]` `off`                                      | `[]`                                                           | Installed guides no plan's files load, and with each its version pages; a name that is no installed guide fails doctor's `guides` check                                                                                                                                                                                                  |
 
 ### Tools
 
@@ -115,7 +115,7 @@ flowchart LR
   tag with its path.
 - A `replace` key is an installed page a role is composed from, by its path under `.koryph/`: the
   shared rules (`AGENTS.md`), a role's page (`roles/<role>.md`), a page a role's `Read first:`
-  list links to, or a guide's page (`docs/guides/<name>.md`). The replacement's text stands under the installed page's tag with a
+  list links to, a guide's page (`docs/guides/<name>.md`) or a version page (`docs/guides/<name>/<file>.md`). The replacement's text stands under the installed page's tag with a
   `replaced-by` attribute; a page replacing two stands under each.
 - A replaced role page keeps koryph's front matter: its tier, its tools and whether it writes. The
   pages it reads first are those its replacement's `Read first:` list links to.
@@ -193,7 +193,7 @@ overrides off full access through the running Orca
 `koryph role <role> [<plan>]` composes the role's instructions from the pages this koryph holds:
 the shared rules, each page the role's `Read first:` list links to, then the role's page, each once,
 without front matter or licence lines, its links leading from the project's top; the project's
-[instructions](#project-instructions) add pages and replace them. With a plan, the implementer's and the reviewer's add, after the pages for every role, each guide its `files:` load, in name order, but for one the role's `Read first:` list holds, which stays where that list puts it, and end with one line for each skill its `skills:` names; the planner's end with an index of the guides. With `orca.enabled` on, the
+[instructions](#project-instructions) add pages and replace them. With a plan, the implementer's and the reviewer's add, after the pages for every role, each guide its `files:` load, in name order, but for one the role's `Read first:` list holds, which stays where that list puts it, each followed by its version pages that apply, by source, then major, and end with one line for each skill its `skills:` names; the planner's end with an index of the guides. With `orca.enabled` on, the
 supervisor's end with a line stating `orca.supervisor_approves`. With a plan it adds
 the task: the plan's path, status and text as the main branch holds them, its spec, its branch, the
 worktree that has the branch checked out and the main branch. koryph then becomes the role's harness,

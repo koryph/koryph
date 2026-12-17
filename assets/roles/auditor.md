@@ -28,4 +28,4 @@ reason. The trim plan is bound as any plan is, by its scope and the reviewer's j
 ([refinement](../docs/review.md#refinement)), and by no line count of its own. A missed
 non-functional target the spec does not mark a gate is reported and is no gating finding.
 
-Read each guide page's sources again, compare the toolchain versions the page states with the languages' current releases, and report each guide that is behind; a release that adds idioms is a plan that edits one guide.
+Read each guide page's sources again, compare the toolchain versions the page states with the languages' current releases, and report each guide that is behind and each new major of a language or of a package a guide covers whose idioms differ from the previous one's; a release that adds idioms is a plan that edits one guide, and such a new major is a plan that adds its version page and removes the page for the major before the previous.
