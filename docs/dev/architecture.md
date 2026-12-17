@@ -9,7 +9,7 @@ What koryph is and its status: [README](../../README.md); why it is a thin layer
 
 ```mermaid
 flowchart LR
-  E[koryph engine<br/>cmd/koryph, internal/engine,<br/>embeds assets/] -->|flake input| D[project dev shell]
+  E[koryph engine<br/>cmd/koryph, internal/'s packages,<br/>embeds assets/] -->|flake input| D[project dev shell]
   D -->|koryph enter| K[project .koryph/<br/>rules, roles, docs, koryph.mk]
   D -->|koryph hook name| G[commit and push guards]
   D -->|koryph remote| R[compute runner]
@@ -35,6 +35,29 @@ flowchart LR
 6. **Built for parallel work.** No shared hotspot file that every feature edits; [plan
    sizing](../../assets/docs/plans.md#sizing-plans-for-parallel-work).
 7. **Small and replaceable.** Before adding anything, check [decision 0001](../decisions/0001-reboot.md).
+
+## Packages
+
+koryph's Go code is `cmd/koryph`, which holds `main`; `assets`, which embeds the installed
+files; and one package under `internal/` for each group of the
+[package map](../../specs/go-structure.md#the-package-map): twelve groups by function and `cli`,
+the entry. A group imports only groups above it; the spec says what each
+holds.
+
+```mermaid
+flowchart BT
+  report --> git --> settings
+  settings --> plan & setup & format & release
+  git --> job
+  plan --> roles & hook & release
+  format --> hook
+  plan & setup & roles & job --> workflow
+  plan & setup & roles & release --> doctor
+  hook & workflow & release & doctor & job & format --> cli --> main[cmd/koryph]
+```
+
+An arrow points from a group to one that imports it. `report` and `git` reach every group and
+`settings` most; those arrows are left out but for the first of each.
 
 ## The shared workflow
 

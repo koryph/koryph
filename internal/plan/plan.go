@@ -233,3 +233,20 @@ func Check(r *git.Repo, o report.IO, slug string, p Plan, paths []string) {
 			"leave them out, or ask the owner to amend the plan on "+r.Main, "owner")
 	}
 }
+
+// CheckPins refuses what unless the pins of plan p, plans/<slug>.md at file, keep pinsFault's rule and are in a plan
+// whose files: match each skill's SKILL.md and the lock, as the commit guard reads files:.
+func CheckPins(r *git.Repo, what, file string, p Plan) {
+	i, why := settings.PinsFault(r, p.Pins)
+	for j, q := range p.Pins {
+		if md := settings.SkillsDir + q.Name + "/SKILL.md"; why == "" &&
+			!(settings.Matches(md, p.Files) && settings.Matches(settings.LockFile, p.Files)) {
+			i, why = j+1, "is in a plan whose files: do not match "+md+" and "+settings.LockFile
+		}
+	}
+	if why != "" {
+		report.Refuse(what, fmt.Sprintf("%s's pin %d %s", file, i, why),
+			"copy the pins: block koryph skill fetch printed, and list the skill's folder and "+settings.LockFile+" in files:",
+			"owner")
+	}
+}

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-// A release's tag: v and its number without leading zeros, as versionNumber in internal/engine/outdated.go.
+// A release's tag: v and its number without leading zeros, as VersionNumber in internal/release/outdated.go.
 const releaseTag = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 function byNumber(a, b) {

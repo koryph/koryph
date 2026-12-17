@@ -709,7 +709,7 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
 
 ### Packages
 
-- [ ] AC1: after the last move `internal/engine` does not exist, the build has no import
+- [x] AC1: after the last move `internal/engine` does not exist, the build has no import
   cycle, and each group imports only groups above it in the map.
 - [x] AC2: after its move `settings` imports no group but `report` and `git`, and each
   declaration of F2's table is in the group the table names before any group that uses it
@@ -724,7 +724,7 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
   `readFirst` assertion replace no package variable and use none of the end-to-end suite's
   fixtures, and no stats test assigns a package variable; once row 3 merges, both run in
   packages without the suite's `TestMain`.
-- [ ] AC6: a move's change to test files is package clauses, imports, qualifiers, the tests F4
+- [x] AC6: a move's change to test files is package clauses, imports, qualifiers, the tests F4
   moves with their code and F4's two exceptions, `orcaMinimum` and the stats tests, alone, in
   row 2's move commit as in rows 3 and 4; every test passes after each row; and each row's
   measured product lines are within its stated `size:`.

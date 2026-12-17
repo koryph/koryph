@@ -13,7 +13,7 @@ import (
 	"strings"
 
 	"github.com/koryph/koryph/assets"
-	"github.com/koryph/koryph/internal/engine"
+	"github.com/koryph/koryph/internal/cli"
 )
 
 // Set by the flake's linker flags; date is the commit's, in UTC, source a piece of the
@@ -27,12 +27,12 @@ func main() {
 	if tools != "" && !strings.HasPrefix(path+sep, tools+sep) {
 		os.Setenv("PATH", strings.Join(append([]string{tools}, filepath.SplitList(path)...), sep))
 	}
-	b := engine.Build{Assets: assets.FS, Stamp: version + " " + source, Repository: repository}
+	b := cli.Build{Assets: assets.FS, Stamp: version + " " + source, Repository: repository}
 	if commit != "" {
 		b.Release = version
 	}
 	if len(os.Args) > 2 && os.Args[1] == "hook" {
-		os.Exit(engine.Hook(os.Args[2], os.Args[3:], os.Stdout, os.Stderr))
+		os.Exit(cli.Hook(os.Args[2], os.Args[3:], os.Stdout, os.Stderr))
 	}
 	if len(os.Args) > 1 && os.Args[1] == "version" {
 		fmt.Printf("koryph %s\n", version)
@@ -46,13 +46,13 @@ func main() {
 	}
 	out, status := os.Stdout, 0
 	if len(os.Args) > 1 {
-		if status, ok := engine.Command(os.Args[1], os.Args[2:], b, os.Stdout, os.Stderr); ok {
+		if status, ok := cli.Command(os.Args[1], os.Args[2:], b, os.Stdout, os.Stderr); ok {
 			os.Exit(status)
 		}
 		out, status = os.Stderr, 2
 	}
 	fmt.Fprintln(out, "usage: koryph COMMAND\n  version\n  hook NAME [ARG...]")
-	for _, line := range engine.Usage {
+	for _, line := range cli.Usage {
 		fmt.Fprintln(out, "  "+line)
 	}
 	os.Exit(status)
