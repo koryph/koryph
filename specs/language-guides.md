@@ -982,7 +982,7 @@ file `zz.json` by the fields `dependencies.zz`, `devDependencies.zz` and `peerDe
     (AC17), the implementer's start holds the guide among the pages read first, followed there by
     page 2, each once and nowhere else; with `off = ["zz"]` added, it holds the guide there and no
     version page.
-- [ ] AC48: the `svelte` guide names the sources `svelte` and `kit` in `package.json` and ships
+- [x] AC48: the `svelte` guide names the sources `svelte` and `kit` in `package.json` and ships
   pages listing `svelte 4`, `svelte 5`, `kit 2` and `kit 3`; each holds what AC5 asks of a guide
   for its rows; the guide's own page holds no row that holds for only one of those majors.
 - [x] AC49: with pages listing `zz 4` and `zz 5`, and `app/zz.json` tracked on the main branch
