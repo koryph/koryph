@@ -51,6 +51,8 @@ func TestVersionRange(t *testing.T) {
 		// Alphanumeric identifiers compare in ASCII order, so beta is above alpha.
 		{">5.0.0-beta <5.0.0-alpha", 5, nil},
 		{"<5.0.0-0", 5, upTo(4)},
+		// 5.0.0-beta.1 lies below the exclusive bound, so major 5 is admitted.
+		{">=4.0.0 <5.0.0-beta.2", 5, []int{4, 5}},
 		{"5.1.0+build.1", 5, []int{5}},
 		{"latest", 5, nil},
 		{"next", 5, nil},

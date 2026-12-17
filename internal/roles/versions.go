@@ -223,8 +223,8 @@ func bounds(set string) (lo, hi version, hasHi bool, pre []version, ok bool) {
 }
 
 // admitted is the sorted majors value admits, read as an npm range of sets joined by ||: a set admits each major one
-// of whose release versions lies in it, and the major of each pre-release p its comparators name where p, or p with
-// .0 appended, lies in it. An open upper end runs up to the cap, and every major above max(newest, the lowest
+// of whose release versions lies in it, and the major of each version its comparators name with a pre-release where a
+// pre-release of that version lies in it. An open upper end runs up to the cap, and every major above max(newest, the lowest
 // admitted) is dropped. It is false for a value outside the grammar, with no digit major, or admitting no version.
 func admitted(value string, newest int) ([]int, bool) {
 	// span is the majors from first to last, or from first up without end where open.
@@ -249,7 +249,14 @@ func admitted(value string, newest int) ([]int, bool) {
 			spans = append(spans, span{first.major, last, !hasHi})
 		}
 		for _, p := range pre {
-			if in(p) || in(above(p)) {
+			// npm admits a pre-release only of a version a comparator names with one: the lowest such pre-release in
+			// the set is the version's first pre-release, or lo where lo is a higher one.
+			lowest := lowestOf(p)
+			if compare(lo, lowest) > 0 {
+				lowest = lo
+			}
+			if len(lowest.pre) > 0 && lowest.major == p.major && lowest.minor == p.minor && lowest.patch == p.patch &&
+				in(lowest) {
 				spans = append(spans, span{p.major, p.major, false})
 			}
 		}
@@ -296,20 +303,27 @@ func declaration(
 			" guide reads no version from it"}
 	}
 	for _, field := range src.Fields {
-		var value any = doc
+		// A field present with any value, null included, holds it.
+		value, present := any(doc), true
 		for _, key := range strings.Split(field, ".") {
 			table, _ := value.(map[string]any)
-			value = table[key]
+			if value, present = table[key]; !present {
+				break
+			}
 		}
-		if value == nil {
+		if !present {
 			continue
 		}
 		holds = true
 		text, isText := value.(string)
 		found, ok := admitted(text, newest)
 		if !isText || !ok {
+			if !isText {
+				b, _ := json.Marshal(value)
+				text = string(b)
+			}
 			unusable = append(unusable, fmt.Sprintf("%s gives %s as %q, which the %s guide cannot read as a version range; "+
-				"no page of %s applies", file, field, fmt.Sprint(value), guide, src.Name))
+				"no page of %s applies", file, field, text, guide, src.Name))
 		}
 		majors = append(majors, found...)
 	}
