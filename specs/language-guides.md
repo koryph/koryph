@@ -1024,7 +1024,7 @@ file `zz.json` by the fields `dependencies.zz`, `devDependencies.zz` and `peerDe
 - [ ] AC29: with the guides embedded, [skills](skills.md) AC14 passes: it owns the check
   that the embedded files hold no skill and no source. [skills](skills.md)' Problem holds
   the changed sentence.
-- [ ] AC30: koryph's dev shell provides staticcheck, its `koryph.toml` holds a staticcheck
+- [x] AC30: koryph's dev shell provides staticcheck, its `koryph.toml` holds a staticcheck
   entry, and `koryph lint` passes on koryph's own code.
 - [x] AC31: each guide's page carries the Apache-2.0 header, cites and links each source, and
   holds no text copied or adapted from any source and no statement of a source's licence or of
