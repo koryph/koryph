@@ -752,3 +752,35 @@ func TestOrcaConfigure(t *testing.T) {
 		})
 	}
 }
+
+// JSON's decoder names the type it decodes into, with its package, in the two refusals below.
+func TestOrcaTypeNames(t *testing.T) {
+	r := newOrcaRig(t)
+	r.settings(t, "[orca]\nenabled = true\n")
+	r.standIn(t, "orca", r.status("", "ready", ""), 0)
+	for _, c := range []struct{ name, file, reply, want string }{
+		{"a runtime file that is no object", "[]", "", "koryph setup: refused to set Orca's settings: " +
+			"Orca's runtime cannot be reached (json: cannot unmarshal array into Go value of type " +
+			"engine.orcaRuntime). Next: start Orca, then run koryph setup again (owner)"},
+		{"an answer whose result is no object", "", `{"id":"%s","ok":true,"result":"x"}`, "koryph setup: " +
+			"refused to set Orca's settings: Orca's runtime gave no answer to settings.getAgentLaunch " +
+			"(json: cannot unmarshal string into Go struct field .result of type engine.launch). " +
+			"Next: run koryph doctor, and set in Orca's settings what it names (owner)"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r.runtime(t, c.reply)
+			if c.file != "" {
+				(&repo{t, r.home}).write(orcaRuntimeFile, c.file)
+			}
+			out, err := r.c.try("HOME="+r.home, "XDG_CONFIG_HOME="+r.config, "TMPDIR="+r.tmp, "PATH="+r.bin,
+				"koryph", "setup")
+			code := 0
+			if exit := (*exec.ExitError)(nil); errors.As(err, &exit) {
+				code = exit.ExitCode()
+			}
+			if code != 3 || !slices.Contains(strings.Split(out, "\n"), c.want) {
+				t.Errorf("setup exited %d and printed:\n%s\nwanted exit 3 and the line:\n%s", code, out, c.want)
+			}
+		})
+	}
+}

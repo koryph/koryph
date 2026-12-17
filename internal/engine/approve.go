@@ -98,7 +98,7 @@ func Command(name string, args []string, b Build, stdout, stderr io.Writer) (int
 		if name == "review" {
 			return run(func(r *git.Repo) { review(r, o, b.Assets, user, args[0], args[1]) }), true
 		}
-		return run(func(r *git.Repo) { merge(r, o, b, user, oversize, args[0], args[1]) }), true
+		return run(func(r *git.Repo) { merge(r, o, b.Assets, b.Stamp, user, oversize, args[0], args[1]) }), true
 	case "fmt":
 		for i := range args {
 			args[i] = abs(args[i])
@@ -139,7 +139,7 @@ func Command(name string, args []string, b Build, stdout, stderr io.Writer) (int
 		status := run(func(r *git.Repo) { code = diff(r, o, strings.Join(args, " ")) })
 		return cmp.Or(status, code), true
 	case "doctor":
-		return doctor(git.Open(dir, key), o, b, user), true
+		return doctor(git.Open(dir, key), o, b.Assets, b.Stamp, user), true
 	case "setup":
 		return run(func(r *git.Repo) {
 			ksetup.InstallHooks(r, o, args)

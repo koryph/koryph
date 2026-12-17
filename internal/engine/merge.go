@@ -6,6 +6,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"regexp"
@@ -21,14 +22,14 @@ import (
 	ksetup "github.com/koryph/koryph/internal/setup"
 )
 
-func merge(r *git.Repo, o report.IO, b Build, user, oversize, slug, note string) {
+func merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, note string) {
 	c := ksettings.Load(r)
 	plan.RequireSlug("the merge", slug)
 	r.RequireCleanMain("the merge")
 	if note == "" {
 		report.Refuse("the merge", "no note was given", "koryph merge "+slug+" <NOTE>, NOTE being the reviewer's note", "you")
 	}
-	level := kroles.RequireIndependence(r, "the merge", c, kroles.UserSettings(user, b.Assets))
+	level := kroles.RequireIndependence(r, "the merge", c, kroles.UserSettings(user, assets))
 	key := r.SigningKey("the merge")
 	out, code := r.Run("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
 	if code != 0 {
@@ -83,7 +84,7 @@ func merge(r *git.Repo, o report.IO, b Build, user, oversize, slug, note string)
 	// Verification ran against the branch's base; when main has moved it proves nothing about the
 	// combined code.
 	if fork != base {
-		tip = rebaseAndVerify(r, o, b, slug, p, base, orig)
+		tip = rebaseAndVerify(r, o, assets, stamp, slug, p, base, orig)
 		checkCommits(r, o, slug, p, base+".."+tip)
 	}
 	n, all, body, used := card(r, o, c, slug, tip, base, note, level)
@@ -184,7 +185,7 @@ func checkCommits(r *git.Repo, o report.IO, slug string, p plan.Plan, rng string
 	}
 }
 
-func rebaseAndVerify(r *git.Repo, o report.IO, b Build, slug string, p plan.Plan, base, tip string) string {
+func rebaseAndVerify(r *git.Repo, o report.IO, assets fs.FS, stamp, slug string, p plan.Plan, base, tip string) string {
 	if !p.Listed() {
 		report.Refuse(
 			"the merge",
@@ -212,7 +213,7 @@ func rebaseAndVerify(r *git.Repo, o report.IO, b Build, slug string, p plan.Plan
 	}
 	// Read before any command runs: a commit a verify command makes is not what was verified.
 	rebased := strings.TrimSpace(r.Must("-C", wt, "rev-parse", "HEAD"))
-	ksetup.Generate(r, b.Assets, b.Stamp, wt, "the merge", "plan/"+slug+" rebased onto "+r.Main+
+	ksetup.Generate(r, assets, stamp, wt, "the merge", "plan/"+slug+" rebased onto "+r.Main+
 		" tracks files under .koryph/, which the merge writes before verify: runs")
 	for _, command := range commands {
 		fmt.Fprintln(o.Out, "verify: "+command.(string))

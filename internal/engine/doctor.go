@@ -49,7 +49,7 @@ func tool(name string) check {
 }
 
 // doctor prints one status line per check of the installation, then the verdict, and returns the exit status.
-func doctor(r *git.Repo, o report.IO, b Build, user string) int {
+func doctor(r *git.Repo, o report.IO, assets fs.FS, stamp, user string) int {
 	// Loaded before the checks so [[doctor.skip]] covers each; when koryph.toml does not load, that
 	// is the config check's finding and the zero config stands in: nothing skipped, no step delegated.
 	var c ksettings.Config
@@ -62,24 +62,24 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 	var userErr any
 	func() {
 		defer func() { userErr = recover() }()
-		u = kroles.UserSettings(user, b.Assets)
+		u = kroles.UserSettings(user, assets)
 	}()
 	checks := []check{
 		{"version", func() string {
 			version, _ := os.ReadFile(filepath.Join(r.Top, ".koryph/VERSION"))
-			if p := ksetup.Drift(b.Assets, b.Stamp, filepath.Join(r.Top, ".koryph")); p != "" {
+			if p := ksetup.Drift(assets, stamp, filepath.Join(r.Top, ".koryph")); p != "" {
 				next, who := "enter the dev shell (koryph enter)", "you"
 				if tracked, _ := r.Run("ls-files", "--", ".koryph"); tracked != "" {
 					next, who = "remove the tracked files under .koryph/ from the repository through a plan first", "owner"
 				}
 				why := ".koryph/" + p + " differs from this koryph's embedded files"
-				if string(version) != b.Stamp+"\n" {
+				if string(version) != stamp+"\n" {
 					why = fmt.Sprintf(".koryph/VERSION says .koryph/ was written by %s, not by this koryph (%s)",
-						cmp.Or(strings.TrimSpace(string(version)), "nothing"), b.Stamp)
+						cmp.Or(strings.TrimSpace(string(version)), "nothing"), stamp)
 				}
 				finding(why, next, who)
 			}
-			return b.Stamp
+			return stamp
 		}},
 		{"hooks", func() string {
 			if !ksetup.HooksInstalled(r, r.CommonDir("hooks")) {
@@ -227,7 +227,7 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 				panic(skipped("koryph.toml did not load, so [guides] is not read"))
 			}
 			var names, unknown []string
-			for _, g := range kroles.InstalledGuides(b.Assets) {
+			for _, g := range kroles.InstalledGuides(assets) {
 				names = append(names, g.Name)
 			}
 			for _, off := range c.Guides.Off {
@@ -265,7 +265,7 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 			return line
 		}},
 	}
-	src := kroles.ProjectPages(r, c, b.Assets)
+	src := kroles.ProjectPages(r, c, assets)
 	for _, line := range src.Listed {
 		checks = append(checks, check{"instructions", func() string { return line }})
 	}
@@ -278,7 +278,7 @@ func doctor(r *git.Repo, o report.IO, b Build, user string) int {
 				Permissions                struct{ Ask, Deny []string }
 				DisableSkillShellExecution bool
 			}
-			settings, _ := fs.ReadFile(b.Assets, "harness/claude/settings.json")
+			settings, _ := fs.ReadFile(assets, "harness/claude/settings.json")
 			_ = json.Unmarshal(settings, &base)
 			local, err := os.ReadFile(filepath.Join(r.Top, ".claude/settings.json"))
 			if err == nil && json.Unmarshal(local, &have) != nil {
