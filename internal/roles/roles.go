@@ -258,6 +258,9 @@ func ProjectPages(r *git.Repo, c settings.Config, assets fs.FS) Sources {
 	}
 	for _, g := range InstalledGuides(assets) {
 		composed = append(composed, g.path)
+		for _, v := range g.pages {
+			composed = append(composed, v.path)
+		}
 	}
 	// Pages are read through the checkout's top, so no link leads outside it.
 	top, err := os.OpenRoot(r.Top)
@@ -339,11 +342,18 @@ func (s Sources) Require(r *git.Repo) {
 }
 
 // instructions is role's instructions in full: the shared rules, the project pages added for all, the guides its plan
-// loads, each page its "Read first:" list links to, its own page, then the project pages added for it, each once;
-// then the planner's index of the guides, a line for each skill its plan names, and for the supervisor of a user with
-// Orca enabled their orca.supervisor_approves. A replaced page's text is its replacement's, whose relative links lead
-// from where it is.
-func instructions(role string, s Sources, u Settings, guides, skills []string) string {
+// loads, each page its "Read first:" list links to, its own page, then the project pages added for it, each once and
+// each guide followed by its version pages in versions; then the planner's index of the guides, a line for each skill
+// its plan names, and for the supervisor of a user with Orca enabled their orca.supervisor_approves. A replaced page's
+// text is its replacement's, whose relative links lead from where it is.
+func instructions(
+	role string,
+	s Sources,
+	u Settings,
+	guides []string,
+	versions map[string][]string,
+	skills []string,
+) string {
 	own := ".koryph/roles/" + role + ".md"
 	ownFrom := cmp.Or(s.replaced[own], own)
 	ownText, _ := s.page(ownFrom)
@@ -359,8 +369,11 @@ func instructions(role string, s Sources, u Settings, guides, skills []string) s
 		[]string{own},
 		s.added[role],
 	) {
-		if !slices.Contains(order, p) {
-			order = append(order, p)
+		// A guide brings its version pages wherever it stands; a page keeps its first place.
+		for _, q := range append([]string{p}, versions[p]...) {
+			if !slices.Contains(order, q) {
+				order = append(order, q)
+			}
 		}
 	}
 	b := "These are your instructions as koryph's " + role +
@@ -440,6 +453,7 @@ func Run(r *git.Repo, o report.IO, assets fs.FS, user, command string, args []st
 	// what the plan names.
 	var work string
 	var guides, skills []string
+	var versions map[string][]string
 	if slug != "" {
 		text, p := task(r, slug)
 		work = "\n" + text
@@ -452,12 +466,13 @@ func Run(r *git.Repo, o report.IO, assets fs.FS, user, command string, args []st
 					"owner",
 				)
 			}
-			guides, skills = planGuides(r, assets, p, c.Guides.Off), p.Skills
+			guides, versions = planGuides(r, assets, p, c.Guides.Off)
+			skills = p.Skills
 		}
 	}
 	s := UserSettings(user, assets)
 	if command == "brief" {
-		fmt.Fprint(o.Out, instructions(name, src, s, guides, skills)+work)
+		fmt.Fprint(o.Out, instructions(name, src, s, guides, versions, skills)+work)
 		return
 	}
 	for _, w := range s.Warnings {
@@ -477,10 +492,11 @@ func Run(r *git.Repo, o report.IO, assets fs.FS, user, command string, args []st
 			}
 			// What the plan adds goes to the named role alone, not to the roles it starts.
 			var g, k []string
+			var v map[string][]string
 			if a == name {
-				g, k = guides, skills
+				g, v, k = guides, versions, skills
 			}
-			agent := map[string]any{"description": roles[a].Description, "prompt": instructions(a, src, s, g, k)}
+			agent := map[string]any{"description": roles[a].Description, "prompt": instructions(a, src, s, g, v, k)}
 			if m := s.model("claude", a); m != "" {
 				agent["model"] = m
 			}
@@ -535,7 +551,7 @@ func Run(r *git.Repo, o report.IO, assets fs.FS, user, command string, args []st
 		if m := s.model(h, name); m != "" {
 			argv = append(argv, "--model", m)
 		}
-		argv = append(append(argv, strings.Fields(cmd[2])...), instructions(name, src, s, guides, skills)+work)
+		argv = append(append(argv, strings.Fields(cmd[2])...), instructions(name, src, s, guides, versions, skills)+work)
 	}
 	bin, err := exec.LookPath(argv[0])
 	if err == nil {
