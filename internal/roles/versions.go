@@ -224,8 +224,9 @@ func bounds(set string) (lo, hi version, hasHi bool, pre []version, ok bool) {
 
 // admitted is the sorted majors value admits, read as an npm range of sets joined by ||: a set admits each major one
 // of whose release versions lies in it, and the major of each version its comparators name with a pre-release where a
-// pre-release of that version lies in it. An open upper end runs up to the cap, and every major above max(newest, the lowest
-// admitted) is dropped. It is false for a value outside the grammar, with no digit major, or admitting no version.
+// pre-release of that version lies in it. An open upper end runs up to the cap, and every major above max(newest,
+// the lowest admitted) is dropped. It is false for a value outside the grammar, with no digit major, or admitting no
+// version.
 func admitted(value string, newest int) ([]int, bool) {
 	// span is the majors from first to last, or from first up without end where open.
 	type span struct {
