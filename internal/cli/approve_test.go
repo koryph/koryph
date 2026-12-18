@@ -64,6 +64,40 @@ func TestApprove(t *testing.T) {
 		}
 	})
 
+	t.Run("koryph status says why an approval does not count, and nothing of one that does", func(t *testing.T) {
+		r := newRepo(t)
+		for _, slug := range []string{"edited", "good", "unsigned"} {
+			r.plan(slug, "draft", false)
+		}
+		r.ok(t, approveAs("key", "good")...)
+		r.ok(t, approveAs("key", "edited")...)
+		r.onMain("plans/edited.md", r.read("plans/edited.md")+"more\n")
+		edited := r.id(t, "main")[:7]
+		r.stage("plans/unsigned.md", strings.Replace(r.read("plans/unsigned.md"), "status: draft", "status: approved", 1))
+		r.git("commit", "-q", "--no-verify", "-m", "docs(plans): approve unsigned")
+		want := "approved   plans/edited.md  its approval does not count: refused work on plan/edited: plans/edited.md " +
+			"was last changed by " + edited + ", which is not its approval. Next: set status: draft in plans/edited.md and " +
+			"commit it, then koryph approve edited (owner)\napproved   plans/good.md\n" +
+			"approved   plans/unsigned.md  its approval does not count: refused plans/unsigned.md: it was last changed by " +
+			r.id(t, "main")[:7] + ", which is not signed by a key in trust/approvers. Next: koryph approve unsigned (owner)\n"
+		if out := r.ok(t, "koryph", "status"); out != want {
+			t.Errorf("koryph status:\n%s\nwant:\n%s", out, want)
+		}
+	})
+	t.Run("koryph status lists a plan whose approval git cannot compare", func(t *testing.T) {
+		r := newRepo(t)
+		r.plan("first", "approved", false)
+		r.git("checkout", "-q", "--orphan", "root")
+		r.git("commit", "-q", "--no-verify", "-m", "docs(plans): approve first")
+		r.git("branch", "-f", "main")
+		r.git("switch", "-q", "main")
+		out := r.ok(t, "koryph", "status")
+		if !strings.HasPrefix(out, "approved   plans/first.md  its approval does not count: ") ||
+			strings.Count(out, "\n") != 1 {
+			t.Errorf("koryph status:\n%s", out)
+		}
+	})
+
 	r.stage("plans/kXmd", "x")
 	t.Run("make approve refuses when anything else is staged", func(t *testing.T) {
 		r.fails(t, "changes in plans/kXmd", refusal, approveAs("key", "k")...)

@@ -194,7 +194,8 @@ flowchart TB
   - 3c. Another question needs reading the project: a sub-agent reads files git tracks other than
     feature specs and code, such as the docs, the CI and the manifests, and the steward keeps its
     short answer; without sub-agents, F7.
-  - 3d. The plan is not approved: it starts no supervisor and names `koryph approve` and who runs it.
+  - 3d. The plan is not approved, or `koryph status` says that its approval does not count: it starts no
+    supervisor, says why, and names `koryph approve` and who runs it.
   - 3e. `plan/<slug>` exists, or its host lists a supervisor for the plan, which may not have made
     the branch yet: it starts no second one and reports what it found to the owner. Where no host
     lists sessions, it asks the owner.
@@ -343,7 +344,8 @@ says "recorded run".
   each reads first and its own page, within the ceilings of [language guides](language-guides.md)
   F18. The onboarder's page states both modes, what it never writes and when it ends; the steward's
   states the reads of UC4 step 2, what it never reads or writes, the milestones and the refusals of
-  UC4; the designer's states UC5 step 3.
+  UC4; the designer's states UC5 step 3. `koryph status` says on an approved plan's line why its
+  approval does not count, and nothing when it counts.
 - [ ] AC7: in Claude Code, the onboarder, the steward, the designer and the planner start the stand-in
   in its interactive form with the role's model, the first two with a first turn; every other role
   starts as before.

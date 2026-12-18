@@ -120,8 +120,9 @@ func commandTable() []command {
 		{
 			name:    "status",
 			summary: "list the plans on the main branch with their status",
-			help:    "Operands are ignored.\n" + helpDebug + helpStatuses,
-			run:     runStatus,
+			help: "Operands are ignored. An approved plan whose approval does not count says why on its line.\n" +
+				helpDebug + helpStatuses,
+			run: runStatus,
 		},
 		{
 			name:    "push",

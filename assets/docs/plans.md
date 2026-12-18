@@ -42,7 +42,7 @@ Where the lines are added and removed.
 - ...
 ```
 
-`koryph status` lists every plan on `main` and its status. To change scope, the owner edits
+`koryph status` lists every plan on `main` and its status, and says why an approval does not count. To change scope, the owner edits
 the plan on `main`, setting `status: draft` in the same edit, and approves it again with
 `koryph approve`; the branch picks it up at its next commit. `size:` follows
 [refinement](review.md#refinement). Each `verify:` entry is one string: quote one that holds `: `, which YAML reads as a mapping; `verify: []` lists none. `koryph approve` refuses any other shape. A plan that removes a test names it in a step, with the

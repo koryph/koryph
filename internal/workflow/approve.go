@@ -186,9 +186,10 @@ func signStatus(
 	return plan.RequireSigned(r, step, slug, strings.TrimSpace(head), files, c, oversize)
 }
 
-// Status prints each plan's status and file.
+// Status prints each plan's status and file, and after an approved plan whose approval does not count, why.
 func Status(r *git.Repo, o report.IO) error {
-	if _, err := settings.Load(r); err != nil {
+	c, err := settings.Load(r)
+	if err != nil {
 		return err
 	}
 	slugs, err := plan.Slugs(r)
@@ -200,7 +201,13 @@ func Status(r *git.Repo, o report.IO) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(o.Out, "%-10s plans/%s.md\n", p.Status, slug)
+		note := ""
+		if p.Status == "approved" {
+			if _, err := plan.Approved(r, slug, c); err != nil {
+				note = "  its approval does not count: " + strings.Join(strings.Fields(err.Error()), " ")
+			}
+		}
+		fmt.Fprintf(o.Out, "%-10s plans/%s.md%s\n", p.Status, slug, note)
 	}
 	return nil
 }

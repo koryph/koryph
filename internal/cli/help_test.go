@@ -143,12 +143,14 @@ func TestCompletion(t *testing.T) {
 	project := newRepo(t)
 	project.plan("alpha", "draft", false)
 	project.plan("beta", "approved", true)
+	// koryph status adds a note to the line of an approval that does not count.
+	project.plan("gamma", "approved", false)
 	outside, scripts := t.TempDir(), t.TempDir()
 	var names []string
 	for _, c := range commandTable() {
 		names = append(names, c.name)
 	}
-	plans := []string{"alpha", "beta"}
+	plans := []string{"alpha", "beta", "gamma"}
 	cases := []struct {
 		line          []string
 		inside, alone []string

@@ -46,8 +46,9 @@ Read first:
 
 4. Before you start a supervisor, check the plan. Do not start one when:
 
-   - the main branch does not hold the plan as `approved`: name `koryph approve <slug>` and who runs it,
-     by `[autonomy]` in `koryph.toml`;
+   - `koryph status` does not list the plan as `approved`, or says on its line that the approval does not
+     count: tell the owner what it says, name `koryph approve <slug>` and who runs it, by `[autonomy]` in
+     `koryph.toml`;
    - the branch `plan/<slug>` exists, or your host lists a supervisor for the plan: one may already run,
      so start no second one and tell the owner what you found. Where your host lists no sessions, ask
      the owner;

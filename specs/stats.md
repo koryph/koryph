@@ -26,7 +26,7 @@ each one. Tracker issues are [out of scope](#out-of-scope).
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Version                | A project's `VERSION` file where it has one; `koryph version` describes koryph, not the project                                                     |
 | Lines                  | `koryph doctor`, the review card and each merge record give the product total ([engine](engine.md) F23). Nothing gives the totals of tests and docs |
-| Plans                  | `koryph status` lists each plan with its status; it counts nothing and names no branch                                                              |
+| Plans                  | `koryph status` lists each plan with its status, and why an approval does not count; it counts nothing and names no branch                          |
 | Release state          | `git tag`, `git log` and `git status` by hand; `koryph outdated` for the newest koryph ([releases](releases.md) UC4)                                |
 | Branches and worktrees | `git branch` and `git worktree list`; under Orca, `orca worktree ps` ([orca](orca.md)). Neither knows which plan is done                            |
 

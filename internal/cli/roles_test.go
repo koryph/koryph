@@ -765,7 +765,8 @@ func TestRoleLinks(t *testing.T) {
 			"When the owner asks you to write a spec, a plan or code, or asks what only a feature spec, a diff or " +
 				"code shows, refuse and offer the role that does it."},
 		{"the steward refuses a plan not approved", "roles/steward.md",
-			"Do not start one when: - the main branch does not hold the plan as `approved`"},
+			"Do not start one when: - `koryph status` does not list the plan as `approved`, or says on its line that " +
+				"the approval does not count"},
 		{"the steward starts no second supervisor", "roles/steward.md",
 			"the branch `plan/<slug>` exists, or your host lists a supervisor for the plan: one may already run, so " +
 				"start no second one"},

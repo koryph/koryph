@@ -12,14 +12,14 @@ import (
 const completionShells = "bash or zsh"
 
 // The scripts: {{names}} becomes the table's command names, and {{plans}} the case patterns, <word>:<command>,
-// of the words that name a plan, <word> counting koryph as 0. A plan's slug is the last field of a line of koryph
-// status, plans/<slug>.md; outside a project status prints nothing on standard output, so only names are offered.
+// of the words that name a plan, <word> counting koryph as 0. A plan's slug is in the second column of koryph status,
+// plans/<slug>.md, before any note; outside a project it prints nothing on standard output: only names are offered.
 const (
 	bashCompletion = `# koryph's completion for bash: source <(koryph completion bash)
 _koryph_plans() {
 	koryph status 2>/dev/null | while read -r line; do
-		line=${line##* }
-		line=${line#plans/}
+		line=${line#*plans/}
+		line=${line%% *}
 		printf '%s\n' "${line%.md}"
 	done
 }
@@ -41,8 +41,8 @@ complete -F _koryph koryph
 _koryph_plans() {
 	local line
 	koryph status 2>/dev/null | while read -r line; do
-		line=${line##* }
-		line=${line#plans/}
+		line=${line#*plans/}
+		line=${line%% *}
 		print -r -- "${line%.md}"
 	done
 }
