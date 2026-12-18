@@ -139,6 +139,9 @@ flowchart TB
     during a Run, not run). The supervisor lists again and reads git and koryph's records.
   - Several plans, in one project or several: one supervisor for each, started by the owner.
     Orca neither queues nor limits (read); two ran at once without cross-talk (observed).
+  - **Status:** planned ([onboarding](onboarding.md) F5, AC15): the steward may start the supervisor
+    at step 1, on the owner's word. The supervisor then mails its report of step 6 to the steward's
+    Run too; it is no worker of that Run and has no Task in it.
 
 ### UC4 Run a role as a worker
 
@@ -217,6 +220,7 @@ flowchart TB
   terminal is its Run's inbox: Orca wakes it, and it answers its workers' questions. A
   supervisor outside Orca needed a separate mailbox terminal, was never woken and answered no
   question in time (observed, first run). One supervisor runs one plan; the owner starts each.
+  **Status:** planned ([onboarding](onboarding.md) F5, AC15): or the steward, on the owner's word.
 - **F5 The worktree** (UC4; AC13). A plan's worktree is made with git on exactly
   `plan/<slug>`, from the main branch, and Orca is given its path. A taken branch is refused,
   by git, and the supervisor reports it to the owner and never reuses it: in plan 0123's run a supervisor that left out `-b` took an existing branch ([Result](../plans/0123-orca-recorded-runs.md#result), check 8). No plan's worktree is made by Orca, which names the branch after the worktree or
@@ -330,7 +334,8 @@ flowchart TB
 - **F18 One page, read only under Orca** (UC3 to UC5; AC9). What
   the supervisor must know to work under Orca is one page of koryph's shared docs, installed
   as `.koryph/docs/orca.md`. The supervisor's page links to it in one line and does not list it
-  under `Read first:`, so a supervisor without Orca never loads it. It holds this table and
+  under `Read first:`, so a supervisor without Orca never loads it. **Status:** planned
+  ([onboarding](onboarding.md) AC15): the steward's page links it the same way. The page holds this table and
   these rules. `WT` is `path:<absolute path of the worktree>`; each command but the
   permission prompt's was observed on 1.4.291, most of them typed by a caller outside the
   session; of that one, plan 0128's recorded run observed `approve` and `deny`
@@ -522,7 +527,7 @@ harnesses on `PATH`, unless it says "recorded run".
   refused and one that finished is replaced.
 - [x] AC9: the page of F18 is written into `.koryph/docs/`, every link in it resolves inside
   `.koryph/`, the supervisor's page links to it outside its `Read first:` list, and no other
-  role's page does.
+  role's page does. **Status:** planned ([onboarding](onboarding.md) AC15): the steward's too.
 - [x] AC10: recorded run: a supervisor and a worker are each started through
   `nix develop --command koryph role`, past Orca's shell function. The supervisor creates its
   Run with no separate mailbox and is woken by Orca for the worker's question and for its

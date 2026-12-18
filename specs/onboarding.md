@@ -387,8 +387,7 @@ says "recorded run".
     Grok marked planned.
 - [go structure](go-structure.md), the package map: `doctor` also holds `koryph onboard`, which runs
   its checks.
-- [orca](orca.md), each marked planned until AC15. **Status:** planned: that page takes these once
-  [plan 0181](../plans/0181-orca-third-run.md), which lists it, has merged:
+- [orca](orca.md), each marked planned until AC15:
   - UC3 and F4: the steward may start a supervisor, on the owner's word; that supervisor mails its
     report to the steward's Run.
   - F18 and AC9: the steward's page also links the Orca page, outside its `Read first:` list.
