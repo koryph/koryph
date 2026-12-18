@@ -228,3 +228,18 @@ git directory. koryph passes Codex and Grok `--sandbox read-only`; Grok may go o
 
 `koryph brief` (`koryph help brief`) prints the instructions and the task and starts nothing. A
 session started another way, such as a plain `claude`, has no koryph role.
+
+Two roles serve the owner directly:
+
+| Role        | What it is for                                                                                                                                                                                      |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onboarder` | Records the project's steering (objectives, users and markets, team, constraints) in `specs/project.md`: it asks the owner, or reads an existing repository and has the owner confirm. Then it ends |
+| `steward`   | Takes the owner's requests day by day: it starts a designer, a planner or a supervisor for each and reports the state of the work from files and git. It writes nothing                             |
+
+Started without a plan in Claude Code, each gets a first turn as the last argument, so the onboarder
+asks and the steward reports before the owner types. Run the onboarder, the steward, the designer and
+the planner in Claude Code: in Codex and Grok each runs once and cannot ask.
+
+Where `workflow.direct_on_main` does not list `specs/*`, the onboarder commits nothing and gives the
+owner a request for a planner, which brings the approved steering in through a plan. The designer does
+the same when it changes the steering. No recorded run shows this way.
