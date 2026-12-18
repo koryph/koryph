@@ -2,7 +2,7 @@
 issue: none
 spec: specs/onboarding.md
 status: draft
-size: 30
+size: 36
 files:
   - VERSION
   - assets/harness/claude/settings.json
@@ -13,9 +13,11 @@ files:
   - internal/roles/versions.go
   - internal/workflow/approve.go
   - internal/cli/commands.go
+  - internal/cli/completion.go
   - internal/cli/approve_test.go
   - internal/cli/doctor_test.go
   - internal/cli/guides_test.go
+  - internal/cli/help_test.go
   - internal/cli/onboard_test.go
   - internal/cli/roles_test.go
   - specs/engine.md
@@ -33,7 +35,7 @@ verify:
   - make lint
   - make site-build
   - v=$(cat VERSION) && test "$v" = 1.1.0 && grep -Fqx "koryph $v" docs/user/install.md && grep -Fqx "const onboardSince = \"$v\"" internal/doctor/onboard.go
-  - o=$(go test -count=1 -v -run '^(TestApprove|TestHarness|TestOnboardRefusals|TestRoleLinks|TestBudget|TestGuideLoading)$' ./internal/cli) || { printf '%s\n' "$o"; exit 1; }; printf '%s\n' "$o" | grep -cE '^ +--- PASS[:] (TestApprove/koryph_status_says_why|TestHarness/the_baseline_denies_Bash\(nix_develop|TestOnboardRefusals/a_hook_of_koryph.s_in_a_project_that_runs|TestRoleLinks/Rex_keeps_a_supervisor_on|TestRoleLinks/Rex.s_steward_acts_on_no)' | grep -qx 5
+  - o=$(go test -count=1 -v -run '^(TestApprove|TestCompletion|TestHarness|TestOnboardRefusals|TestRoleLinks|TestBudget|TestGuideLoading)$' ./internal/cli) || { printf '%s\n' "$o"; exit 1; }; printf '%s\n' "$o" | grep -cE '^ +--- PASS[:] (TestApprove/koryph_status_says_why|TestHarness/the_baseline_denies_Bash\(nix_develop|TestOnboardRefusals/a_hook_of_koryph.s_in_a_project_that_runs|TestRoleLinks/Rex_keeps_a_supervisor_on|TestRoleLinks/Rex.s_steward_acts_on_no)' | grep -qx 5
   - t=$(cat specs/engine.md specs/go-structure.md specs/project.md) && t=$(printf '%s' "$t" | tr -s ' \n' ' ') && test -n "$t" && { printf '%s\n' "$t" | grep -oE 'planned \(\[onboarding\]\(onboarding.md\)(\)| F[0-9]| AC[1-9][,)])'; test $? -eq 1; }
   - test "$(grep -cE '^- \[x\] AC[1-9][:]' specs/onboarding.md)" = 9 && test "$(grep -cE '^- \[ \] AC1[0-5][:]' specs/onboarding.md)" = 6
   - git grep -nE 'AC17 stay open|not shown until the recorded run of the|nix run. of it, and' -- docs specs; test $? -eq 1
@@ -150,6 +152,10 @@ Each step is one commit.
    - **UC4 3d:** "The plan is not approved, or `koryph status` says that its approval does not count: it starts
      no supervisor, says why, and names `koryph approve` and who runs it." **AC6** gains: "`koryph status` says
      on an approved plan's line why its approval does not count, and nothing when it counts."
+   - **Completion** reads the slug from `koryph status`, as the last field today, which the note would displace.
+     Both scripts in `internal/cli/completion.go` take the second column instead: `line=${line#*plans/}`, then
+     `line=${line%% *}`. The comment above them says so. `TestCompletion`'s fixture gains a plan with an unsigned
+     approval, whose slug must be offered.
    - **What describes the command:** its help, `assets/docs/plans.md` and the Plans row of `specs/stats.md`.
    - **Tests** in `TestApprove`: a plan edited after its approval, one signed, one approved without a signature;
      and a plan in a root commit.
@@ -230,7 +236,7 @@ koryph is such a project: its own settings gain the four rules in the plan that 
 
 ## Expected size
 
-30 added product lines: 13 in `onboard.go`, 10 in `approve.go`, 3 in the help of `koryph status`, 2 in
+36 added product lines: 13 in `onboard.go`, 10 in `approve.go`, 6 in the completion scripts and their comment, 3 in the help of `koryph status`, 2 in
 `versions.go`, 1 in the baseline, 1 in `VERSION`. About 70 in tests.
 
 ## Risks
