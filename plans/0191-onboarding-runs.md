@@ -399,11 +399,11 @@ No product line; `size: 1`, the least a plan may state.
 - **Auto mode is the owner's setting.** A user without it answers more prompts than this run shows.
   `docs/user/config.md` says nothing of that yet; the Result's count is the evidence for a later plan.
 
-## For the owner
+## The owner's answers
 
-**May the runner's simulation tick AC10, AC12 and AC13?** Their words ask for a recorded run of the roles, and
-only `koryph onboard` (B1) and `koryph approve` (B5) need a person. But 0121 marked its check 2 `fail` because
-that check said the owner types, and AC12 speaks of what "the owner says".
+Both of 2026-12-18:
 
-- **Yes** (recommended): the roles receive the same text either way, and each row says who typed it.
-- **No:** you type the rest of B2 to B13 yourself, about 25 minutes more, and gain only that a person did it.
+- **The runner's simulation may tick AC10, AC12 and AC13.** The roles receive the same text either way, and each
+  row says who typed it. `koryph onboard` (B1) and `koryph approve` (B5) stay the owner's.
+- **The coordinator may read and copy the transcripts** of the sessions in the two fixtures, `hello` and
+  `koryph`, and nothing else in the harness's folder.
