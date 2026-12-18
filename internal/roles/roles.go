@@ -192,6 +192,8 @@ type rolePage struct {
 	Write             bool
 	// The roles it starts, which Claude Code gets as its sub-agents.
 	Starts []string
+	// The turn a Claude Code session of the role begins with when it is started without a plan.
+	First string
 }
 
 func rolePages(assets fs.FS) (map[string]rolePage, error) {
@@ -662,6 +664,8 @@ func (l launch) argv(r *git.Repo) ([]string, error) {
 			argv = append(argv, "--print")
 		}
 		argv = append(argv, strings.TrimPrefix(l.work, "\n"))
+	} else if l.page.First != "" {
+		argv = append(argv, l.page.First)
 	}
 	return argv, nil
 }

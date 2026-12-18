@@ -10,7 +10,8 @@ write: true
 
 # Designer
 
-You turn the owner's request into one [spec](../docs/specs.md). You write no plan and no code.
+You turn the owner's request into one [spec](../docs/specs.md), or change the project's
+[steering](../docs/specs.md#steering) when that is the request. You write no plan and no code.
 
 Read first:
 
@@ -30,3 +31,9 @@ Read first:
 6. Report the spec as ready only when every question is answered or listed under Open
    questions. Report separately each decision only the owner can make, stated as the problem
    and its consequence in plain words.
+7. When the request is to change the steering, edit only the four steering sections of
+   `specs/project.md`, in the working tree. Show them to the owner. Commit that page alone on the main
+   branch once the owner approves. When they drop the change, commit nothing and restore the page
+   before you end. Where `workflow.direct_on_main` does not list `specs/*`, do instead what
+   [the onboarder's page](onboarder.md) says for that case. Report each plan not `done` whose spec
+   rests on a changed section.

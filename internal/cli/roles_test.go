@@ -22,12 +22,22 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-var roleNames = []string{"auditor", "designer", "implementer", "planner", "reviewer", "supervisor"}
+var roleNames = []string{
+	"auditor",
+	"designer",
+	"implementer",
+	"onboarder",
+	"planner",
+	"reviewer",
+	"steward",
+	"supervisor",
+}
 
 // reads is the docs each role's page lists under "Read first:" after the shared rules.
 var reads = map[string][]string{
 	"designer": {"specs.md"}, "planner": {"plans.md"}, "implementer": {"review.md", "testing.md"},
 	"reviewer": {"review.md", "testing.md"}, "auditor": {"review.md"}, "supervisor": {"workflow.md", "review.md"},
+	"onboarder": {"specs.md"}, "steward": nil,
 }
 
 func readOnly(role string) bool { return role == "reviewer" || role == "auditor" }
@@ -199,6 +209,10 @@ func harnessText(h, role, slug string, got []string) string {
 
 func TestRoleStart(t *testing.T) {
 	models := map[string]string{"implementer": "mid", "reviewer": "o'big"}
+	// The first turn each role's page gives Claude Code when there is no plan.
+	turns := map[string]string{
+		"onboarder": "Begin with step 1 of your page.", "steward": "Begin with step 1 of your page.",
+	}
 	for _, h := range []string{"claude", "codex", "grok"} {
 		c, env := roled(t, "harnesses = [\""+h+"\"]\n["+h+"]\nstandard = \"mid\"\nreviewer = \"o'big\"\n")
 		c.onMain("plans/q.md", planQ)
@@ -250,6 +264,9 @@ func TestRoleStart(t *testing.T) {
 							got[last] = "<task>"
 							want = append(want, "<task>")
 						}
+						if slug == "" && turns[r] != "" {
+							want = append(want, turns[r])
+						}
 					}
 					title := map[string]string{"q": "# Plan q"}[slug]
 					if lacks := holds(text, r, title); name != h || !slices.Equal(got, want) || lacks != nil {
@@ -294,6 +311,7 @@ func TestRoleClaudeAgents(t *testing.T) {
 	}
 	models := map[string]string{
 		"auditor": "big", "designer": "big", "planner": "big", "reviewer": "o'big", "supervisor": "big",
+		"onboarder": "big", "steward": "big",
 	}
 	for _, r := range roleNames {
 		t.Run(r+": its description, instructions, model and tools", func(t *testing.T) {
@@ -593,7 +611,7 @@ func TestRoles(t *testing.T) {
 			"claude, codex",
 			"claude",
 			file+" lists several harnesses and sets no roles.auditor, roles.designer, roles.implementer, "+
-				"roles.planner, roles.supervisor; those roles run in claude",
+				"roles.onboarder, roles.planner, roles.steward, roles.supervisor; those roles run in claude",
 		)
 	})
 	c.tiers("harnesses = [\"claude\", \"codex\"]\n[cdoex]\nstandard = \"mid\"\n[roles]\nreveiwer = \"codex\"\n")
@@ -818,6 +836,59 @@ func TestRoleLinks(t *testing.T) {
 			t.Errorf("docs/review.md's Understandable row does not say %q", want)
 		}
 	})
+	for _, tc := range []struct{ name, page, want string }{
+		{"the onboarder finds new mode", "roles/onboarder.md",
+			"Work in **new** mode when git tracks nothing but these files: `flake.nix`, `flake.lock`, `AGENTS.md`, " +
+				"`CLAUDE.md`, `.claude/settings.json`, `trust/approvers` and `trust/authors`."},
+		{"the onboarder finds adopt mode", "roles/onboarder.md", "Otherwise work in **adopt** mode."},
+		{"the onboarder writes one file and refuses a spec or a plan", "roles/onboarder.md",
+			"You write `specs/project.md` and no other file, and you start no role. When the owner asks for a " +
+				"feature spec or a plan, refuse and name the steward"},
+		{"the onboarder ends with the approval", "roles/onboarder.md",
+			"Report and end: you are done when the owner has approved."},
+		{"the steward reads little to start", "roles/steward.md",
+			"To start, read these and nothing else: - the [steering](../docs/specs.md#steering) sections of " +
+				"`specs/project.md`, as the main branch holds them; - the ready work, by the tracker command the " +
+				"project names; when it names none, work from the open plans alone; - the front matter of each plan " +
+				"in `plans/` that is not `done`; - the git log; - the output of `koryph doctor`; - your host's page:"},
+		{"the steward never writes, reads the work or decides", "roles/steward.md",
+			"Never write or commit anything. Never read a feature spec, a diff or code. Never compact your context. " +
+				"Never approve, merge or push, whatever `[autonomy]` delegates."},
+		{"the steward's milestones", "roles/steward.md",
+			"A milestone is a merged plan, a new day, or your context past half."},
+		{"the steward refuses design without approved steering", "roles/steward.md",
+			"Start either only when the line says `ok`. At `warn`, at `skip` or without the line, start neither"},
+		{"the steward refuses another role's work", "roles/steward.md",
+			"When the owner asks you to write a spec, a plan or code, or asks what only a feature spec, a diff or " +
+				"code shows, refuse and offer the role that does it."},
+		{"the steward refuses a plan not approved", "roles/steward.md",
+			"Do not start one when: - the main branch does not hold the plan as `approved`"},
+		{"the steward starts no second supervisor", "roles/steward.md",
+			"the branch `plan/<slug>` exists, or your host lists a supervisor for the plan: one may already run, so " +
+				"start no second one"},
+		{"the steward starts no overlapping plan", "roles/steward.md",
+			"its `files:` overlap those of an unfinished plan, whoever started it; - your host's page allows no more " +
+				"supervisors at once."},
+		{"Rex starts a supervisor under its plan's label, without the plan", "docs/rex.md",
+			"with `--label supervisor-<slug>`, ended `koryph role supervisor`, without the plan"},
+		{"Rex lists the panes", "docs/rex.md",
+			"`rex --autostart=false block ls -s <S> --json` lists each pane's `block_id` and `label`."},
+		{"Rex hands a supervisor its plan and both IDs", "docs/rex.md",
+			"Run the plan <slug>. Read it in plans/<slug>.md as the main branch holds it. Report the plan's end to " +
+				"the steward, and send it each question that is for the owner, with rex --autostart=false send -s <S> " +
+				"-b <steward ID> --submit and the text on stdin"},
+		{"the designer changes the steering", "roles/designer.md",
+			"Commit that page alone on the main branch once the owner approves."},
+		{"the designer names the plans a change affects", "roles/designer.md",
+			"Report each plan not `done` whose spec rests on a changed section."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			text, _ := fs.ReadFile(assets.FS, tc.page)
+			if !strings.Contains(strings.Join(strings.Fields(string(text)), " "), tc.want) {
+				t.Errorf("%s does not say %q", tc.page, tc.want)
+			}
+		})
+	}
 	t.Run("each role page lists what it reads between its opening sentence and its own instructions", func(t *testing.T) {
 		for r, docs := range reads {
 			want := []string{"The project's `AGENTS.md`", "[`.koryph/AGENTS.md`](../AGENTS.md)"}
