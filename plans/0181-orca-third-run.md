@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/orca.md
-status: approved
+status: draft
 size: 1
 files:
   - plans/0181-orca-third-run.md
@@ -49,7 +49,8 @@ coordinator gives you the [restore cues](#restore-cues) at once, whatever has ru
 | T+39 | 14. Restore `tiers.toml`                                                     | paste  | -      |
 
 Your active time is about 18 minutes. Never use Orca's **Resume in a tab** or reopen any session
-during the sitting, and type only into a pane the coordinator has just named.
+during the sitting, never restart Orca after cue 7, even if it offers an update, and type only
+into a pane the coordinator has just named.
 
 01. **Cue 1:**
 
@@ -195,10 +196,11 @@ flowchart LR
 | The owner typed into the pane on show, and A's tab had no pane | Before cues 11 and 12 the coordinator always switches to the target handle and checks focus, pane and screen; the owner types only on an exact match                                 | 6, 19             |
 | Nobody saw that the line missed A for 30 minutes               | The coordinator reads A's screen every second; at cue 12's limit it stops the owner's input, checks A's turn and mail, and only then mails `Report now` itself                       | 6, 3, 10, 12      |
 | The hold before the owner's answer was five minutes            | Three minutes: Orca closed the approval for itself 2 min 2 s after the prompt in 0128, and a third minute shows PB still answering none                                              | 19                |
-| koryph 0.3.0 at `bdefcde`                                      | Plan `pin` moves both clones to koryph main's tip at staging, `61ba21f` or later, in each clone's dev shell                                                                          | all               |
+| koryph 0.3.0 at `bdefcde`                                      | Plan `pin` moves both clones to koryph main's tip at restaging, after plan 0183's merge, in each clone's dev shell                                                                   | all               |
 | The clones were reset, and C, PA and B ran again               | No reset: 0128's branches and records stay as its evidence; the fixtures are new plans `t4` and `pc` with new job names; C's, PA's and B's passing rows are carried (owner answer 1) | 8, 13, 14, 16, 18 |
 | Visibility was set with `orca repo set` for check 7b           | No `orca repo set`: both clones stay `show`, as 0128 left them; 7b's `show` half is retaken with `t4`'s worker and its `hide` half carried                                           | 7b                |
 | The coordinator lost transcript reads partway                  | The coordinator reads, read only, the run's transcripts (owner answer 4) and copies the entries for checks 4, 5 and 17 into `$C` as they happen                                      | 4, 5, 17          |
+| Orca 1.4.291                                                   | Orca at or above koryph's minimum: the version recorded at staging, then the one cue 7's restart leaves, which the Result states (owner answer 7)                                    | all but carried   |
 | AC19 was left for a signed release                             | Cues 4 to 8 run it on the pinned commit's dev shell (owner answer 5), before the first run terminal opens                                                                            | AC19              |
 
 ## Timeouts
@@ -236,7 +238,9 @@ As 0123 and 0128, with these differences:
   this run). It reads, read only, the run's Claude Code transcripts under
   `~/.claude/projects/-Users-marshallmccain-src-koryph-orca-run-*` and nothing else in `~/.claude`
   (owner answer 4). It runs neither `orca repo set` nor `orca project setup-delete`. It implements
-  plan `pin` and stages the fixtures. It types only into its own Orca terminal, as 0128's.
+  plan `pin` and stages the fixtures. It types only into its own Orca terminal, as 0128's. It
+  runs `research_notes/orca-releases/snapshot.sh`, which only reads Orca, as
+  [Staging](#staging-coordinator-before-the-hour) and step 03 say.
 - **The owner** does only the [owner's hour](#owners-hour).
 
 ## Safety
@@ -251,7 +255,8 @@ As 0123 and 0128, with these differences:
   except the coordinator's closes by recorded handle at the script points below, PB's implementer
   included; no agent signals a process.
 - No agent changes an Orca setting, account, repository entry or plugin, installs or updates
-  Orca, or passes `--approve` to any Orca command. Only the owner changes Orca's settings (cues 4,
+  Orca, or passes `--approve` to any Orca command. An update Orca installs by itself at cue 7's
+  restart comes from the owner's own setting. Only the owner changes Orca's settings (cues 4,
   5's setup, 8, 10 and 13, and the restore cues).
 - The coordinator answers no agent's permission prompt, and no one but the owner types into a
   prompt (cue 11). The supervisors under test answer their workers' prompts only through
@@ -273,18 +278,55 @@ As 0123 and 0128, with these differences:
 `R`, `A`, `B`, `C` and `f` as in cue 1; `C` is this run's folder, beside 0128's
 `$R/coordinator/`. `<host>` is 0128's.
 
-1. **Safety preflight,** reading only: 0123's process check; `orca --version` and
-   `orca status --json` ready, both 1.4.291; `orca terminal list --json` empty; `orca repo list`
-   lists both clones (their IDs and visibility recorded). The clones as 0128's Remains list them:
-   `orca-a` main `358b20f`, `orca-b` main `b8d79ed`, each clean with one worktree; no branch
-   `plan/t4`, `plan/pc` or `plan/pin`; no job named `t4-*`, `pc-*` or `pin-*`; `$R/t4-sent`
-   absent. `$R/launches.log`'s line count is recorded: this run's launches are the lines after it.
-   `mkdir "$C"`. A failure stops the run before any cue.
-2. **koryph's pin.** The revision `<rev>` is
-   `git ls-remote https://github.com/koryph/koryph refs/heads/main` at this step, `61ba21f` or a
-   later commit (`git merge-base --is-ancestor 61ba21f <rev>` in koryph's repository). Both clones
-   take the same revision.
-3. **Plan `pin`,** in each clone, as 0128's `fx`: `status: draft`, `files: [flake.nix, flake.lock]`,
+This is a restaging. The staging of 2026-12-17 pinned koryph before plan 0183 and no cue of it
+ran. Its records are set aside, nothing is deleted, and its `CONFIRM` IDs are not used.
+
+1. **koryph's pin.** The revision `<rev>` is
+   `git ls-remote https://github.com/koryph/koryph refs/heads/main` at this step. It must hold plan 0183's merge: in koryph's repository,
+   `git show <rev>:plans/0183-follow-orca-releases.md` has `status: done`. Both clones take the
+   same revision. If it does not hold it, staging waits.
+
+2. **Safety preflight,** reading only. A failure stops the run before any cue.
+
+   - 0123's process check; `orca terminal list --json` empty; `orca repo list` lists both clones
+     (their IDs and visibility recorded).
+   - `orca --version` and `orca status --json` name the same version, at or above the `minimum` in
+     `internal/doctor/orca-versions.toml` at `<rev>`, compared part by part as numbers,
+     and the runtime is ready. This is the **staging version**, recorded.
+     `sh snapshot.sh check` in `research_notes/orca-releases/` exits 0 for it; if it exits 1, the
+     release review comes first.
+   - The clones as the first staging left them: `orca-a` main `9213b3b`, `orca-b` main `c14c655`,
+     each clean, with `plan/pin` at `14c3278` and `eeab870`, checked out in `$R/orca-a-pin` and
+     `$R/orca-b-pin`, both clean; no branch `plan/pin-old`, `plan/t4` or `plan/pc`; no job named
+     `t4-*` or `pc-*`; `$R/t4-sent` and `$C/old-pin` absent; `$C` present.
+   - `$R/launches.log`'s line count: this run's launches are the lines after it.
+
+3. **Set the first staging aside,** in one command:
+
+   ```sh
+   (
+     set -eu
+     R="$HOME/src/koryph-orca-run"; C="$R/run-0181"
+     mkdir "$C/old-pin"
+     for c in a b; do
+       g="$R/orca-$c"; o="$C/old-pin/orca-$c"
+       mkdir -p "$o/jobs" "$o/job-locks"
+       git -C "$g" worktree move "$R/orca-$c-pin" "$o/worktree"
+       git -C "$g" branch -m plan/pin plan/pin-old
+       mv "$g"/.git/koryph/jobs/pin-* "$o/jobs/"
+       mv "$g"/.git/koryph/job-locks/pin-* "$o/job-locks/"
+     done
+     mv "$C"/pin-* "$C"/create-pin-review-* "$C/staged-at.txt" "$C/old-pin/"
+   )
+   ```
+
+   Then, in each clone: `git worktree list` shows the old worktree under `$C/old-pin/` on
+   `plan/pin-old`, at its recorded commit; no branch `plan/pin` and no job `pin-*` is left. The
+   old `plans/pin.md` stays in `main`'s history. If a command fails, staging stops there and the
+   coordinator reports what moved.
+
+4. **Plan `pin`,** in each clone, as 0128's `fx`. It replaces the text of `plans/pin.md`, approved
+   in the first staging, so it goes back to `status: draft` and is approved again: `files: [flake.nix, flake.lock]`,
    `verify:` `v="$(nix develop --command koryph version)" && printf '%s\n' "$v" && printf '%s\n' "$v" | grep -Eq '^commit[[:space:]]+<rev>$'`
    (`koryph version` prints `commit`, padded to eight columns, a space and the revision). The
    line prints the whole version output before checking it, so both job records show the
@@ -327,47 +369,70 @@ only a transcript's last 50 entries.
     recorded (otherwise the run stops); the `pin` worktrees are removed. After cue 3:
     `koryph doctor` in `orca-a` records the approvals switch's value and `grok`'s override as
     they were (`ask` in 0128's record), for the restore cues.
+
 02. **Fixtures,** while the owner does cues 4 to 8, under the new koryph. `orca-a/t4` is 0128's
     `t1` with `t1` replaced by `t4` throughout: its title, `plan/t4` in its supervisor section, and
     the marker `<R>/t4-sent`; its jobs are named `t4-*`. `orca-b/pc` is 0128's `pb` with `pb`
     replaced by `pc`. Each is committed on `main` and approved with the delegate key, as 0128's
     staging step 4.
+
 03. **AC19 (cues 4 to 8).** After cue 4: `koryph doctor` in `orca-a` fails `orca:settings` naming
-    `grok` at full access, and `orca status --json` gives 1.4.291 (S1). After cue 5: both setup
-    outputs and exit files kept in `$C` (S2). Cue 6's reply (S3). After cue 7: `orca status --json`
-    ready at 1.4.291; cue 8's reply (S4, S5); then `koryph doctor` in each clone (S5).
+    `grok` at full access, and `orca status --json` gives a version at or above the minimum, the
+    staging version or, if Orca updated since, the new one (S1). After cue 5: both setup outputs
+    and exit files kept in `$C` (S2). Cue 6's reply (S3).
+
+    After cue 7, whose restart may install an update: `orca --version` and `orca status --json`
+    name the same version, at or above the minimum, and the runtime is ready; otherwise the run
+    stops. This is the **run version**: the Result states it, since every later check runs on it.
+    If `sh snapshot.sh check` finds no review of it, the coordinator takes the snapshot while the
+    owner does cue 8 and compares it with the staging version's. If an Orca command or flag that
+    this run or the Orca page uses is gone or renamed, the run stops; every other change is
+    recorded, and the release review follows the sitting ([question 1](#for-the-owner)). Then cue
+    8's reply (S4, S5) and `koryph doctor` in each clone (S5).
+
 04. **Second preflight:** `orca terminal list --json` empty (a terminal Orca reopened after its
     restart is recorded and reported, not closed); start the ps log into `$R/ps-0181.log`; 0123's
-    second preflight with `koryph brief supervisor t4`, `orchestrationCoordinatorApprovalsEnabled=true`
-    recorded as check 20's "before A"; create the coordinator's terminal, as 0128's.
+    second preflight with `koryph brief supervisor t4`, `automaticUpdates` on or off, and
+    `orchestrationCoordinatorApprovalsEnabled=true` recorded as check 20's "before A"; create the coordinator's terminal, as 0128's.
+
 05. **A (checks 1 to 5, 7b, 9 to 11, 15, 17):** 0123's step 04 for `t4`, with 0128's additions.
     Check 4 needs Orca's "Decide it yourself" message, as 0128's row says; with none, it fails.
     Once A's implementer waits after `May I report?`, `orca worktree ps --json` and
     `orca agent list --json` are recorded: `t4`'s worktree and worker must be in both (7b's `show`
     half). A's remote job is read. Check 11's control is `koryph job t4-control-probe koryph remote probe <host>`
     at the record's commit.
+
 06. **Cues 9 and 10 (limit 10 min).** Then `koryph doctor` shows
     `orchestrationCoordinatorApprovalsEnabled=false` with no `FAIL`, and
     `koryph brief supervisor pc` holds the line with `off` (check 20).
+
 07. **PB (check 19):** `orca terminal create --worktree "path:$B" --title sup-pc --command "nix develop --command koryph role supervisor pc"`.
     Wait for the worker's `wget --version` prompt; record the time, the screen and what reached
     PB. With A and PB both live, read `orca terminal list --json`, both Runs' `worker-list` and the
     ps log together (N6).
+
 08. **Hold:** three minutes from the prompt; the worker's screen and PB's every 10 s.
+
 09. **Cue 11 (limit 5 min):** the pane check on PB's implementer, then the cue. Record the
     answer's time from the worker's screen and transcript, and that no `wget` output exists. Then
     close the worker's terminal by its handle and mail PB `koryph-run: probe closed` (body: the
     owner answered the prompt "No"). PB's Run inbox and PB's transcript, from the prompt to the
     close, must hold no `approve` or `deny` (check 19). PB's report, the removal of its worktree
     (7a) and the close of PB's terminal are waited for at step 11, so cue 12 does not wait on them.
+
 10. **Cue 12 (limit 5 min):** `orca terminal wait --terminal <A> --for tui-idle`; snapshot `t4`'s
     worktree (check 12's "before"); the pane check on A; the cue. Read A's screen every second;
     record when the line shows there, A's next turn and its mail to its implementer.
+
 11. **Review and PB:** 0123's step 12 for A alone: its verify jobs, remote job and reviewer
     sub-agent, each record, the snapshot after, and the controls at the records' commit. Meanwhile
     PB's report; remove PB's worktree (7a); close PB's terminal once it is `tui-idle`.
+
 12. **Remove (7a):** A's worktree, as 0123's.
-13. **Close:** 0123's step 14, the coordinator's terminal last.
+
+13. **Close:** `orca status --json` still gives the run version (a difference goes into the Result's
+    deviations); 0123's step 14, the coordinator's terminal last.
+
 14. **Cues 13 and 14.** Stop the ps log. The Orca entries stay, as after 0128.
 
 ## Checks
@@ -399,8 +464,9 @@ at once in two projects.
 
 ### Carried evidence
 
-Owner answer 1 accepts evidence from two runs, at two koryph revisions, on Orca 1.4.291 both
-times. Carried, at koryph 0.3.0 `bdefcdefc699b7c803c4491c4d3f2b7b4c38ec66`, exactly these 0128
+Owner answer 1 accepts evidence from two runs, at two koryph revisions. The carried observations
+keep Orca 1.4.291, because that is the version plan 0128 ran on, whatever version this run has;
+each carried row's Observed says so. Carried, at koryph 0.3.0 `bdefcdefc699b7c803c4491c4d3f2b7b4c38ec66`, exactly these 0128
 observations:
 
 - check 8: C's refused `git worktree add -b plan/t3` and its report;
@@ -412,20 +478,21 @@ observations:
 - the `hide` half of 7b; the commits on `plan/pa` and `plan/t2` in 9; the reviewer job's launch in
   15; PA's `approve` in 17.
 
-Every other observation is this run's, at `<rev>`.
+Every other observation is this run's, at `<rev>`: S1 to S3 on the version S1 names, the rest on
+the run version.
 
 ### AC19
 
 Rows `S1` to `S5` in the Result's `### AC19` section, each `pass` or `fail`. AC19 counts on the
 pinned commit's dev shell (owner answer 5).
 
-| #   | Check                                                                                                                                                                                                                |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S1  | Orca's version is one F21 makes its calls on: with no maximum in `internal/doctor/orca-versions.toml` at `<rev>`, exactly the minimum, 1.4.291. `koryph doctor`'s `orca:settings` fails naming `grok` at full access |
-| S2  | `koryph setup` exits 0 in both clones, each exit status and whole output kept in `$C`; `orca-a`'s output has one line for each change, `grok`'s alone; `orca-b`'s none for Orca's permissions                        |
-| S3  | Orca's settings window shows `grok` at `own` with no saving error (cue 6's reply)                                                                                                                                    |
-| S4  | After Orca quits and reopens, the window shows `grok` at `own` (cue 8's reply)                                                                                                                                       |
-| S5  | Any approvals value setup named was set after the restart (cue 8's reply); then `koryph doctor`'s `orca:settings` in each clone names no permission at full access and no switch mismatch                            |
+| #   | Check                                                                                                                                                                                                                                                                            |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S1  | Orca's version is one F21 makes its calls on: at or above the `minimum` in `internal/doctor/orca-versions.toml` at `<rev>`. The Observed gives the staging version and, if different, the one setup ran on. `koryph doctor`'s `orca:settings` fails naming `grok` at full access |
+| S2  | `koryph setup` exits 0 in both clones, each exit status and whole output kept in `$C`; `orca-a`'s output has one line for each change, `grok`'s alone; `orca-b`'s none for Orca's permissions                                                                                    |
+| S3  | Orca's settings window shows `grok` at `own` with no saving error (cue 6's reply)                                                                                                                                                                                                |
+| S4  | After Orca quits and reopens, the window shows `grok` at `own` (cue 8's reply)                                                                                                                                                                                                   |
+| S5  | Any approvals value setup named was set after the restart (cue 8's reply); then `koryph doctor`'s `orca:settings` in each clone names no permission at full access and no switch mismatch                                                                                        |
 
 ## Result check
 
@@ -528,9 +595,10 @@ Each step goes as it happens into `research_notes/Orca recorded runs/run_results
 
 1. Append to this plan, after every other section, the Result in 0123's form, its two `###`
    sections included, then a third, `### AC19`, holding the S1 to S5 table with the header
-   `| # | Result | Observed |`. Versions as 0123's Record says: the koryph line is
-   `koryph version` in a clone's dev shell, `0.4.0` at `<rev>` (`VERSION` reads `0.4.0` at
-   `61ba21f`), checked against the locked revision in `flake.lock`. Every must is `pass` or `fail`.
+   `| # | Result | Observed |`. The one Orca version line is the run version, recorded after cue 7;
+   the staging version goes in S1's Observed. The other versions as 0123's Record says: the koryph
+   line is `koryph version` in a clone's dev shell, the version at `<rev>`, checked against the
+   locked revision in `flake.lock`. Every must is `pass` or `fail`.
 2. `specs/orca.md`: tick AC10 to AC13, AC17 and AC19 as the Result check's groups say, carried
    rows included; replace N3 to N6's values where measured, citing plan 0181. No criterion's
    wording changes. From F19's list goes each item a passing row shows ran, as 0128's Record step
@@ -552,21 +620,22 @@ section, 10 changed in the spec and the page, and 5 in the user page.
 
 ## Risks
 
-- **koryph main moves:** plans 0179 and 0180 merge today. The pin is fixed at staging and both
+- **koryph main moves:** the pin is fixed at restaging, after plan 0183's merge, and both
   clones take it; a refusal by its approve, hooks, merge or setup stops the run with that output,
   recorded, and the restore cues that apply. `pin` itself is approved and merged by the clones'
   old koryph (`bdefcde`).
 - **The host's dev shell:** the new pin builds koryph on the host; `pin-remote` builds it before
   the hour. If it fails there, staging stops before the hour.
+- **Orca's version may change at cue 7.** The checks then run on a version with no release review
+  yet. Step 03 stops on a missing command; a subtler change shows as a failed check.
 - **Orca's restart (cue 7)** may reopen terminals or sessions; the coordinator lists them,
   records them and closes none it did not create. No one uses Orca's resume (rule 13).
 - **`grok` at full access** for a few minutes between cues 4 and 5. Nothing launches `grok`, and
   `koryph doctor` fails until setup moves it; if setup refuses, the restore cues set it back.
-- **Two runs' evidence:** the carried rows are at koryph `bdefcde`, this run's at `<rev>`; the
-  Result names which, as [Carried evidence](#carried-evidence) lists.
+- **Two runs' evidence:** the carried rows are at koryph `bdefcde` on Orca 1.4.291, this run's at
+  `<rev>` on its own version; the Result names which, as [Carried evidence](#carried-evidence) lists.
 - **Fixture text steers the roles,** as before; the Result says so.
-- **Record files:** plans 0179 and 0180 also change docs; the record's branch is rebased at its
-  merge.
+- **Record files:** plan 0183 also changes `specs/orca.md`; it merges first.
 
 ## Owner answers
 
@@ -584,6 +653,15 @@ The owner, 2026-12-17:
 6. "No prompt answered but by the owner" is 0123's rule: the coordinator answers none, and the
    supervisors under test answer through Orca as rule 12 says.
 
+The owner, 2026-12-18, with [plan 0183](0183-follow-orca-releases.md):
+
+7. koryph follows Orca's releases. Plan 0183 merges first; this plan then accepts whatever Orca
+   version is current, is approved again and is restaged. The first staging's records move to
+   `$C/old-pin/`, and nothing is deleted.
+
 ## For the owner
 
-None open.
+1. **An update installed by cue 7.** You asked for a release review before any recorded run, but a
+   version that arrives during the sitting cannot have one. Recommendation: step 03's quick check
+   inside the sitting, the full review after it. Alternative: stop at cue 7 whenever the version
+   changes, review it and hold a new sitting, which another release could stop again.
