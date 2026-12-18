@@ -34,9 +34,17 @@ func TestApprove(t *testing.T) {
 	})
 	approved := r.ok(t, "rev-parse", "main")
 	t.Run("approving it again is refused, and main is unchanged", func(t *testing.T) {
-		r.fails(t, `plans/t\.md on main already has status: approved`, refusal, approveAs("key", "t")...)
+		r.fails(t, `plans/t\.md on main has status: approved, not draft`, refusal, approveAs("key", "t")...)
 		if out := r.ok(t, "rev-parse", "main"); out != approved {
 			t.Errorf("main moved to %s", out)
+		}
+	})
+	r.plan("d", "done", false)
+	done := r.id(t, "main")
+	t.Run("approving a done plan is refused as already merged, and main is unchanged", func(t *testing.T) {
+		r.fails(t, `plans/d\.md on main has status: done, so it is already merged`, refusal, approveAs("key", "d")...)
+		if r.id(t, "main") != done {
+			t.Errorf("main moved to %s", r.id(t, "main"))
 		}
 	})
 

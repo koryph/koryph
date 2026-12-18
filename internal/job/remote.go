@@ -185,6 +185,10 @@ func job(r *git.Repo, o report.IO, host, target string, slot *os.File) (int, err
 	report.Progress(o.Err, o.Log, "remote", "job on "+host)
 	cmd := exec.Command("sh", "-c", jobScript, "job", target, r.Main)
 	if host != "local" {
+		// The two refs the bundle holds; the option shows what a merge commit itself brought in.
+		if err := r.SecretScan(o, "--log-opts=--diff-merges=first-parent HEAD "+r.MainRef()); err != nil {
+			return 0, err
+		}
 		// base64 keeps the script intact whatever the remote login shell is; the target is validated.
 		cmd = exec.Command(
 			"ssh",

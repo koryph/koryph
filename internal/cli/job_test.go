@@ -75,6 +75,31 @@ func TestJob(t *testing.T) {
 		}
 	})
 
+	// limited runs job name's line under /bin/sh's limit of blocks on the size of a file, past which a write fails.
+	limited := func(blocks, name, line string) (string, int) {
+		out, err := r.try("/bin/sh", "-c", `ulimit -f "$1"; exec koryph job "$2" "$3"`, "sh", blocks, name, line)
+		return out, exitStatus(err)
+	}
+	t.Run("a job whose output cannot all be written shows it all, fails and has no status", func(t *testing.T) {
+		out, code := limited("1", "full", "printf %04096d 0")
+		if code != 4 || !strings.Contains(out, strings.Repeat("0", 4096)) ||
+			!strings.Contains(out, "cannot write the record of job full: ") {
+			t.Errorf("status %d:\n%s", code, out)
+		}
+		if got := r.record(t, "full"); !strings.HasSuffix(got, "status: -") {
+			t.Errorf("record:\n%s", got)
+		}
+	})
+	t.Run("a job whose record cannot be started fails, and the old record's status is gone", func(t *testing.T) {
+		if out, code := limited("0", "a", "true"); code != 4 ||
+			!strings.Contains(out, "cannot write the record of job a: ") {
+			t.Errorf("status %d:\n%s", code, out)
+		}
+		if got := r.record(t, "a"); !strings.HasSuffix(got, "\noutput: -\nstatus: -") {
+			t.Errorf("record:\n%s", got)
+		}
+	})
+
 	// Each child waits on a FIFO that nothing writes.
 	fifo, left := filepath.Join(probe, "fifo"), filepath.Join(probe, "left")
 	for _, f := range []string{fifo, left} {

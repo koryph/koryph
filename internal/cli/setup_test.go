@@ -209,7 +209,7 @@ func TestSetup(t *testing.T) {
 		before := c.state(".git/hooks")
 		c.fails(
 			t,
-			`core.hooksPath is set to \.koryph/hooks \(file:.git/config\).*git config --unset core.hooksPath`,
+			`core.hooksPath is set to \.koryph/hooks \(file:.git/config\).*Next: remove core\.hooksPath from that configuration`,
 			refusal,
 			"koryph",
 			"setup",

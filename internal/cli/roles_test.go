@@ -758,7 +758,7 @@ func TestRoleLinks(t *testing.T) {
 				"go on and report the gap. Take a skill from outside the project only through koryph's fetch, never " +
 				"by copying it in. Place or change a skill only on the branch of an approved plan, which takes an " +
 				"approver's key ([autonomy](docs/workflow.md#autonomy)). Never read fetched content that is " +
-				"waiting for approval.",
+				"waiting for approval, unless you are the reviewer of the plan that pins it.",
 			"roles/implementer.md": "When no skill of the project fits the work, report the gap under `Proposed, not built`.",
 			"roles/planner.md": "Plan a skill change as its own plan. Its `files:` list the skill's folder as " +
 				"`.agents/skills/<name>/*`, and `.claude/skills` too while that link is missing",

@@ -34,7 +34,7 @@ func PreCommit(r *git.Repo, o report.IO, author func() (string, error)) func() e
 		if err := plan.RequireAuthor(r, a); err != nil {
 			return err
 		}
-		if err := secretScan(r, o, "--staged"); err != nil {
+		if err := r.SecretScan(o, "--staged"); err != nil {
 			return err
 		}
 		return checkFormat(r, o, c)

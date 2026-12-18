@@ -140,21 +140,28 @@ func (r *repo) install(t *testing.T, name, block string) {
 func TestSkillSources(t *testing.T) {
 	c, s := doctored(t), published(t)
 	c.plan("p", "draft", false)
-	for _, bad := range []struct{ name, entries string }{
-		{"an scp-like address", `"git@example.com:skills.git"`},
-		{"a relative path", `"skills.git"`},
-		{"an http address", `"http://example.com/skills.git"`},
-		{"an ext:: address", `"ext::git-remote-x"`},
-		{"a leading -", `"--upload-pack=x"`},
-		{"a password", `"https://user:secret@example.com/skills.git"`},
-		{"a query", `"https://example.com/skills.git?x=1"`},
-		{"white space", `"https://example.com/my skills.git"`},
-		{"a duplicate", `"https://example.com/skills.git", "https://example.com/skills.git"`},
+	for _, bad := range []struct {
+		name, entries string
+		place         int
+	}{
+		{"an scp-like address", `"git@example.com:skills.git"`, 1},
+		{"a relative path", `"skills.git"`, 1},
+		{"an http address", `"http://example.com/skills.git"`, 1},
+		{"an ext:: address", `"ext::git-remote-x"`, 1},
+		{"a leading -", `"--upload-pack=x"`, 1},
+		{"a password", `"https://user:secret@example.com/skills.git"`, 1},
+		{"a query", `"https://example.com/skills.git?x=1"`, 1},
+		{"white space", `"https://example.com/my skills.git"`, 1},
+		{"a duplicate", `"https://example.com/skills.git", "https://example.com/skills.git"`, 2},
 	} {
 		c.onMain("koryph.toml", "[skill]\nsources = ["+bad.entries+"]\n")
 		t.Run(bad.name+" fails doctor's config check and the approval", func(t *testing.T) {
-			c.broken(t, `config: refused to use koryph\.toml: .*skill\.sources`)
-			c.fails(t, `refused to use koryph\.toml: .*skill\.sources`, refusal, approveAs("key", "p")...)
+			why := fmt.Sprintf(`refused to use koryph\.toml: the skill\.sources entry %d on main `, bad.place)
+			out := c.broken(t, "config: "+why)
+			c.fails(t, why, refusal, approveAs("key", "p")...)
+			if strings.Contains(out, "secret") {
+				t.Errorf("doctor prints the password:\n%s", out)
+			}
 		})
 	}
 	c.onMain("koryph.toml", "[skill]\nsources = [\"https://example.com/skills.git\", "+
@@ -173,12 +180,15 @@ func TestSkillSources(t *testing.T) {
 			t.Errorf("status %d:\n%s", code, out)
 		}
 	})
+	c.onMain("koryph.toml", "[skill]\nsources = [\"https://example.com/skills.git\"]\n")
 	c.git("switch", "-q", "-c", "plan/b")
 	c.stage("koryph.toml", "[skill]\nsources = [\""+s.address+"\"]\n")
 	c.git("commit", "-q", "--no-verify", "-m", "test: a source on a plan's branch")
 	before := c.objects(t)
 	t.Run("a source listed only on a plan's branch is refused and fetches nothing", func(t *testing.T) {
-		if out, code := c.fetched(s.address, "skills/good"); code != 3 || !strings.Contains(out, "(UC1)") {
+		if out, code := c.fetched(s.address, "skills/good"); code != 3 ||
+			!strings.Contains(out, `skill.sources on main does not list the source of skill "good"`) ||
+			strings.Contains(out, s.address) {
 			t.Errorf("status %d:\n%s", code, out)
 		}
 		if after := c.objects(t); after != before {

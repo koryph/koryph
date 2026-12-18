@@ -137,6 +137,24 @@ func TestRemote(t *testing.T) {
 			refusal,
 			append(env, "SSH_FAIL=255", "koryph", "remote", "probe", "box-x")...)
 	})
+
+	r.git("switch", "-q", "-c", "clean")
+	r.onMain("docs/user/clean.md", "clean\n")
+	r.git("switch", "-q", "main")
+	r.git("merge", "-q", "--no-ff", "--no-commit", "clean")
+	r.onMain("docs/user/leak.md", leak) // the merge commit itself adds it
+	r.git("rm", "-q", "docs/user/leak.md")
+	r.git("commit", "-q", "--no-verify", "-m", "test: delete the token") // setup only
+	r.git("switch", "-q", "clean")
+	_ = os.Remove(filepath.Join(probe, "ssh-host"))
+	t.Run("a token that only a merge in main's history holds is refused before ssh starts", func(t *testing.T) {
+		r.fails(t, "gitleaks found", refusal, append(env, "koryph", "remote", "probe", "box-x")...)
+		if host := read("ssh-host"); host != "" {
+			t.Errorf("ssh to %q", host)
+		}
+	})
+	r.git("switch", "-q", "main")
+
 	r.git("branch", "-M", "trunk")
 	r.git("config", "koryph.main", "trunk")
 	t.Run("in a clone whose main branch is trunk, the job's bundle and checkout carry trunk", func(t *testing.T) {

@@ -95,7 +95,7 @@ func InstallHooks(r *git.Repo, o report.IO, args []string) error {
 		return report.Refuse(
 			"the setup",
 			"core.hooksPath is set to "+p+" ("+origin+"), so git would not run the hooks in "+dir,
-			"git config --unset core.hooksPath",
+			"remove core.hooksPath from that configuration",
 			"owner",
 		)
 	}

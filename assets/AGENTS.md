@@ -80,7 +80,7 @@ Every session has one role and follows its page in [`.koryph/roles/`](roles/); e
   and report the gap. Take a skill from outside the project only through koryph's fetch, never
   by copying it in. Place or change a skill only on the branch of an approved plan, which takes
   an approver's key ([autonomy](docs/workflow.md#autonomy)). Never read fetched content that is
-  waiting for approval.
+  waiting for approval, unless you are the reviewer of the plan that pins it.
 
 ## Commands
 

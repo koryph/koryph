@@ -47,8 +47,11 @@ func Approve(r *git.Repo, o report.IO, slug string) error {
 	if err != nil {
 		return err
 	}
-	if p.Status == "approved" {
-		return report.Refuse("the approval", file+" on "+r.Main+" already has status: approved",
+	if p.Status == "done" {
+		return plan.RefuseMerged(r, slug)
+	}
+	if p.Status != "draft" {
+		return report.Refuse("the approval", file+" on "+r.Main+" has status: "+p.Status+", not draft",
 			"to change the plan, edit it with status: draft, commit it, then koryph approve "+slug, "owner")
 	}
 	if p.Target() == 0 {

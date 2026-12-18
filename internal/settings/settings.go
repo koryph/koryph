@@ -261,7 +261,7 @@ func validate(repo *git.Repo, c Config) error {
 			why = "is listed twice"
 		}
 		if why != "" {
-			return configRefuse(repo, fmt.Sprintf("the skill.sources entry %q on %s %s", address, repo.Main, why))
+			return configRefuse(repo, fmt.Sprintf("the skill.sources entry %d on %s %s", i+1, repo.Main, why))
 		}
 	}
 	// The float ranges are negated so NaN, which TOML allows, is refused too.

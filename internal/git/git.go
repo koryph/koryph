@@ -281,3 +281,20 @@ func (r *Repo) withSigners(allowed string, args ...string) (string, int, error) 
 	}
 	return r.runWith([]string{"-c", "gpg.ssh.allowedSignersFile=" + signers.Name()}, args)
 }
+
+// SecretScan runs gitleaks with its findings on the terminal.
+func (r *Repo) SecretScan(o report.IO, args ...string) error {
+	cmd := exec.Command(
+		"gitleaks",
+		append([]string{"git", "--no-banner", "--redact", "--log-level", "warn", "--exit-code", "99"}, args...)...)
+	cmd.Dir, cmd.Stdout, cmd.Stderr = r.Top, o.Out, o.Err
+	err := o.Run(cmd)
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 99 {
+		return report.Refuse("the change", "gitleaks found what looks like a secret (redacted above)",
+			"remove it from the commits; the owner decides whether it is a false positive", "owner")
+	} else if err != nil {
+		return report.Fail("gitleaks failed: %v", err)
+	}
+	return nil
+}

@@ -6,6 +6,7 @@
 package job
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -73,13 +74,22 @@ func Run(repo *git.Repo, o report.IO, name string, words []string) (int, error) 
 	if code != 0 {
 		commit = "none\n"
 	}
-	_ = os.RemoveAll(dir)
-	_ = os.MkdirAll(dir, 0o755)
-	_ = os.WriteFile(filepath.Join(dir, "line"), []byte(line+"\n"), 0o644)
-	_ = os.WriteFile(filepath.Join(dir, "commit"), []byte(commit), 0o644)
+	unwritten := func(err error) error { return report.Fail("cannot write the record of job %s: %v", name, err) }
+	if err := os.RemoveAll(dir); err != nil {
+		return 0, unwritten(err)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return 0, unwritten(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "line"), []byte(line+"\n"), 0o644); err != nil {
+		return 0, unwritten(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "commit"), []byte(commit), 0o644); err != nil {
+		return 0, unwritten(err)
+	}
 	out, err := os.Create(filepath.Join(dir, "output"))
 	if err != nil {
-		return 0, report.Fail("cannot write the record of job %s: %v", name, err)
+		return 0, unwritten(err)
 	}
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -103,8 +113,11 @@ func Run(repo *git.Repo, o report.IO, name string, words []string) (int, error) 
 	}
 	w.Close()
 	buf, shown := make([]byte, 64<<10), true
+	var lost error // the first failed write of the output, after which the file takes no more
 	keep := func(b []byte) {
-		_, _ = out.Write(b)
+		if lost == nil {
+			_, lost = out.Write(b)
+		}
 		if shown {
 			_, err := o.Out.Write(b)
 			shown = err == nil
@@ -171,7 +184,15 @@ wait:
 	if exit.Signaled() {
 		return 128 + int(exit.Signal()), nil
 	}
-	_ = os.WriteFile(filepath.Join(dir, "status"), []byte(strconv.Itoa(exit.ExitStatus())+"\n"), 0o644)
+	// A status says the rest of the record was written, so with output lost there is none.
+	if err := cmp.Or(lost, out.Close()); err != nil {
+		return 0, unwritten(err)
+	}
+	status := filepath.Join(dir, "status")
+	if err := os.WriteFile(status, []byte(strconv.Itoa(exit.ExitStatus())+"\n"), 0o644); err != nil {
+		_ = os.Remove(status)
+		return 0, unwritten(err)
+	}
 	return exit.ExitStatus(), nil
 }
 

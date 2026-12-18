@@ -78,16 +78,6 @@ func Merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, 
 		return report.Refuse("the merge", "plans/"+slug+".md states no size", "have the owner amend the plan on "+r.Main,
 			"owner")
 	}
-	n, err := plan.Lines(r, c, fork, orig)
-	if err != nil {
-		return err
-	}
-	if float64(n.Product) > c.Refinement.SizeCap*float64(p.Target())+settings.Eps && oversize == "" {
-		return report.Refuse("the merge", fmt.Sprintf("plan/%s adds %d lines of product code, over %g times its size: %d",
-			slug, n.Product, c.Refinement.SizeCap, p.Target()),
-			"have the reviewer state whether each line over the cap is needed; "+
-				"merge with OVERSIZE=<reason> and an approver's key", "owner")
-	}
 	// Checked before anything of the branch runs, and before a rebase could drop a merge commit.
 	if err := checkCommits(r, o, slug, p, fork+".."+orig); err != nil {
 		return err
@@ -106,6 +96,12 @@ func Merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, 
 	read, err := card(r, o, c, slug, tip, base, note, level)
 	if err != nil {
 		return err
+	}
+	if float64(read.n.Product) > c.Refinement.SizeCap*float64(p.Target())+settings.Eps && oversize == "" {
+		return report.Refuse("the merge", fmt.Sprintf("plan/%s adds %d lines of product code, over %g times its size: %d",
+			slug, read.n.Product, c.Refinement.SizeCap, p.Target()),
+			"have the reviewer state whether each line over the cap is needed; "+
+				"merge with OVERSIZE=<reason> and an approver's key", "owner")
 	}
 	if err := checkNote(c, p, read, slug, note); err != nil {
 		return err

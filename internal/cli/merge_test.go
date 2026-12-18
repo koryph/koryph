@@ -654,6 +654,23 @@ func TestMergeSize(t *testing.T) {
 		}
 	})
 
+	lines := strings.Repeat("test\n", 10)
+	r.onMain("docs/user/moved_test.go", lines)
+	r.approved(t, "m", "size: 1\nfiles:\n  - docs/user/*\nverify: []\n")
+	r.startBranch("m")
+	r.stage("docs/user/moved_test.go", lines+strings.Repeat("more\n", 3))
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	r.git("mv", "docs/user/moved_test.go", "docs/user/moved.go")
+	r.git("commit", "-q", "--no-verify", "-m", "test: make the test file a product file") // setup only
+	t.Run("test lines that the rebase makes product lines count towards the cap", func(t *testing.T) {
+		refs := r.ok(t, "for-each-ref")
+		r.fails(t, strings.Replace(capped, "plan/c", "plan/m", 1), refusal, merging("m", delegate)...)
+		if out := r.ok(t, "for-each-ref"); out != refs {
+			t.Errorf("refs:\n%s", out)
+		}
+	})
+
 	branch("f", "10", 1)
 	t.Run("a note without exactly one Fix cycles: line with a whole number is refused", func(t *testing.T) {
 		for _, note := range []string{

@@ -320,8 +320,12 @@ func SkillFetch(r *git.Repo, o report.IO, args []string) error {
 	}
 	update := len(args) == 1
 	if !slices.Contains(c.Skill.Sources, p.Source) {
-		return report.Refuse("the fetch", "skill.sources on "+r.Main+" does not list "+p.Source,
-			"an approver lists the source in koryph.toml through a plan (UC1)", "owner")
+		return report.Refuse(
+			"the fetch",
+			"skill.sources on "+r.Main+" does not list the source of skill "+strconv.Quote(p.Name),
+			"an approver lists the source in koryph.toml through a plan (UC1)",
+			"owner",
+		)
 	}
 	why, err := settings.AskFault(r, p.Name, p.Path, p.Ref)
 	if err != nil {

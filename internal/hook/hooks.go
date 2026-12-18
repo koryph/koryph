@@ -6,10 +6,8 @@ package hook
 
 import (
 	"bufio"
-	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
@@ -20,23 +18,6 @@ import (
 	"github.com/koryph/koryph/internal/report"
 	"github.com/koryph/koryph/internal/settings"
 )
-
-// secretScan runs gitleaks with its findings on the terminal.
-func secretScan(r *git.Repo, o report.IO, args ...string) error {
-	cmd := exec.Command(
-		"gitleaks",
-		append([]string{"git", "--no-banner", "--redact", "--log-level", "warn", "--exit-code", "99"}, args...)...)
-	cmd.Dir, cmd.Stdout, cmd.Stderr = r.Top, o.Out, o.Err
-	err := o.Run(cmd)
-	var exit *exec.ExitError
-	if errors.As(err, &exit) && exit.ExitCode() == 99 {
-		return report.Refuse("the change", "gitleaks found what looks like a secret (redacted above)",
-			"remove it from the commits; the owner decides whether it is a false positive", "owner")
-	} else if err != nil {
-		return report.Fail("gitleaks failed: %v", err)
-	}
-	return nil
-}
 
 // CommitMsg checks the subject and adds the trailers the branch's plan decides.
 func CommitMsg(r *git.Repo, file string) error {
@@ -189,7 +170,7 @@ func pushed(r *git.Repo, o report.IO, line string) error {
 	if _, err := r.Must("rev-list", "--quiet", scan); err != nil {
 		return err
 	}
-	return secretScan(r, o, "--log-opts="+scan)
+	return r.SecretScan(o, "--log-opts="+scan)
 }
 
 // mainPushed checks a push of main from remote, "" for a first push, to local, scan being the range scanned.
