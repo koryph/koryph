@@ -38,258 +38,39 @@ type listed struct {
 	major  int
 }
 
-// version is a version in npm's order; pre holds its pre-release identifiers, none for a release.
-type version struct {
-	major, minor, patch int
-	pre                 []string
-}
+// versionText is a version in npm's grammar, alone or after ^, ~ or =, each of which stays within its major: an
+// optional v, the major, then optionally a minor and a patch, each digits or a wildcard, and after a patch a
+// pre-release and build metadata. It captures the major.
+var versionText = regexp.MustCompile(`^[~^=]?v?(\d+)(?:\.(?:\d+|[xX*])(?:\.(?:\d+|[xX*])` +
+	`(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)?)?$`)
 
-// compare orders a and b as npm does: by major, minor and patch, a pre-release below its release, and two
-// pre-releases of one version identifier by identifier, a shorter list below a longer one it begins.
-func compare(a, b version) int {
-	if c := cmp.Or(cmp.Compare(a.major, b.major), cmp.Compare(a.minor, b.minor), cmp.Compare(a.patch, b.patch)); c != 0 {
-		return c
-	}
-	if len(a.pre) == 0 || len(b.pre) == 0 {
-		// A release, with no pre-release, sorts above every pre-release of its version.
-		return cmp.Compare(len(b.pre), len(a.pre))
-	}
-	for i := range min(len(a.pre), len(b.pre)) {
-		if c := compareIdentifier(a.pre[i], b.pre[i]); c != 0 {
-			return c
-		}
-	}
-	return cmp.Compare(len(a.pre), len(b.pre))
-}
-
-// compareIdentifier orders two pre-release identifiers: numeric ones as numbers and below alphanumeric ones,
-// alphanumeric ones in ASCII order.
-func compareIdentifier(a, b string) int {
-	numeric := func(s string) bool { return strings.Trim(s, "0123456789") == "" }
-	switch {
-	case numeric(a) && numeric(b):
-		return cmp.Or(cmp.Compare(len(a), len(b)), strings.Compare(a, b))
-	case numeric(a):
-		return -1
-	case numeric(b):
-		return 1
-	}
-	return strings.Compare(a, b)
-}
-
-// versionText is a version in npm's grammar: an optional v, a major, then optionally a minor and a patch, each
-// digits or a wildcard, and after a patch a pre-release and build metadata.
-var versionText = regexp.MustCompile(`^v?(\d+)(?:\.(\d+|[xX*])(?:\.(\d+|[xX*])` +
-	`(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)?)?$`)
-
-// parseVersion reads text as a version; parts is the count of its leading parts given as digits, the major, minor
-// and patch, fewer than 3 for a partial version such as 5 or 5.x, whose other parts are 0.
-func parseVersion(text string) (v version, parts int, ok bool) {
-	m := versionText.FindStringSubmatch(text)
-	if m == nil {
-		return version{}, 0, false
-	}
-	for i, part := range []*int{&v.major, &v.minor, &v.patch} {
-		n, err := strconv.Atoi(m[i+1])
-		if err != nil {
-			// A wildcard or a missing part ends the parts given; a major too large to read reads as none.
-			break
-		}
-		*part, parts = n, parts+1
-	}
-	if parts == 3 && m[4] != "" {
-		v.pre = strings.Split(m[4], ".")
-	}
-	return v, parts, parts > 0
-}
-
-// raised is v with its part i, 0 the major to 2 the patch, one higher, the parts after it 0 and no pre-release.
-func raised(v version, i int) version {
-	parts := [3]int{v.major, v.minor, v.patch}
-	parts[i]++
-	for j := i + 1; j < 3; j++ {
-		parts[j] = 0
-	}
-	return version{major: parts[0], minor: parts[1], patch: parts[2]}
-}
-
-// lowestOf is the lowest pre-release of v's version, as npm writes an upper bound that leaves out the next
-// version's pre-releases: 6.0.0-0 for 6.0.0.
-func lowestOf(v version) version {
-	return version{major: v.major, minor: v.minor, patch: v.patch, pre: []string{"0"}}
-}
-
-// above is the lowest version above the full version v: the next patch's lowest pre-release for a release, and v
-// with .0 appended to its pre-release for a pre-release.
-func above(v version) version {
-	if len(v.pre) == 0 {
-		return lowestOf(raised(v, 2))
-	}
-	return version{major: v.major, minor: v.minor, patch: v.patch, pre: append(slices.Clone(v.pre), "0")}
-}
-
-// spanEnd is the exclusive upper bound of the span a version names: past v itself for a full version, past the
-// last part given for a partial one, so 5 and 5.x end at 6.0.0-0 and 5.1 at 5.2.0-0.
-func spanEnd(v version, parts int) version {
-	if parts == 3 {
-		return above(v)
-	}
-	return lowestOf(raised(v, parts-1))
-}
-
-// operator is a comparator's operator, longest first.
-var operator = regexp.MustCompile(`^(<=|>=|<|>|=|\^|~)?`)
-
-// bounds is the versions one set of a range admits: from lo, inclusive, to hi, exclusive, where hasHi; pre is each
-// version its comparators name with a pre-release. ok is false for text outside npm's grammar.
-func bounds(set string) (lo, hi version, hasHi bool, pre []version, ok bool) {
-	bottom := lowestOf(version{})
-	lo = bottom
-	// within narrows the bounds to those of one comparator.
-	within := func(l version, h *version) {
-		if compare(l, lo) > 0 {
-			lo = l
-		}
-		if h != nil && (!hasHi || compare(*h, hi) < 0) {
-			hi, hasHi = *h, true
-		}
-	}
-	fields := strings.Fields(set)
-	if len(fields) == 3 && fields[1] == "-" {
-		// A hyphen range includes its full upper version, or all the span of a partial one.
-		from, _, okFrom := parseVersion(fields[0])
-		to, toParts, okTo := parseVersion(fields[2])
-		if !okFrom || !okTo {
-			return lo, hi, false, nil, false
-		}
-		end := spanEnd(to, toParts)
-		within(from, &end)
-		for _, v := range []version{from, to} {
-			if len(v.pre) > 0 {
-				pre = append(pre, v)
-			}
-		}
-		return lo, hi, hasHi, pre, true
-	}
-	if len(fields) == 0 {
-		return lo, hi, false, nil, false
-	}
-	for _, f := range fields {
-		op := operator.FindString(f)
-		v, parts, ok := parseVersion(strings.TrimPrefix(f, op))
-		if !ok {
-			return lo, hi, false, nil, false
-		}
-		if len(v.pre) > 0 {
-			pre = append(pre, v)
-		}
-		end := spanEnd(v, parts)
-		switch op {
-		case "", "=":
-			within(v, &end)
-		case ">=":
-			within(v, nil)
-		case ">":
-			// Above a partial version is above all its span: >5 is >=6.0.0.
-			if parts < 3 {
-				within(raised(v, parts-1), nil)
-			} else {
-				within(above(v), nil)
-			}
-		case "<":
-			// Below a partial version is below all its span's pre-releases too: <5 is <5.0.0-0.
-			h := v
-			if parts < 3 {
-				h = lowestOf(v)
-			}
-			within(bottom, &h)
-		case "<=":
-			within(bottom, &end)
-		case "~":
-			// Up to the next minor, or the next major for a version with no minor.
-			h := lowestOf(raised(v, min(parts-1, 1)))
-			within(v, &h)
-		case "^":
-			// Up to the next of the first part that is not 0, or of the last part given when all are 0.
-			i := slices.IndexFunc([]int{v.major, v.minor, v.patch}[:parts], func(n int) bool { return n != 0 })
-			if i < 0 {
-				i = parts - 1
-			}
-			h := lowestOf(raised(v, i))
-			within(v, &h)
-		}
-	}
-	return lo, hi, hasHi, pre, true
-}
-
-// admitted is the sorted majors value admits, read as an npm range of sets joined by ||: a set admits each major one
-// of whose release versions lies in it, and the major of each version its comparators name with a pre-release where a
-// pre-release of that version lies in it. An open upper end runs up to the cap, and every major above max(newest,
-// the lowest admitted) is dropped. It is false for a value outside the grammar, with no digit major, or admitting no
-// version.
-func admitted(value string, newest int) ([]int, bool) {
-	// span is the majors from first to last, or from first up without end where open.
-	type span struct {
-		first, last int
-		open        bool
-	}
-	var spans []span
-	for _, set := range strings.Split(value, "||") {
-		lo, hi, hasHi, pre, ok := bounds(set)
-		if !ok {
+// declaredMajors is the major of each of value's alternatives, which || separates. It is false where one is not a
+// version of one major, as versionText reads it: a range such as >=4 can span majors.
+func declaredMajors(value string) ([]int, bool) {
+	var majors []int
+	for _, alternative := range strings.Split(value, "||") {
+		m := versionText.FindStringSubmatch(strings.TrimSpace(alternative))
+		if m == nil {
 			return nil, false
 		}
-		in := func(v version) bool { return compare(lo, v) <= 0 && (!hasHi || compare(v, hi) < 0) }
-		// The lowest release at or above lo is lo's own version, so its major is the first a set's releases admit.
-		if first := (version{major: lo.major, minor: lo.minor, patch: lo.patch}); in(first) {
-			last := hi.major
-			if hi.minor == 0 && hi.patch == 0 {
-				// hi is at or below its major's first release, so no release of that major is below it.
-				last--
-			}
-			spans = append(spans, span{first.major, last, !hasHi})
+		major, err := strconv.Atoi(m[1])
+		if err != nil {
+			// The major is too large for an int.
+			return nil, false
 		}
-		for _, p := range pre {
-			// npm admits a pre-release only of a version a comparator names with one: the lowest such pre-release in
-			// the set is the version's first pre-release, or lo where lo is a higher one.
-			lowest := lowestOf(p)
-			if compare(lo, lowest) > 0 {
-				lowest = lo
-			}
-			if len(lowest.pre) > 0 && lowest.major == p.major && lowest.minor == p.minor && lowest.patch == p.patch &&
-				in(lowest) {
-				spans = append(spans, span{p.major, p.major, false})
-			}
-		}
+		majors = append(majors, major)
 	}
-	if spans == nil {
-		return nil, false
-	}
-	lowest := slices.MinFunc(spans, func(a, b span) int { return cmp.Compare(a.first, b.first) }).first
-	limit := max(newest, lowest)
-	var majors []int
-	for _, s := range spans {
-		last := s.last
-		if s.open || last > limit {
-			last = limit
-		}
-		for m := s.first; m <= last; m++ {
-			majors = append(majors, m)
-		}
-	}
-	slices.Sort(majors)
-	return slices.Compact(majors), true
+	return majors, true
 }
 
-// declaration is what file, read on main, declares for src, its majors capped by newest: holds is false where it
-// holds none of src's fields. unusable holds a warning for each field whose value is no readable range, or one for a
-// file that does not parse in the format its name gives, which counts as holding a field; then it declares no major
-// and the search for src stops at it. guide names the guide in the warnings.
+// declaration is what file, read on main, declares for src: holds is false where it holds none of src's fields.
+// unusable holds a warning for each field whose value declaredMajors cannot read, or one for a file that does not
+// parse in the format its name gives, which counts as holding a field; then it declares no major and the search for
+// src stops at it. guide names the guide in the warnings.
 func declaration(
 	r *git.Repo,
 	file, guide string,
 	src source,
-	newest int,
 ) (majors []int, holds bool, unusable []string, err error) {
 	text, _, err := r.OnMain(file)
 	if err != nil {
@@ -320,7 +101,7 @@ func declaration(
 		}
 		holds = true
 		text, isText := value.(string)
-		found, ok := admitted(text, newest)
+		found, ok := declaredMajors(text)
 		if !isText || !ok {
 			if !isText {
 				b, _ := json.Marshal(value)
@@ -336,19 +117,6 @@ func declaration(
 	}
 	slices.Sort(majors)
 	return slices.Compact(majors), holds, nil, nil
-}
-
-// newest is the newest major a page of g lists for the source src, or -1 where none does.
-func (g Guide) newest(src string) int {
-	n := -1
-	for _, p := range g.pages {
-		for _, l := range p.lists {
-			if l.source == src {
-				n = max(n, l.major)
-			}
-		}
-	}
-	return n
 }
 
 // applies is the page of g that applies to the major of src: the one that lists it, exact; else the one that lists
@@ -423,7 +191,7 @@ func planVersions(r *git.Repo, g Guide, files, tracked []string) ([]string, erro
 						key := [2]string{file, src.Name}
 						f, seen := read[key]
 						if !seen {
-							majors, holds, _, err := declaration(r, file, g.Name, src, g.newest(src.Name))
+							majors, holds, _, err := declaration(r, file, g.Name, src)
 							if err != nil {
 								return nil, err
 							}
@@ -476,7 +244,7 @@ func VersionGaps(r *git.Repo, assets fs.FS, off []string) ([]string, error) {
 				if path.Base(file) != src.File {
 					continue
 				}
-				majors, _, unusable, err := declaration(r, file, g.Name, src, g.newest(src.Name))
+				majors, _, unusable, err := declaration(r, file, g.Name, src)
 				if err != nil {
 					return nil, err
 				}

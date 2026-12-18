@@ -546,8 +546,9 @@ func TestGuideLoading(t *testing.T) {
 			"segment holding a wildcard make, the top of the checkout when there are none. From each start, go up the " +
 			"tree, for each source the guide's `versions:` names, to the first file of that source's name, tracked on " +
 			"the main branch, that holds one of its fields or does not parse, and stop there. If that file does not " +
-			"parse, or a field it holds cannot be read as a version range, no page of that source applies. Otherwise " +
-			"its fields declare the majors, and for each, the page whose `versions:` lists it, or else the one for " +
+			"parse, or a field it holds is anything but versions of one major each, such as `5.1.0`, `5.x`, `^5.1.0` " +
+			"or `~5.1`, separated by `||`, no page of that source applies. Otherwise each version declares its major, " +
+			"and for each, the page whose `versions:` lists it, or else the one for " +
 			"the nearest older major, applies; and use each skill its `skills:` names: invoke it by its " +
 			"name or, where you cannot, read `.agents/skills/<name>/SKILL.md`. A guide your start holds for another " +
 			"reason, as one a project's page reads first, changes none of this."
@@ -886,8 +887,11 @@ func TestGuideLoading(t *testing.T) {
 			{map[string]string{"peerDependencies.zz": "^4 || ^5"}, []string{"zz-4", "zz-5"}, none},
 			{map[string]string{"dependencies.zz": "^5.0.0", "overrides.zz": "^4.0.0"}, []string{"zz-5"}, none},
 			{map[string]string{"overrides.zz": "^5.0.0"}, []string{"zz-4"}, none},
-			{map[string]string{"dependencies.zz": "<5"}, []string{"zz-4"}, warns(gap("app/zz.json", "majors 0 to 3", ""))},
-			{map[string]string{"dependencies.zz": ">=6"}, []string{"zz-5"}, warns(gap("app/zz.json", "major 6", "zz-5"))},
+			{map[string]string{"dependencies.zz": ">=4"}, nil, warns(unreadable("dependencies.zz", ">=4"))},
+			{
+				map[string]string{"dependencies.zz": "^6 || ^7"}, []string{"zz-5"},
+				warns(gap("app/zz.json", "majors 6 to 7", "zz-5")),
+			},
 			{map[string]string{"dependencies.zz": "workspace:*"}, nil, warns(unreadable("dependencies.zz", "workspace:*"))},
 			{
 				map[string]string{"dependencies.zz": "^5.0.0", "peerDependencies.zz": "workspace:*"}, nil,
