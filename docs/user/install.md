@@ -83,8 +83,10 @@ flowchart LR
 
 After committing those files, and before pushing them or running `koryph setup`, the owner runs
 `koryph doctor`, which reads `koryph.toml` and `trust/` from `main`: `config` and `trust` must be
-`ok`, and `hooks` fails until setup. A `koryph.toml` that does not load is harder to correct once
-the hooks run ([the way out](troubleshooting.md#koryphtoml-on-main-does-not-load)).
+`ok`, and `hooks` fails until setup. Where its `main` line names the wrong branch, set
+`git config --local koryph.main <branch>` and run it again. A
+`koryph.toml` that does not load is harder to correct once the hooks run
+([the way out](troubleshooting.md#koryphtoml-on-main-does-not-load)).
 
 `koryph setup` (`koryph help setup`) writes a hook calling `koryph hook <name>` for `pre-commit`,
 `commit-msg`, `pre-push`, `pre-applypatch` and `applypatch-msg` into the clone's git directory,
