@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/orca.md
-status: approved
+status: done
 size: 1
 files:
   - docs/decisions/0001-reboot.md
