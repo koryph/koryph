@@ -662,6 +662,11 @@ func TestOrcaConfigure(t *testing.T) {
 			replies: []string{launch("ask", "")}, code: 3,
 			want: []string{"koryph setup: refused to set Orca's settings: Orca's runtime cannot be reached " +
 				"(runtime stopped). Next: start Orca, then run koryph setup again (owner)"}},
+		{name: "a status whose runtime is no object", status: `{"result":{"runtime":"x"}}`,
+			replies: []string{launch("ask", "")}, code: 3,
+			want: []string{"koryph setup: refused to set Orca's settings: Orca's runtime cannot be reached " +
+				"(json: cannot unmarshal string into Go struct field .result.runtime of type doctor.orcaStatus). " +
+				"Next: start Orca, then run koryph setup again (owner)"}},
 		{name: "no runtime file", noRuntime: true, code: 3, want: []string{unreachable}},
 		{name: "an answer with no agent permissions",
 			replies: []string{`{"id":"%s","ok":true,"result":{"settings":{}}}`}, code: 3,

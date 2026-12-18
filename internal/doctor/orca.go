@@ -59,21 +59,10 @@ type orcaRepo struct{ ID, Path, ExternalWorktreeVisibility string }
 // orcaChecks are doctor's checks of the user's Orca, against the user's settings u, whose file turns them off. Orca's
 // status is read here, once, so that a [[doctor.skip]] of orca skips its line and orca:clone still has the state.
 func orcaChecks(r *git.Repo, u roles.Settings) []check {
-	var status struct {
-		Result struct{ Runtime orcaStatus }
-	}
-	_, missing := exec.LookPath("orca")
-	statusErr := missing
-	if missing == nil {
-		var out []byte
-		if out, statusErr = r.Diagnostics.Output(exec.Command("orca", "status", "--json")); statusErr == nil {
-			statusErr = json.Unmarshal(out, &status)
-		}
-	}
-	runtime := status.Result.Runtime
+	runtime, statusErr := readOrcaStatus(r.Diagnostics)
 	ready := statusErr == nil && runtime.State == "ready"
 	return []check{
-		{"orca", func() (string, error) { return checkOrca(u.File, missing, statusErr, runtime) }},
+		{"orca", func() (string, error) { return checkOrca(u.File, statusErr, runtime) }},
 		{"orca:settings", func() (string, error) {
 			line, err := orcaSettings(r.Diagnostics, u.File, u.Orca.SupervisorApproves)
 			return line, onOrca(err, runtime.AppVersion)
@@ -86,10 +75,23 @@ func orcaChecks(r *git.Repo, u roles.Settings) []check {
 // orcaStatus is the runtime orca status --json describes.
 type orcaStatus struct{ AppVersion, State string }
 
-// checkOrca is the line of orca: Orca's version against the minimum, and its runtime ready; missing is why Orca is not
-// on PATH, and statusErr why its status gave none. file is the user's settings, which turn the checks off.
-func checkOrca(file string, missing, statusErr error, runtime orcaStatus) (string, error) {
-	if missing != nil {
+// readOrcaStatus runs orca status --json and returns the runtime it describes.
+func readOrcaStatus(d report.Diagnostics) (orcaStatus, error) {
+	out, err := d.Output(exec.Command("orca", "status", "--json"))
+	if err != nil {
+		return orcaStatus{}, err
+	}
+	var status struct {
+		Result struct{ Runtime orcaStatus }
+	}
+	err = json.Unmarshal(out, &status)
+	return status.Result.Runtime, err
+}
+
+// checkOrca is the line of orca: Orca's version against the minimum, and its runtime ready; statusErr is why its
+// status gave none. file is the user's settings, which turn the checks off.
+func checkOrca(file string, statusErr error, runtime orcaStatus) (string, error) {
+	if errors.Is(statusErr, exec.ErrNotFound) {
 		return "", finding("orca is not on PATH", "install Orca and launch it once, or turn orca.enabled off in "+file,
 			"you")
 	}
@@ -298,23 +300,14 @@ func ConfigureOrca(o report.IO, u roles.Settings) error {
 	if !u.Orca.Enabled || !u.Orca.Configure {
 		return nil
 	}
-	var status struct {
-		Result struct {
-			Runtime struct{ AppVersion, State string }
-		}
-	}
-	out, err := o.Output(exec.Command("orca", "status", "--json"))
-	if err == nil {
-		err = json.Unmarshal(out, &status)
-	}
-	runtime := status.Result.Runtime
+	runtime, err := readOrcaStatus(o.Diagnostics)
 	if err == nil && runtime.State != "ready" {
 		err = errors.New("runtime " + runtime.State)
 	}
 	if err != nil {
 		return unreachable(err)
 	}
-	if _, err := checkOrca(u.File, nil, nil, runtime); err != nil {
+	if _, err := checkOrca(u.File, nil, runtime); err != nil {
 		return orcaRefused(report.Why(err))
 	}
 	return onOrca(setOrcaPermissions(o, u), runtime.AppVersion)
