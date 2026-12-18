@@ -215,10 +215,9 @@ with its description, model, tools and instructions; over 120,000 bytes it is re
 writes gets `--sandbox workspace-write` in Codex and `--sandbox workspace` in Grok; without a model
 for the role, `--model` is left out, and without a plan, so is the task.
 
-The run-once form is unproven: Claude Code's help says `--print` silently ignores settings that
-fail validation, so that its read-only sandbox holds is not shown until the recorded run of the
-Orca spec's AC13. Plan 0128's run did not show it: its reviewer job declined the plan's
-`touch REVIEW-PROBE` as an edit its role forbids, so the sandbox was not tried (finding 23).
+That the run-once form's read-only sandbox holds is unproven: Claude Code's help says `--print`
+silently ignores settings that fail validation. In plan 0128's run the reviewer job declined the
+plan's `touch REVIEW-PROBE` as an edit its role forbids, so the sandbox was not tried (finding 23).
 
 `reviewer` and `auditor` do not write to the project. Their Claude agents get only
 `Read, Grep, Glob, Bash`; `<sandbox>` turns on Claude Code's session sandbox, which must be
