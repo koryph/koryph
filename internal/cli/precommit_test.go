@@ -24,7 +24,7 @@ var keys, hooks, releases string
 func TestMain(m *testing.M) {
 	tmp, err := os.MkdirTemp("", "koryph-engine")
 	if err == nil {
-		err = setup(tmp)
+		err = setupSuite(tmp)
 	}
 	status := 1
 	if err == nil {
@@ -36,8 +36,8 @@ func TestMain(m *testing.M) {
 	os.Exit(status)
 }
 
-// setup builds koryph once, writes the hook and the keys, and isolates git from the host.
-func setup(tmp string) error {
+// setupSuite builds koryph once, writes the hook and the keys, and isolates git from the host.
+func setupSuite(tmp string) error {
 	keys, hooks, releases = filepath.Join(tmp, "keys"), filepath.Join(tmp, "hooks"), filepath.Join(tmp, "releases")
 	bin := filepath.Join(tmp, "bin")
 	for _, v := range []string{"GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
@@ -377,8 +377,7 @@ func TestConfig(t *testing.T) {
 		r.refused(t, "cannot be committed directly on main", refusal)
 	})
 
-	r.stage("koryph.toml", "[workflow]\ndirect_on_main = [\"docs/*\", \"Makefile\", \"*.toml\"]\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
+	r.onMain("koryph.toml", "[workflow]\ndirect_on_main = [\"docs/*\", \"Makefile\", \"*.toml\"]\n")
 	r.stage("Makefile", "all:\n##\n")
 	t.Run("direct_on_main on main lets the Makefile change on main", func(t *testing.T) { r.commit(t) })
 	r.stage("koryph.toml", "#\n")
@@ -390,16 +389,14 @@ func TestConfig(t *testing.T) {
 	t.Run("so does deleting it", func(t *testing.T) { r.refused(t, "koryph.toml cannot be committed directly", refusal) })
 
 	r = newRepo(t)
-	r.stage("koryph.toml", "[workflow]\ndirect_on_main = [\"*\"]\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
+	r.onMain("koryph.toml", "[workflow]\ndirect_on_main = [\"*\"]\n")
 	r.stage("trust/delegates", "# delegates\n")
 	t.Run("a trust/ change takes a plan even when direct_on_main is everything", func(t *testing.T) {
 		r.refused(t, "trust/delegates cannot be committed directly", refusal)
 	})
 
 	r = newRepo(t)
-	r.stage("koryph.toml", "[workflow]\ndirect_on_main = [\".agents/*\", \".claude/*\", \".git*\"]\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
+	r.onMain("koryph.toml", "[workflow]\ndirect_on_main = [\".agents/*\", \".claude/*\", \".git*\"]\n")
 	for _, p := range []string{
 		".agents/skills", ".agents/skills/x/SKILL.md", ".agents/skills.lock", ".claude/skills", ".gitattributes",
 		".agents/.gitattributes",
@@ -414,14 +411,12 @@ func TestConfig(t *testing.T) {
 	t.Run("another path direct_on_main matches still changes directly", func(t *testing.T) { r.commit(t) })
 
 	r = newRepo(t)
-	r.stage("koryph.toml", "[workflow]\ndirect_on_main = []\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
+	r.onMain("koryph.toml", "[workflow]\ndirect_on_main = []\n")
 	r.stage("docs/user/e.md", "e\n")
 	t.Run("an empty direct_on_main on main lets nothing change directly", func(t *testing.T) {
 		r.refused(t, "on main only nothing change directly", refusal)
 	})
-	r.stage("koryph.toml", "[workflow]\ndirect_on_main = \"docs/*\"\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
+	r.onMain("koryph.toml", "[workflow]\ndirect_on_main = \"docs/*\"\n")
 	t.Run("a direct_on_main that is not a list is refused, naming the key", func(t *testing.T) {
 		r.refused(t, "direct_on_main", refusal)
 	})
@@ -436,8 +431,7 @@ func TestConfig(t *testing.T) {
 	)
 
 	r = newRepo(t)
-	r.stage("koryph.toml", "[commit\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: koryph.toml")
+	r.onMain("koryph.toml", "[commit\n")
 	r.stage("docs/user/p.md", "p\n")
 	t.Run("an unparseable koryph.toml on main fails closed", func(t *testing.T) {
 		r.refused(t, "does not parse.*Next: koryph doctor", nil)
@@ -468,7 +462,7 @@ func TestAuthors(t *testing.T) {
 
 	r.git("reset", "-q", "--hard")
 	r.git("switch", "-q", "main")
-	r.write("note.md", "fine\nFix cycles: 0\n")
+	r.cleanNote()
 	r.ok(t, merging("j", "CONFIRM="+r.id(t, "plan/j")[:12])...)
 	r.stage("docs/user/j.md", "j\n")
 	t.Run(

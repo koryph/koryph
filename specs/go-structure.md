@@ -814,9 +814,9 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
 
 ### Tests and rules
 
-- [ ] AC29: `go.mod` names no test library.
-- [ ] AC30: each case list of F25 is one table whose rows run by name.
-- [ ] AC31: the ordered tests of F26 are each still one ordered test, and no helper builds
+- [x] AC29: `go.mod` names no test library.
+- [x] AC30: each case list of F25 is one table whose rows run by name.
+- [x] AC31: the ordered tests of F26 are each still one ordered test, and no helper builds
   the repository of every test.
 - [x] AC32: the planner's page and the review's refinement rules state F27, and the review's
   rules against bloat are unchanged.

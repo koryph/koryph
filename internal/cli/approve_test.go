@@ -111,58 +111,67 @@ func TestApprove(t *testing.T) {
 }
 
 func TestDelegate(t *testing.T) {
-	r := newRepo(t)
-	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
-	r.stage("koryph.toml", "[autonomy]\napprove = \"delegate\"\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: delegate approvals")
+	// delegating is a project whose trust/delegates lists the delegate's key and whose autonomy.approve on main
+	// is setting.
+	delegating := func(t *testing.T, setting string) *repo {
+		r := newRepo(t)
+		r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
+		r.onMain("koryph.toml", "[autonomy]\napprove = \""+setting+"\"\n")
+		return r
+	}
+	for _, row := range []struct {
+		name    string
+		setting string // autonomy.approve on main
+		key     string
+		refusal string // the refusal expected, or "" when the key approves
+	}{
+		{name: "a delegate's key approves when autonomy.approve on main is delegate", setting: "delegate", key: "delegate"},
+		{
+			name:    "the same key is refused while the setting is owner",
+			setting: "owner", key: "delegate", refusal: "not signed by a key in trust/approvers",
+		},
+		{
+			name:    "an autonomy.approve other than owner or delegate is refused, naming the key",
+			setting: "anyone", key: "key", refusal: "autonomy.approve on main must be owner or delegate",
+		},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			r := delegating(t, row.setting)
+			r.plan("d", "draft", false)
+			if row.refusal != "" {
+				r.fails(t, row.refusal, refusal, approveAs(row.key, "d")...)
+				return
+			}
+			r.ok(t, approveAs(row.key, "d")...)
+			t.Run("and the approval commit carries the Delegated trailer", func(t *testing.T) {
+				if out := r.ok(t, "log", "-1", "--format=%(trailers:only)"); out != "Delegated: approve\n\n" {
+					t.Errorf("trailers:\n%s", out)
+				}
+			})
+		})
+	}
+
+	// Work under a delegate's approval, once autonomy.approve on main is owner again.
+	r := delegating(t, "delegate")
 	r.plan("d", "draft", false)
-	r.plan("p", "draft", false, "docs/user/*", "trust/*")
-	r.plan("q", "draft", false, "koryph.*")
-	r.plan("n", "draft", false, "trust/new-list")
-	r.plan("w", "draft", false, "tru*")
-	t.Run("a delegate's key approves when autonomy.approve on main is delegate", func(t *testing.T) {
-		r.ok(t, approveAs("delegate", "d")...)
-	})
-	t.Run("and the approval commit carries the Delegated trailer", func(t *testing.T) {
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)"); out != "Delegated: approve\n\n" {
-			t.Errorf("trailers:\n%s", out)
-		}
-	})
-	t.Run("a delegate cannot approve a plan that changes koryph.toml or trust/", func(t *testing.T) {
-		r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", "p")...)
-		for _, slug := range []string{"q", "n", "w"} {
-			r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", slug)...)
-		}
-	})
-
+	r.ok(t, approveAs("delegate", "d")...)
+	r.onMain("koryph.toml", "[autonomy]\napprove = \"owner\"\n")
 	r.startBranch("d")
-	t.Run(
-		"work under a delegated approval is accepted while the setting on main is delegate",
-		func(t *testing.T) { r.commit(t) },
-	)
-	r.git("switch", "-q", "main")
-	r.stage("koryph.toml", "[autonomy]\napprove = \"owner\"\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: owner approvals")
-	r.git("switch", "-q", "plan/d")
-	r.stage("docs/user/d2.md", "d2\n")
-	t.Run("work under a delegated approval is refused once the setting on main is owner again", func(t *testing.T) {
-		r.refused(t, "not signed by a key in trust/approvers", refusal)
-	})
-	r.write("koryph.toml", "[autonomy]\napprove = \"delegate\"\n")
-	t.Run("an autonomy setting in the working tree changes nothing", func(t *testing.T) {
-		r.refused(t, "not signed by a key in trust/approvers", refusal)
-	})
-	r.git("reset", "-q", "--hard")
-	r.git("switch", "-q", "main")
-	r.plan("e", "draft", false)
-	t.Run("the same key is refused while the setting is owner", func(t *testing.T) {
-		r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", "e")...)
-	})
+	for _, row := range []struct{ name, tree string }{
+		{"work under a delegated approval is refused once the setting on main is owner again", ""},
+		{"an autonomy setting in the working tree changes nothing", "[autonomy]\napprove = \"delegate\"\n"},
+	} {
+		if row.tree != "" {
+			r.write("koryph.toml", row.tree)
+		}
+		t.Run(row.name, func(t *testing.T) { r.refused(t, "not signed by a key in trust/approvers", refusal) })
+	}
 
-	r.stage("koryph.toml", "[autonomy]\napprove = \"anyone\"\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: bad setting")
-	t.Run("an autonomy.approve other than owner or delegate is refused, naming the key", func(t *testing.T) {
-		r.fails(t, "autonomy.approve on main must be owner or delegate", refusal, approveAs("key", "e")...)
+	// The globs that reach a protected path are TestProtected's; this is the approve step's one row.
+	r = delegating(t, "delegate")
+	r.plan("p", "draft", false, "docs/user/*", "trust/*")
+	t.Run("a delegate cannot approve a plan whose files reach trust/", func(t *testing.T) {
+		r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", "p")...)
 	})
 }
 

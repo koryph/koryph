@@ -67,37 +67,60 @@ func TestReleaseNextCalculates(t *testing.T) {
 }
 
 func TestReleaseNextRefuses(t *testing.T) {
-	t.Run("a project with no release is refused, asking for a version", func(t *testing.T) {
-		history(t, "feat: a", "v0.1.0-rc.1", "feat: b").fails(t, `has no release tag .*Next: name the version: `+
-			`koryph release next <version>`, refusal, "koryph", "release", "next")
-	})
-	t.Run("no releasing commit since the release is refused, asking for a version", func(t *testing.T) {
-		history(t, "feat: a", "v1.0.0", "docs: b", "chore(x): c").fails(t,
-			`no commit since v1\.0\.0 is a feat, a fix or a breaking change`, refusal, "koryph", "release", "next")
-	})
-	t.Run("a release tag on HEAD itself, with no commit after it, is refused", func(t *testing.T) {
-		history(t, "feat: a", "v1.0.0").fails(t,
-			`no commit since v1\.0\.0 is a feat, a fix or a breaking change`, refusal, "koryph", "release", "next")
-	})
+	// The shared history: v0.2.0 and v0.9.0 both tag HEAD's parent, and v5.0.0 tags a commit off main.
 	r := history(t, "feat: a", "v0.2.0", "fix: b")
 	r.git("tag", "v0.9.0", "HEAD~1")
 	r.git("switch", "-q", "-c", "side")
 	r.git("commit", "-q", "--no-verify", "--allow-empty", "-m", "fix: off main")
 	r.git("tag", "v5.0.0")
 	r.git("switch", "-q", "main")
-	for _, v := range []string{"v0.3.0", "1.2", "1.2.3+build", "01.2.3", "1.2.3-01", "1.2.3-rc..1", "0.3.0 x"} {
-		t.Run("the malformed version '"+v+"' is refused", func(t *testing.T) {
-			r.fails(t, `is not a version MAJOR\.MINOR\.PATCH with an optional -pre\.release part`, refusal,
-				"koryph", "release", "next", v)
-		})
-	}
-	for v, why := range map[string]string{
-		"0.2.0": `the tag v0\.2\.0 already exists`,
-		"5.0.0": `the tag v5\.0\.0 already exists`,
-		"0.2.1": `0\.2\.1 is not greater than the release tag v0\.9\.0 merged into HEAD`,
+	malformed := `is not a version MAJOR\.MINOR\.PATCH with an optional -pre\.release part`
+	for _, row := range []struct {
+		name     string
+		messages []string // the row's own history, or none for the shared one
+		version  string   // the version named, if any
+		refusal  string
+	}{
+		{
+			name:     "a project with no release is refused, asking for a version",
+			messages: []string{"feat: a", "v0.1.0-rc.1", "feat: b"},
+			refusal:  `has no release tag .*Next: name the version: koryph release next <version>`,
+		},
+		{
+			name:     "no releasing commit since the release is refused, asking for a version",
+			messages: []string{"feat: a", "v1.0.0", "docs: b", "chore(x): c"},
+			refusal:  `no commit since v1\.0\.0 is a feat, a fix or a breaking change`,
+		},
+		{
+			name:     "a release tag on HEAD itself, with no commit after it, is refused",
+			messages: []string{"feat: a", "v1.0.0"},
+			refusal:  `no commit since v1\.0\.0 is a feat, a fix or a breaking change`,
+		},
+		{name: "the malformed version 'v0.3.0' is refused", version: "v0.3.0", refusal: malformed},
+		{name: "the malformed version '1.2' is refused", version: "1.2", refusal: malformed},
+		{name: "the malformed version '1.2.3+build' is refused", version: "1.2.3+build", refusal: malformed},
+		{name: "the malformed version '01.2.3' is refused", version: "01.2.3", refusal: malformed},
+		{name: "the malformed version '1.2.3-01' is refused", version: "1.2.3-01", refusal: malformed},
+		{name: "the malformed version '1.2.3-rc..1' is refused", version: "1.2.3-rc..1", refusal: malformed},
+		{name: "the malformed version '0.3.0 x' is refused", version: "0.3.0 x", refusal: malformed},
+		{name: "the named version 0.2.0 is refused", version: "0.2.0", refusal: `the tag v0\.2\.0 already exists`},
+		{name: "the named version 5.0.0 is refused", version: "5.0.0", refusal: `the tag v5\.0\.0 already exists`},
+		{
+			name:    "the named version 0.2.1 is refused",
+			version: "0.2.1",
+			refusal: `0\.2\.1 is not greater than the release tag v0\.9\.0 merged into HEAD`,
+		},
 	} {
-		t.Run("the named version "+v+" is refused", func(t *testing.T) {
-			r.fails(t, why, refusal, "koryph", "release", "next", v)
+		t.Run(row.name, func(t *testing.T) {
+			on := r
+			if row.messages != nil {
+				on = history(t, row.messages...)
+			}
+			args := []string{"koryph", "release", "next"}
+			if row.version != "" {
+				args = append(args, row.version)
+			}
+			on.fails(t, row.refusal, refusal, args...)
 		})
 	}
 }

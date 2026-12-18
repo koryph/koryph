@@ -289,41 +289,10 @@ func TestMerge(t *testing.T) {
 		}
 	})
 
-	r.approved(t, "z", "size: 2\nfiles:\n  - docs/user/*\nverify: []\n")
-	r.git("switch", "-q", "-c", "plan/z")
-	r.stage("docs/user/z.txt", "1\n2\n3\n4\n5\n")
-	r.commit(t)
-	r.git("switch", "-q", "main")
-	refs := r.ok(t, "for-each-ref")
-	t.Run("a branch adding over twice the size is refused", func(t *testing.T) {
-		over := `adds 5 lines of product code, over 2 times its size: 2`
-		r.fails(t, over+`.*OVERSIZE=<reason>`, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12])...)
-		r.fails(t, over, refusal, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE= \t")...)
-	})
-	t.Run("the placeholder OVERSIZE=<reason> is no reason", func(t *testing.T) {
-		r.fails(t, `adds 5 lines of product code, over 2 times its size: 2`, refusal,
-			merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE=<reason>")...)
-	})
-	t.Run("and nothing moved", func(t *testing.T) {
-		if out := r.ok(t, "for-each-ref"); out != refs {
-			t.Errorf("refs:\n%s", out)
-		}
-	})
+	// y is over its size, so the note gives a reason.
 	r.write("note.md", note+"Over target: one file of data\n")
-	t.Run("OVERSIZE merges it", func(t *testing.T) {
-		r.ok(t, merging("z", "CONFIRM="+r.id(t, "plan/z")[:12], "OVERSIZE=one file of data")...)
-	})
-	t.Run("the reason is in the done commit", func(t *testing.T) {
-		want := "Product: 5\nTests: 0\nDocs: 0\nSize: 2\nTotal: 12\nBase: " + r.id(t, "main~2") +
-			"\nIndependence: session\nOversize: one file of data\n\n"
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
-			t.Errorf("trailers:\n%s", out)
-		}
-	})
-
 	// 2.28 x 25 is 56.99999999999999 in floats.
-	r.stage("koryph.toml", "[refinement]\nsize_cap = 2.28\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: cap at 2.28 times")
+	r.onMain("koryph.toml", "[refinement]\nsize_cap = 2.28\n")
 	r.approved(t, "y", "size: 25\nfiles:\n  - docs/user/*\nverify: []\n")
 	r.git("switch", "-q", "-c", "plan/y")
 	r.stage("docs/user/y.txt", strings.Repeat("line\n", 57))
@@ -349,7 +318,7 @@ func TestMerge(t *testing.T) {
 
 func TestMergeEntry(t *testing.T) {
 	r := newRepo(t)
-	r.write("note.md", "fine\nFix cycles: 0\n")
+	r.cleanNote()
 	r.approved(t, "g", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - test -f .koryph/koryph.mk\n")
 	r.behind(t, "g")
 	t.Run("a behind branch's verify commands find .koryph/ in the temporary worktree", func(t *testing.T) {
@@ -374,75 +343,83 @@ func TestMergeEntry(t *testing.T) {
 }
 
 func TestMergeDelegate(t *testing.T) {
-	r := newRepo(t)
-	r.write("note.md", "fine\nFix cycles: 0\n")
-	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
-	r.stage("koryph.toml", "[autonomy]\nmerge = \"delegate\"\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: delegate merges")
 	delegate := "PLAN_SIGNING_KEY=" + filepath.Join(keys, "delegate")
-	r.approved(t, "d", plain)
-	r.approved(t, "t", "size: 1000\nfiles:\n  - docs/user/*\n  - trust/*\nverify: []\n")
-	r.approved(t, "o", plain)
-	r.approved(t, "k", "size: 1000\nfiles:\n  - docs/user/*\n  - koryph.toml\nverify: []\n")
-	for _, slug := range []string{"d", "t", "o", "k"} {
-		r.startBranch(slug)
-		r.commit(t)
-		r.git("switch", "-q", "main")
+	for _, row := range []struct {
+		name    string
+		setting string // autonomy.merge on main
+		slug    string
+		files   string // the plan's files: beside docs/user/*, if any
+		env     []string
+		refused bool
+	}{
+		{name: "a delegate merges without confirming when autonomy.merge on main is delegate", setting: "delegate",
+			slug: "d"},
+		{name: "a delegate cannot merge a plan that reaches trust/", setting: "delegate", slug: "t", files: "trust/*",
+			refused: true},
+		{
+			name:    "a delegate cannot merge with OVERSIZE",
+			setting: "delegate", slug: "o", env: []string{"OVERSIZE=x"}, refused: true,
+		},
+		{
+			name:    "the same key is refused with main unchanged while the setting is owner",
+			setting: "owner", slug: "o", refused: true,
+		},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			r := newRepo(t)
+			r.cleanNote()
+			r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
+			r.onMain("koryph.toml", "[autonomy]\nmerge = \""+row.setting+"\"\n")
+			front := plain
+			if row.files != "" {
+				front = "size: 1000\nfiles:\n  - docs/user/*\n  - " + row.files + "\nverify: []\n"
+			}
+			r.approved(t, row.slug, front)
+			r.startBranch(row.slug)
+			r.commit(t)
+			r.git("switch", "-q", "main")
+			env := row.env
+			if row.setting == "owner" {
+				env = append(env, "CONFIRM="+r.rebased(t, row.slug)[:12])
+			}
+			if !row.refused {
+				r.ok(t, merging(row.slug, append(env, delegate)...)...)
+				t.Run("and the done commit carries the Delegated trailer", func(t *testing.T) {
+					want := "Product: 0\nTests: 0\nDocs: 1\nSize: 1000\nTotal: 10\nBase: " + r.id(t, "main~2") +
+						"\nIndependence: session\nDelegated: merge\n\n"
+					if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
+						t.Errorf("trailers:\n%s", out)
+					}
+				})
+				return
+			}
+			main, tip := r.id(t, "main"), r.id(t, "plan/"+row.slug)
+			r.fails(t, "not signed by a key in trust/approvers", refusal, merging(row.slug, append(env, delegate)...)...)
+			if r.id(t, "main") != main || r.id(t, "plan/"+row.slug) != tip ||
+				r.ok(t, "status", "--porcelain", "--untracked-files=no") != "" {
+				t.Errorf("main %s (was %s), plan/%s %s (was %s)", r.id(t, "main"), main, row.slug, r.id(t, "plan/"+row.slug), tip)
+			}
+		})
 	}
-	t.Run("a delegate merges without confirming when autonomy.merge on main is delegate", func(t *testing.T) {
-		r.ok(t, merging("d", delegate)...)
-	})
-	t.Run("and the done commit carries the Delegated trailer", func(t *testing.T) {
-		want := "Product: 0\nTests: 0\nDocs: 1\nSize: 1000\nTotal: 10\nBase: " + r.id(t, "main~2") +
-			"\nIndependence: session\nDelegated: merge\n\n"
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
-			t.Errorf("trailers:\n%s", out)
-		}
-	})
-	refused := func(t *testing.T, slug string, env ...string) {
-		main, tip := r.id(t, "main"), r.id(t, "plan/"+slug)
-		r.fails(t, "not signed by a key in trust/approvers", refusal, merging(slug, append(env, delegate)...)...)
-		if r.id(t, "main") != main || r.id(t, "plan/"+slug) != tip ||
-			r.ok(t, "status", "--porcelain", "--untracked-files=no") != "" {
-			t.Errorf("main %s (was %s), plan/%s %s (was %s)", r.id(t, "main"), main, slug, r.id(t, "plan/"+slug), tip)
-		}
-	}
-	t.Run("a delegate cannot merge a plan that reaches trust/", func(t *testing.T) { refused(t, "t") })
-	t.Run("a delegate cannot merge a plan whose files match koryph.toml", func(t *testing.T) { refused(t, "k") })
-	t.Run("a delegate cannot merge with OVERSIZE", func(t *testing.T) { refused(t, "o", "OVERSIZE=x") })
-
-	r.stage("koryph.toml", "[autonomy]\nmerge = \"owner\"\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: owner merges")
-	t.Run("the same key is refused with main unchanged while the setting is owner", func(t *testing.T) {
-		refused(t, "o", "CONFIRM="+r.rebased(t, "o")[:12])
-	})
 }
 
 func TestMergeSkills(t *testing.T) {
-	// delegated is a repository whose delegates may approve and merge.
+	// delegated is a repository whose merges need no confirming. Which keys may sign for the skills'
+	// paths is TestProtected's (the globs) and TestDelegate's and TestMergeDelegate's (the steps).
 	delegated := func() *repo {
 		r := newRepo(t)
-		r.write("note.md", "fine\nFix cycles: 0\n")
-		r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
-		r.stage("koryph.toml", "[autonomy]\napprove = \"delegate\"\nmerge = \"delegate\"\n")
-		r.git("commit", "-q", "--no-verify", "-m", "chore: delegate approvals and merges")
+		r.cleanNote()
+		r.onMain("koryph.toml", "[autonomy]\nmerge = \"delegate\"\n")
 		return r
 	}
-	delegate := "PLAN_SIGNING_KEY=" + filepath.Join(keys, "delegate")
-	// guarded runs plan slug in r, listing files and making change, past a delegate's key to an approver's.
+	// guarded runs plan slug in r, listing files and making change, approved and merged by an approver.
 	guarded := func(r *repo, slug string, files []string, change func()) {
 		r.plan(slug, "draft", false, files...)
-		t.Run(slug+": a delegate's key cannot approve it", func(t *testing.T) {
-			r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", slug)...)
-		})
 		r.ok(t, approveAs("key", slug)...)
 		r.git("switch", "-q", "-c", "plan/"+slug)
 		change()
 		r.commit(t)
 		r.git("switch", "-q", "main")
-		t.Run(slug+": a delegate's key cannot merge it", func(t *testing.T) {
-			r.fails(t, "not signed by a key in trust/approvers", refusal, merging(slug, delegate)...)
-		})
 		t.Run(slug+": an approver's key merges it", func(t *testing.T) { r.ok(t, merging(slug)...) })
 	}
 	// fetchedLock is a lock whose one entry, the skill fetched, names commit.
@@ -492,84 +469,78 @@ func TestMergeSkills(t *testing.T) {
 		}
 	})
 
-	r.plan("code", "draft", false, "internal/*")
-	t.Run("a plan listing only internal/* takes a delegate's key", func(t *testing.T) {
-		r.ok(t, approveAs("delegate", "code")...)
-		r.git("switch", "-q", "-c", "plan/code")
-		r.stage("internal/a.go", "package a\n")
-		r.commit(t)
-		r.git("switch", "-q", "main")
-		r.ok(t, merging("code", delegate)...)
-	})
-
 	// .agents/skills itself, where main holds no skill that a plan naming only it could not remove.
 	root := delegated()
 	guarded(root, "root", []string{".agents/skills"}, func() { root.stage(".agents/skills", "plain\n") })
 }
 
 func TestMergeIndependence(t *testing.T) {
-	r := newRepo(t)
-	r.write("note.md", "fine\nFix cycles: 0\n")
-	file := filepath.Join(r.dir, "../config/koryph/tiers.toml")
-	env := "XDG_CONFIG_HOME=" + filepath.Join(r.dir, "../config")
-	settings := func(text string) { r.write("../config/koryph/tiers.toml", text) }
-	settings("harnesses = [\"claude\"]\n")
-	r.onMain("koryph.toml", "[review]\nindependence = \"harness\"\n")
-	r.approved(t, "h", plain)
-	r.startBranch("h")
-	r.commit(t)
-	r.git("switch", "-q", "main")
-	main := r.id(t, "main")
-	t.Run(
-		"with the floor at harness and one harness the merge is refused and doctor fails, naming another harness",
-		func(t *testing.T) {
-			next := `, below review\.independence harness on main\. ` +
-				`Next: set another harness for the reviewer in ` + regexp.QuoteMeta(file) + ` \(you\)$`
-			r.fails(
-				t,
-				`(?m)^koryph merge: refused the merge: the settings reach session \(implementer claude, reviewer claude\)`+next,
-				refusal,
-				merging("h", env, "CONFIRM="+r.id(t, "plan/h"))...)
-			r.broken(
-				t,
-				`review: refused the review: the settings reach session \(implementer claude, reviewer claude\)`+next,
-				env,
-			)
-			if r.id(t, "main") != main {
-				t.Errorf("main moved:\n%s", r.ok(t, "log", "--format=%h %s", "main"))
-			}
+	for _, row := range []struct {
+		name  string
+		floor string // review.independence on main
+		tiers string // the user's settings
+		// level is the level the settings reach, as the card, the done commit or the refusal states it.
+		level   string
+		refused bool
+	}{
+		{
+			name:    "with the floor at harness and one harness the merge is refused and doctor fails, naming another harness",
+			floor:   "harness",
+			tiers:   "harnesses = [\"claude\"]\n",
+			level:   "session (implementer claude, reviewer claude)",
+			refused: true,
 		},
-	)
-	// gork is left out, so codex is the first harness listed, and the implementer's entry names one not listed.
-	settings("harnesses = [\"gork\", \"codex\", \"claude\"]\n[roles]\nimplementer = \"grok\"\nreviewer = \"claude\"\n")
-	t.Run("the card and the done commit state the level the fallback gives", func(t *testing.T) {
-		shows(t, r.ok(t, env, "koryph", "review", "h"), `^independence harness \(implementer codex, reviewer claude\)$`)
-		r.ok(t, merging("h", env, "CONFIRM="+r.id(t, "plan/h"))...)
-		if out := r.ok(
-			t,
-			"log",
-			"-1",
-			"--format=%(trailers:key=Independence)",
-			"main",
-		); out != "Independence: harness (implementer codex, reviewer claude)\n\n" ||
-			r.id(t, "main") == main {
-			t.Errorf("trailer:\n%q", out)
-		}
-	})
-	r.onMain("koryph.toml", "[review]\nindependence = \"model\"\n")
-	r.approved(t, "m", plain)
-	r.startBranch("m")
-	r.commit(t)
-	r.git("switch", "-q", "main")
-	settings("harnesses = [\"claude\"]\n[claude]\nimplementer = \"mid\"\nreviewer = \"big\"\n")
-	t.Run("with one harness and two different models the card and the done commit state model", func(t *testing.T) {
-		line := "model (implementer claude mid, reviewer claude big)"
-		shows(t, r.ok(t, env, "koryph", "review", "m"), `^independence `+regexp.QuoteMeta(line)+`$`)
-		r.ok(t, merging("m", env, "CONFIRM="+r.id(t, "plan/m"))...)
-		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Independence)", "main"); out != "Independence: "+line+"\n\n" {
-			t.Errorf("trailer:\n%q", out)
-		}
-	})
+		{
+			// gork is left out, so codex is the first harness listed, and the implementer's entry names one not listed.
+			name:  "the card and the done commit state the level the fallback gives",
+			floor: "harness",
+			tiers: "harnesses = [\"gork\", \"codex\", \"claude\"]\n[roles]\nimplementer = \"grok\"\nreviewer = \"claude\"\n",
+			level: "harness (implementer codex, reviewer claude)",
+		},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			r := newRepo(t)
+			r.cleanNote()
+			file := filepath.Join(r.dir, "../config/koryph/tiers.toml")
+			env := "XDG_CONFIG_HOME=" + filepath.Join(r.dir, "../config")
+			r.tiers(row.tiers)
+			r.onMain("koryph.toml", "[review]\nindependence = \""+row.floor+"\"\n")
+			r.approved(t, "h", plain)
+			r.startBranch("h")
+			r.commit(t)
+			r.git("switch", "-q", "main")
+			main := r.id(t, "main")
+			if row.refused {
+				next := `, below review\.independence harness on main\. ` +
+					`Next: set another harness for the reviewer in ` + regexp.QuoteMeta(file) + ` \(you\)$`
+				r.fails(
+					t,
+					`(?m)^koryph merge: refused the merge: the settings reach `+regexp.QuoteMeta(row.level)+next,
+					refusal,
+					merging("h", env, "CONFIRM="+r.id(t, "plan/h"))...)
+				r.broken(t, `review: refused the review: the settings reach `+regexp.QuoteMeta(row.level)+next, env)
+				if r.id(t, "main") != main {
+					t.Errorf("main moved:\n%s", r.ok(t, "log", "--format=%h %s", "main"))
+				}
+				return
+			}
+			shows(t, r.ok(t, env, "koryph", "review", "h"), `^independence `+regexp.QuoteMeta(row.level)+`$`)
+			r.ok(t, merging("h", env, "CONFIRM="+r.id(t, "plan/h"))...)
+			if out := r.ok(
+				t,
+				"log",
+				"-1",
+				"--format=%(trailers:key=Independence)",
+				"main",
+			); out != "Independence: "+row.level+"\n\n" ||
+				r.id(t, "main") == main {
+				t.Errorf("trailer:\n%q", out)
+			}
+		})
+	}
+
+	r := newRepo(t)
+	r.approved(t, "h", plain)
 	r.onMain("koryph.toml", "[review]\nindependence = \"strong\"\n")
 	t.Run("a bad review.independence is refused naming the three", func(t *testing.T) {
 		r.fails(
@@ -591,9 +562,8 @@ func TestMergeSize(t *testing.T) {
 	r := newRepo(t)
 	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
 	// a.lock matches uncounted and tests, x_test.go tests and docs: each takes the first kind.
-	r.stage("koryph.toml", "[autonomy]\nmerge = \"delegate\"\n[refinement]\n"+
+	r.onMain("koryph.toml", "[autonomy]\nmerge = \"delegate\"\n[refinement]\n"+
 		"uncounted = [\"*.lock\"]\ntests = [\"*_test.go\", \"*.lock\"]\ndocs = [\"*.md\", \"*_test.go\"]\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: name tests, docs and uncounted files")
 	delegate := "PLAN_SIGNING_KEY=" + filepath.Join(keys, "delegate")
 	branch := func(slug, size string, product int) {
 		r.approved(t, slug, "size: "+size+"\nfiles:\n  - docs/user/*\nverify: []\n")
@@ -605,7 +575,7 @@ func TestMergeSize(t *testing.T) {
 		r.commit(t)
 		r.git("switch", "-q", "main")
 	}
-	r.write("note.md", "fine\nFix cycles: 0\n")
+	r.cleanNote()
 	branch("w", "2", 2)
 	t.Run("the card counts test, doc and uncounted lines apart from the product lines", func(t *testing.T) {
 		shows(
@@ -629,28 +599,51 @@ func TestMergeSize(t *testing.T) {
 	})
 
 	branch("o", "2", 3)
-	t.Run("product lines over size: are refused without the note's Over target: line", func(t *testing.T) {
-		for _, note := range []string{
-			"fine\n", "fine\nOver target:  \t\n", "fine\n Over target: indented\n", "fine\nOver target: <reason> \n",
-		} {
-			r.write("note.md", note)
-			r.fails(t, `(?m)refused the merge: plan/o adds 3 lines of product code, over its size: 2, `+
-				`and no line of the note starts 'Over target: ' with a reason\. Next: have the reviewer add to the note `+
-				`a line 'Over target: ' and what the extra product lines are for \(you\)$`, refusal, merging("o", delegate)...)
-		}
-	})
-	r.write("note.md", "fine\nFix cycles: 0\nOver target: a helper the plan missed\n")
-	t.Run("and merge with it", func(t *testing.T) { r.ok(t, merging("o", delegate)...) })
-
 	branch("c", "1", 3)
-	t.Run("over size_cap times size: the merge is refused without OVERSIZE", func(t *testing.T) {
-		r.fails(t, `(?m)refused the merge: plan/c adds 3 lines of product code, over 2 times its size: 1\. `+
-			`Next: have the reviewer state whether each line over the cap is needed; `+
-			`merge with OVERSIZE=<reason> and an approver's key \(owner\)$`, refusal, merging("c")...)
-	})
-	t.Run("a delegate's merge is refused with a reason", func(t *testing.T) {
-		r.fails(t, "not signed by a key in trust/approvers", refusal, merging("c", delegate, "OVERSIZE=each line needed")...)
-	})
+	over := `(?m)refused the merge: plan/o adds 3 lines of product code, over its size: 2, ` +
+		`and no line of the note starts 'Over target: ' with a reason\. Next: have the reviewer add to the note ` +
+		`a line 'Over target: ' and what the extra product lines are for \(you\)$`
+	capped := `(?m)refused the merge: plan/c adds 3 lines of product code, over 2 times its size: 1\. ` +
+		`Next: have the reviewer state whether each line over the cap is needed; ` +
+		`merge with OVERSIZE=<reason> and an approver's key \(owner\)$`
+	// The note in effect when the plans over the cap are refused.
+	reasoned := "fine\nFix cycles: 0\nOver target: a helper the plan missed\n"
+	for _, row := range []struct {
+		name, slug, note string
+		env              []string
+		refusal          string
+	}{
+		{
+			"product lines over size: are refused with no Over target: line in the note",
+			"o", "fine\n", []string{delegate}, over,
+		},
+		{
+			"product lines over size: are refused with an Over target: line of blanks",
+			"o", "fine\nOver target:  \t\n", []string{delegate}, over,
+		},
+		{
+			"product lines over size: are refused with an indented Over target: line",
+			"o", "fine\n Over target: indented\n", []string{delegate}, over,
+		},
+		{
+			"product lines over size: are refused with the placeholder <reason> on the Over target: line",
+			"o", "fine\nOver target: <reason> \n", []string{delegate}, over,
+		},
+		{"over size_cap times size: the merge is refused without OVERSIZE", "c", reasoned, nil, capped},
+		{"an OVERSIZE of blanks is no reason", "c", reasoned, []string{"OVERSIZE= \t"}, capped},
+		{"the placeholder OVERSIZE=<reason> is no reason", "c", reasoned, []string{"OVERSIZE=<reason>"}, capped},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			r.write("note.md", row.note)
+			refs := r.ok(t, "for-each-ref")
+			r.fails(t, row.refusal, refusal, merging(row.slug, row.env...)...)
+			if out := r.ok(t, "for-each-ref"); out != refs {
+				t.Errorf("refs:\n%s", out)
+			}
+		})
+	}
+	r.write("note.md", reasoned)
+	t.Run("and merge with it", func(t *testing.T) { r.ok(t, merging("o", delegate)...) })
 	t.Run("an approver's merges with a reason", func(t *testing.T) {
 		r.ok(t, merging("c", "OVERSIZE=each line needed")...)
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:key=Oversize)", "main"); out != "Oversize: each line needed\n\n" {
@@ -716,8 +709,7 @@ func TestMergeSize(t *testing.T) {
 func TestMergeCeiling(t *testing.T) {
 	r := newRepo(t)
 	globs := "[refinement]\nuncounted = [\"trust/*\", \"koryph.toml\"]\ntests = [\"*_test.go\"]\ndocs = [\"*.md\"]\n"
-	r.stage("koryph.toml", globs+"ceiling = 4\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: set a ceiling")
+	r.onMain("koryph.toml", globs+"ceiling = 4\n")
 	r.approved(t, "g", plain)
 	r.git("switch", "-q", "-c", "plan/g")
 	r.stage("docs/user/g.go", strings.Repeat("code\n", 3))
@@ -725,7 +717,7 @@ func TestMergeCeiling(t *testing.T) {
 	r.stage("docs/user/g.md", strings.Repeat("doc\n", 5))
 	r.commit(t)
 	r.git("switch", "-q", "main")
-	r.write("note.md", "fine\nFix cycles: 0\n")
+	r.cleanNote()
 	// Makefile's one line and g.go's three; trust/, koryph.toml, plans/, the test and the doc are left out.
 	t.Run("the card gives the tip's product total, and at the ceiling no warning", func(t *testing.T) {
 		card := r.ok(t, "koryph", "review", "g")

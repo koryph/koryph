@@ -14,7 +14,7 @@ import (
 // refusals are TestApprove's and TestMerge's.
 func TestVerifyShape(t *testing.T) {
 	r := newRepo(t)
-	r.write("note.md", "fine\nFix cycles: 0\n")
+	r.cleanNote()
 	approveOld := func(slug string) {
 		front := "---\nstatus: %s\nsize: 1000\nfiles:\n  - docs/user/*\nverify: test -n ok\n---\n"
 		r.stage("plans/"+slug+".md", strings.Replace(front, "%s", "draft", 1))

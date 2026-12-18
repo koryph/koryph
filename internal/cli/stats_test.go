@@ -207,7 +207,7 @@ func TestStats(t *testing.T) {
 		r.stage("docs/user/g_test.go", strings.Repeat("test\n", 4))
 		r.commit(t)
 		r.git("switch", "-q", "main")
-		r.write("note.md", "fine\nFix cycles: 0\n")
+		r.cleanNote()
 		r.ok(t, merging("g", "CONFIRM="+r.id(t, "plan/g"))...)
 		done := r.id(t, "main")
 		record := strings.TrimSpace(r.ok(t, "log", "-1", "--format=%(trailers:key=Total,valueonly)", done))

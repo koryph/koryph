@@ -38,7 +38,7 @@ func (r *repo) building(t *testing.T, slug string) {
 func TestPush(t *testing.T) {
 	r := newRepo(t)
 	r.remote(t, "origin")
-	r.write("note.md", "fine\nFix cycles: 0\n")
+	r.cleanNote()
 	t.Run("koryph push without the hooks is refused before it lists anything", func(t *testing.T) {
 		r.fails(
 			t,
@@ -186,8 +186,7 @@ func TestPush(t *testing.T) {
 	})
 
 	r.git("reset", "-q", "--hard", "origin/main")
-	r.stage("koryph.toml", "[workflow]\ndirect_on_main = [\"*\"]\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: everything is direct")
+	r.onMain("koryph.toml", "[workflow]\ndirect_on_main = [\"*\"]\n")
 	r.git("push", "-q", "--no-verify", "origin", "main")
 	r.stage("trust/delegates", "# delegates\n")
 	r.git("commit", "-q", "--no-verify", "-m", "chore: add delegates")
@@ -309,77 +308,99 @@ func TestPushFetch(t *testing.T) {
 }
 
 func TestPushDelegate(t *testing.T) {
-	r := newRepo(t)
-	r.remote(t, "origin")
-	r.git("config", "--unset", "core.hooksPath")
-	r.git("koryph", "setup")
-	r.write("note.md", "fine\nFix cycles: 0\n")
-	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
-	r.stage("koryph.toml", "[autonomy]\nmerge = \"delegate\"\npush = \"delegate\"\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: delegate merges and pushes")
-	r.git("push", "-q", "--no-verify", "origin", "main")
 	delegate := "PLAN_SIGNING_KEY=" + filepath.Join(keys, "delegate")
-	r.building(t, "d")
-	r.ok(t, merging("d", delegate)...)
-	t.Run("a delegate pushes without confirming when autonomy.push on main is delegate", func(t *testing.T) {
-		r.ok(t, "koryph", "push")
-	})
-
-	r.building(t, "o")
-	r.ok(t, merging("o", delegate)...)
-	r.approved(t, "owner", "size: 1000\nfiles:\n  - koryph.toml\n  - plans/o.md\nverify: []\n")
-	r.git("switch", "-q", "-c", "plan/owner")
-	r.stage("koryph.toml", "[autonomy]\nmerge = \"owner\"\npush = \"delegate\"\n")
-	// o's plan at the tip reaches a protected path, so only o's plan at its Base: lets the delegate count.
-	r.stage("plans/o.md", strings.Replace(r.ok(t, "show", "main:plans/o.md"), "  - Makefile", "  - trust/approvers", 1))
-	r.commit(t)
-	r.git("switch", "-q", "main")
-	r.ok(t, merging("owner")...)
-	t.Run("a delegate's done commit pushes after a later plan sets autonomy.merge to owner", func(t *testing.T) {
-		r.ok(t, "koryph", "push")
-	})
-
-	r.building(t, "late")
-	r.git("merge", "-q", "--ff-only", "plan/late")
-	r.write("plans/late.md", strings.Replace(r.ok(t, "show", "main:plans/late.md"), "status: approved", "status: done", 1))
-	r.git(
-		"-c",
-		"gpg.format=ssh",
-		"-c",
-		"user.signingkey="+filepath.Join(keys, "delegate"),
-		"commit",
-		"-q",
-		"-S",
-		"--no-verify",
-		"-am",
-		"docs(plans): mark late done",
-		"--trailer",
-		"Base: "+r.id(t, "main~1"),
-	)
-	done := r.id(t, "main")
-	policy := "size: 1000\nfiles:\n  - koryph.toml\nverify: []\n"
-	r.approved(t, "back", policy)
-	r.git("switch", "-q", "-c", "plan/back")
-	r.stage("koryph.toml", "[autonomy]\nmerge = \"delegate\"\npush = \"delegate\"\n")
-	r.commit(t)
-	r.git("switch", "-q", "main")
-	r.ok(t, merging("back", "CONFIRM="+r.id(t, "plan/back")[:12])...)
-	t.Run("a delegate's done commit is refused when autonomy.merge became delegate after its Base", func(t *testing.T) {
-		r.fails(
-			t,
-			"(?m)^koryph pre-push: refused plans/late.md: it was last changed by "+done[:7]+", which is not signed",
-			refusal,
-			"koryph",
-			"push",
-		)
-	})
-
-	r.git("reset", "-q", "--hard", "origin/main")
-	r.stage("koryph.toml", "[autonomy]\nmerge = \"delegate\"\n")
-	r.git("commit", "-q", "--no-verify", "-m", "chore: owner pushes")
-	t.Run("and is refused without CONFIRM while the setting is owner", func(t *testing.T) {
-		r.fails(t, "there is no terminal to confirm on", refusal, "koryph", "push")
-	})
+	both := "[autonomy]\nmerge = \"delegate\"\npush = \"delegate\"\n"
+	// step runs one of a row's steps, which must succeed, and names it when it does not.
+	step := func(t *testing.T, r *repo, what string, args ...string) {
+		if out, err := r.try(args...); err != nil {
+			t.Fatalf("%s: %v\n%s", what, err, out)
+		}
+	}
+	for _, row := range []struct {
+		name     string
+		settings string // koryph.toml on main and origin before the row's steps
+		// arrange takes the row's steps and gives the refusal koryph push must give, or "" when it pushes.
+		arrange func(t *testing.T, r *repo) string
+	}{
+		{
+			name:     "a delegate's done commit pushes after a later plan sets autonomy.merge to owner",
+			settings: both,
+			arrange: func(t *testing.T, r *repo) string {
+				r.building(t, "o")
+				step(t, r, "the delegate's merge of o", merging("o", delegate)...)
+				r.approved(t, "owner", "size: 1000\nfiles:\n  - koryph.toml\n  - plans/o.md\nverify: []\n")
+				r.git("switch", "-q", "-c", "plan/owner")
+				r.stage("koryph.toml", "[autonomy]\nmerge = \"owner\"\npush = \"delegate\"\n")
+				// o's plan at the tip reaches a protected path, so only o's plan at its Base: lets the delegate count.
+				r.stage(
+					"plans/o.md",
+					strings.Replace(r.ok(t, "show", "main:plans/o.md"), "  - Makefile", "  - trust/approvers", 1),
+				)
+				r.commit(t)
+				r.git("switch", "-q", "main")
+				step(t, r, "the approver's merge of the plan that sets autonomy.merge to owner", merging("owner")...)
+				return ""
+			},
+		},
+		{
+			name:     "a delegate's done commit is refused when autonomy.merge became delegate after its Base",
+			settings: "[autonomy]\nmerge = \"owner\"\npush = \"delegate\"\n",
+			arrange: func(t *testing.T, r *repo) string {
+				r.building(t, "late")
+				r.git("merge", "-q", "--ff-only", "plan/late")
+				r.write(
+					"plans/late.md",
+					strings.Replace(r.ok(t, "show", "main:plans/late.md"), "status: approved", "status: done", 1),
+				)
+				r.git(
+					"-c",
+					"gpg.format=ssh",
+					"-c",
+					"user.signingkey="+filepath.Join(keys, "delegate"),
+					"commit",
+					"-q",
+					"-S",
+					"--no-verify",
+					"-am",
+					"docs(plans): mark late done",
+					"--trailer",
+					"Base: "+r.id(t, "main~1"),
+				)
+				done := r.id(t, "main")
+				r.approved(t, "back", "size: 1000\nfiles:\n  - koryph.toml\nverify: []\n")
+				r.git("switch", "-q", "-c", "plan/back")
+				r.stage("koryph.toml", both)
+				r.commit(t)
+				r.git("switch", "-q", "main")
+				r.ok(t, merging("back", "CONFIRM="+r.id(t, "plan/back")[:12])...)
+				return "(?m)^koryph pre-push: refused plans/late.md: it was last changed by " + done[:7] + ", which is not signed"
+			},
+		},
+		{
+			name:     "and is refused without CONFIRM while the setting is owner",
+			settings: both,
+			arrange: func(t *testing.T, r *repo) string {
+				r.onMain("koryph.toml", "[autonomy]\nmerge = \"delegate\"\n")
+				return "there is no terminal to confirm on"
+			},
+		},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			r := newRepo(t)
+			r.remote(t, "origin")
+			r.git("config", "--unset", "core.hooksPath")
+			r.git("koryph", "setup")
+			r.cleanNote()
+			r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
+			r.onMain("koryph.toml", row.settings)
+			r.git("push", "-q", "--no-verify", "origin", "main")
+			if why := row.arrange(t, r); why == "" {
+				step(t, r, "the delegate's push, without confirming", "koryph", "push")
+			} else {
+				r.fails(t, why, refusal, "koryph", "push")
+			}
+		})
+	}
 }
 
 func TestConfirmAnswer(t *testing.T) {

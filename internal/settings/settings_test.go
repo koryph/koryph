@@ -9,43 +9,57 @@ import (
 )
 
 func TestProtected(t *testing.T) {
-	for _, glob := range []string{".agents/skills", ".agents/skill?"} {
-		if !ReachesProtected(glob) {
-			t.Errorf("%s reaches no protected path", glob)
-		}
-	}
 	saved := protected
 	t.Cleanup(func() { protected = saved })
 	all := []string{
 		"koryph.toml", "trust/", ".agents/skills/", ".agents/skills.lock", ".claude/skills", ".gitattributes",
 		".agents/.gitattributes",
 	}
-	// Each glob and the protected paths it can match; * matches across directories.
-	reaches := map[string][]string{
-		".agents/skills/x/*":    {".agents/skills/"},
-		".agents/*":             {".agents/skills/", ".agents/skills.lock", ".agents/.gitattributes"},
-		".git*":                 {".gitattributes"},
-		"*":                     all,
-		"*.md":                  {"trust/", ".agents/skills/"},
-		"*/SKILL.md":            {"trust/", ".agents/skills/"},
-		".claude/skill?":        {".claude/skills"},
-		"trust/approvers":       {"trust/"},
-		"internal/*.go":         nil,
-		".agents/skills.md":     nil,
-		"docs/*":                nil,
-		".claude/settings.json": nil,
-		".agents/skills?":       nil,
-		".agents/skillsé/*":     nil,
-		".gitattributes.md":     nil,
-		"docs/.gitattributes":   nil,
-	}
-	for _, p := range all {
-		protected = []string{p}
-		for glob, want := range reaches {
-			if got := ReachesProtected(glob); got != slices.Contains(want, p) {
-				t.Errorf("%s reaches %s: %v", glob, p, got)
+	// Each glob, whether it reaches the protected list as it stands, and the paths of all it can match alone; *
+	// matches across directories. The skills directory's own entry, .agents/skills, is in the list and not in all.
+	for _, row := range []struct {
+		glob    string
+		listed  bool
+		reaches []string
+	}{
+		{".agents/skills", true, nil},
+		{".agents/skill?", true, nil},
+		{".agents/skills/x/*", true, []string{".agents/skills/"}},
+		{".agents/*", true, []string{".agents/skills/", ".agents/skills.lock", ".agents/.gitattributes"}},
+		{".git*", true, []string{".gitattributes"}},
+		{"*", true, all},
+		{"*.md", true, []string{"trust/", ".agents/skills/"}},
+		{"*/SKILL.md", true, []string{"trust/", ".agents/skills/"}},
+		{".claude/skill?", true, []string{".claude/skills"}},
+		{"trust/approvers", true, []string{"trust/"}},
+		{"tru*", true, []string{"trust/"}},
+		{"koryph.toml", true, []string{"koryph.toml"}},
+		{"koryph.*", true, []string{"koryph.toml"}},
+		{".claude/skills", true, []string{".claude/skills"}},
+		{".agents/skills.lock", true, []string{".agents/skills.lock"}},
+		{".gitattributes", true, []string{".gitattributes"}},
+		{".agents/.gitattributes", true, []string{".agents/.gitattributes"}},
+		{"internal/*.go", false, nil},
+		{".agents/skills.md", false, nil},
+		{"docs/*", false, nil},
+		{".claude/settings.json", false, nil},
+		{".agents/skills?", false, nil},
+		{".agents/skillsé/*", false, nil},
+		{".gitattributes.md", false, nil},
+		{"docs/.gitattributes", false, nil},
+	} {
+		t.Run(row.glob, func(t *testing.T) {
+			protected = saved
+			if got := ReachesProtected(row.glob); got != row.listed {
+				t.Errorf("%s reaches the protected list: %v", row.glob, got)
 			}
-		}
+			for _, p := range all {
+				protected = []string{p}
+				if got := ReachesProtected(row.glob); got != slices.Contains(row.reaches, p) {
+					t.Errorf("%s reaches %s: %v", row.glob, p, got)
+				}
+			}
+		})
 	}
 }
 

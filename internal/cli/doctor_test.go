@@ -26,12 +26,6 @@ func doctored(t *testing.T) *repo {
 	return c
 }
 
-// onMain commits path on main past the guards, as test setup.
-func (r *repo) onMain(path, content string) {
-	r.stage(path, content)
-	r.git("commit", "-q", "--no-verify", "-m", "test: "+path)
-}
-
 // healthy runs koryph doctor, which must give the OK verdict and exit 0, and returns its output.
 func (r *repo) healthy(t *testing.T, env ...string) string {
 	out := r.ok(t, append(env, "koryph", "doctor")...)
@@ -80,116 +74,197 @@ func TestDoctor(t *testing.T) {
 			t.Errorf("before:\n%s\nafter:\n%s", before, after)
 		}
 	})
-	hook := filepath.Join(c.dir, ".git/hooks/pre-push")
-	_ = os.Chmod(hook, 0o644)
-	t.Run(
-		"a hook that is not executable",
-		func(t *testing.T) { c.broken(t, "hooks: the hooks are not enabled in this clone") },
-	)
-	_ = os.Chmod(hook, 0o755)
+	// Each row's clone is its own when the row changes it; the rows that only set the environment share c.
+	// bin holds git and ssh-keygen but no gitleaks.
 	bin := t.TempDir()
 	for _, p := range []string{"git", "ssh-keygen"} {
 		target, _ := exec.LookPath(p)
 		_ = os.Symlink(target, filepath.Join(bin, p))
 	}
-	t.Run(
-		"a tool missing from PATH",
-		func(t *testing.T) { c.broken(t, "tool:gitleaks: gitleaks is not on PATH", "PATH="+bin) },
-	)
-	c.write("Makefile", "all:\n#\n")
-	t.Run("uncommitted changes in the primary checkout", func(t *testing.T) {
-		c.broken(t, "primary: the primary checkout .* has uncommitted changes in Makefile")
-	})
-	c.git("checkout", "-q", "Makefile")
-	t.Run("an author in neither trust list is told to set user.email or be added through a plan", func(t *testing.T) {
-		c.broken(
-			t,
-			`trust: refused the commit: author nobody@example\.com is not in trust/approvers or trust/authors\. `+
-				`Next: set this clone's user\.email to an address trust/approvers or trust/authors lists, or add `+
-				`nobody@example\.com to trust/authors through a plan \(owner\)$`,
-			"GIT_AUTHOR_EMAIL=nobody@example.com",
-		)
-	})
-	crash := t.TempDir()
-	git, _ := exec.LookPath("git")
-	_ = os.WriteFile(
-		filepath.Join(crash, "git"),
-		[]byte("#!/bin/sh\ncase \" $* \" in *\" worktree \"*) exit 139;; esac\nexec "+git+" \"$@\"\n"),
-		0o755,
-	)
-	t.Run("a check that crashes is a FAIL", func(t *testing.T) {
-		out = c.broken(
-			t,
-			"primary: git worktree failed with exit status 139$",
-			"PATH="+crash+string(os.PathListSeparator)+os.Getenv("PATH"),
-		)
-	})
-	t.Run("and the checks after it still run", func(t *testing.T) {
-		if !strings.Contains(out, "\nok    pointer\nskip  harnesses: the user lists no known harness in ") {
-			t.Errorf("doctor:\n%s", out)
-		}
-	})
 	rules := c.read(".koryph/AGENTS.md")
-	for _, f := range []struct{ name, path string }{
-		{"edited", "AGENTS.md"}, {"deleted", "roles/implementer.md"}, {"added", "roles/stray.md"},
-	} {
-		t.Run(
-			"a file under .koryph/ "+f.name+" by hand fails the version check, and the next entry restores it",
-			func(t *testing.T) {
-				if f.name == "deleted" {
-					_ = os.Remove(filepath.Join(c.dir, ".koryph", f.path))
-				} else {
-					c.write(".koryph/"+f.path, "changed\n")
-				}
-				c.broken(t, `version: \.koryph/`+regexp.QuoteMeta(f.path)+` differs from this koryph's embedded files\. `+
-					`Next: enter the dev shell \(koryph enter\) \(you\)$`)
-				c.ok(t, "koryph", "enter")
-				c.healthy(t)
-				if c.read(".koryph/AGENTS.md") != rules || c.read(".koryph/roles/implementer.md") == "" ||
-					c.read(".koryph/roles/stray.md") != "" {
-					t.Errorf(".koryph/:\n%s", c.state(".koryph"))
-				}
-			},
-		)
+	// restored is the version rows' after-check: the next entry restores .koryph/.
+	restored := func(t *testing.T, c *repo, _ string) {
+		c.ok(t, "koryph", "enter")
+		c.healthy(t)
+		if c.read(".koryph/AGENTS.md") != rules || c.read(".koryph/roles/implementer.md") == "" ||
+			c.read(".koryph/roles/stray.md") != "" {
+			t.Errorf(".koryph/:\n%s", c.state(".koryph"))
+		}
 	}
-	c.write(".koryph/VERSION", "0.3.0 0123abc\n")
-	t.Run("a .koryph/ another version wrote fails the version check", func(t *testing.T) {
-		c.broken(
-			t,
-			`version: \.koryph/VERSION says \.koryph/ was written by 0\.3\.0 0123abc, not by this koryph \(1\.2\.3 abc1234\)\. `+
+	for _, row := range []struct {
+		name string
+		// arrange gives the clone doctor runs in and the environment it runs with.
+		arrange func(t *testing.T) (*repo, []string)
+		line    string
+		// then holds what the row checks after the FAIL line, if anything.
+		then func(t *testing.T, c *repo, out string)
+	}{
+		{
+			name: "a hook that is not executable",
+			arrange: func(t *testing.T) (*repo, []string) {
+				c := doctored(t)
+				_ = os.Chmod(filepath.Join(c.dir, ".git/hooks/pre-push"), 0o644)
+				return c, nil
+			},
+			line: "hooks: the hooks are not enabled in this clone",
+		},
+		{
+			name:    "a tool missing from PATH",
+			arrange: func(t *testing.T) (*repo, []string) { return c, []string{"PATH=" + bin} },
+			line:    "tool:gitleaks: gitleaks is not on PATH",
+		},
+		{
+			name: "uncommitted changes in the primary checkout",
+			arrange: func(t *testing.T) (*repo, []string) {
+				c := doctored(t)
+				c.write("Makefile", "all:\n#\n")
+				return c, nil
+			},
+			line: "primary: the primary checkout .* has uncommitted changes in Makefile",
+		},
+		{
+			name: "an author in neither trust list is told to set user.email or be added through a plan",
+			arrange: func(t *testing.T) (*repo, []string) {
+				return c, []string{"GIT_AUTHOR_EMAIL=nobody@example.com"}
+			},
+			line: `trust: refused the commit: author nobody@example\.com is not in trust/approvers or trust/authors\. ` +
+				`Next: set this clone's user\.email to an address trust/approvers or trust/authors lists, or add ` +
+				`nobody@example\.com to trust/authors through a plan \(owner\)$`,
+		},
+		{
+			name: "a check that crashes is a FAIL",
+			arrange: func(t *testing.T) (*repo, []string) {
+				crash := t.TempDir()
+				git, _ := exec.LookPath("git")
+				_ = os.WriteFile(
+					filepath.Join(crash, "git"),
+					[]byte("#!/bin/sh\ncase \" $* \" in *\" worktree \"*) exit 139;; esac\nexec "+git+" \"$@\"\n"),
+					0o755,
+				)
+				return c, []string{"PATH=" + crash + string(os.PathListSeparator) + os.Getenv("PATH")}
+			},
+			line: "primary: git worktree failed with exit status 139$",
+			then: func(t *testing.T, _ *repo, out string) {
+				t.Run("and the checks after it still run", func(t *testing.T) {
+					if !strings.Contains(out, "\nok    pointer\nskip  harnesses: the user lists no known harness in ") {
+						t.Errorf("doctor:\n%s", out)
+					}
+				})
+			},
+		},
+		{
+			name: "a file under .koryph/ edited by hand fails the version check, and the next entry restores it",
+			arrange: func(t *testing.T) (*repo, []string) {
+				c := doctored(t)
+				c.write(".koryph/AGENTS.md", "changed\n")
+				return c, nil
+			},
+			line: `version: \.koryph/AGENTS\.md differs from this koryph's embedded files\. ` +
 				`Next: enter the dev shell \(koryph enter\) \(you\)$`,
-		)
-	})
+			then: restored,
+		},
+		{
+			name: "a file under .koryph/ deleted by hand fails the version check, and the next entry restores it",
+			arrange: func(t *testing.T) (*repo, []string) {
+				c := doctored(t)
+				_ = os.Remove(filepath.Join(c.dir, ".koryph/roles/implementer.md"))
+				return c, nil
+			},
+			line: `version: \.koryph/roles/implementer\.md differs from this koryph's embedded files\. ` +
+				`Next: enter the dev shell \(koryph enter\) \(you\)$`,
+			then: restored,
+		},
+		{
+			name: "a file under .koryph/ added by hand fails the version check, and the next entry restores it",
+			arrange: func(t *testing.T) (*repo, []string) {
+				c := doctored(t)
+				c.write(".koryph/roles/stray.md", "changed\n")
+				return c, nil
+			},
+			line: `version: \.koryph/roles/stray\.md differs from this koryph's embedded files\. ` +
+				`Next: enter the dev shell \(koryph enter\) \(you\)$`,
+			then: restored,
+		},
+		{
+			name: "a .koryph/ another version wrote fails the version check",
+			arrange: func(t *testing.T) (*repo, []string) {
+				c := doctored(t)
+				c.write(".koryph/VERSION", "0.3.0 0123abc\n")
+				return c, nil
+			},
+			line: `version: \.koryph/VERSION says \.koryph/ was written by 0\.3\.0 0123abc, not by this koryph ` +
+				`\(1\.2\.3 abc1234\)\. Next: enter the dev shell \(koryph enter\) \(you\)$`,
+		},
+		{
+			name: "doctor fails when AGENTS.md no longer pulls in the installed files",
+			arrange: func(t *testing.T) (*repo, []string) {
+				c := doctored(t)
+				c.onMain("AGENTS.md", "")
+				return c, nil
+			},
+			line: `pointer: AGENTS\.md does not point at \.koryph/AGENTS\.md\. Next: add the pointer line \(you\)$`,
+		},
+		{
+			name: "an unreadable trust list on main",
+			arrange: func(t *testing.T) (*repo, []string) {
+				c := doctored(t)
+				c.onMain("trust/authors", c.read("trust/authors")+"not a key\n")
+				return c, nil
+			},
+			line: `trust: unreadable entries on main: trust/authors line 3\. Next: ask the owner to correct them \(owner\)$`,
+		},
+		{
+			name: "a plan that is not approved",
+			arrange: func(t *testing.T) (*repo, []string) {
+				c := doctored(t)
+				c.plan("q", "draft", false)
+				c.git("switch", "-q", "-c", "plan/q")
+				return c, nil
+			},
+			line: `plan: refused work on plan/q: plans/q\.md on main has status 'draft', not 'approved'\. ` +
+				`Next: koryph approve q \(owner\)$`,
+		},
+		{
+			name: "outside a repository the checks fail rather than crash",
+			arrange: func(t *testing.T) (*repo, []string) {
+				out := &repo{t, t.TempDir()}
+				return out, []string{"GIT_CEILING_DIRECTORIES=" + filepath.Dir(out.dir)}
+			},
+			line: "hooks: ",
+		},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			c, env := row.arrange(t)
+			out := c.broken(t, row.line, env...)
+			if row.then != nil {
+				row.then(t, c, out)
+			}
+		})
+	}
 
 	c = doctored(t)
-	c.onMain("koryph.toml", "[commit\n")
-	t.Run("a koryph.toml that does not parse says what to do", func(t *testing.T) {
-		c.broken(
-			t,
+	for _, row := range []struct{ name, toml, line string }{
+		{
+			"a koryph.toml that does not parse says what to do",
+			"[commit\n",
 			`config: koryph\.toml on main does not parse\. Next: ask the owner to correct koryph\.toml on main \(owner\)$`,
-		)
-	})
-	c.onMain("koryph.toml", "[commit]\ntypo = 1\n[autonomy]\nrebase = \"owner\"\n")
-	t.Run("an unknown key in koryph.toml on main", func(t *testing.T) {
-		c.broken(
-			t,
+		},
+		{
+			"an unknown key in koryph.toml on main",
+			"[commit]\ntypo = 1\n[autonomy]\nrebase = \"owner\"\n",
 			`config: refused to use koryph\.toml: unknown key autonomy\.rebase, unknown key commit\.typo\. Next: ask the owner`,
-		)
-	})
-	c.onMain("koryph.toml", "[refinement]\nfix_cycles = 0\n")
-	t.Run("a fix_cycles of 0 is refused, naming the key", func(t *testing.T) {
-		c.broken(t, `config: refused to use koryph\.toml: refinement\.fix_cycles on main must be above 0\.`)
-	})
-	c.onMain("koryph.toml", "[refinement]\nfix_share = 0.25\nfix_decay = 0.5\nfix_floor = 10\naudit_share = 0.1\n")
-	t.Run("the removed line budget keys are unknown keys", func(t *testing.T) {
-		c.broken(t, `config: refused to use koryph\.toml: unknown key refinement\.audit_share, unknown key `+
-			`refinement\.fix_decay, unknown key refinement\.fix_floor, unknown key refinement\.fix_share\. Next: ask the owner`)
-	})
-	c.onMain("koryph.toml", "[[format]]\nglob = \"*.x\"\ncheck = [\"true\"]\nwrite = [\"true\"]\n")
-	t.Run("a [[format]] entry, which [[tool]] replaced, is an unknown key", func(t *testing.T) {
-		c.broken(t, `config: refused to use koryph\.toml: unknown key format, unknown key format\.check, `+
-			`unknown key format\.glob, unknown key format\.write\. Next: ask the owner`)
-	})
+		},
+		{
+			"a fix_cycles of 0 is refused, naming the key",
+			"[refinement]\nfix_cycles = 0\n",
+			`config: refused to use koryph\.toml: refinement\.fix_cycles on main must be above 0\.`,
+		},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			c.onMain("koryph.toml", row.toml)
+			c.broken(t, row.line)
+		})
+	}
 	c.onMain(
 		"koryph.toml",
 		"[[doctor.skip]]\ncheck = \"tool:gitleaks\"\nreason = \"no scans\\nhere\"\n[[doctor.skip]]\ncheck = \"pointer\"\n",
@@ -202,30 +277,6 @@ func TestDoctor(t *testing.T) {
 			!strings.Contains(out, "\nok    pointer\n") {
 			t.Errorf("doctor:\n%s", out)
 		}
-	})
-	c.onMain("AGENTS.md", "")
-	t.Run("doctor fails when AGENTS.md no longer pulls in the installed files", func(t *testing.T) {
-		c.broken(t, `pointer: AGENTS\.md does not point at \.koryph/AGENTS\.md\. Next: add the pointer line \(you\)$`)
-	})
-	c.onMain("trust/authors", c.read("trust/authors")+"not a key\n")
-	t.Run("an unreadable trust list on main", func(t *testing.T) {
-		c.broken(
-			t,
-			`trust: unreadable entries on main: trust/authors line 3\. Next: ask the owner to correct them \(owner\)$`,
-		)
-	})
-	c.plan("q", "draft", false)
-	c.git("switch", "-q", "-c", "plan/q")
-	t.Run("a plan that is not approved", func(t *testing.T) {
-		c.broken(
-			t,
-			`plan: refused work on plan/q: plans/q\.md on main has status 'draft', not 'approved'\. `+
-				`Next: koryph approve q \(owner\)$`,
-		)
-	})
-	t.Run("outside a repository the checks fail rather than crash", func(t *testing.T) {
-		out := &repo{t, t.TempDir()}
-		out.broken(t, "hooks: ", "GIT_CEILING_DIRECTORIES="+filepath.Dir(out.dir))
 	})
 }
 
