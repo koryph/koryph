@@ -65,6 +65,22 @@ Who needs this and why.
 What this spec deliberately does not cover.
 ```
 
+## Steering
+
+`specs/project.md` states the project's steering before its actors, in four sections with exactly
+these headings:
+
+```markdown
+## Objectives
+## Users and markets
+## Team
+## Constraints
+```
+
+Every spec inherits them once they are approved: the main branch holds all four, none is empty, and no
+line of the page is marked `(unconfirmed)`. Together they hold at most 150 lines. A non-functional
+target goes into the page's project-wide table, not into a section.
+
 ## Rules
 
 - **Shared requirements are written once.** A requirement shared by the project, a component or
