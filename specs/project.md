@@ -18,6 +18,8 @@ What every spec of koryph inherits. A spec names the parts it relies on and repe
 | Remote      | The platform that hosts a project's `origin`, with its own permissions                       |
 | Maintainer  | The owner of koryph's own repository                                                         |
 
+**Status:** planned ([onboarding](onboarding.md)): two more roles of an Agent, onboarder and steward.
+
 ## Requirements for all of koryph
 
 - **P1 Generic.** koryph names no consuming project, in its tree or in any commit reachable

@@ -240,7 +240,8 @@ Twelve groups by function, which both analyses reach, and the entry. A group imp
 groups above it. Where the analyses differed, the owner chose these names and placements:
 the review card and diff are in `workflow`, the user's harness settings in `roles`, and the
 counted lines in `plan`, which lets `doctor` stand below `workflow`. Code added since: the user's Orca and the
-skills' checks are in `doctor`, and `koryph stats` and the version order in `release`.
+skills' checks are in `doctor`, and `koryph stats` and the version order in `release`. **Status:** planned
+([onboarding](onboarding.md)): `koryph onboard`, which runs doctor's checks, in `doctor`.
 
 | Group      | Holds                                                                                                                                      |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
