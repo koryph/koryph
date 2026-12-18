@@ -558,15 +558,25 @@ func TestOnboardStops(t *testing.T) {
 				r.git("rm", "-q", "--cached", "flake.lock")
 				r.git("add", "-N", "flake.lock")
 			}},
-		{name: "a commit hook adds another file", why: "Next: remove such a hook and take the commit back, " +
-			"which keeps its files (git update-ref -d refs/heads/main), then", then: unpushed,
+		{name: "a commit hook adds another file", then: unpushed,
+			why: "Next: turn off the commit hook that changed the commit, then commit and push every such change",
 			arrange: func(_ *testing.T, r *repo) {
 				r.script(".git/hooks/pre-commit", "#!/bin/sh\necho extra >extra.md\ngit add extra.md\n")
 			},
 			fix: func(_ *testing.T, r *repo) {
 				r.remove(".git/hooks/pre-commit")
-				r.git("update-ref", "-d", "refs/heads/main")
-				r.remove("extra.md")
+				r.git("add", "extra.md")
+				r.git("push", "-q", "origin", "main")
+			}},
+		{name: "a commit hook rewrites an owned file", then: unpushed,
+			why: "Next: turn off the commit hook that changed the commit, then correct them and git commit --amend",
+			arrange: func(_ *testing.T, r *repo) {
+				r.script(".git/hooks/pre-commit", "#!/bin/sh\necho wrong >CLAUDE.md\ngit add CLAUDE.md\n")
+			},
+			fix: func(_ *testing.T, r *repo) {
+				r.remove(".git/hooks/pre-commit")
+				r.git("restore", "CLAUDE.md")
+				r.git("commit", "-q", "--amend", "--no-edit")
 			}},
 		{name: "a link to nowhere stands for an absent file", why: "cannot write CLAUDE.md (",
 			arrange: func(_ *testing.T, r *repo) { r.link("../nowhere", "CLAUDE.md") },

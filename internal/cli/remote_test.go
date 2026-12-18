@@ -235,7 +235,8 @@ func TestNoTransportOrSSH(t *testing.T) {
 		{"hook", "applypatch-msg", "docs/user/w.md"},
 	}
 	for _, command := range commandTable() {
-		if !slices.Contains([]string{"hook", "push", "release", "remote", "outdated", "upgrade"}, command.name) {
+		if !slices.Contains([]string{"hook", "push", "release", "remote", "outdated", "upgrade", "onboard"},
+			command.name) {
 			runs = append(runs, append([]string{command.name}, args[command.name]...))
 		}
 	}

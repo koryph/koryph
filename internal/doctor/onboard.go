@@ -93,16 +93,20 @@ func Onboard(r *git.Repo, o report.IO, assets fs.FS, stamp, repository, running 
 		return err
 	}
 	b.listFiles(repository, running)
-	found, err := b.find()
+	found, err := b.judge()
 	if err != nil {
-		return err
-	}
-	if err := b.checkFiles(found); err != nil {
 		return err
 	}
 	if found == bootstrapAbsent {
 		if err := b.commit(); err != nil {
 			return err
+		}
+		// A commit hook of the project's may have changed the commit, so it is judged as a rerun would judge it.
+		if b.c, err = ksettings.Load(b.r); err != nil {
+			return err
+		}
+		if found, err = b.judge(); err != nil {
+			return afterHook(err)
 		}
 	}
 	if found != bootstrapPublished {
@@ -111,6 +115,24 @@ func Onboard(r *git.Repo, o report.IO, assets fs.FS, stamp, repository, running 
 		}
 	}
 	return b.startRole()
+}
+
+// judge is how far the bootstrap has come, with every file it needs passing, or why the command cannot go on.
+func (b *onboarding) judge() (bootstrap, error) {
+	found, err := b.find()
+	if err != nil {
+		return 0, err
+	}
+	return found, b.checkFiles(found)
+}
+
+// afterHook is err, a refusal of the commit just made, with the hook that may have changed it in its next step.
+func afterHook(err error) error {
+	if refusal, ok := errors.AsType[report.Refusal](err); ok {
+		refusal.Next = "turn off the commit hook that changed the commit, then " + refusal.Next
+		return refusal
+	}
+	return err
 }
 
 // refuse is the onboarding's refusal, whose next step is the owner's and ends in running the command again.
@@ -642,27 +664,15 @@ func createFile(name, text string) error {
 	return errors.Join(err, file.Close())
 }
 
-// publish checks the bootstrap commit, shows it, scans it and pushes it once confirmed. From the settings' reading on,
-// the commit is its id alone, so a main branch that moves meanwhile changes nothing here.
+// publish checks the bootstrap commit, shows it, scans it and pushes it once confirmed. The commit is the id
+// that judge read, so a main branch that moves meanwhile changes nothing here.
 func (b *onboarding) publish() error {
-	b.c, b.loadErr = ksettings.Load(b.r)
 	commit := b.r.MainID
 	config := runCheck(b.o, check{"config", b.config})
 	trust := runCheck(b.o, check{"trust", b.trust})
 	if !config || !trust {
 		return b.refuse("the bootstrap commit fails a check of koryph doctor (above)",
 			"correct the file and git commit --amend")
-	}
-	// A hook may have added to the commit, or the main branch moved since the state was read.
-	if alone, err := b.isBootstrap(commit); err != nil {
-		return err
-	} else if !alone {
-		takeBack := "git reset --soft origin/" + b.r.Main
-		if b.remote == "" {
-			takeBack = "git update-ref -d " + b.r.MainRef()
-		}
-		return b.refuse(b.r.Main+" holds more than the bootstrap commit, as when a commit hook adds to it",
-			"remove such a hook and take the commit back, which keeps its files ("+takeBack+")")
 	}
 	shown, err := b.r.Must("show", "--stat", commit)
 	if err != nil {
