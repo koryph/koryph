@@ -422,8 +422,8 @@ func TestOnboardPresent(t *testing.T) {
 			texts: with("trust/approvers", strings.TrimSpace(signer(t, "test@example.com", "other1"))+signer(t, "", "key")),
 			wants: []string{"trust/approvers: no entry names ", "Next: correct them, commit and push, then"}},
 		{name: "two files that lack something",
-			texts: map[string]string{"CLAUDE.md": "See AGENTS.md\n", "trust/authors": signer(t, "a@example.com", "key")},
-			wants: []string{"CLAUDE.md: no line is @AGENTS.md", "trust/authors: no entry names test@example.com"}},
+			texts: map[string]string{"CLAUDE.md": "See AGENTS.md\n", "trust/approvers": signer(t, "a@example.com", "key")},
+			wants: []string{"CLAUDE.md: no line is @AGENTS.md", "trust/approvers: no entry names test@example.com"}},
 		{name: "an edit not committed", texts: noClaude,
 			edit:  func(r *repo) { r.write("AGENTS.md", "More of .koryph/AGENTS.md\n") },
 			wants: []string{"AGENTS.md: it holds an edit that is not committed"}},
@@ -500,6 +500,7 @@ func TestOnboardPresent(t *testing.T) {
 		texts      map[string]string
 	}{
 		{"with every present file passing only the absent one is written", "", noClaude},
+		{"also with trust/authors naming nobody", "", with("trust/authors", "# ours\n")},
 		{"also with baseline rules that koryph.toml lifts and waives", "[autonomy]\npush = \"delegate\"\n" +
 			"[[harness.waive]]\nharness = \"claude\"\nrule = \"Bash(npx *)\"\nreason = \"ours\"\n",
 			with(".claude/settings.json", lifted)},

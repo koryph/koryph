@@ -56,7 +56,8 @@ type ownedFile struct {
 	path string
 	// text is what the command writes; empty for flake.lock, which nix writes.
 	text string
-	// check says why a committed file does not pass; nil for the flake and its lock, which flakeLacks judges together.
+	// check says why a committed file does not pass; nil for the flake and its lock, which flakeLacks judges together,
+	// and for trust/authors, which need not name the owner: an approver may author too.
 	check func() (string, error)
 }
 
@@ -279,12 +280,12 @@ func (b *onboarding) listFiles(repository, running string) {
 		{
 			"trust/approvers",
 			"# Keys whose SSH signature approves a plan; approvers may also author commits.\n" + format,
-			func() (string, error) { return "", b.requireTrusted("trust/approvers", b.key) },
+			b.approver,
 		},
 		{
 			"trust/authors",
 			"# Identities that may author commits, besides trust/approvers.\n" + format,
-			func() (string, error) { return "", b.requireTrusted("trust/authors", "") },
+			nil,
 		},
 	}
 	for _, f := range b.files {
@@ -303,19 +304,16 @@ func (b *onboarding) claudeImport() (string, error) {
 	return "", finding("no line is @AGENTS.md", "add that line", "owner")
 }
 
-// requireTrusted checks that an entry of the trust list file names the owner's user.email, with key unless it is empty.
-func (b *onboarding) requireTrusted(file, key string) error {
-	text, _ := os.ReadFile(filepath.Join(b.r.Top, file))
+// approver checks that an entry of trust/approvers names the owner's user.email with their key.
+func (b *onboarding) approver() (string, error) {
+	text, _ := os.ReadFile(filepath.Join(b.r.Top, "trust/approvers"))
 	for line := range strings.Lines(string(text)) {
 		entry := strings.Fields(line)
-		if len(entry) == 0 || !slices.Contains(strings.Split(entry[0], ","), b.email) {
-			continue
-		}
-		if key == "" || publicKey(line) == key {
-			return nil
+		if len(entry) > 0 && slices.Contains(strings.Split(entry[0], ","), b.email) && publicKey(line) == b.key {
+			return "", nil
 		}
 	}
-	return finding("no entry names "+strings.TrimSpace(b.email+" "+key), "add the entry "+b.email+" "+b.key, "owner")
+	return "", finding("no entry names "+b.email+" "+b.key, "add that entry", "owner")
 }
 
 // held is the owned files commit holds, none for an empty commit.

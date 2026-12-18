@@ -35,13 +35,14 @@ flowchart LR
 
 It writes each of these files that is absent, and never changes one that is there:
 
-| File                               | Written as                                           | A present one must                                                                                                               |
-| ---------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `flake.nix`, `flake.lock`          | [the flake](#the-flake) at this release              | match each other, and give a default dev shell with a `shellHook` line that starts with `koryph enter` and koryph 1.1.0 or later |
-| `AGENTS.md`                        | a pointer to the shared agent rules                  | contain `.koryph/AGENTS.md`                                                                                                      |
-| `CLAUDE.md`                        | `@AGENTS.md`                                         | have that line                                                                                                                   |
-| `.claude/settings.json`            | the [baseline](../dev/security.md#agent-permissions) | hold every baseline rule not waived, or lifted by `[autonomy]`                                                                   |
-| `trust/approvers`, `trust/authors` | your `user.email` and signing key                    | list that email, in `trust/approvers` with that key                                                                              |
+| File                      | Written as                                           | A present one must                                                                                                               |
+| ------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `flake.nix`, `flake.lock` | [the flake](#the-flake) at this release              | match each other, and give a default dev shell with a `shellHook` line that starts with `koryph enter` and koryph 1.1.0 or later |
+| `AGENTS.md`               | a pointer to the shared agent rules                  | contain `.koryph/AGENTS.md`                                                                                                      |
+| `CLAUDE.md`               | `@AGENTS.md`                                         | have that line                                                                                                                   |
+| `.claude/settings.json`   | the [baseline](../dev/security.md#agent-permissions) | hold every baseline rule not waived, or lifted by `[autonomy]`                                                                   |
+| `trust/approvers`         | your `user.email` and signing key                    | list that email with that key                                                                                                    |
+| `trust/authors`           | the same                                             | need not name you: an approver may author too                                                                                    |
 
 A present file must also be committed, unless it is what the command writes. Otherwise it prints
 what each file lacks and stops, having written nothing.
