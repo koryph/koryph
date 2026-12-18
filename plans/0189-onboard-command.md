@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/onboarding.md
-status: approved
+status: done
 size: 450
 files:
   - internal/doctor/onboard.go
