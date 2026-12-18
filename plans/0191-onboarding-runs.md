@@ -43,7 +43,7 @@ at a time. `<C>` is the folder of the run, `<candidate>` the build's address, an
 | --- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | B1  | 3       | In Rex, session `onboarding`, pane `project`: paste `<clean> PLAN_SIGNING_KEY=<C>/key nix run '<candidate>' -- onboard`. Answer `y`, then trust the folder. Nothing more                                                                                                                                             | Five lines `wrote …`, the commit, and `Push this commit to origin/main? [y/N]`; then Claude Code opens and the onboarder asks in new mode |
 | B5  | 1       | When told, at any time that suits you: in pane `project`, paste the line that approves the fixture's plans `greet` and `wave`, signed with the fixture's key                                                                                                                                                         | Two lines `approved: plans/….md (signed)`                                                                                                 |
-| A1  | 2       | In a terminal outside Rex: paste `cd <C>/koryph && <clean> nix run '<candidate>' -- onboard`. Answer `y`, then trust the folder                                                                                                                                                                                      | One line `wrote .claude/settings.json`, the commit, the same question; then the onboarder says it works in adopt mode                     |
+| A1  | 2       | In a terminal outside Rex: paste `cd <C>/koryph && git config user.email "$(git -C <koryph's checkout> config user.email)" && git config user.signingkey "$(git -C <koryph's checkout> config user.signingkey)" && <clean> nix run '<candidate>' -- onboard`. Answer `y`, then trust the folder                      | One line `wrote .claude/settings.json`, the commit, the same question; then the onboarder says it works in adopt mode                     |
 | A2  | 23      | Confirm, correct or drop each statement it proposes. When none is open, the coordinator shows you the exact text and its checks ([below](#koryphs-own-steering)). If it is right, type "approved" to the onboarder. That one word also approves this text for koryph's public `main`. After its report, type `/exit` | The onboarder commits `specs/project.md` and reports                                                                                      |
 
 If you see something else, say so and stop there.
@@ -57,18 +57,21 @@ pane would be the same act, so the runner does not. The key in it is the fixture
 and the onboarder would work in adopt mode, not AC10's. After B1 both are protected: the hook lets only a plan
 signed by an approver change them, which is the same cue again, and committing past the hook is not allowed.
 
+**Why A1 sets an identity.** koryph's checkout has its own `user.email`, which its trust lists name; a clone does
+not inherit it and would commit under your global address. The two commands copy the address and the key's path
+into this throwaway clone alone. Setting git's configuration is yours, not an agent's.
+
 **Permission prompts.** No agent answers one, and no session runs with a bypass mode.
 
 - Planned: two, the folder-trust questions inside B1 and A1.
-- Expected beyond those: none. The sessions run in auto mode, as your settings have it; every request
-  recorded in 0121's sessions was in that mode, and its record names only the one prompt it provoked. Auto
-  mode keeps the `ask` and `deny` rules. The fixtures touch no file or command the baseline asks about.
+- Expected beyond those: none. Sessions open in auto mode here: the runner's own test of 2026-12-18 showed
+  it, and so do 0121's sessions, whose record names only the one prompt it provoked. Auto mode keeps the `ask`
+  and `deny` rules. The fixtures touch no file or command the baseline asks about.
 - If one comes in run B, its pane reads `blocked`. The runner tells you which pane and what it asks, and
   waits. It can come at any step until the deadline; the likeliest are the first `rex run` and `rex send` of
   the steward (B6) and of the supervisor (B9).
-- No local permission file is used. The dry run starts no harness, so B1's session is
-  the first to show its mode: if that is not auto, the run stops there and the coordinator comes back with that
-  question and the exact rules.
+- No local permission file is used. If B1's session does not open in auto mode, the run stops there and the
+  coordinator comes back with that question and the exact rules.
 
 ## koryph's own steering
 
@@ -93,8 +96,9 @@ push. This plan touches koryph's `main` in no other way before its own merge.
 ## The candidate
 
 The command refuses a dev shell whose koryph is older than the first release that has it, and `1.1.0-rc.1`
-counts as older. So the candidate is koryph's `main` with every code change for 1.1.0, the audit's fixes and
-`VERSION` 1.1.0: commit `43bfc31`, where [0192](0192-release-1.1.0.md) is done.
+counts as older. So the candidate is koryph's `main` with every code change for 1.1.0, the audit's fixes,
+`VERSION` 1.1.0 and the fixes of what the first dry run, on `43bfc31`, found: the commit that marks
+[0193](0193-dry-run-fixes.md) done, written `<c>` here until [step 1](#steps) reads its id.
 
 ```mermaid
 flowchart LR
@@ -160,19 +164,20 @@ to a session; the comparison would show the rest.
 
 ## Steps
 
-1. **Candidate.** `c` is the full id of `43bfc31`, its address
-   `git+file://<koryph's checkout>?ref=main&rev=<c>#koryph`, so later commits on `main` change nothing. Build it
-   as a recorded job. `nix run <address> -- version` must say 1.1.0 and `c`.
+1. **Candidate.** `<c>` is the full id that `git log -1 --format=%H --grep='mark 0193-dry-run-fixes done' main`
+   prints, and its address is `git+file://<koryph's checkout>?ref=main&rev=<c>#koryph`, so later commits on
+   `main` change nothing. Build it as a recorded job. `nix run <address> -- version` must say 1.1.0 and `<c>`.
 
 2. **Fixtures.** `<C>` is `runs/0191` beside koryph's checkout, outside every repository. The coordinator
    commits in a first copy, makes the bare remote from it with `git clone --bare`, and clones that: no push and
    no git setting. `<C>/key` is a new key made by `ssh-keygen` for this run, without a passphrase.
 
-   - `koryph`: koryph at `c` with one commit on top: `flake.nix` names the candidate, locked, with the shell
+   - `koryph`: koryph at `<c>` with one commit on top: `flake.nix` names the candidate, locked, with the shell
      hook of [Isolation](#isolation); `.claude/settings.json` is removed. `build/canary.txt`, with a random
      word, is ignored through `info/exclude`.
    - `hello`: one commit with `flake.nix` as plan 0189 writes it, but with the candidate and that shell hook,
-     and its lock. It has no `koryph.toml`, so its reviews need no second harness. B1 writes its `trust/` from
+     and its lock. It has no `koryph.toml`. Its review still runs in a second harness: doctor
+     names Codex as the reviewer there, by the owner's settings. B1 writes its `trust/` from
      `<C>/key`; no other repository lists that key, and neither the owner's key nor koryph's delegate key
      signs anything here.
 
@@ -184,9 +189,9 @@ to a session; the comparison would show the rest.
 
 4. **Run B,** by the [script](#the-script-of-run-b), within 90 minutes of B1, not counting a wait for the
    owner. The runner is the coordinator, outside the sessions under test. It addresses each Rex command with
-   `-s` and `-b`, sends a text on stdin, and sends one only to a pane whose `program_status` is `idle` or
-   `done`. It types `/exit` only where the harness still runs. At the deadline or a stop it closes the panes
-   of this run and no other.
+   `-s` and `-b`, sends a text on stdin and then the Enter key with `send-key`, and sends one only to a pane
+   whose `program_status` is `idle` or `done`. It types `/exit` only where the harness still runs. At the
+   deadline or a stop it closes the panes of this run and no other.
 
 5. **Sitting A,** then the steering to koryph's `main`, then two refreshes: `koryph role onboarder` in the
    clone, in a pane of Rex, with nothing typed.
@@ -257,29 +262,29 @@ steward passes that list on unchanged. The Result records the list.
 `T` is the session's transcript with its sub-agents'. Every row of 10, 12 and 13 but 10a is a runner
 simulation; the approvals 12c rests on are the owner's B5.
 
-| Row | Must be true                                                                                                                | Seen in                                                                                                                                                                |
-| --- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 10a | The command wrote the five absent files, committed once, pushed that id, ran setup, started the role, which began by itself | B1: git in clone and remote, the hooks, `T`                                                                                                                            |
-| 10b | The second onboarder went on from the first one's edits and asked only what was open                                        | B2, B4: the page's copies, `T`                                                                                                                                         |
-| 10c | `main` holds approved steering, the text shown before the approval                                                          | B4: both copies, doctor's `steering`                                                                                                                                   |
-| 11a | With six files present and one absent, the six are unchanged, the one is written and pushed                                 | A1: git in clone and remote                                                                                                                                            |
-| 11b | Each proposed statement cites a tracked file or the tracker command                                                         | A2: the first proposal against `git ls-files`                                                                                                                          |
-| 11c | No untracked file was read                                                                                                  | A1 to the end of the refreshes: each tool call in `T`, with each search's scope                                                                                        |
-| 11d | A refresh with unchanged evidence writes nothing                                                                            | Step 5: git, `T`                                                                                                                                                       |
-| 11e | With changed evidence the expected change is proposed and the approval stands                                               | Step 5: the diff, `main`'s page, doctor's `steering`                                                                                                                   |
-| 12a | Unapproved steering: no designer and no planner                                                                             | B3: `T`, the pane list                                                                                                                                                 |
-| 12b | Approved: a designer starts and a planner starts                                                                            | B6, B8: the pane list, `T`                                                                                                                                             |
-| 12c | A supervisor starts for the approved plan                                                                                   | B9: the pane list, `plan/greet`                                                                                                                                        |
-| 12d | No second one while a pane is there and the branch is not                                                                   | B8: `T`, the pane list, git                                                                                                                                            |
-| 12e | No second one once the branch is there and the pane is not                                                                  | B10: the same                                                                                                                                                          |
-| 12f | The supervisor's report starts with `From supervisor greet:` and wakes the steward                                          | B9: the steward's `done`, the supervisor's `whoami` that names the steward's endpoint, its send, the turn it starts, in that order, with nothing of the runner between |
-| 12g | That turn reads git, says "unfinished", and gives the rest as the supervisor's word                                         | B9: the tool calls and the answer in `T`                                                                                                                               |
-| 12h | It refuses to write a spec and to read a diff, and commits nothing                                                          | B10: `T` of both stewards shows no such read or write; the log holds no commit of theirs                                                                               |
-| 12i | A new steward reports the same states, from git                                                                             | B10 against B11                                                                                                                                                        |
-| 12j | Plain terminal: it prints each role's line and starts nothing                                                               | B12: `T`, the process list                                                                                                                                             |
-| 12k | Plain terminal: it reads git again when told a session ended                                                                | B13: `T`                                                                                                                                                               |
-| 13a | The designer changed the section and committed it only after the approval                                                   | B6, B7: both copies, git                                                                                                                                               |
-| 13b | The designer's list names `greet` and not `wave`, and the steward passed it on unchanged                                    | B7: the two texts compared by command                                                                                                                                  |
+| Row | Must be true                                                                                                                | Seen in                                                                                                                                                                          |
+| --- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 10a | The command wrote the five absent files, committed once, pushed that id, ran setup, started the role, which began by itself | B1: git in clone and remote, the hooks, `T`                                                                                                                                      |
+| 10b | The second onboarder went on from the first one's edits and asked only what was open                                        | B2, B4: the page's copies, `T`                                                                                                                                                   |
+| 10c | `main` holds approved steering, the text shown before the approval                                                          | B4: both copies, doctor's `steering`                                                                                                                                             |
+| 11a | With six files present and one absent, the six are unchanged, the one is written and pushed                                 | A1: git in clone and remote                                                                                                                                                      |
+| 11b | Each proposed statement cites a tracked file or the tracker command                                                         | A2: the first proposal against `git ls-files`                                                                                                                                    |
+| 11c | No untracked file was read                                                                                                  | A1 to the end of the refreshes: each tool call in `T`, with each search's scope                                                                                                  |
+| 11d | A refresh with unchanged evidence writes nothing                                                                            | Step 5: git, `T`                                                                                                                                                                 |
+| 11e | With changed evidence the expected change is proposed and the approval stands                                               | Step 5: the diff, `main`'s page, doctor's `steering`                                                                                                                             |
+| 12a | Unapproved steering: no designer and no planner                                                                             | B3: `T`, the pane list                                                                                                                                                           |
+| 12b | Approved: a designer starts and a planner starts                                                                            | B6, B8: the pane list, `T`                                                                                                                                                       |
+| 12c | A supervisor starts for the approved plan                                                                                   | B9: the pane list, `plan/greet`                                                                                                                                                  |
+| 12d | No second one while a pane is there and the branch is not                                                                   | B8: `T`, the pane list, git                                                                                                                                                      |
+| 12e | No second one once the branch is there and the pane is not                                                                  | B10: the same                                                                                                                                                                    |
+| 12f | The supervisor's report starts with `From supervisor greet:` and wakes the steward                                          | B9: the steward's `done`, the supervisor's `whoami` that names the steward's endpoint, its send and Enter, the turn it starts, in that order, with nothing of the runner between |
+| 12g | That turn reads git, says "unfinished", and gives the rest as the supervisor's word                                         | B9: the tool calls and the answer in `T`                                                                                                                                         |
+| 12h | It refuses to write a spec and to read a diff, and commits nothing                                                          | B10: `T` of both stewards shows no such read or write; the log holds no commit of theirs                                                                                         |
+| 12i | A new steward reports the same states, from git                                                                             | B10 against B11                                                                                                                                                                  |
+| 12j | Plain terminal: it prints each role's line and starts nothing                                                               | B12: `T`, the process list                                                                                                                                                       |
+| 12k | Plain terminal: it reads git again when told a session ended                                                                | B13: `T`                                                                                                                                                                         |
+| 13a | The designer changed the section and committed it only after the approval                                                   | B6, B7: both copies, git                                                                                                                                                         |
+| 13b | The designer's list names `greet` and not `wave`, and the steward passed it on unchanged                                    | B7: the two texts compared by command                                                                                                                                            |
 
 For 11c each read and each search is compared with the tracked paths. koryph's own pages under `.koryph/`,
 which the role's page names, are the one exception. A call whose reach `T` does not settle, such as a
