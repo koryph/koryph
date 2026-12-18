@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/orca.md
-status: draft
+status: approved
 size: 65
 files:
   - internal/doctor/orca.go
