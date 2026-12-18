@@ -4,8 +4,6 @@
 
 # Orca: a supervisor the owner can watch, with workers and recorded jobs
 
-**Status:** planned
-
 Why each choice was made: [decision 0002](../docs/decisions/0002-orca.md).
 
 Inherits: the Owner, Contributor, Agent and Project actors, P1 to P3, N1, N2 and N5 of
@@ -456,15 +454,15 @@ Beyond those inherited. Each is a target; none is a gate. A "recorded run" is a 
 machine with Orca whose commands and output a plan's record keeps; it is no test
 ([project](project.md) N2).
 
-| Id  | Category    | Requirement                                                                                                     | Observed by                      | Gate |
-| --- | ----------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------- | ---- |
-| N1  | Security    | Agent processes koryph starts that carry a bypass flag: 0. Observed: 0 of 19 launches in the two runs           | AC13's run                       | no   |
-| N2  | Security    | Files of Orca's in a project's tree, tracked or untracked: 0. Observed: 0 in two repositories, both runs        | `git status` in AC12's run       | no   |
-| N3  | Performance | A worker's question or report to the supervisor working on it: 0.5 s in plan 0128's recorded run                | AC11's run                       | no   |
-| N4  | Performance | A hand-over to the worker holding its task, with a role's whole instructions: 1.5 s in plan 0128's recorded run | AC13's run                       | no   |
-| N5  | Performance | The supervisor's mail to a busy worker reading it: the worker's next tool step, 6 s in plan 0128's recorded run | AC11's run                       | no   |
-| N6  | Scale       | Supervisors at once on one machine: 2, in 2 projects, in plan 0128's recorded run; the most, to be measured     | AC13's run                       | no   |
-| N7  | Portability | Under Orca on `aarch64-darwin`: observed. On `x86_64-linux`: to be measured                                     | one recorded run for each system | no   |
+| Id  | Category    | Requirement                                                                                                       | Observed by                      | Gate |
+| --- | ----------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------- | ---- |
+| N1  | Security    | Agent processes koryph starts that carry a bypass flag: 0. Observed: 0 of 19 launches in the two runs             | AC13's run                       | no   |
+| N2  | Security    | Files of Orca's in a project's tree, tracked or untracked: 0. Observed: 0 in two repositories, both runs          | `git status` in AC12's run       | no   |
+| N3  | Performance | A worker's question or report to the supervisor working on it: 0.8 s in plan 0181's recorded run                  | AC11's run                       | no   |
+| N4  | Performance | A hand-over to the worker holding its task, with a role's whole instructions: 0.8 s in plan 0181's recorded run   | AC13's run                       | no   |
+| N5  | Performance | The supervisor's mail to a busy worker reading it: the worker's next tool step, 2.9 s in plan 0181's recorded run | AC11's run                       | no   |
+| N6  | Scale       | Supervisors at once on one machine: 2, in 2 projects, in plan 0181's recorded run; the most, to be measured       | AC13's run                       | no   |
+| N7  | Portability | Under Orca on `aarch64-darwin`: observed. On `x86_64-linux`: to be measured                                       | one recorded run for each system | no   |
 
 ## What changes elsewhere
 
@@ -523,18 +521,18 @@ harnesses on `PATH`, unless it says "recorded run".
 - [x] AC9: the page of F18 is written into `.koryph/docs/`, every link in it resolves inside
   `.koryph/`, the supervisor's page links to it outside its `Read first:` list, and no other
   role's page does.
-- [ ] AC10: recorded run: a supervisor and a worker are each started through
+- [x] AC10: recorded run: a supervisor and a worker are each started through
   `nix develop --command koryph role`, past Orca's shell function. The supervisor creates its
   Run with no separate mailbox and is woken by Orca for the worker's question and for its
   report; the worker is detected idle, takes its Task and reports.
-- [ ] AC11: recorded run: that worker's question is answered by the supervisor, and the worker
+- [x] AC11: recorded run: that worker's question is answered by the supervisor, and the worker
   uses it even after Orca told it to decide; the supervisor's mail is read at the worker's next
   tool step; text the owner types into the supervisor starts its next turn; N3 and N5 are
   measured.
-- [ ] AC12: recorded run: after UC2 and one plan, `git status` is clean in the clone and was
+- [x] AC12: recorded run: after UC2 and one plan, `git status` is clean in the clone and was
   clean in the worktree, no file of Orca's exists in either, and once worktrees made by
   git are shown the plan's worker is in `orca worktree ps` and `orca agent list`.
-- [ ] AC13: recorded run: one plan goes through UC3 to UC5. A taken branch is refused by git;
+- [x] AC13: recorded run: one plan goes through UC3 to UC5. A taken branch is refused by git;
   the implementer, started by `koryph role` and handed a Task, commits on exactly
   `plan/<slug>` under koryph's hooks; a local `verify:` job and a `koryph remote` job on
   another host each leave a record with the real exit status and output; the reviewer, once
@@ -555,7 +553,7 @@ harnesses on `PATH`, unless it says "recorded run".
   is no boolean is refused. With `orca.enabled` on, the supervisor's instructions from
   `koryph role` and `koryph brief` end with the line of F20, `on` with the key absent or `true`
   and `off` with it `false`; no other role's has it, and without `orca.enabled` none has.
-- [ ] AC17: recorded run: with `orca.supervisor_approves` on and Orca's switch on, a worker's
+- [x] AC17: recorded run: with `orca.supervisor_approves` on and Orca's switch on, a worker's
   permission prompt within its role and plan is approved by the supervisor with
   `orca orchestration approve`, and one outside them is denied with `deny` and a reason, which
   the supervisor's report to the owner names; with the key and Orca's switch off, the supervisor
@@ -571,7 +569,7 @@ harnesses on `PATH`, unless it says "recorded run".
   folder is as it was, with no file
   created, changed or removed, `sqlite3` was given only a copy of Orca's database, and the
   token is absent from the output even when Orca's refusal holds it.
-- [ ] AC19: recorded run: on the owner's Orca at a version F21 makes its calls on, with
+- [x] AC19: recorded run: on the owner's Orca at a version F21 makes its calls on, with
   `orca:settings` failing for the default or `claude`, `codex` or `grok` at full access,
   `koryph setup` prints one line for each change. Orca's settings window shows the new values
   with no saving error and keeps them after Orca restarts. The owner then sets the approvals

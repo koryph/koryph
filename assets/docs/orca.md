@@ -101,11 +101,11 @@ sub-agent for, is a worker: the role line, interactive, handed its Task.
   for the whole machine; koryph reads and writes none of them.
 - Orca restarts unasked and releases about daily; telemetry, public artifact links and automatic
   updates are on for a new install, and `koryph doctor` reports each.
-- Not yet run: Orca's settings window after `koryph setup`, Codex as a supervisor or worker
+- Not yet run: Codex as a supervisor or worker
   under Orca (it ran only as the reviewer's run-once review in an Orca terminal), Grok under
   Orca, an Orca restart during a Run, Orca on Linux (its command is `orca-ide` there), and
   signing inside an Orca terminal.
-- A worker's permission prompt left to the person while Orca's setting is off was answered, in
-  plan 0128's recorded run, only hours past its checkpoint.
+- A worker's permission prompt left to the person while Orca's setting is off waits in the
+  worker's terminal until they answer it there; Orca closes its own copy after about 2 minutes.
 - Orca's resume of a koryph session restarts it as `claude --resume` without `koryph role`'s
   `--agents` and `--agent`, so its role and tool limits are gone (rule 13).
