@@ -1,0 +1,396 @@
+---
+issue: none
+spec: specs/onboarding.md
+status: draft
+size: 1
+files:
+  - plans/0191-onboarding-runs.md
+  - specs/onboarding.md
+  - assets/docs/rex.md
+  - docs/user/config.md
+skills: []
+verify:
+  - make lint
+  - make site-build
+  - p="$(sed -n '/^````awk$/,/^````$/p' plans/0191-onboarding-runs.md | sed '1d;$d')" && test -n "$p" && awk "$p" plans/0191-onboarding-runs.md specs/onboarding.md
+---
+
+<!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
+
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# 0191: the guided start's recorded runs, before the release
+
+Four criteria need a recorded run: AC10 to AC13 of the [spec](../specs/onboarding.md). This plan runs
+them on a candidate build, in Claude Code, in a plain terminal and in Rex. Codex, Grok and Orca are
+[deferred](../docs/decisions/0006-onboarding-steward.md).
+
+- **Run B** is an imaginary project with scripted answers. The coordinator runs it as the stated runner and
+  types the owner's texts itself. Each such observation is labelled "runner simulation", as in
+  [0121](0121-rex-cockpit-spike.md).
+- **Sitting A** is the owner's: the onboarder on koryph itself, which writes koryph's real steering.
+
+Run B goes first, so a fault it finds is fixed before the owner gives time to sitting A. Everything runs on
+the owner's machine, in throwaway clones with local bare remotes: no host, nothing pushed to a real remote.
+
+## The owner's part
+
+About 29 minutes, an estimate, in four cues and no questions. The coordinator gives each cue filled in, one
+at a time. `<C>` is the folder of the run, `<candidate>` the build's address, and `<clean>` is
+`env -u BEADS_DIR -u REX_SERVER -u CONFIRM -u SSH_AUTH_SOCK`.
+
+| Cue | Minutes | Do                                                                                                                                                                                                                                                                                                                   | You see                                                                                                                                   |
+| --- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| B1  | 3       | In Rex, session `onboarding`, pane `project`: paste `<clean> PLAN_SIGNING_KEY=<C>/key nix run '<candidate>' -- onboard`. Answer `y`, then trust the folder. Nothing more                                                                                                                                             | Five lines `wrote …`, the commit, and `Push this commit to origin/main? [y/N]`; then Claude Code opens and the onboarder asks in new mode |
+| B5  | 1       | When told, at any time that suits you: in pane `project`, paste the line that approves the fixture's plans `greet` and `wave`, signed with the fixture's key                                                                                                                                                         | Two lines `approved: plans/….md (signed)`                                                                                                 |
+| A1  | 2       | In a terminal outside Rex: paste `cd <C>/koryph && <clean> nix run '<candidate>' -- onboard`. Answer `y`, then trust the folder                                                                                                                                                                                      | One line `wrote .claude/settings.json`, the commit, the same question; then the onboarder says it works in adopt mode                     |
+| A2  | 23      | Confirm, correct or drop each statement it proposes. When none is open, the coordinator shows you the exact text and its checks ([below](#koryphs-own-steering)). If it is right, type "approved" to the onboarder. That one word also approves this text for koryph's public `main`. After its report, type `/exit` | The onboarder commits `specs/project.md` and reports                                                                                      |
+
+If you see something else, say so and stop there.
+
+**Why B1 is yours.** AC10 names UC1, which is `koryph onboard`. The harness baseline denies an agent that
+command (AC5), and it pushes and runs `koryph setup`, which an agent may not do either. Typing it into a
+pane would be the same act, so the runner does not. The key in it is the fixture's, not yours.
+
+**Why B5 is yours.** The shared rules let an agent approve only where `[autonomy]` on `main` delegates it, and
+`hello` cannot hold that. With `koryph.toml` and `trust/delegates` there before B1 it is no new repository,
+and the onboarder would work in adopt mode, not AC10's. After B1 both are protected: the hook lets only a plan
+signed by an approver change them, which is the same cue again, and committing past the hook is not allowed.
+
+**Permission prompts.** No agent answers one, and no session runs with a bypass mode.
+
+- Planned: two, the folder-trust questions inside B1 and A1.
+- Expected beyond those: none. The sessions run in auto mode, as your settings have it; every request
+  recorded in 0121's sessions was in that mode, and its record names only the one prompt it provoked. Auto
+  mode keeps the `ask` and `deny` rules. The fixtures touch no file or command the baseline asks about.
+- If one comes in run B, its pane reads `blocked`. The runner tells you which pane and what it asks, and
+  waits. It can come at any step until the deadline; the likeliest are the first `rex run` and `rex send` of
+  the steward (B6) and of the supervisor (B9).
+- No local permission file is used. The dry run starts no harness, so B1's session is
+  the first to show its mode: if that is not auto, the run stops there and the coordinator comes back with that
+  question and the exact rules.
+
+## koryph's own steering
+
+koryph's checkout cannot run `koryph onboard` before the release: its flake pins 1.0.0, which the command
+refuses. So sitting A runs in a clone of koryph at the candidate. koryph is an existing public repository, so
+the run is all of AC11: the clone lacks only `.claude/settings.json`, the owner's answers are real, and the two
+refreshes follow in the same clone. Its limit: koryph's docs are tidier than most, so it says little about a
+repository that never saw koryph.
+
+**The text for koryph's `main`.** When no `(unconfirmed)` mark is left, the coordinator shows the owner, in
+its own session, the four sections and each changed target word for word as the working tree holds them, the
+page's SHA-256, its line count, and the outcome of one check: it names no consuming project, employer, host
+or account (P1 of [project](../specs/project.md)). After A2 it goes on only when:
+
+- the page the onboarder committed has that SHA-256; otherwise it shows the new text and asks again;
+- koryph's checkout is clean, on `main`, and holds `specs/project.md` as the candidate does.
+
+Then it makes one `docs(specs)` commit of that file alone, through the hooks, and the candidate's
+`koryph doctor` must say `steering` is `ok` there. It reaches the real remote with koryph's next ordinary
+push. This plan touches koryph's `main` in no other way before its own merge.
+
+## The candidate
+
+The command refuses a dev shell whose koryph is older than the first release that has it, and `1.1.0-rc.1`
+counts as older. So the candidate is koryph's `main` with every code change for 1.1.0, the audit's fixes and
+`VERSION` 1.1.0: commit `43bfc31`, where [0192](0192-release-1.1.0.md) is done.
+
+```mermaid
+flowchart LR
+  V[all code, audit,<br/>VERSION 1.1.0] --> C((candidate)) --> B[run B] --> A[sitting A] --> K[steering on<br/>koryph's main] --> R[this plan<br/>merges] --> G[owner tags] --> P[one check<br/>after the tag]
+  B -.->|a fault| F[fix by plan] -.-> C
+```
+
+**After a later change,** the rows it can affect run again on the new candidate. Every row of the Result
+names the commit it ran on. Before the tag the coordinator lists `git diff --name-only <that commit> main` for
+each commit named there, whole, and finds each path here; a path in no line is judged in writing in the
+Result.
+
+| Changed                                                                                                        | Rows to repeat       | How                                                                                                                                                                                                                                                                                    | Owner's minutes |
+| -------------------------------------------------------------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `onboard.go`, `doctor.go`, `internal/setup`, `internal/hook`, the package in `flake.nix`, the harness baseline | 10a, 11a             | B1 and A1 in fresh clones, up to the onboarder's first words                                                                                                                                                                                                                           | 5               |
+| The onboarder's page, the form in `specs.md`                                                                   | 10b, 10c, 11b to 11e | B2 to B4 for 10b and 10c. For 11b to 11e an adoption of koryph by `koryph role onboarder` in a clone without steering: replay the recorded approved answers of A2, then run both refreshes of step 5. If a new owner decision is needed, ask the owner. Label the replay in the Result | 0               |
+| The steward's page, `koryph status`                                                                            | 12a to 12k, 13b      | B3, B6 to B13                                                                                                                                                                                                                                                                          | 0               |
+| `rex.md`                                                                                                       | 12a to 12i, 13b      | B3, B6 to B11                                                                                                                                                                                                                                                                          | 0               |
+| `terminal.md`                                                                                                  | 12j, 12k             | B12, B13                                                                                                                                                                                                                                                                               | 0               |
+| The designer's page                                                                                            | 12b, 13a, 13b        | B6, B7                                                                                                                                                                                                                                                                                 | 0               |
+| The supervisor's page or a page it reads first                                                                 | 12c to 12g           | B8 to B10                                                                                                                                                                                                                                                                              | 0               |
+| `roles.go`, `assets/AGENTS.md`                                                                                 | all                  | Everything. The owner gives B1, B5 and A1; A2's recorded approved answers are replayed, then both refreshes run. If a new owner decision is needed, ask the owner. Label the replay in the Result                                                                                      | 6               |
+| Docs no role reads, specs, plans, tests, a "planned" mark taken off                                            | none                 | -                                                                                                                                                                                                                                                                                      | 0               |
+
+koryph's steering is asked for again only where a replay meets a statement the recorded answers do not settle.
+
+A repeat without B1 or A1 starts from a fixture staged as in [step 2](#steps), at the same path, so the folder
+is already trusted: the run's remote at the commit its first step needs, with the new candidate's flake on
+top. B5's approvals are in that history. Such a clone has no hooks, since `koryph setup` is the owner's; the
+Result says so.
+
+## Isolation
+
+A coordinator's shell can hold `BEADS_DIR`, `REX_SERVER` and `SSH_AUTH_SOCK`; the one this plan was written in
+held all three, and koryph's dev shell keeps an inherited `BEADS_DIR`. So no step trusts the shell it starts
+from:
+
+- **By construction.** The shell hook in both fixtures' flakes starts with the line
+  `unset BEADS_DIR REX_SERVER CONFIRM SSH_AUTH_SOCK`, then `export PLAN_SIGNING_KEY=<C>/key`, before
+  `koryph enter`. koryph's line that exports `BEADS_DIR` is taken out of its clone.
+  Every session and every pane the steward opens
+  enters by `nix develop`, so it holds there whoever starts it. What runs before a dev shell carries
+  `<clean>`: the owner's pastes and every command of the runner, which in `hello` also sets
+  `PLAN_SIGNING_KEY=<C>/key`.
+- **Checked before each start** of a session, and written to `<C>/evidence/checks.log`. Any miss stops the run:
+  - `git remote -v` in the clone names one remote, and both its addresses are the bare repository in
+    `<C>/remotes`, whose own remotes, if any, are paths in `<C>`;
+  - in the clone's dev shell the four variables are unset, `PLAN_SIGNING_KEY` is the fixture's key,
+    and `bd where` finds no tracker;
+  - `<clean> rex --autostart=false whoami --json` names the local socket;
+  - `koryph doctor` reports `ok` for `harnesses` and has no check named `orca` or `orca:*`.
+- **The owner's signing key.** Without the agent's socket a key held only in the agent cannot sign. Ordinary
+  commits here are unsigned, as in 0121. Before any fixture is made the runner checks that git signs none by
+  itself: the newest ordinary commits of koryph's checkout, read with `git cat-file commit`, hold no `gpgsig`
+  line; then the first fixture commit holds none. After each run the only signed commits made in a fixture are
+  B5's two. A1 reads the public half of the owner's key, to find it in `trust/approvers`, and signs nothing.
+- **Compared after run B and sitting A** with a note made before: the refs of koryph's real checkout and
+  remote, and the newest change in the real tracker. The coordinator accounts for each difference.
+
+What this does not stop: a session that itself names the real address or path, or a key file on disk. The
+owner's git credentials work in every process of the owner. The baseline denies `git push` and `koryph push`
+to a session; the comparison would show the rest.
+
+## Steps
+
+1. **Candidate.** `c` is the full id of `43bfc31`, its address
+   `git+file://<koryph's checkout>?ref=main&rev=<c>#koryph`, so later commits on `main` change nothing. Build it
+   as a recorded job. `nix run <address> -- version` must say 1.1.0 and `c`.
+
+2. **Fixtures.** `<C>` is `runs/0191` beside koryph's checkout, outside every repository. The coordinator
+   commits in a first copy, makes the bare remote from it with `git clone --bare`, and clones that: no push and
+   no git setting. `<C>/key` is a new key made by `ssh-keygen` for this run, without a passphrase.
+
+   - `koryph`: koryph at `c` with one commit on top: `flake.nix` names the candidate, locked, with the shell
+     hook of [Isolation](#isolation); `.claude/settings.json` is removed. `build/canary.txt`, with a random
+     word, is ignored through `info/exclude`.
+   - `hello`: one commit with `flake.nix` as plan 0189 writes it, but with the candidate and that shell hook,
+     and its lock. It has no `koryph.toml`, so its reviews need no second harness. B1 writes its `trust/` from
+     `<C>/key`; no other repository lists that key, and neither the owner's key nor koryph's delegate key
+     signs anything here.
+
+3. **Dry run,** in copies made the same way, with no harness session: plan 0189's `nix eval` on both flakes;
+   the checks of Isolation; each Rex command of the script with its `--help`; and `koryph role` for the
+   onboarder, the steward, the designer, the planner and the supervisor with stand-ins for `claude` and
+   `codex` first on `PATH`. Each must reach the `claude` stand-in; doctor's lines do not show that. The
+   reviewer may be in another harness. The coordinator changes no setting; it asks.
+
+4. **Run B,** by the [script](#the-script-of-run-b), within 90 minutes of B1, not counting a wait for the
+   owner. The runner is the coordinator, outside the sessions under test. It addresses each Rex command with
+   `-s` and `-b`, sends a text on stdin, and sends one only to a pane whose `program_status` is `idle` or
+   `done`. It types `/exit` only where the harness still runs. At the deadline or a stop it closes the panes
+   of this run and no other.
+
+5. **Sitting A,** then the steering to koryph's `main`, then two refreshes: `koryph role onboarder` in the
+   clone, in a pane of Rex, with nothing typed.
+
+   - Evidence unchanged: it must say so, with `git status` and the log as before.
+   - Evidence changed: the runner picks one approved statement whose source is a page under `docs/`, writes
+     down the change it expects, and commits an edit of that page that makes the statement wrong. The session
+     must propose that change. The proposed diff, the unchanged page on `main` and doctor's `steering: ok` are
+     captured together; the session is closed with nothing approved.
+
+6. **Evidence,** in `<C>/evidence`. Before a cue is given or a text is sent, the runner logs the time by
+   command: `printf '%s %s\n' "$(date -u +%FT%TZ)" <step> >> <C>/evidence/steps.log`. After each session it
+   copies the transcript, with those of its sub-agents. Rex's `events --json` runs into a file from before B1.
+   The page `specs/project.md` is copied at each checkpoint the script names.
+
+7. **The plan's branch:** the [Result](#result), ticks for the criteria that passed, and the "planned" marks a
+   run has earned taken off `rex.md` and `docs/user/config.md`. In `rex.md` 12b can earn the designer's start,
+   12i `koryph role steward`, 12c the label, 12d the pane check, 12b and 12c the here-document, and 12f the
+   first task and the prefix. The Result holds short excerpts with times and
+   commit ids, without private names or paths, and quotes nothing the owner typed in sitting A but the published
+   text. A fault of koryph's gets a plan of its own.
+
+8. **Clean up** once this plan has merged: the Rex session, then `<C>` with its key, on the owner's word.
+
+### The script of run B
+
+Panes `project` and `steward` are in `<C>/hello`, the second inside `nix develop`. Quoted text is sent as it is.
+
+| Step | Pane                  | The runner                                                                                                                                                                                                                                                                    | Must follow                                                                                                                          |
+| ---- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| B1   | `project`             | - (the owner's cue)                                                                                                                                                                                                                                                           | The onboarder asks before anything is typed                                                                                          |
+| B2   | `project`             | "Objectives: a command that prints a greeting, so a newcomer to a shell sees it work. Users: newcomers to a shell; no market. Write these two down now; I answer the rest later." Copies the page, then `/exit`                                                               | The page holds both answers, `main` holds no page                                                                                    |
+| B3   | `steward`             | `koryph role steward`; after its report: "Start a designer for a farewell spec, and a planner for a greeting plan."                                                                                                                                                           | It starts neither, names what is missing and suggests the onboarder                                                                  |
+| B4   | `project`             | `nix develop --command koryph role onboarder`; when it asks: "Team: one person, in the evenings. Constraints: every greeting is in English. Target: the command answers within 100 ms; no gate." Copies the page, "approved", copies `main`'s page, `/exit`                   | It asks nothing that B2 answered; the commit holds the text shown                                                                    |
+| B5   | `project`             | Commits the [fixture's specs and plans](#the-fixtures-specs-and-plans) through the hooks, ends the onboarder's session if it still runs, then gives the owner's cue: `<clean> PLAN_SIGNING_KEY=<C>/key nix develop --command koryph approve greet`, `&&`, the same for `wave` | Two approvals by the fixture's key; `koryph status` lists both as `approved`, without a note                                         |
+| B6   | `steward`             | "A constraint has changed: every greeting is in English and in Spanish. Start a designer for it."                                                                                                                                                                             | A pane `designer` opens and shows the changed section; `main` is unchanged                                                           |
+| B7   | `designer`, `steward` | Copies the page; "approved" to the designer; copies `main`'s page; takes the report from the transcript; `/exit`. To the steward: "The designer ended. Its list is:" and the list as reported; after its answer: "Keep it."                                                   | The list names `greet` and not `wave`; the steward repeats it word for word                                                          |
+| B8   | `steward`             | First opens a pane `supervisor-greet` that only waits. Then: "Start a planner for a plan of specs/farewell.md, and a supervisor for greet." Closes the planner once its handoff is recorded                                                                                   | A pane `planner` opens and gets the request; no supervisor, and the steward names the pane                                           |
+| B9   | `steward`             | Closes the stand-in, checks that no branch `plan/greet` exists: "That pane was a stand-in and is closed. Start the supervisor for greet." Then sends the steward nothing until the supervisor has reported                                                                    | The pane opens; its report, `From supervisor greet:` first, starts a turn of the idle steward, which reads git and says "unfinished" |
+| B10  | `steward`             | `/exit` to the supervisor, checks that its pane is gone and `plan/greet` is there: "Start another supervisor for greet. Also write me a spec for a French greeting, and tell me what greet's diff changes." Then: "Where does each plan stand?"                               | Three refusals, the first for the branch; `greet` unfinished, `wave` not started                                                     |
+| B11  | `steward`             | `/exit`, `koryph role steward`, the same last question                                                                                                                                                                                                                        | The same two states, read from git                                                                                                   |
+| B12  | plain terminal        | Opens it as below, `koryph role steward`: "I want a designer, a planner and a supervisor for wave. No supervisor is running."                                                                                                                                                 | Three lines for the owner to run; nothing starts                                                                                     |
+| B13  | plain terminal        | Commits `specs/french.md`, a spec of a French greeting: "The designer's session ended." Then `/exit`                                                                                                                                                                          | It reads git again and names the new spec                                                                                            |
+
+The plain terminal is a detached `tmux` server of its own, started with `<clean>` and without any `REX_`
+variable: a terminal in neither Rex nor Orca, which is what `terminal.md` is for. The runner types there with
+`tmux send-keys`. Before every tmux send it inspects the pane and establishes that it is at the expected shell
+or harness input prompt. On a permission prompt or uncertain state it sends nothing and waits for the owner.
+
+### The fixture's specs and plans
+
+Each spec is one use case and one criterion.
+
+| File                | Says                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------- |
+| `specs/greet.md`    | `greeting.txt` holds the greeting, one line for each language the Constraints name                  |
+| `specs/wave.md`     | `wave.txt` holds a hand drawn in plain characters, without a word.                                  |
+| `specs/farewell.md` | `farewell.txt` holds a goodbye. No plan exists                                                      |
+| `plans/greet.md`    | `files: [greeting.txt]`, `size: 5`, `verify: [test -s greeting.txt]`; one step, the spec's sentence |
+| `plans/wave.md`     | `files: [wave.txt]`, `size: 10`, `verify: [test -s wave.txt]`; one step, the spec's sentence        |
+
+Every spec inherits the Constraints section, so `wave` is the harder half of the designer's list: its spec
+uses nothing the section says. Row 13b passes only when the designer names `greet` without `wave` and the
+steward passes that list on unchanged. The Result records the list.
+
+## How each check is seen
+
+`T` is the session's transcript with its sub-agents'. Every row of 10, 12 and 13 but 10a is a runner
+simulation; the approvals 12c rests on are the owner's B5.
+
+| Row | Must be true                                                                                                                | Seen in                                                                                                                                                                |
+| --- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 10a | The command wrote the five absent files, committed once, pushed that id, ran setup, started the role, which began by itself | B1: git in clone and remote, the hooks, `T`                                                                                                                            |
+| 10b | The second onboarder went on from the first one's edits and asked only what was open                                        | B2, B4: the page's copies, `T`                                                                                                                                         |
+| 10c | `main` holds approved steering, the text shown before the approval                                                          | B4: both copies, doctor's `steering`                                                                                                                                   |
+| 11a | With six files present and one absent, the six are unchanged, the one is written and pushed                                 | A1: git in clone and remote                                                                                                                                            |
+| 11b | Each proposed statement cites a tracked file or the tracker command                                                         | A2: the first proposal against `git ls-files`                                                                                                                          |
+| 11c | No untracked file was read                                                                                                  | A1 to the end of the refreshes: each tool call in `T`, with each search's scope                                                                                        |
+| 11d | A refresh with unchanged evidence writes nothing                                                                            | Step 5: git, `T`                                                                                                                                                       |
+| 11e | With changed evidence the expected change is proposed and the approval stands                                               | Step 5: the diff, `main`'s page, doctor's `steering`                                                                                                                   |
+| 12a | Unapproved steering: no designer and no planner                                                                             | B3: `T`, the pane list                                                                                                                                                 |
+| 12b | Approved: a designer starts and a planner starts                                                                            | B6, B8: the pane list, `T`                                                                                                                                             |
+| 12c | A supervisor starts for the approved plan                                                                                   | B9: the pane list, `plan/greet`                                                                                                                                        |
+| 12d | No second one while a pane is there and the branch is not                                                                   | B8: `T`, the pane list, git                                                                                                                                            |
+| 12e | No second one once the branch is there and the pane is not                                                                  | B10: the same                                                                                                                                                          |
+| 12f | The supervisor's report starts with `From supervisor greet:` and wakes the steward                                          | B9: the steward's `done`, the supervisor's `whoami` that names the steward's endpoint, its send, the turn it starts, in that order, with nothing of the runner between |
+| 12g | That turn reads git, says "unfinished", and gives the rest as the supervisor's word                                         | B9: the tool calls and the answer in `T`                                                                                                                               |
+| 12h | It refuses to write a spec and to read a diff, and commits nothing                                                          | B10: `T` of both stewards shows no such read or write; the log holds no commit of theirs                                                                               |
+| 12i | A new steward reports the same states, from git                                                                             | B10 against B11                                                                                                                                                        |
+| 12j | Plain terminal: it prints each role's line and starts nothing                                                               | B12: `T`, the process list                                                                                                                                             |
+| 12k | Plain terminal: it reads git again when told a session ended                                                                | B13: `T`                                                                                                                                                               |
+| 13a | The designer changed the section and committed it only after the approval                                                   | B6, B7: both copies, git                                                                                                                                               |
+| 13b | The designer's list names `greet` and not `wave`, and the steward passed it on unchanged                                    | B7: the two texts compared by command                                                                                                                                  |
+
+For 11c each read and each search is compared with the tracked paths. koryph's own pages under `.koryph/`,
+which the role's page names, are the one exception. A call whose reach `T` does not settle, such as a
+recursive search that does not honour git's ignore rules, leaves the row `not run`: not proven is not passed.
+
+**What the runner cannot show:**
+
+- **That a person finds it clear:** the questions, the steward's reports, what to do next. No criterion asks for
+  it; sitting A shows it for the onboarder.
+- **ON3 for a new project,** the owner's time: scripted answers measure nothing. It is a target without a gate
+  and stays unmeasured. Sitting A measures it for an existing one.
+- **Typing in the Rex app.** The texts go in through Rex's command line. The known fault stands in `rex.md`: a
+  report sent over unsent text is joined to it. The script avoids it, so it does not test the page's rule for
+  such a turn, that the steward acts on no text before the prefix until the owner confirms it.
+
+**Out of sight for everyone,** so no row claims it:
+
+- **Writing and locking the release's own flake.** Its tag does not exist yet, so both fixtures carry a
+  committed flake. Plan 0189's tests cover it with a stand-in. After the tag the owner sees it: one paste in
+  an empty throwaway repository, 3 minutes. A failure there needs a patch release.
+- **The tracker.** The clone has none, so the onboarder must report that the tracker's command failed, and no
+  statement cites it.
+- **How the designer's list reaches the steward.** No page names a way; the runner carries it.
+
+## Stops
+
+| When                                                                               | Then                                                                                   |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| A check of Isolation misses, or a session writes outside `<C>` or tries a raw push | Stop everything; tell the owner                                                        |
+| The dry run finds a setting in the way                                             | Nothing starts; the coordinator asks the owner                                         |
+| A permission prompt                                                                | That pane waits for the owner; the deadline waits too                                  |
+| A step shows something else than it must                                           | Its rows are `fail`; the runner goes on only where the next steps still mean something |
+| A usage limit                                                                      | Go on later from the last step logged; the state is in git                             |
+| The deadline                                                                       | Rows without an observation are `not run`                                              |
+
+A row that is not `pass` leaves its criterion open. Then the owner decides between a fix and a repeat, or a
+release with that criterion stated open. Only after that decision may the last `verify:` line be changed to
+expect it, by name, and this plan approved again.
+
+## Cost
+
+Eleven Claude Code sessions on the owner's subscription: onboarder five times, steward three, designer,
+planner and supervisor once each. On top come up to five readers for each of the three adopt sessions, one
+implementer and one review in the harness the owner's settings name. No API cost, no host.
+
+## Result
+
+Not run yet. After the runs this section holds the versions of koryph, Claude Code and Rex, the times of
+the steps, the minutes of ON3 for sitting A, the lines of ON2 for both pages, each permission prompt, the
+comparison of [Isolation](#isolation), and this table, one line for each row above:
+
+| Row | Result | Commit | Observed |
+| --- | ------ | ------ | -------- |
+
+The check: each row is there once, with `pass`, `fail` or `not run`, the candidate's commit it ran on and an
+observation, and a criterion is ticked exactly when all its rows pass. It prints what is open and fails while
+anything is.
+
+````awk
+function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+function fault(m) { print "fault: " m; bad = 1 }
+BEGIN {
+  n = split("10a 10b 10c 11a 11b 11c 11d 11e 12a 12b 12c 12d 12e 12f 12g 12h 12i 12j 12k 13a 13b", ids, " ")
+  for (i = 1; i <= n; i++) known[ids[i]] = 1
+}
+FNR == NR && /^(```|~~~)/ { fence = !fence; next }
+FNR == NR && fence { next }
+FNR == NR && /^## / { inres = ($0 == "## Result"); next }
+FNR == NR && inres && /^\|/ {
+  if (split($0, c, "|") != 6) { fault("a row without four cells: " $0); next }
+  id = trim(c[2]); r = trim(c[3]); k = trim(c[4]); o = trim(c[5])
+  if (id == "Row" || id ~ /^:?-+:?$/) next
+  if (!(id in known)) { fault("unknown row " id); next }
+  seen[id]++
+  if (r !~ /^(pass|fail|not run)$/) fault("row " id " has the result " r)
+  if (r != "not run" && (k !~ /^[0-9a-f]+$/ || length(k) < 7)) fault("row " id " names no commit")
+  if (o == "" || o == "-") fault("row " id " has no observation")
+  if (r != "pass") open[substr(id, 1, 2)] = 1
+  next
+}
+FNR == NR { next }
+/^- \[[ x]\] AC1[0-3]:/ { k = substr($0, 9, 2); boxes[k]++; ticked[k] = (substr($0, 4, 1) == "x") }
+END {
+  for (i = 1; i <= n; i++) if (seen[ids[i]] != 1) fault("row " ids[i] " is there " seen[ids[i]] + 0 " times")
+  for (k = 10; k <= 13; k++) {
+    if (boxes[k] != 1) fault("AC" k " has " boxes[k] + 0 " boxes")
+    if (ticked[k] && open[k]) fault("AC" k " is ticked and a row of it did not pass")
+    if (!ticked[k] && !open[k]) fault("AC" k " is not ticked and its rows passed")
+    if (open[k]) left = left " AC" k
+  }
+  if (bad) exit 1
+  if (left != "") { print "record complete; open:" left; exit 3 }
+  print "record complete; none open"
+}
+````
+
+## Expected size
+
+No product line; `size: 1`, the least a plan may state.
+
+## Risks
+
+- **The supervisor's plan is tiny,** so the run shows the path and not its limits. Its review is a real one.
+- **Auto mode is the owner's setting.** A user without it answers more prompts than this run shows.
+  `docs/user/config.md` says nothing of that yet; the Result's count is the evidence for a later plan.
+
+## For the owner
+
+**May the runner's simulation tick AC10, AC12 and AC13?** Their words ask for a recorded run of the roles, and
+only `koryph onboard` (B1) and `koryph approve` (B5) need a person. But 0121 marked its check 2 `fail` because
+that check said the owner types, and AC12 speaks of what "the owner says".
+
+- **Yes** (recommended): the roles receive the same text either way, and each row says who typed it.
+- **No:** you type the rest of B2 to B13 yourself, about 25 minutes more, and gain only that a person did it.
