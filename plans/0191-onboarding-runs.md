@@ -37,7 +37,7 @@ the owner's machine, in throwaway clones with local bare remotes: no host, nothi
 
 About 29 minutes, an estimate, in four cues and no questions. The coordinator gives each cue filled in, one
 at a time. `<C>` is the folder of the run, `<candidate>` the build's address, and `<clean>` is
-`env -u BEADS_DIR -u REX_SERVER -u CONFIRM -u SSH_AUTH_SOCK`.
+`env -u BEADS_DIR -u REX_SERVER -u CONFIRM -u SSH_AUTH_SOCK -u PLAN_SIGNING_KEY`.
 
 | Cue | Minutes | Do                                                                                                                                                                                                                                                                                                                   | You see                                                                                                                                   |
 | --- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -133,7 +133,8 @@ Result says so.
 ## Isolation
 
 A coordinator's shell can hold `BEADS_DIR`, `REX_SERVER` and `SSH_AUTH_SOCK`; the one this plan was written in
-held all three, and koryph's dev shell keeps an inherited `BEADS_DIR`. So no step trusts the shell it starts
+held all three, and koryph's dev shell keeps an inherited `BEADS_DIR`. An inherited `PLAN_SIGNING_KEY` would
+win over the key A1's clone names. So no step trusts the shell it starts
 from:
 
 - **By construction.** The shell hook in both fixtures' flakes starts with the line
@@ -141,13 +142,14 @@ from:
   `koryph enter`. koryph's line that exports `BEADS_DIR` is taken out of its clone.
   Every session and every pane the steward opens
   enters by `nix develop`, so it holds there whoever starts it. What runs before a dev shell carries
-  `<clean>`: the owner's pastes and every command of the runner, which in `hello` also sets
-  `PLAN_SIGNING_KEY=<C>/key`.
+  `<clean>`: the owner's pastes and every command of the runner. It unsets `PLAN_SIGNING_KEY` as well, and in
+  `hello` alone `PLAN_SIGNING_KEY=<C>/key` follows it, in B1, in B5 and in the runner's own commands.
 - **Checked before each start** of a session, and written to `<C>/evidence/checks.log`. Any miss stops the run:
   - `git remote -v` in the clone names one remote, and both its addresses are the bare repository in
     `<C>/remotes`, whose own remotes, if any, are paths in `<C>`;
   - in the clone's dev shell the four variables are unset, `PLAN_SIGNING_KEY` is the fixture's key,
     and `bd where` finds no tracker;
+  - `<clean> env` names none of the five variables it unsets;
   - `<clean> rex --autostart=false whoami --json` names the local socket;
   - `koryph doctor` reports `ok` for `harnesses` and has no check named `orca` or `orca:*`.
 - **The owner's signing key.** Without the agent's socket a key held only in the agent cannot sign. Ordinary
@@ -189,9 +191,15 @@ to a session; the comparison would show the rest.
 
 4. **Run B,** by the [script](#the-script-of-run-b), within 90 minutes of B1, not counting a wait for the
    owner. The runner is the coordinator, outside the sessions under test. It addresses each Rex command with
-   `-s` and `-b`, sends a text on stdin and then the Enter key with `send-key`, and sends one only to a pane
-   whose `program_status` is `idle` or `done`. It types `/exit` only where the harness still runs. At the
-   deadline or a stop it closes the panes of this run and no other.
+   `-s` and `-b`, and sends a text on stdin and then, only if that worked, the Enter key with `send-key`.
+
+   - To a running harness it sends only when the pane's `program_status` is `idle` or `done`.
+   - To a shell, before a harness starts in B3, B4 and B11 or after one exits, that status says nothing. There it
+     sends only when `rex capture` shows the shell's prompt on the last line with nothing typed after it.
+   - Where neither is so, it sends nothing and looks again.
+
+   It types `/exit` only where the harness still runs. At the deadline or a stop it closes the panes of this run
+   and no other.
 
 5. **Sitting A,** then the steering to koryph's `main`, then two refreshes: `koryph role onboarder` in the
    clone, in a pane of Rex, with nothing typed.
