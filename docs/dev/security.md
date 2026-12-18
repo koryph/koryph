@@ -38,7 +38,7 @@ harness and person.
 - **Claude Code:** the project's `.claude/settings.json` holds the baseline
   `.koryph/harness/claude/settings.json`, which `koryph doctor` checks. It denies
   `koryph approve`, `merge`, `push`, `release` and `setup`, as commands and as the make include's
-  targets, raw git pushes, merges, rebases,
+  targets, `koryph onboard`, also through `nix run`, raw git pushes, merges, rebases,
   tags and config, hook bypasses, `pass-cli` and reading `~/.ssh` and `~/.config/koryph/`, and
   asks before editing `AGENTS.md` or harness settings. A project may drop the rules of a step
   `[autonomy]` delegates, or waive a rule with a reason in `koryph.toml`.

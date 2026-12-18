@@ -14,6 +14,45 @@ flowchart LR
   D -->|owner, once per clone:<br/>koryph setup| H[hook calls in<br/>the clone's git directory]
 ```
 
+## The bootstrap (owner, once per project)
+
+In a clone with a remote `origin`, with the main branch checked out, a signing key in git's
+`user.signingkey` and a `user.email`:
+
+```sh
+nix run github:koryph/koryph/<tag>#koryph -- onboard
+```
+
+```mermaid
+flowchart LR
+  C{present files pass?} -- no --> X[refused, nothing written]
+  C -- yes --> W[write the absent files,<br/>lock, commit]
+  W --> K[check, show and scan<br/>the commit]
+  K -->|owner confirms| P[push it]
+  P --> S[koryph setup<br/>in the dev shell]
+  S --> O[koryph role onboarder]
+```
+
+It writes each of these files that is absent, and never changes one that is there:
+
+| File                               | Written as                                           | A present one must                                                                                                               |
+| ---------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `flake.nix`, `flake.lock`          | [the flake](#the-flake) at this release              | match each other, and give a default dev shell with a `shellHook` line that starts with `koryph enter` and koryph 1.1.0 or later |
+| `AGENTS.md`                        | a pointer to the shared agent rules                  | contain `.koryph/AGENTS.md`                                                                                                      |
+| `CLAUDE.md`                        | `@AGENTS.md`                                         | have that line                                                                                                                   |
+| `.claude/settings.json`            | the [baseline](../dev/security.md#agent-permissions) | hold every baseline rule not waived, or lifted by `[autonomy]`                                                                   |
+| `trust/approvers`, `trust/authors` | your `user.email` and signing key                    | list that email, in `trust/approvers` with that key                                                                              |
+
+A present file must also be committed, unless it is what the command writes. Otherwise it prints
+what each file lacks and stops, having written nothing.
+
+It asks before its one push, which is of the commit it shows and nothing else. `CONFIRM` answers
+without a terminal. Stopped anywhere, it goes on from there when you run it again. Once the files are
+on the remote's `main`, a run writes, commits and pushes nothing: it runs setup and starts the
+onboarder again. What its refusals need: [troubleshooting](troubleshooting.md#koryph-onboard-refuses).
+
+The sections below are what the command does, for who cannot run it.
+
 ## The flake
 
 ```nix
@@ -115,6 +154,10 @@ A new version is a changed flake input. On a plan's branch, `koryph upgrade`
 (`koryph help upgrade`) moves koryph's input in `flake.nix` to the newest release, or the one
 named, locks it again and commits `flake.nix` and `flake.lock` alone; the plan merges like any
 change. The next shell entry rewrites `.koryph/`, and `koryph doctor` shows the new version.
+
+A release may add rules to the Claude baseline. `koryph doctor` then fails for users with Claude,
+naming each rule the project's `.claude/settings.json` lacks. The upgrade's plan lists that file and
+adds them.
 
 In a release build, `koryph outdated` asks koryph's repository for its release tags and prints the
 running version, the newest release and whether a newer one exists.

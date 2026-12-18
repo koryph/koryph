@@ -59,6 +59,7 @@ check still requires, one per line, as `ask <rule>` or `deny <rule>`.
 | `plan-skills`     | Every plan on `main` has front matter that closes, if it opens one, and parses; each not `done` names at most three skills, each installed; `skip` when `koryph.toml` does not load                                                                                                                                                                      |
 | `guides`          | Every name in `[guides] off` is an installed guide; shows them; warns, failing nothing, for each file tracked on `main` that declares a major no version page lists, naming the page that applies in its place or none, for each declared value it cannot read, and for each declaring file that does not parse; `skip` when `koryph.toml` does not load |
 | `pointer`         | `AGENTS.md` contains the literal text `.koryph/AGENTS.md`                                                                                                                                                                                                                                                                                                |
+| `steering`        | Always; `warn` names each of Objectives, Users and markets, Team and Constraints that `specs/project.md` on `main` lacks or leaves empty, and each line marked `(unconfirmed)`                                                                                                                                                                           |
 | `harnesses`       | Your settings file reads; shows its harnesses and warnings, or `skip` when you list no known harness                                                                                                                                                                                                                                                     |
 | `harness:claude`  | With `claude` listed: `.claude/settings.json` holds every baseline rule not waived, or lifted by `[autonomy]`; `skip` lists the waived ones                                                                                                                                                                                                              |
 | `orca`            | With `orca.enabled`: `orca status --json` reads a runtime `ready` and a version at or above this koryph's minimum Orca; shows both                                                                                                                                                                                                                       |
@@ -82,6 +83,21 @@ succeeds only when Orca's runtime and store agree before and after
 ([Orca spec](../../specs/orca.md) F21,
 [setup](install.md#setup-owner-once-per-clone)); if setup refuses, and for the approvals switch,
 set them in Orca's window.
+
+## `koryph onboard` refuses
+
+Its refusal names the next step, and running it again is safe. Three need more than their line says.
+
+- **Hooks of koryph's are installed, but the bootstrap is not on `origin`.** `koryph setup` ran too
+  early, and its hooks would stop the bootstrap commit. Remove the files the refusal names from the
+  clone's git directory, or only the `koryph hook` call from a hook that is yours.
+- **`origin` did not take the push,** as one that protects its main branch does. The bootstrap
+  commit stays on the local `main` and no hook is installed. Push it to a branch
+  (`git push origin main:<branch>`) and bring it to the remote's `main` by the remote's rules. If
+  they made another commit of it, the two branches have diverged: once the remote's holds the
+  files, drop the local commit (`git reset --hard origin/main`).
+- **A file of the project's own does not pass where the hooks already run.** Correct it through a
+  plan ([what each must hold](install.md#the-bootstrap-owner-once-per-project)).
 
 ## `koryph.toml` on `main` does not load
 

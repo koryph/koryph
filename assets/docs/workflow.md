@@ -62,7 +62,7 @@ flowchart LR
 Only the owner (and planning sessions the owner runs) commits `specs/`, `plans/` and `docs/`
 directly on `main`.
 
-An owner-mode merge or push and every release require confirmation. Answer `y` or `yes`, in upper or lower case, on a terminal or set
+An owner-mode merge or push, the push of `koryph onboard` and every release require confirmation. Answer `y` or `yes`, in upper or lower case, on a terminal or set
 `CONFIRM` to a prefix of at least 12 characters of the plan tip being merged or the `main` commit
 being pushed or tagged.
 
@@ -135,7 +135,7 @@ git directory once per clone, so every worktree runs it.
 | Independence             | `koryph merge`                                 | A review below `review.independence` ([review](review.md#independence))                                                                                                                                                                                  |
 | Linear history           | `pre-push`; `koryph merge`                     | `koryph merge` rejects plan ranges containing merge commits. `pre-push` rejects, for the remote's `main`, merge commits, non-fast-forwards and deletion                                                                                                  |
 | Merge record             | `pre-push`                                     | On pushes to existing remote main, each run of a plan's `Plan:` commits ends directly in its done commit, signed by a key that counts, changing only the plan file. Outside runs and done records, only paths allowed directly on main may change        |
-| Harness permissions      | `.claude/settings.json`; `koryph doctor`       | Approve, merge, push, release, setup, raw push, git config, hook bypass, vault access                                                                                                                                                                    |
+| Harness permissions      | `.claude/settings.json`; `koryph doctor`       | Approve, merge, push, release, setup, onboard, raw push, git config, hook bypass, vault access                                                                                                                                                           |
 
 What may change directly on `main`, the commit rules and the project's tools are project settings
 in `koryph.toml`, read from `main`.
