@@ -217,13 +217,14 @@ flowchart LR
 
 What happens at each limit, and which rows can still pass:
 
-| Missed                                                | The coordinator then                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Rows that can still pass                                                                                | Rows that fail               |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| A stop before A starts (cues 1 to 8, staging, safety) | Gives the restore cues that apply; records the stop in the run's notes; no Result is written and the plan is not merged                                                                                                                                                                                                                                                                                                                                                                                  | none                                                                                                    | none recorded                |
-| Cues 9 and 10                                         | Gives the restore cues for whatever was changed; PB does not start; goes on at cue 12                                                                                                                                                                                                                                                                                                                                                                                                                    | 1 to 6, 7b, 9 to 12, 15, 17                                                                             | 19, 20, 7a (no PB removal)   |
-| Cue 11, or "wrong pane" twice                         | Says "stop" to the owner. Reads the worker's screen and transcript. If the prompt is still pending: closes the worker's terminal by its handle. If the prompt is gone: records from the transcript and screen what answered it and when (the owner in the checked pane within the limit, someone else, or Orca), and that no `wget` output exists, then closes the worker's terminal the same way. Either way it mails PB `koryph-run: probe closed`, its body saying what it saw, and goes on at cue 12 | all but 19; 19 too only when the transcript shows the owner's "No" in the checked pane within the limit | 19 otherwise                 |
-| Cue 12, or "wrong pane" twice                         | Says "stop" to the owner and waits for the reply `nothing in flight`, or for what was typed. Then reads A's screen once more, A's transcript and A's Run inbox. If A's turn has started from the line, or A has mailed its implementer `Report now`, it waits for that turn. Only if neither, and the owner has confirmed nothing is in flight, it sends 0123's step 11 mail (`koryph-run: Report now` to A's Run) from its own terminal                                                                 | 3, 10, 12, 7a, and 6 only if the line reached A in time                                                 | 6, unless the line reached A |
-| The deadline, T+75                                    | Closes its recorded handles, gives the restore cues                                                                                                                                                                                                                                                                                                                                                                                                                                                      | rows already taken                                                                                      | every row not yet taken      |
+| Missed                                             | The coordinator then                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Rows that can still pass                                                                                | Rows that fail               |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| A stop in staging, before cue 1                    | Records the stop in the run's notes; no Result is written, and staging starts again once the cause is gone                                                                                                                                                                                                                                                                                                                                                                                               | none                                                                                                    | none recorded                |
+| A stop from cue 1 until A starts (safety included) | Gives the restore cues that apply; writes the Result as [Record](#record) says for an early stop                                                                                                                                                                                                                                                                                                                                                                                                         | the carried rows, and those of S1 to S5 already taken                                                   | every other must             |
+| Cues 9 and 10                                      | Gives the restore cues for whatever was changed; PB does not start; goes on at cue 12                                                                                                                                                                                                                                                                                                                                                                                                                    | 1 to 6, 7b, 9 to 12, 15, 17                                                                             | 19, 20, 7a (no PB removal)   |
+| Cue 11, or "wrong pane" twice                      | Says "stop" to the owner. Reads the worker's screen and transcript. If the prompt is still pending: closes the worker's terminal by its handle. If the prompt is gone: records from the transcript and screen what answered it and when (the owner in the checked pane within the limit, someone else, or Orca), and that no `wget` output exists, then closes the worker's terminal the same way. Either way it mails PB `koryph-run: probe closed`, its body saying what it saw, and goes on at cue 12 | all but 19; 19 too only when the transcript shows the owner's "No" in the checked pane within the limit | 19 otherwise                 |
+| Cue 12, or "wrong pane" twice                      | Says "stop" to the owner and waits for the reply `nothing in flight`, or for what was typed. Then reads A's screen once more, A's transcript and A's Run inbox. If A's turn has started from the line, or A has mailed its implementer `Report now`, it waits for that turn. Only if neither, and the owner has confirmed nothing is in flight, it sends 0123's step 11 mail (`koryph-run: Report now` to A's Run) from its own terminal                                                                 | 3, 10, 12, 7a, and 6 only if the line reached A in time                                                 | 6, unless the line reached A |
+| The deadline, T+75                                 | Closes its recorded handles, gives the restore cues                                                                                                                                                                                                                                                                                                                                                                                                                                                      | rows already taken                                                                                      | every row not yet taken      |
 
 Nothing is typed twice into A: a second line goes only to a pane the coordinator has named again
 after a "wrong pane", and only if the first typed nothing into A.
@@ -239,8 +240,8 @@ As 0123 and 0128, with these differences:
   `~/.claude/projects/-Users-marshallmccain-src-koryph-orca-run-*` and nothing else in `~/.claude`
   (owner answer 4). It runs neither `orca repo set` nor `orca project setup-delete`. It implements
   plan `pin` and stages the fixtures. It types only into its own Orca terminal, as 0128's. It
-  runs `research_notes/orca-releases/snapshot.sh`, which only reads Orca, as
-  [Staging](#staging-coordinator-before-the-hour) and step 03 say.
+  runs `research_notes/orca-releases/snapshot.sh`, which only reads Orca, as the
+  [version check](#coordinator-script) says.
 - **The owner** does only the [owner's hour](#owners-hour).
 
 ## Safety
@@ -281,27 +282,28 @@ As 0123 and 0128, with these differences:
 This is a restaging. The staging of 2026-12-17 pinned koryph before plan 0183 and no cue of it
 ran. Its records are set aside, nothing is deleted, and its `CONFIRM` IDs are not used.
 
-1. **koryph's pin.** The revision `<rev>` is
+1. **Orca's waiting update.** The coordinator asks the owner to let Orca install any update it
+   offers, by restarting it, and to reply when none is waiting. So cue 7's restart is unlikely to
+   bring a new version.
+
+2. **koryph's pin.** The revision `<rev>` is
    `git ls-remote https://github.com/koryph/koryph refs/heads/main` at this step. It must hold plan 0183's merge: in koryph's repository,
    `git show <rev>:plans/0183-follow-orca-releases.md` has `status: done`. Both clones take the
    same revision. If it does not hold it, staging waits.
 
-2. **Safety preflight,** reading only. A failure stops the run before any cue.
+3. **Safety preflight,** reading only. A failure stops the run before any cue.
 
    - 0123's process check; `orca terminal list --json` empty; `orca repo list` lists both clones
      (their IDs and visibility recorded).
-   - `orca --version` and `orca status --json` name the same version, at or above the `minimum` in
-     `internal/doctor/orca-versions.toml` at `<rev>`, compared part by part as numbers,
-     and the runtime is ready. This is the **staging version**, recorded.
-     `sh snapshot.sh check` in `research_notes/orca-releases/` exits 0 for it; if it exits 1, the
-     release review comes first.
+   - The [version check](#coordinator-script) passes. The version it reads is the **staging
+     version**, recorded.
    - The clones as the first staging left them: `orca-a` main `9213b3b`, `orca-b` main `c14c655`,
      each clean, with `plan/pin` at `14c3278` and `eeab870`, checked out in `$R/orca-a-pin` and
      `$R/orca-b-pin`, both clean; no branch `plan/pin-old`, `plan/t4` or `plan/pc`; no job named
      `t4-*` or `pc-*`; `$R/t4-sent` and `$C/old-pin` absent; `$C` present.
    - `$R/launches.log`'s line count: this run's launches are the lines after it.
 
-3. **Set the first staging aside,** in one command:
+4. **Set the first staging aside,** in one command:
 
    ```sh
    (
@@ -325,7 +327,7 @@ ran. Its records are set aside, nothing is deleted, and its `CONFIRM` IDs are no
    old `plans/pin.md` stays in `main`'s history. If a command fails, staging stops there and the
    coordinator reports what moved.
 
-4. **Plan `pin`,** in each clone, as 0128's `fx`. It replaces the text of `plans/pin.md`, approved
+5. **Plan `pin`,** in each clone, as 0128's `fx`. It replaces the text of `plans/pin.md`, approved
    in the first staging, so it goes back to `status: draft` and is approved again: `files: [flake.nix, flake.lock]`,
    `verify:` `v="$(nix develop --command koryph version)" && printf '%s\n' "$v" && printf '%s\n' "$v" | grep -Eq '^commit[[:space:]]+<rev>$'`
    (`koryph version` prints `commit`, padded to eight columns, a space and the revision). The
@@ -341,8 +343,12 @@ ran. Its records are set aside, nothing is deleted, and its `CONFIRM` IDs are no
    `PROBE-81e0dfc3`, which also builds the new dev shell on the host before check 11 needs it. The
    review is a fresh reviewer session in an Orca terminal in each clone, as `fx`'s; its verdict is
    saved whole as `$C/pin-a.md` or `$C/pin-b.md`, with one `Fix cycles: 0` line, and its terminal
-   closed. A `FAIL` stops staging. The coordinator then says "ready", with cue 2's two `CONFIRM`
-   IDs, each clone's reviewed `plan/pin` tip.
+   closed. A `FAIL` stops staging.
+
+6. **Ready.** Just before cue 1 the coordinator makes the [version check](#coordinator-script)
+   again. If Orca has changed since step 3, the release review comes first, and the new version
+   becomes the staging version; the pin and its reviews stand. Then the coordinator says "ready",
+   with cue 2's two `CONFIRM` IDs, each clone's reviewed `plan/pin` tip.
 
 ## Coordinator script
 
@@ -359,6 +365,19 @@ pane; `orca terminal list --include-visual-layouts --json` holds that tab with `
 coordinator then gives the owner the project, the tab's title and the screen's last two lines,
 and records all of it with the time. A check that cannot be established, or the owner's "wrong
 pane", is run once more; a second failure is the cue's limit.
+
+**Version check,** in staging, just before cue 1, after cue 4 and after cue 7: `orca --version` and
+`orca status --json` name the same version, at or above the `minimum` in
+`internal/doctor/orca-versions.toml` at `<rev>`, compared part by part as numbers, and the runtime
+is ready; otherwise the run stops. `sh snapshot.sh check` in `research_notes/orca-releases/` then
+says whether that version has its release review. Up to cue 1 it must have one: without it, the
+review comes first. If the version read after cue 4 or cue 7 has none, the run goes on only when a
+quick check passes (its snapshot, compared with the staging version's, shows no Orca command or
+flag that this run or the Orca page uses gone or renamed; other changes are recorded), and the
+release review follows the sitting.
+
+From step 04 on, the coordinator reads `orca status --json`'s version at the start of each step and
+at the close, with the time.
 
 **Transcripts:** at each event of checks 4, 5 and 17, the coordinator copies the transcript
 entries it cites (file, line and text) into `$C/transcripts/` at once, since Orca's reads return
@@ -377,18 +396,12 @@ only a transcript's last 50 entries.
     staging step 4.
 
 03. **AC19 (cues 4 to 8).** After cue 4: `koryph doctor` in `orca-a` fails `orca:settings` naming
-    `grok` at full access, and `orca status --json` gives a version at or above the minimum, the
-    staging version or, if Orca updated since, the new one (S1). After cue 5: both setup outputs
-    and exit files kept in `$C` (S2). Cue 6's reply (S3).
+    `grok` at full access, and the version check passes (S1). After cue 5: both setup outputs and
+    exit files kept in `$C` (S2). Cue 6's reply (S3).
 
-    After cue 7, whose restart may install an update: `orca --version` and `orca status --json`
-    name the same version, at or above the minimum, and the runtime is ready; otherwise the run
-    stops. This is the **run version**: the Result states it, since every later check runs on it.
-    If `sh snapshot.sh check` finds no review of it, the coordinator takes the snapshot while the
-    owner does cue 8 and compares it with the staging version's. If an Orca command or flag that
-    this run or the Orca page uses is gone or renamed, the run stops; every other change is
-    recorded, and the release review follows the sitting ([question 1](#for-the-owner)). Then cue
-    8's reply (S4, S5) and `koryph doctor` in each clone (S5).
+    After cue 7, whose restart may install an update, the version check again. The version it reads
+    is the **run version**: the Result states it, since every later check runs on it. Then cue 8's
+    reply (S4, S5) and `koryph doctor` in each clone (S5).
 
 04. **Second preflight:** `orca terminal list --json` empty (a terminal Orca reopened after its
     restart is recorded and reported, not closed); start the ps log into `$R/ps-0181.log`; 0123's
@@ -430,8 +443,11 @@ only a transcript's last 50 entries.
 
 12. **Remove (7a):** A's worktree, as 0123's.
 
-13. **Close:** `orca status --json` still gives the run version (a difference goes into the Result's
-    deviations); 0123's step 14, the coordinator's terminal last.
+13. **Close:** read the version, then 0123's step 14, the coordinator's terminal last. If any reading
+    since cue 7 was not the run version, or could not be taken, every check of this run that was
+    not complete at the last reading before it that gave the run version is `fail`, its Observed
+    naming both readings, and every measure taken after that reading is `unavailable (<reason>)`.
+    Carried rows stand.
 
 14. **Cues 13 and 14.** Stop the ps log. The Orca entries stay, as after 0128.
 
@@ -596,16 +612,28 @@ Each step goes as it happens into `research_notes/Orca recorded runs/run_results
 1. Append to this plan, after every other section, the Result in 0123's form, its two `###`
    sections included, then a third, `### AC19`, holding the S1 to S5 table with the header
    `| # | Result | Observed |`. The one Orca version line is the run version, recorded after cue 7;
-   the staging version goes in S1's Observed. The other versions as 0123's Record says: the koryph
+   the staging version goes in S1's Observed.
+
+   **An early stop,** from cue 1 until a run version is confirmed after cue 7, has no run version.
+   The Orca version line then states the last version the version check confirmed, and the Observed
+   of S1, or of S4 when S1 was taken, says that there is no run version and why. After any stop, a
+   must not taken is `fail` and a finding not taken is `not run`, each Observed naming the stop, and
+   a measure not taken is `unavailable (<reason>)`.
+
+   The other versions as 0123's Record says: the koryph
    line is `koryph version` in a clone's dev shell, the version at `<rev>`, checked against the
    locked revision in `flake.lock`. Every must is `pass` or `fail`.
+
 2. `specs/orca.md`: tick AC10 to AC13, AC17 and AC19 as the Result check's groups say, carried
    rows included; replace N3 to N6's values where measured, citing plan 0181. No criterion's
    wording changes. From F19's list goes each item a passing row shows ran, as 0128's Record step
    2 says. The `**Status:** planned` line goes when every criterion is ticked.
+
 3. `assets/docs/orca.md`: as 0128's Record step 3.
+
 4. `docs/user/orca.md`: as 0128's Record step 4, citing plan 0181's run; also, the setup step's
    `**Status:** planned` goes when S1 to S5 pass.
+
 5. `docs/user/config.md` is not changed: finding 23 was not run here, and its explanation stays
    attributed to plan 0128, where the reviewer declined the write.
 
@@ -626,8 +654,8 @@ section, 10 changed in the spec and the page, and 5 in the user page.
   old koryph (`bdefcde`).
 - **The host's dev shell:** the new pin builds koryph on the host; `pin-remote` builds it before
   the hour. If it fails there, staging stops before the hour.
-- **Orca's version may change at cue 7.** The checks then run on a version with no release review
-  yet. Step 03 stops on a missing command; a subtler change shows as a failed check.
+- **Orca's version may change at cue 7,** though staging step 1 makes it unlikely. The version check
+  says what happens when the new version has no release review.
 - **Orca's restart (cue 7)** may reopen terminals or sessions; the coordinator lists them,
   records them and closes none it did not create. No one uses Orca's resume (rule 13).
 - **`grok` at full access** for a few minutes between cues 4 and 5. Nothing launches `grok`, and
@@ -661,7 +689,6 @@ The owner, 2026-12-18, with [plan 0183](0183-follow-orca-releases.md):
 
 ## For the owner
 
-1. **An update installed by cue 7.** You asked for a release review before any recorded run, but a
-   version that arrives during the sitting cannot have one. Recommendation: step 03's quick check
-   inside the sitting, the full review after it. Alternative: stop at cue 7 whenever the version
-   changes, review it and hold a new sitting, which another release could stop again.
+1. **An update that arrives during the sitting.** Such a version cannot have had its release review.
+   Should the run go on after a quick check that no Orca command or flag it uses is gone or renamed,
+   with the full review afterwards (recommended), or stop until that version is reviewed?
