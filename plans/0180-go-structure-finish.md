@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/go-structure.md
-status: approved
+status: draft
 size: 2400
 files:
   - internal/report/report.go
@@ -64,7 +64,9 @@ files:
   - internal/cli/releasenext_test.go
   - internal/cli/diff_test.go
   - internal/cli/job_test.go
+  - internal/cli/outdated_test.go
   - internal/cli/release_test.go
+  - internal/cli/skillfetch_test.go
   - internal/cli/setup_test.go
   - internal/cli/upgrade_test.go
   - cmd/koryph/main.go
