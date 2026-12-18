@@ -7,6 +7,9 @@
 Read this page only when your terminal is an Orca terminal; without Orca, run each command line
 of your role page yourself.
 
+Where Orca's orchestration skill, or the guide it loads, says otherwise on worktrees,
+`--agent` or closing finished workers, this page wins.
+
 ```mermaid
 flowchart TB
   O["owner"] -->|"types into its terminal"| S["supervisor: koryph role supervisor,<br/>in an Orca terminal"]

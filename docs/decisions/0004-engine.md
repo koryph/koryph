@@ -4,7 +4,7 @@
 
 # 0004: koryph is a Go engine that projects consume
 
-**Date:** 2026-12-03 · **Status:** accepted (owner, 2026-12-03). Supersedes most of
+**Date:** 2026-12-03 · **Status:** accepted (owner, 2026-12-03); amended 2026-12-18: no Orca plugin is planned, and koryph starts each standalone role session itself. Supersedes most of
 [0003](0003-project-assets.md); behaviour is in the [engine spec](../../specs/engine.md).
 
 ## Context
@@ -48,7 +48,7 @@ direction below.
 ## Consequences
 
 - From 0003 these stay: overrides in `koryph.toml` read from `main`, the two trust lists, the
-  `Issue:` trailer rule, the Orca plugin in its own repository, the facade rule, the size gate.
+  `Issue:` trailer rule, the facade rule, the size gate.
   Everything about installed files, their lock, upgrade, doctor as a shell script, repair and
   the compute runner as an installed script is superseded.
 - A commit needs the `koryph` binary, which comes with the project's dev shell. The shell version's
@@ -57,8 +57,12 @@ direction below.
   installed.
 - The interface is the command names, their exit statuses, the `koryph.toml` keys and the
   doctor check names.
-- [0001](0001-reboot.md) still bounds the scope: koryph defines roles, gates and records;
-  launching and scheduling harness sessions stays with Orca.
+- [0001](0001-reboot.md) still bounds the scope: koryph defines roles, gates and records. It
+  starts each standalone role session with `koryph role`, under Orca too, where
+  `orca orchestration worker-start` takes only an agent Orca knows or a terminal already open
+  ([0002](0002-orca.md)); a role that is a harness's sub-agent is the supervisor's to start.
+  It schedules no harness session: the owner starts each supervisor
+  ([Orca spec](../../specs/orca.md#out-of-scope)).
 
 ## Revisit when
 

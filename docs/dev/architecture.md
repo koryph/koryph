@@ -16,8 +16,6 @@ flowchart LR
   R --> P[(~/.config/koryph/hosts)]
   R -->|SSH, git bundles| H[hosts<br/>no agents, no keys]
   R -->|local host| L[this workstation]
-  O[Orca plugin<br/>planned]:::planned
-  classDef planned stroke-dasharray: 4 4
 ```
 
 1. **A thin layer over Orca.** Use what Orca and the harnesses already do; add only what is
@@ -30,8 +28,10 @@ flowchart LR
    that belong to a person or machine (accounts, hosts, paths) live in that user's
    `~/.config/koryph/`.
 4. **Agents run only on the user's own machines.** [Hosts](../../assets/docs/compute.md#host-rules).
-5. **Components talk through contracts.** The engine and the plugin are separate components
-   with versioned interfaces; neither reads the other's state.
+5. **Components talk through contracts.** koryph's packages import as [Packages](#packages) says.
+   koryph acts on Orca only through its commands and runtime; it may read Orca's files, as
+   `koryph doctor` reads a copy of its settings database, and never writes its store or files
+   directly ([Orca spec](../../specs/orca.md) F15, F16, F21).
 6. **Built for parallel work.** No shared hotspot file that every feature edits; [plan
    sizing](../../assets/docs/plans.md#sizing-plans-for-parallel-work).
 7. **Small and replaceable.** Before adding anything, check [decision 0001](../decisions/0001-reboot.md).

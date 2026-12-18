@@ -4,7 +4,7 @@
 
 # 0001: Restart koryph as a thin layer
 
-**Date:** 2026-12-01 · **Status:** accepted
+**Date:** 2026-12-01 · **Status:** accepted; amended 2026-12-18: koryph is the Go engine of [0004](0004-engine.md), no Orca plugin is planned, and koryph starts each standalone role session itself ([0002](0002-orca.md)).
 
 ## Context
 
@@ -19,8 +19,8 @@ matured; Orca (stablyai/orca) covers much of what koryph was building.
 ## Decision
 
 - Restart from an empty repository, separate from every project.
-- Build koryph as a thin layer: an Orca plugin, a project configurator, and an SSH compute
-  runner. Whether Orca is the base is decided by the validation spike (plan 0000) and recorded
+- Build koryph as a thin layer: a Go engine that projects consume as a Nix flake input, with
+  an SSH compute runner (`koryph remote`). Whether Orca is the base is decided by the validation spike (plan 0000) and recorded
   in decision 0002.
 - Keep the development workflow the pilot project adopted on 2026-11-30 ([workflow](../../assets/docs/workflow.md))
   as koryph's own copy and the reference copy projects adopt. Its parts (signed plans, linear
