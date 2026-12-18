@@ -63,11 +63,10 @@ func TestProtected(t *testing.T) {
 	}
 }
 
-// TestLockDiagnostic pins the words a lock that is not TOML of [[skill]] tables is refused with, as they were
-// before the reader moved here.
+// TestLockDiagnostic pins the words a lock that is not TOML of [[skill]] tables is refused with.
 func TestLockDiagnostic(t *testing.T) {
 	_, err := ParseLock(nil, "skill = [\"bad\"]\n")
-	want := `it is not TOML of [[skill]] tables (toml: line 1 (last key "skill"): type mismatch for engine.pin: ` +
+	want := `it is not TOML of [[skill]] tables (toml: line 1 (last key "skill"): type mismatch for settings.Pin: ` +
 		`expected table but found string)`
 	if err == nil || err.Error() != want {
 		t.Errorf("error %v, not %s", err, want)

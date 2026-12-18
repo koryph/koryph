@@ -95,11 +95,7 @@ func ParseLock(r *git.Repo, text string) ([]Pin, error) {
 	}
 	meta, err := toml.Decode(text, &lock)
 	if err != nil {
-		// The decoder names the type it fills; the diagnostic keeps the name it gave before the move.
-		return nil, fmt.Errorf(
-			"it is not TOML of [[skill]] tables (%s)",
-			strings.ReplaceAll(err.Error(), "settings.Pin", "engine.pin"),
-		)
+		return nil, fmt.Errorf("it is not TOML of [[skill]] tables (%v)", err)
 	}
 	if unknown := meta.Undecoded(); len(unknown) > 0 {
 		return nil, fmt.Errorf("it has the unknown key %s", unknown[0])

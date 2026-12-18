@@ -326,7 +326,7 @@ func setOrcaPermissions(o report.IO, u roles.Settings) error {
 	var rt orcaRuntime
 	b, err := os.ReadFile(filepath.Join(os.Getenv("HOME"), "Library/Application Support/Orca/orca-runtime.json"))
 	if err == nil {
-		err = engineType(json.Unmarshal(b, &rt))
+		err = json.Unmarshal(b, &rt)
 	}
 	if err != nil {
 		return unreachable(err)
@@ -452,7 +452,7 @@ func orcaCall(rt orcaRuntime, method string, params, result any) error {
 	}{Result: result}
 	_, err = conn.Write(append(request, '\n'))
 	if err == nil {
-		err = engineType(json.NewDecoder(conn).Decode(&answer))
+		err = json.NewDecoder(conn).Decode(&answer)
 	}
 	switch {
 	case err != nil:
@@ -538,14 +538,4 @@ func harnessProcesses(d report.Diagnostics) (string, error) {
 		return "", finding(strings.Join(found, "; "), "stop each one and start its harness without the flag", "you")
 	}
 	return "", nil
-}
-
-// engineType names a type of this package in JSON's decoding error as engine's, as before the move, so the two
-// refusals above keep their text (F7). Any other error, and any other type, is returned as it is.
-func engineType(err error) error {
-	e, ok := err.(*json.UnmarshalTypeError)
-	if !ok || e.Type.PkgPath() != "github.com/koryph/koryph/internal/doctor" {
-		return err
-	}
-	return errors.New(strings.TrimSuffix(e.Error(), e.Type.String()) + "engine." + e.Type.Name())
 }

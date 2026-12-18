@@ -780,10 +780,10 @@ func TestOrcaTypeNames(t *testing.T) {
 	for _, c := range []struct{ name, file, reply, want string }{
 		{"a runtime file that is no object", "[]", "", "koryph setup: refused to set Orca's settings: " +
 			"Orca's runtime cannot be reached (json: cannot unmarshal array into Go value of type " +
-			"engine.orcaRuntime) on Orca " + orcaMinimum + ". Next: start Orca, then run koryph setup again (owner)"},
+			"doctor.orcaRuntime) on Orca " + orcaMinimum + ". Next: start Orca, then run koryph setup again (owner)"},
 		{"an answer whose result is no object", "", `{"id":"%s","ok":true,"result":"x"}`, "koryph setup: " +
 			"refused to set Orca's settings: Orca's runtime gave no answer to settings.getAgentLaunch " +
-			"(json: cannot unmarshal string into Go struct field .result of type engine.launch) " +
+			"(json: cannot unmarshal string into Go struct field .result of type doctor.launch) " +
 			"on Orca " + orcaMinimum + ". Next: run koryph doctor, and set in Orca's settings what it names (owner)"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
