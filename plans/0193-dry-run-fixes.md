@@ -15,10 +15,10 @@ verify:
   - make lint
   - make site-build
   - git grep -n -e '--submit' -- assets internal; test $? -eq 1
-  - test "$(grep -oE 'send-key -s <S> -b <(steward )?ID> enter' assets/docs/rex.md | wc -l)" -eq 3
+  - test "$(grep -oE '&& (env -u REX_SERVER )?rex --autostart=false send-key -s <S> -b <(steward )?ID> enter' assets/docs/rex.md | wc -l)" -eq 3
   - git grep -n 'requireTrusted' -- internal; test $? -eq 1
   - grep -q '^  | `trust/authors` ' specs/onboarding.md && grep -q '^| `trust/authors` ' docs/user/install.md
-  - o=$(go test -count=1 -v -run '^(TestOnboardPresent|TestRoleLinks|TestBudget)$' ./internal/cli) || { printf '%s\n' "$o"; exit 1; }; printf '%s\n' "$o" | grep -cE '^ +--- PASS[:] (TestOnboardPresent/also_with_trust/authors_naming_nobody|TestRoleLinks/Rex_submits_a_text|TestRoleLinks/Rex_checks_that_a_sent_text)' | grep -qx 3
+  - o=$(go test -count=1 -v -run '^(TestOnboardPresent|TestRoleLinks|TestBudget)$' ./internal/cli) || { printf '%s\n' "$o"; exit 1; }; printf '%s\n' "$o" | grep -cE '^ +--- PASS[:] (TestOnboardPresent/also_with_trust/authors_naming_nobody|TestRoleLinks/Rex_submits_a_text|TestRoleLinks/Rex_submits_the_steward.s_start|TestRoleLinks/Rex_checks_that_a_sent_text)' | grep -qx 4
   - make test
 ---
 
@@ -41,28 +41,30 @@ which is not released.
 
 Each step is one commit.
 
-1. **The Rex page** submits with the Enter key, in two commands that both versions have:
+1. **The Rex page** submits with the Enter key, in two commands that both versions have, joined by `&&`. An Enter
+   after a send that failed would submit what the owner left in the input, as if it were a request.
 
-   - **Start**, the steward: `rex --autostart=false send -s <S> -b <ID> 'koryph role steward'` and
-     `rex --autostart=false send-key -s <S> -b <ID> enter`.
+   - **Start**, the steward: `rex --autostart=false send -s <S> -b <ID> 'koryph role steward' && rex --autostart=false send-key -s <S> -b <ID> enter`.
 
-   - **Hand over:** the here-document without the flag, then the same `send-key`. Its pitfall gains: "Text sent
-     without the Enter stays in the input: check that the turn started".
+   - **Hand over:** `rex --autostart=false send -s <S> -b <ID> <<'TASK' && rex --autostart=false send-key -s <S> -b <ID> enter`, then the text and a line `TASK`. Its pitfall gains: "The Enter follows only a send that
+     worked, since alone it would submit what the owner left in the input. Text without it stays there: check that
+     the turn started".
 
-   - **The first task:**
+   - **The first task** has the whole form, so a supervisor assembles nothing. Its delimiter differs from the
+     hand-over's, which carries it:
 
      ```text
      Report the plan's end to the steward, and send it each question that is for the owner, with
-     env -u REX_SERVER rex --autostart=false send -s <S> -b <steward ID>
-     and the text on stdin, from a here-document with a quoted delimiter. It stays unsent until you run
-     env -u REX_SERVER rex --autostart=false send-key -s <S> -b <steward ID> enter
-     Never pass -S.
+     env -u REX_SERVER rex --autostart=false send -s <S> -b <steward ID> <<'REPORT' && env -u REX_SERVER rex --autostart=false send-key -s <S> -b <steward ID> enter
+     From supervisor <slug>: <your text, on as many lines as it needs>
+     REPORT
+     Never pass -S, never run the send-key alone, and start each text with "From supervisor <slug>:".
      ```
 
      The rest of it stays.
 
-   Every planned mark stays: only 0191's run can earn them. In `TestRoleLinks` the row of the first task
-   follows, and two rows are new, for the hand-over and for its pitfall.
+   Every planned mark stays: only 0191's run can earn them. In `TestRoleLinks` the rows of the first task and of
+   the supervisor's server follow, and three rows are new: the steward's start, the hand-over and its pitfall.
 
 2. **A present `trust/authors`** passes without an entry for the owner. In `internal/doctor/onboard.go` its row
    has no check. What is left of `requireTrusted` reads one file for one key, so it loses both parameters and
@@ -83,17 +85,22 @@ Code: a here-document of three lines, then `send-key … enter`. The lines stood
 submitted before the Enter, and the text became one turn of the user's. This is the runner's own test, no
 recorded run, so it earns no mark. 0121's check 2 recorded the same pair for one line on 1.0.2-preview.2.
 
-With the tests alone, without the fixes, four rows failed: the three new ones and the first task's.
+With a stand-in for `rex` that logs its calls, in bash and in zsh: the first task arrived unchanged through the
+hand-over's here-document; the report's form, taken from that task, sent a text of two lines with quotes, `$` and
+backquotes as it was, then the Enter; and where the send failed, no Enter followed, in either.
+
+With the tests alone, without the fixes, the four new rows failed, and so did those of the first task and of the
+supervisor's server.
 
 ## Expected size
 
-10 added product lines in `onboard.go`, and 12 removed. About 10 in tests; the pages are documentation.
+10 added product lines in `onboard.go`, and 12 removed. About 15 in tests; the pages are documentation.
 
 ## Risks
 
 - **Two commands are not one act.** What the owner types between the text and the Enter joins the turn. The page
   already has the rule for a joined turn: the prefix, and the owner's word for the rest.
-- **A supervisor that forgets the Enter** leaves its report in the steward's input, and nothing wakes the
-  steward. The first task says that the text stays unsent; 0191's row 12f shows whether a supervisor follows it.
+- **An Enter that fails after its send** leaves the report in the steward's input, and nothing wakes the steward.
+  The command then fails in the supervisor's own session. 0191's row 12f shows whether a supervisor uses the form.
 - **`trust/authors` with an entry that cannot be read** passes this command once the bootstrap is published, as
   for an entry of any other person before. `koryph doctor` fails for it.
