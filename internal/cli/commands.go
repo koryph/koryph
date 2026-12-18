@@ -45,8 +45,8 @@ type invocation struct {
 
 // The sentences several helps share.
 const (
-	helpNoEnvironment = "No environment variable of koryph's is read.\n"
-	helpUserSettings  = "XDG_CONFIG_HOME, else HOME, places the user's settings: $XDG_CONFIG_HOME/koryph, else " +
+	helpDebug        = "KORYPH_DEBUG, when set, records each child command on standard error: JSON for json, else text.\n"
+	helpUserSettings = "XDG_CONFIG_HOME, else HOME, places the user's settings: $XDG_CONFIG_HOME/koryph, else " +
 		"$HOME/.config/koryph.\n"
 	helpSigningKey = "PLAN_SIGNING_KEY, when set, is the key that signs, in place of git's user.signingkey.\n"
 	helpConfirm    = "CONFIRM, the first 12 or more characters of the commit id the question names, answers it " +
@@ -61,7 +61,7 @@ func commandTable() []command {
 		{
 			name:    "version",
 			summary: "print this build's version and where it came from",
-			help: "Operands are ignored, and no environment variable of koryph's is read.\n" +
+			help: "Operands are ignored.\n" + helpDebug +
 				"Exit status: 0; 2 for a usage error.\n",
 			run: runVersion,
 		},
@@ -71,7 +71,7 @@ func commandTable() []command {
 			summary:  "run a git hook; the calls koryph setup writes run it",
 			help: "NAME is the hook git calls: pre-commit, pre-applypatch, commit-msg, applypatch-msg or " +
 				"pre-push. Each ARG is git's own, passed to the hook unparsed, and the hook reads standard " +
-				"input as git gave it.\n" + helpNoEnvironment +
+				"input as git gave it.\n" + helpDebug +
 				"Exit status: 0; 2 with no NAME; 3 refused; 4 failed, also for a NAME that is no hook.\n",
 			raw: true,
 			run: runHook,
@@ -81,7 +81,7 @@ func commandTable() []command {
 			operands: []string{"PLAN"},
 			summary:  "approve a plan with a signed commit on the main branch",
 			help: "PLAN is the plan's slug, the name of plans/PLAN.md on the main branch.\n" +
-				helpSigningKey + helpStatuses,
+				helpSigningKey + helpDebug + helpStatuses,
 			run: runApprove,
 		},
 		{
@@ -90,7 +90,7 @@ func commandTable() []command {
 			summary:  "print a plan's review card; it changes nothing",
 			help: "PLAN is the plan's slug: its branch plan/PLAN is read against the main branch. NOTE is " +
 				"the reviewer's note, a Markdown file the card quotes. Operands past the second are ignored.\n" +
-				helpUserSettings + helpStatuses,
+				helpUserSettings + helpDebug + helpStatuses,
 			run: runReview,
 		},
 		{
@@ -102,7 +102,7 @@ func commandTable() []command {
 				helpConfirm +
 				"OVERSIZE, a reason, lets an approver's key sign a merge over the plan's size; the done commit " +
 				"records it.\n" +
-				helpSigningKey + helpUserSettings + helpStatuses,
+				helpSigningKey + helpUserSettings + helpDebug + helpStatuses,
 			run: runMerge,
 		},
 		{
@@ -110,7 +110,7 @@ func commandTable() []command {
 			operands: []string{"[PLAN]"},
 			summary:  "show a plan's change against the main branch, side by side",
 			help: "PLAN is the plan's slug; without it, the plan of the branch checked out, plan/PLAN.\n" +
-				helpNoEnvironment +
+				helpDebug +
 				"Exit status: 0; git diff's or delta's own when either fails; 2 for a usage error; " +
 				"3 refused; 4 failed.\n",
 			run: runDiff,
@@ -118,13 +118,13 @@ func commandTable() []command {
 		{
 			name:    "status",
 			summary: "list the plans on the main branch with their status",
-			help:    "Operands are ignored, and no environment variable of koryph's is read.\n" + helpStatuses,
+			help:    "Operands are ignored.\n" + helpDebug + helpStatuses,
 			run:     runStatus,
 		},
 		{
 			name:    "push",
 			summary: "check the main branch's new commits and push them to origin",
-			help:    "Operands are ignored.\n" + helpConfirm + helpStatuses,
+			help:    "Operands are ignored.\n" + helpConfirm + helpDebug + helpStatuses,
 			run:     runPush,
 		},
 		{
@@ -133,13 +133,13 @@ func commandTable() []command {
 			summary:  "rewrite files with the format tools' write commands",
 			help: "With FILE operands, only the tools whose globs match one of them run, on those files; a FILE " +
 				"that is no regular file is skipped. Without, every tool runs on the files its glob matches.\n" +
-				helpNoEnvironment + helpStatuses,
+				helpDebug + helpStatuses,
 			run: runFmt,
 		},
 		{
 			name:    "lint",
 			summary: "run the built-in checks and the tools' checks, writing nothing",
-			help:    "Operands are ignored, and no environment variable of koryph's is read.\n" + helpStatuses,
+			help:    "Operands are ignored.\n" + helpDebug + helpStatuses,
 			run:     runLint,
 		},
 		{
@@ -148,6 +148,7 @@ func commandTable() []command {
 			help: "Operands are ignored.\n" +
 				"PLAN_SIGNING_KEY, when set, is the key the signing-key check reads.\n" +
 				helpUserSettings +
+				helpDebug +
 				"Exit status: 0 when no check fails; 1 when one does; 2 for a usage error.\n",
 			run: runDoctor,
 		},
@@ -157,13 +158,13 @@ func commandTable() []command {
 			summary:  "enable the hooks in this clone and set Orca's agent permissions",
 			help: "BRANCH, an existing local branch, is stored as the clone's main branch (koryph.main in its " +
 				"git config). More than one operand is refused.\n" +
-				helpUserSettings + helpStatuses,
+				helpUserSettings + helpDebug + helpStatuses,
 			run: runSetup,
 		},
 		{
 			name:    "enter",
 			summary: "write .koryph/, as the dev shell does on entry",
-			help: "Operands are ignored, and no environment variable of koryph's is read.\n" +
+			help: "Operands are ignored.\n" + helpDebug +
 				"Exit status: 0, also when a step fails, which it prints as a warning; 2 for a usage error.\n",
 			run: runEnter,
 		},
@@ -174,6 +175,7 @@ func commandTable() []command {
 			help: "ROLE is the role's name; PLAN, a plan's slug, hands the role that plan. More than two " +
 				"operands are refused.\n" +
 				helpUserSettings +
+				helpDebug +
 				"Exit status: the harness's own once it starts, koryph becoming it; 2 for a usage error; " +
 				"3 refused; 4 failed.\n",
 			run: runRole,
@@ -184,7 +186,7 @@ func commandTable() []command {
 			summary:  "print what koryph role would start a role with, and start nothing",
 			help: "ROLE is the role's name; PLAN, a plan's slug, hands the role that plan. More than two " +
 				"operands are refused.\n" +
-				helpUserSettings + helpStatuses,
+				helpUserSettings + helpDebug + helpStatuses,
 			run: runRole,
 		},
 		{
@@ -197,6 +199,7 @@ func commandTable() []command {
 				helpUserSettings +
 				"XDG_CACHE_HOME, else HOME, places the slots' locks: $XDG_CACHE_HOME/koryph/slots, else " +
 				"$HOME/.cache/koryph/slots.\n" +
+				helpDebug +
 				"Exit status: the target's on the host; 2 for a usage error; 3 refused, also for a host " +
 				"that cannot be reached; 4 failed.\n",
 			run: runRemote,
@@ -207,7 +210,7 @@ func commandTable() []command {
 			summary:  "run a command line and record its output and status, or list the records",
 			help: "NAME names the job's record. The words of LINE are joined with spaces into one shell " +
 				"command line, never parsed, which runs with no standard input. With no operand, every " +
-				"record is listed.\n" + helpNoEnvironment +
+				"record is listed.\n" + helpDebug +
 				"Exit status: the line's own; 128 plus the signal's number when a signal stops it; " +
 				"2 for a usage error; 3 refused; 4 failed.\n",
 			raw: true,
@@ -216,7 +219,7 @@ func commandTable() []command {
 		{
 			name:    "hosts",
 			summary: "print the host pool",
-			help:    "Operands are ignored.\n" + helpUserSettings + helpStatuses,
+			help:    "Operands are ignored.\n" + helpUserSettings + helpDebug + helpStatuses,
 			run:     runHosts,
 		},
 		{
@@ -225,7 +228,7 @@ func commandTable() []command {
 			summary:  "put a host of the pool in use, or take it out",
 			help: "NAME is a host the pool lists; on puts it in use, off takes it out. Operands past the " +
 				"second are ignored.\n" +
-				helpUserSettings + helpStatuses,
+				helpUserSettings + helpDebug + helpStatuses,
 			run: runHost,
 		},
 		{
@@ -235,13 +238,13 @@ func commandTable() []command {
 			help: "VERSION is the release's version: the tag vVERSION is signed on the main branch and " +
 				"pushed once confirmed. next prints the next version, VERSION when given, and the notes of " +
 				"the commits since the last release.\n" +
-				helpConfirm + helpSigningKey + helpStatuses,
+				helpConfirm + helpSigningKey + helpDebug + helpStatuses,
 			run: runRelease,
 		},
 		{
 			name:    "outdated",
 			summary: "say whether koryph's repository has a newer release",
-			help:    "Operands are ignored, and no environment variable of koryph's is read.\n" + helpStatuses,
+			help:    "Operands are ignored.\n" + helpDebug + helpStatuses,
 			run:     runOutdated,
 		},
 		{
@@ -250,7 +253,7 @@ func commandTable() []command {
 			summary:  "move the flake's koryph input to a release and commit it",
 			help: "VERSION is the release to move to; without it, the newest. More than one is refused as a " +
 				"bad version.\n" +
-				helpNoEnvironment + helpStatuses,
+				helpDebug + helpStatuses,
 			run: runUpgrade,
 		},
 		{
@@ -261,13 +264,13 @@ func commandTable() []command {
 				"skill's folder there and REF a branch, a tag or a commit, the source's default branch " +
 				"without it. fetch NAME fetches the installed skill NAME again from its lock entry. apply " +
 				"places the skills the approved plan pins, on its branch.\n" +
-				helpNoEnvironment + helpStatuses,
+				helpDebug + helpStatuses,
 			run: runSkill,
 		},
 		{
 			name:    "stats",
 			summary: "print the project's figures",
-			help: "Operands are ignored, and no environment variable of koryph's is read.\n" +
+			help: "Operands are ignored.\n" + helpDebug +
 				"Exit status: 0, also when a figure cannot be read; 2 for a usage error; 3 refused; 4 failed.\n",
 			flags: []option{{"--json", "print the figures as one JSON object"}},
 			run:   runStats,
@@ -278,7 +281,7 @@ func commandTable() []command {
 			summary:  "print the commands, or one command's help",
 			help: "COMMAND is a command's name; without it, every command with its summary. koryph " +
 				"COMMAND -h prints the same help.\n" +
-				helpNoEnvironment +
+				helpDebug +
 				"Exit status: 0; 2 for a name that is no command, or a usage error.\n",
 			run: runHelp,
 		},
@@ -288,7 +291,7 @@ func commandTable() []command {
 			summary:  "print the shell completion script for bash or zsh",
 			help: "SHELL is bash or zsh; another shell, or none, is refused.\n" +
 				"source <(koryph completion SHELL) loads the script, in zsh after compinit.\n" +
-				helpNoEnvironment +
+				helpDebug +
 				"Exit status: 0; 2 for a usage error; 3 refused.\n",
 			run: runCompletion,
 		},

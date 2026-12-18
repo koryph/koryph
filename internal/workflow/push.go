@@ -41,7 +41,7 @@ func Push(r *git.Repo, o report.IO) error {
 	// git's own output tells an unreachable origin from a rejected key.
 	fetch := exec.Command("git", "fetch", "--quiet", "origin")
 	fetch.Dir, fetch.Stderr = r.Top, o.Err
-	if err := fetch.Run(); err != nil {
+	if err := o.Run(fetch); err != nil {
 		return report.Refuse("the push", "git fetch origin did not succeed (output above)",
 			"fix what it reports, then koryph push again", "owner")
 	}
@@ -79,7 +79,7 @@ func Push(r *git.Repo, o report.IO) error {
 	// The confirmed commit, not whatever main points at by now.
 	cmd := exec.Command("git", "push", "origin", r.MainID+":"+r.MainRef())
 	cmd.Dir, cmd.Stdout, cmd.Stderr = r.Top, o.Out, o.Err
-	if err := cmd.Run(); err != nil {
+	if err := o.Run(cmd); err != nil {
 		return report.Refuse("the push", "git push did not succeed (output above)",
 			"fix what it reports, then koryph push again", "owner")
 	}

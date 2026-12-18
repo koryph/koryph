@@ -32,12 +32,14 @@ type Repo struct {
 	signingKey string
 	// commonFault is why Open could not read Common: git's failure, or what kept it from running.
 	commonFault error
+	// Diagnostics takes a record of each git koryph runs.
+	Diagnostics report.Diagnostics
 }
 
-// Open reads the repository the directory dir is in; signingKey overrides git's signing key when it is set. Where git
-// cannot run, a command fails at its first use of git, not here.
-func Open(dir, signingKey string) *Repo {
-	r := &Repo{Dir: dir, Top: dir, signingKey: signingKey, Main: "main", MainFrom: "the default"}
+// Open reads the repository the directory dir is in; signingKey overrides git's signing key when it is set, and d
+// takes a record of each git run. Where git cannot run, a command fails at its first use of git, not here.
+func Open(dir, signingKey string, d report.Diagnostics) *Repo {
+	r := &Repo{Dir: dir, Top: dir, signingKey: signingKey, Main: "main", MainFrom: "the default", Diagnostics: d}
 	// quiet is git's trimmed output, or empty where git fails or cannot run.
 	quiet := func(args ...string) string {
 		if out, err := r.Must(args...); err == nil {
@@ -67,7 +69,7 @@ func (r *Repo) run(args ...string) (string, int, error) { return r.runWith(nil, 
 func (r *Repo) runWith(config, args []string) (string, int, error) {
 	cmd := exec.Command("git", append(config, args...)...)
 	cmd.Dir = r.Top
-	out, err := cmd.Output()
+	out, err := r.Diagnostics.Output(cmd)
 	var exit *exec.ExitError
 	switch {
 	case err == nil:

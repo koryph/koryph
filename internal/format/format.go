@@ -78,7 +78,7 @@ func Run(
 		if files[i] == nil {
 			continue
 		}
-		passed, err := runFormatter(o, "to format", dir, k, files[i], write)
+		passed, err := runFormatter(o, "to format", dir, "", k, files[i], write)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -97,7 +97,7 @@ func Run(
 		if write && len(k.Write) == 0 || k.Glob != "" && mine == nil {
 			continue
 		}
-		passed, err := runFormatter(o, "to run "+k.Name, dir, k.Formatter, mine, write)
+		passed, err := runFormatter(o, "to run "+k.Name, dir, k.Name, k.Formatter, mine, write)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -118,19 +118,29 @@ func Run(
 }
 
 // runFormatter runs k's check, or with write its write, from dir with files appended, and reports
-// whether it passed.
-func runFormatter(o report.IO, what, dir string, k settings.Formatter, files []string, write bool) (bool, error) {
+// whether it passed. Its record names the [[tool]] tool, or holds the command of a built-in kind's, tool empty.
+func runFormatter(o report.IO, what, dir, tool string, k settings.Formatter, files []string, write bool) (bool, error) {
 	args := k.Check
 	if write {
 		args = k.Write
 	}
 	cmd := exec.Command(args[0], slices.Concat(args[1:], files)...)
-	if cmd.Err != nil {
-		return false, report.Refuse(what, args[0]+" is not on PATH", "enter the dev shell", "you")
-	}
 	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, o.Out, o.Err
+	c := report.Exec(cmd)
+	var quoted *report.Command
+	if tool != "" {
+		c = report.Tool(dir, tool)
+		quoted = &c
+	}
+	if cmd.Err != nil {
+		return false, report.Refusal{
+			What: what, Why: args[0] + " is not on PATH", Next: "enter the dev shell", Who: "you", Quoted: quoted,
+		}
+	}
+	done := o.Child(c)
 	// In a check a command's own exit status means a finding; anything else is a failure.
 	err := cmd.Run()
+	done(err)
 	if err != nil && (write || !errors.As(err, new(*exec.ExitError))) {
 		return false, report.Fail("%s failed: %v", strings.Join(args, " "), err)
 	}

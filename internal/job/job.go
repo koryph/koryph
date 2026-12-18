@@ -95,7 +95,9 @@ func Run(repo *git.Repo, o report.IO, name string, words []string) (int, error) 
 	// Handled rather than ignored, which the line would inherit: a terminal that is gone fails a
 	// write instead of killing koryph job.
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
+	done := o.Child(report.Job(repo.Dir, name))
 	if err := cmd.Start(); err != nil {
+		done(err)
 		return 0, report.Fail("cannot run job %s: %v", name, err)
 	}
 	w.Close()
@@ -151,6 +153,11 @@ wait:
 		}
 		return true
 	})
+	var waited error
+	if !state.Success() {
+		waited = &exec.ExitError{ProcessState: state}
+	}
+	done(waited)
 	// A signal that came before the status is written stops the job too.
 	select {
 	case stop = <-signals:

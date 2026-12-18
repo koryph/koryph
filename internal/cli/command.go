@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/koryph/koryph/internal/doctor"
 	"github.com/koryph/koryph/internal/format"
@@ -30,16 +31,22 @@ import (
 
 // Build is what main gives every command: the embedded files, the version and a piece of the filtered source's
 // store-path hash, koryph's repository address, the running version in a build from a commit, empty in a
-// development build, and the text koryph version prints.
+// development build, the text koryph version prints, and the clock every duration koryph records is read from.
 type Build struct {
 	Assets                              fs.FS
 	Stamp, Repository, Release, Version string
+	Now                                 func() time.Time
 }
 
 // Command runs koryph with args, the words after its own name, writing to stdout and stderr, and returns its exit
 // status.
 func Command(args []string, b Build, stdout, stderr io.Writer) int {
-	o := report.IO{Out: stdout, Err: stderr, Confirm: os.Getenv("CONFIRM")}
+	confirm, oversize, key := os.Getenv("CONFIRM"), os.Getenv("OVERSIZE"), os.Getenv("PLAN_SIGNING_KEY")
+	user := filepath.Join(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(os.Getenv("HOME"), ".config")), "koryph")
+	o := report.IO{Out: stdout, Err: stderr, Confirm: confirm, Diagnostics: report.Diagnostics{
+		Log: report.Logger(stderr, os.Getenv("KORYPH_DEBUG"), []string{confirm, oversize, key, keyTail(key), user}),
+		Now: b.Now,
+	}}
 	if len(args) == 0 {
 		fmt.Fprint(o.Out, commandList())
 		return 0
@@ -64,10 +71,23 @@ func Command(args []string, b Build, stdout, stderr io.Writer) int {
 		o:        o,
 		b:        b,
 		dir:      dir,
-		user:     filepath.Join(cmp.Or(os.Getenv("XDG_CONFIG_HOME"), filepath.Join(os.Getenv("HOME"), ".config")), "koryph"),
-		key:      os.Getenv("PLAN_SIGNING_KEY"),
-		oversize: os.Getenv("OVERSIZE"),
+		user:     user,
+		key:      key,
+		oversize: oversize,
 	})
+}
+
+// keyTail is the end every path koryph composes from key, PLAN_SIGNING_KEY's value, has: the composed path has a home
+// directory or the repository's top in place of a ~, or of the ../ a relative key starts with.
+func keyTail(key string) string {
+	tail := filepath.Clean(strings.TrimPrefix(key, "~"))
+	for strings.HasPrefix(tail, "../") {
+		tail = tail[len("../"):]
+	}
+	if tail == "." {
+		return ""
+	}
+	return tail
 }
 
 // usageError prints text, a command's usage or the command list, on standard error and returns 2, the status of a
@@ -110,7 +130,7 @@ func (c command) parse(words []string) (flags map[string]bool, operands []string
 
 // onRepo runs body as the command, on the repository the working directory is in.
 func (in invocation) onRepo(body func(r *git.Repo) error) int {
-	return report.Run(in.o, in.c.name, func() error { return body(git.Open(in.dir, in.key)) })
+	return report.Run(in.o, in.c.name, func() error { return body(git.Open(in.dir, in.key, in.o.Diagnostics)) })
 }
 
 // withChild runs body as onRepo does, for a command that ends with the status of the child body ran.
@@ -199,7 +219,7 @@ func runLint(in invocation) int {
 }
 
 func runDoctor(in invocation) int {
-	return doctor.Run(git.Open(in.dir, in.key), in.o, in.b.Assets, in.b.Stamp, in.user)
+	return doctor.Run(git.Open(in.dir, in.key, in.o.Diagnostics), in.o, in.b.Assets, in.b.Stamp, in.user)
 }
 
 func runSetup(in invocation) int {

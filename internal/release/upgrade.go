@@ -111,11 +111,12 @@ func Upgrade(r *git.Repo, o report.IO, repository, v string) error {
 	step := func(why string, args ...string) error {
 		cmd := exec.Command(args[0], args[1:]...)
 		cmd.Dir, cmd.Stdout, cmd.Stderr = r.Top, o.Out, o.Err
-		if err := cmd.Run(); err != nil {
+		if err := o.Run(cmd); err != nil {
 			return refuse(why+" ("+err.Error()+", output above)", ", so ", "fix what it reports, then koryph upgrade again")
 		}
 		return nil
 	}
+	report.Progress(o.Err, o.Log, "upgrade", "locking koryph v"+v+" with nix")
 	if err := step(
 		"nix flake lock failed",
 		"nix",

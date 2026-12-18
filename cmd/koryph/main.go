@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/koryph/koryph/assets"
 	"github.com/koryph/koryph/internal/cli"
@@ -27,7 +28,13 @@ func main() {
 	if tools != "" && !strings.HasPrefix(path+sep, tools+sep) {
 		os.Setenv("PATH", strings.Join(append([]string{tools}, filepath.SplitList(path)...), sep))
 	}
-	b := cli.Build{Assets: assets.FS, Stamp: version + " " + source, Repository: repository, Version: versionText()}
+	b := cli.Build{
+		Assets:     assets.FS,
+		Stamp:      version + " " + source,
+		Repository: repository,
+		Version:    versionText(),
+		Now:        time.Now,
+	}
 	if commit != "" {
 		b.Release = version
 	}

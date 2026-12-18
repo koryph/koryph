@@ -77,7 +77,8 @@ func Run(r *git.Repo, o report.IO, v string) error {
 	}
 	cmd := exec.Command("git", "-c", "gpg.format=ssh", "-c", "user.signingkey="+key, "tag", "-s", "-m", v, tag, r.MainID)
 	cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr = r.Top, os.Stdin, o.Out, o.Err
-	if err := cmd.Run(); err != nil {
+	report.Progress(o.Err, o.Log, "release", "signing the tag "+tag)
+	if err := o.Run(cmd); err != nil {
 		return report.Fail("the signed tag %s failed (%v)", tag, err)
 	}
 	// From here every way out but a pushed tag deletes the tag this run made, and reports a deletion that fails.
@@ -90,7 +91,8 @@ func Run(r *git.Repo, o report.IO, v string) error {
 	}
 	cmd = exec.Command("git", "push", "origin", "refs/tags/"+tag)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = r.Top, o.Out, o.Err
-	if err := cmd.Run(); err != nil {
+	report.Progress(o.Err, o.Log, "release", "pushing the tag "+tag+" to origin")
+	if err := o.Run(cmd); err != nil {
 		undo := untag()
 		why := "git push did not succeed (output above)"
 		if undo == nil {

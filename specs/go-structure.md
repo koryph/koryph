@@ -780,36 +780,36 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
 
 ### Progress and diagnostics
 
-- [ ] AC20: a merge that succeeds, of a branch behind the main branch with two `verify:`
+- [x] AC20: a merge that succeeds, of a branch behind the main branch with two `verify:`
   steps, prints on standard error a line for the rebase and one for each step, a step's
   showing its command; standard output holds the card and the result and no `verify:` line.
-- [ ] AC21: the same merge with its second step failing prints the lines up to that step,
+- [x] AC21: the same merge with its second step failing prints the lines up to that step,
   then the refusal with the step's line quoted, as today, and exits 3; standard output holds
   no card, and the main branch is unchanged.
-- [ ] AC22: `koryph remote` with a free slot prints on standard error the host's line alone,
+- [x] AC22: `koryph remote` with a free slot prints on standard error the host's line alone,
   and with every matching slot busy the wait's line before it, each with the prefix
   `koryph remote:`; `koryph release` prints a line for its signing and one for its push;
   `koryph upgrade` prints one before `nix` runs; `koryph job` prints none, and its listing is
   as today.
-- [ ] AC23: with `KORYPH_DEBUG` unset or empty, standard error holds no diagnostic record;
+- [x] AC23: with `KORYPH_DEBUG` unset or empty, standard error holds no diagnostic record;
   with `1` or any other value but `json`, one text record for each child with its program,
   arguments, directory, status and duration; with `json`, each record and each progress line
   parses as JSON with no prefix, and a refusal's line is followed by its record; the durations
   are the injected clock's.
-- [ ] AC24: with diagnostics on, `koryph role` writes one record for the harness it becomes,
+- [x] AC24: with diagnostics on, `koryph role` writes one record for the harness it becomes,
   with its program and directory and with no exit status and no duration.
-- [ ] AC25: with a marker in each value koryph reads at its entry, in the path
+- [x] AC25: with a marker in each value koryph reads at its entry, in the path
   `PLAN_SIGNING_KEY` gives, in a `verify:` line, in a job's line and in a `[[tool]]` command, no record holds the marker,
   in text or in JSON, a child command's, a progress record and a refusal's record alike: the
   records name the plan's path and the step's number, the job and the tool; an argument
   koryph composed from none of those values is in its record, and one over 256 bytes is
   there as its length.
-- [ ] AC26: with diagnostics off, text and JSON, the bytes are the same for one child of each
+- [x] AC26: with diagnostics off, text and JSON, the bytes are the same for one child of each
   routing of F20: what a `verify:` line writes to each stream, what koryph reads from a
   captured `git`, and what a piped child receives.
-- [ ] AC27: after a command with diagnostics on, the clone and the user's settings directory
+- [x] AC27: after a command with diagnostics on, the clone and the user's settings directory
   hold no file the command does not write with them off.
-- [ ] AC28: with diagnostics on, a job's record and koryph's standard output hold the line's
+- [x] AC28: with diagnostics on, a job's record and koryph's standard output hold the line's
   output and nothing else.
 
 ### Tests and rules
@@ -820,7 +820,7 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
   the repository of every test.
 - [x] AC32: the planner's page and the review's refinement rules state F27, and the review's
   rules against bloat are unchanged.
-- [ ] AC33: [engine](engine.md) N8 holds the sentence, and the decision record exists and is
+- [x] AC33: [engine](engine.md) N8 holds the sentence, and the decision record exists and is
   in the decisions' index.
 - [ ] AC34: at each plan of this spec the suite's test that the binary links no `net/http`
   passes, and `go.mod` names the same modules as before the plan.

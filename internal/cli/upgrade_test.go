@@ -89,8 +89,9 @@ func TestUpgrade(t *testing.T) {
 		_ = json.Unmarshal([]byte(r.read("flake.lock")), &lock)
 		return string(lock.Nodes[name])
 	}
-	// upgraded runs the upgrade, which must move koryph's input from old to v in one commit of the two files.
-	upgraded := func(t *testing.T, old, v string, args ...string) {
+	// upgraded runs the upgrade, which must move koryph's input from old to v in one commit of the two files, and
+	// returns its output.
+	upgraded := func(t *testing.T, old, v string, args ...string) string {
 		before, koryph, side := r.read("flake.nix"), node("koryph"), node("other")
 		out, err := upgrade(args...)
 		if want := "upgraded: koryph v" + old + " to v" + v + "\n"; err != nil || !strings.Contains(out, want) {
@@ -107,6 +108,7 @@ func TestUpgrade(t *testing.T) {
 			"build(deps): koryph v"+old+" to v"+v+"\nPlan: plans/u.md\n\n\nflake.lock\nflake.nix\n" {
 			t.Errorf("the commit:\n%s", got)
 		}
+		return out
 	}
 
 	t.Run("refused with the repository unreachable", func(t *testing.T) {
@@ -172,8 +174,11 @@ func TestUpgrade(t *testing.T) {
 
 	r.stage("docs/user/s.md", "staged\n")
 	t.Run("a named version is taken, other staged files staying staged", func(t *testing.T) {
-		upgraded(t, "1.2.3", "1.3.0", "1.3.0")
+		out := upgraded(t, "1.2.3", "1.3.0", "1.3.0")
 		stillStaged(t)
+		if !regexp.MustCompile(`^koryph upgrade: [^\n]*\n`).MatchString(out) {
+			t.Errorf("no progress line before nix runs:\n%s", out)
+		}
 	})
 	t.Run("the newest release is taken", func(t *testing.T) {
 		upgraded(t, "1.3.0", "1.10.0")

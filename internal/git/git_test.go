@@ -24,7 +24,7 @@ func TestGitWords(t *testing.T) {
 	if out, err := exec.Command("git", "init", "-q", repo).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v\n%s", err, out)
 	}
-	in, none := git.Open(repo, ""), git.Open(outside, "")
+	in, none := git.Open(repo, "", report.Diagnostics{}), git.Open(outside, "", report.Diagnostics{})
 	notRepo := "fatal: not a git repository"
 	for _, c := range []struct {
 		name  string

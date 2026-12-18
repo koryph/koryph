@@ -14,8 +14,8 @@ import (
 	"testing"
 )
 
-// helpEnvironment is the environment variables of koryph's that each command reads today, written here apart from
-// the table so that a help naming the wrong ones fails.
+// helpEnvironment is the environment variables of koryph's that each command reads beside KORYPH_DEBUG, which every
+// command reads, written here apart from the table so that a help naming the wrong ones fails.
 var helpEnvironment = map[string][]string{
 	"version":    nil,
 	"hook":       nil,
@@ -46,7 +46,8 @@ var helpEnvironment = map[string][]string{
 }
 
 // koryphEnvironment is every variable a help may name, each matched as a whole word.
-var koryphEnvironment = []string{"CONFIRM", "OVERSIZE", "PLAN_SIGNING_KEY", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "HOME"}
+var koryphEnvironment = []string{"CONFIRM", "OVERSIZE", "PLAN_SIGNING_KEY", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "HOME",
+	"KORYPH_DEBUG"}
 
 // AC14: each command's help, by koryph help and by -h, outside a repository.
 func TestHelp(t *testing.T) {
@@ -85,7 +86,7 @@ func TestHelp(t *testing.T) {
 			}
 			for _, v := range koryphEnvironment {
 				named := regexp.MustCompile(`\b` + v + `\b`).MatchString(body)
-				if named != slices.Contains(reads, v) {
+				if named != (v == "KORYPH_DEBUG" || slices.Contains(reads, v)) {
 					t.Errorf("the help names %s: %v, the command reads it: %v:\n%s", v, named, !named, want)
 				}
 			}

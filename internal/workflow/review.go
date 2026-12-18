@@ -85,11 +85,15 @@ func Diff(r *git.Repo, o report.IO, slug string) (int, error) {
 	d.Dir, view.Dir = r.Top, r.Top
 	pipe, _ := d.StdoutPipe()
 	view.Stdin, view.Stdout, view.Stderr, d.Stderr = pipe, o.Out, o.Err, o.Err
-	_ = d.Start()
-	err = view.Run()
+	diffed := o.Child(report.Exec(d))
+	started := d.Start()
+	err = o.Run(view)
 	// Closing our read end lets git end when delta stopped reading early, as a quit pager does.
 	pipe.Close()
-	_ = d.Wait()
+	if started == nil {
+		started = d.Wait()
+	}
+	diffed(started)
 	if view.ProcessState == nil {
 		return 0, report.Fail("stopped unexpectedly (%v)", err)
 	}

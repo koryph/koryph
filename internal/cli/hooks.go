@@ -30,6 +30,6 @@ func runHook(in invocation) int {
 		if !ok {
 			return report.Fail("there is no hook %s", name)
 		}
-		return hook(git.Open(in.dir, in.key))
+		return hook(git.Open(in.dir, in.key, in.o.Diagnostics))
 	})
 }

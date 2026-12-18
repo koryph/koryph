@@ -235,7 +235,7 @@ func (d *doctor) trust() (string, error) {
 			// ssh-keygen reads only the entries naming the principal it is asked about, so each line is asked about its own.
 			principal, _, _ := strings.Cut(fields[0], ",")
 			cmd := exec.Command("ssh-keygen", "-Y", "match-principals", "-I", principal, "-f", "/dev/stdin")
-			if cmd.Stdin = strings.NewReader(line + "\n"); cmd.Run() != nil {
+			if cmd.Stdin = strings.NewReader(line + "\n"); d.o.Run(cmd) != nil {
 				bad = append(bad, fmt.Sprintf("%s line %d", f, n+1))
 			}
 		}

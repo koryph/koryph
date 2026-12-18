@@ -321,7 +321,8 @@ func TestStatsCommand(t *testing.T) {
 			}
 		}
 		help := "usage: koryph stats [--json]\n  --json  print the figures as one JSON object\n" +
-			"Operands are ignored, and no environment variable of koryph's is read.\n" +
+			"Operands are ignored.\n" +
+			"KORYPH_DEBUG, when set, records each child command on standard error: JSON for json, else text.\n" +
 			"Exit status: 0, also when a figure cannot be read; 2 for a usage error; 3 refused; 4 failed.\n"
 		// Help is given before any project state is read, so outside a clone too.
 		for _, dir := range []string{r.dir, t.TempDir()} {

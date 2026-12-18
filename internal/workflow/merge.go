@@ -292,6 +292,7 @@ func rebaseAndVerify(
 			"owner",
 		)
 	}
+	report.Progress(o.Err, o.Log, "merge", "rebasing plan/"+slug+" onto "+r.Main)
 	wt, err := os.MkdirTemp("", "koryph-merge")
 	if err != nil {
 		return "", report.Fail("cannot make a temporary directory: %v", err)
@@ -324,23 +325,24 @@ func rebaseAndVerify(
 		" tracks files under .koryph/, which the merge writes before verify: runs"); err != nil {
 		return "", err
 	}
-	for _, command := range p.Verify.Commands {
-		fmt.Fprintln(o.Out, "verify: "+command)
+	for i, command := range p.Verify.Commands {
+		step := report.VerifyStep(wt, "plans/"+slug+".md", i+1)
+		report.ProgressOf(o.Err, o.Log, "merge", "verify: "+command, step)
 		cmd := exec.Command("sh", "-c", command)
 		cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Env = wt, o.Out, o.Err, job.VerifyEnv()
+		done := o.Child(step)
+		err := cmd.Run()
+		done(err)
 		var exit *exec.ExitError
-		if err := cmd.Run(); errors.As(err, &exit) {
-			return "", report.Refuse(
-				"the merge",
-				fmt.Sprintf(
-					"verify command '%s' failed with exit status %d (output above), so %s is unchanged",
-					command,
-					exit.ExitCode(),
-					r.Main,
-				),
-				"have plan/"+slug+" fixed, then koryph merge "+slug+" <NOTE> again",
-				"owner",
-			)
+		if errors.As(err, &exit) {
+			return "", report.Refusal{
+				What: "the merge",
+				Why: fmt.Sprintf("verify command '%s' failed with exit status %d (output above), so %s is unchanged",
+					command, exit.ExitCode(), r.Main),
+				Next:   "have plan/" + slug + " fixed, then koryph merge " + slug + " <NOTE> again",
+				Who:    "owner",
+				Quoted: &step,
+			}
 		} else if err != nil {
 			return "", report.Fail("cannot run verify command '%s': %v", command, err)
 		}

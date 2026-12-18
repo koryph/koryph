@@ -92,7 +92,6 @@ func TestRemote(t *testing.T) {
 		shows(
 			t,
 			r.ok(t, append(env, "koryph", "remote", "probe", "local")...),
-			`^remote: job on local$`,
 			`^remote: make probe at [0-9a-f]+$`,
 		)
 	})
@@ -128,7 +127,7 @@ func TestRemote(t *testing.T) {
 	r.git("add", "big")
 	r.git("commit", "-q", "--no-verify", "-m", "test: a bundle larger than a pipe") // setup only
 	t.Run("a host that stops before reading the bundle fails the job instead of hanging", func(t *testing.T) {
-		r.fails(t, "remote: job on box-x", nil, append(env, "SSH_FAIL=1", "koryph", "remote", "probe", "box-x")...)
+		r.fails(t, "koryph remote: job on box-x", nil, append(env, "SSH_FAIL=1", "koryph", "remote", "probe", "box-x")...)
 	})
 	t.Run("a host ssh cannot reach is refused, naming it", func(t *testing.T) {
 		r.fails(

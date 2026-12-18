@@ -27,7 +27,7 @@ func secretScan(r *git.Repo, o report.IO, args ...string) error {
 		"gitleaks",
 		append([]string{"git", "--no-banner", "--redact", "--log-level", "warn", "--exit-code", "99"}, args...)...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = r.Top, o.Out, o.Err
-	err := cmd.Run()
+	err := o.Run(cmd)
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && exit.ExitCode() == 99 {
 		return report.Refuse("the change", "gitleaks found what looks like a secret (redacted above)",

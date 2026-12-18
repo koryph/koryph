@@ -76,7 +76,7 @@ func checkSkills(r *git.Repo, c settings.Config) (string, error) {
 			paths = append(paths, f.path)
 		}
 	}
-	attrs, err := diffAttrs(r.Top, "", paths)
+	attrs, err := diffAttrs(r, "", paths)
 	if err != nil {
 		return "", err
 	}
@@ -210,16 +210,16 @@ func allowedFor(c settings.Config, name string) func(kind string) bool {
 	}
 }
 
-// diffAttrs is the value of git's diff attribute for each of paths in the checkout at top, read from the working
-// tree's attribute files or, when source is a revision, from that revision's.
-func diffAttrs(top, source string, paths []string) (map[string]string, error) {
+// diffAttrs is the value of git's diff attribute for each of paths in r's checkout, read from the working tree's
+// attribute files or, when source is a revision, from that revision's.
+func diffAttrs(r *git.Repo, source string, paths []string) (map[string]string, error) {
 	args := []string{"check-attr", "-z", "--stdin"}
 	if source != "" {
 		args = append(args, "--source", source)
 	}
 	cmd := exec.Command("git", append(args, "diff")...)
-	cmd.Dir, cmd.Stdin = top, strings.NewReader(strings.Join(paths, "\x00"))
-	out, err := cmd.Output()
+	cmd.Dir, cmd.Stdin = r.Top, strings.NewReader(strings.Join(paths, "\x00"))
+	out, err := r.Diagnostics.Output(cmd)
 	if err != nil {
 		return nil, report.Fail("git check-attr failed: %v", err)
 	}

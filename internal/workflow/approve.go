@@ -154,7 +154,7 @@ func signStatus(
 			"git",
 			append([]string{"-c", "gpg.format=ssh", "-c", "user.signingkey=" + key, "commit", "-S", "-q"}, args...)...)
 		cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr = r.Top, os.Stdin, o.Out, o.Err
-		if err := cmd.Run(); err != nil {
+		if err := o.Run(cmd); err != nil {
 			return unsignedCommit{err}
 		}
 		return nil

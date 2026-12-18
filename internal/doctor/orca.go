@@ -56,7 +56,7 @@ func orcaChecks(r *git.Repo, u roles.Settings) []check {
 	statusErr := missing
 	if missing == nil {
 		var out []byte
-		if out, statusErr = exec.Command("orca", "status", "--json").Output(); statusErr == nil {
+		if out, statusErr = r.Diagnostics.Output(exec.Command("orca", "status", "--json")); statusErr == nil {
 			statusErr = json.Unmarshal(out, &status)
 		}
 	}
@@ -64,8 +64,8 @@ func orcaChecks(r *git.Repo, u roles.Settings) []check {
 	ready := statusErr == nil && runtime.State == "ready"
 	return []check{
 		{"orca", func() (string, error) { return checkOrca(u.File, missing, statusErr, runtime) }},
-		{"orca:settings", func() (string, error) { return orcaSettings(u.File, u.Orca.SupervisorApproves) }},
-		{"orca:processes", harnessProcesses},
+		{"orca:settings", func() (string, error) { return orcaSettings(r.Diagnostics, u.File, u.Orca.SupervisorApproves) }},
+		{"orca:processes", func() (string, error) { return harnessProcesses(r.Diagnostics) }},
 		{"orca:clone", func() (string, error) { return checkOrcaClone(r, ready) }},
 	}
 }
@@ -109,7 +109,7 @@ func checkOrcaClone(r *git.Repo, ready bool) (string, error) {
 	}
 	add := "; to list it: orca repo add --path " + clone + " --json"
 	var list struct{ Result struct{ Repos []orcaRepo } }
-	if out, err := exec.Command("orca", "repo", "list", "--json").Output(); err != nil ||
+	if out, err := r.Diagnostics.Output(exec.Command("orca", "repo", "list", "--json")); err != nil ||
 		json.Unmarshal(out, &list) != nil {
 		return "", warned("Orca's repository list cannot be read" + add)
 	}
@@ -125,7 +125,7 @@ func checkOrcaClone(r *git.Repo, ready bool) (string, error) {
 }
 
 // orcaDocument is Orca's settings document, read from a copy of its database, with telemetry.optedIn at the top.
-func orcaDocument(file string) (map[string]any, error) {
+func orcaDocument(d report.Diagnostics, file string) (map[string]any, error) {
 	db := filepath.Join(os.Getenv("HOME"), "Library/Application Support/Orca/profiles/local-default/profile-state.db")
 	dir, err := os.MkdirTemp("", "koryph-orca-")
 	if err != nil {
@@ -141,8 +141,8 @@ func orcaDocument(file string) (map[string]any, error) {
 		return nil, finding("Orca's settings changed during the read", "run koryph doctor again", "you")
 	}
 	// Without -init sqlite3 first runs the user's startup file, which could write or open the original.
-	out, err := exec.Command("sqlite3", "-init", os.DevNull, filepath.Join(dir, filepath.Base(db)),
-		"select payload from profile_state_documents where domain = 'settings'").Output()
+	out, err := d.Output(exec.Command("sqlite3", "-init", os.DevNull, filepath.Join(dir, filepath.Base(db)),
+		"select payload from profile_state_documents where domain = 'settings'"))
 	if err != nil {
 		return nil, finding("sqlite3 cannot read a copy of "+db+" ("+err.Error()+")",
 			"enter the dev shell, which has sqlite3", "you")
@@ -162,8 +162,8 @@ func orcaDocument(file string) (map[string]any, error) {
 
 // orcaSettings is the line of orca:settings: the six keys of Orca's settings koryph reads, from a copy of its database,
 // checked against approves, the user's orca.supervisor_approves.
-func orcaSettings(file string, approves bool) (string, error) {
-	doc, err := orcaDocument(file)
+func orcaSettings(d report.Diagnostics, file string, approves bool) (string, error) {
+	doc, err := orcaDocument(d, file)
 	if err != nil {
 		return "", err
 	}
@@ -243,7 +243,7 @@ func ConfigureOrca(o report.IO, u roles.Settings) error {
 			Runtime struct{ AppVersion, State string }
 		}
 	}
-	out, err := exec.Command("orca", "status", "--json").Output()
+	out, err := o.Output(exec.Command("orca", "status", "--json"))
 	if err == nil {
 		err = json.Unmarshal(out, &status)
 	}
@@ -310,7 +310,7 @@ func ConfigureOrca(o report.IO, u roles.Settings) error {
 		fmt.Fprintln(o.Out, "Orca's "+key+": full-access -> own")
 	}
 	on := u.Orca.SupervisorApproves
-	doc, err := orcaDocument(u.File)
+	doc, err := orcaDocument(o.Diagnostics, u.File)
 	if err != nil {
 		return err
 	}
@@ -436,8 +436,8 @@ var bypass = map[string][]string{
 }
 
 // harnessProcesses is the line of orca:processes: no running harness carries one of its bypass spellings.
-func harnessProcesses() (string, error) {
-	out, err := exec.Command("ps", "-A", "-ww", "-o", "pid=", "-o", "args=").Output()
+func harnessProcesses(d report.Diagnostics) (string, error) {
+	out, err := d.Output(exec.Command("ps", "-A", "-ww", "-o", "pid=", "-o", "args="))
 	if err != nil {
 		return "", finding("ps failed ("+err.Error()+")", "check that ps runs on this machine", "you")
 	}

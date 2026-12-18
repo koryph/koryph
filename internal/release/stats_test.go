@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
 )
 
 // isolated keeps git from the host's configuration for t and its subtests, as TestSlotLock does.
@@ -133,7 +134,7 @@ func (r *repo) plan(slug, status string) {
 // collected returns collectStats's figures of r as a new run of koryph release 1.2.3 reads them, with koryph's
 // repository at address: the main branch's name and commit read afresh, as a process starts with them.
 func (r *repo) collected(address string) stats {
-	s, err := collectStats(git.Open(r.dir, ""), "1.2.3 abc1234", address, "1.2.3")
+	s, err := collectStats(git.Open(r.dir, "", report.Diagnostics{}), "1.2.3 abc1234", address, "1.2.3")
 	if err != nil {
 		r.t.Fatal(err)
 	}

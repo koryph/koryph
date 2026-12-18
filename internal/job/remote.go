@@ -155,7 +155,7 @@ func Remote(
 			return 0, report.Refuse("the job", "no enabled host matches host '"+want+"', platform '"+platform+"'",
 				"choose another HOST or PLATFORM, or enable a host (koryph host)", "owner")
 		}
-		fmt.Fprintln(o.Err, "remote: every slot is busy; waiting for "+first)
+		report.Progress(o.Err, o.Log, "remote", "every slot is busy; waiting for "+first)
 		l, err := lock(flock, filepath.Join(slots, first+".1.lock"), syscall.LOCK_EX)
 		if err != nil {
 			return 0, err
@@ -182,7 +182,7 @@ func Remote(
 // job pipes a bundle of HEAD and main into the job script on host and returns its exit status.
 // The job's process inherits the slot lock, so a job left running keeps its slot.
 func job(r *git.Repo, o report.IO, host, target string, slot *os.File) (int, error) {
-	fmt.Fprintln(o.Err, "remote: job on "+host)
+	report.Progress(o.Err, o.Log, "remote", "job on "+host)
 	cmd := exec.Command("sh", "-c", jobScript, "job", target, r.Main)
 	if host != "local" {
 		// base64 keeps the script intact whatever the remote login shell is; the target is validated.
@@ -198,19 +198,25 @@ func job(r *git.Repo, o report.IO, host, target string, slot *os.File) (int, err
 	}
 	bundle := exec.Command("git", "bundle", "create", "-", "HEAD", r.MainRef())
 	bundle.Dir = r.Dir
+	bundled := o.Child(report.Exec(bundle))
 	in, out, err := os.Pipe()
 	if bundle.Stdout = out; err == nil {
 		err = bundle.Start()
 	}
 	if err != nil {
+		bundled(err)
 		return 0, report.Fail("cannot start git bundle: %v", err)
 	}
 	out.Close()
 	cmd.Stdin, cmd.Stdout, cmd.Stderr, cmd.ExtraFiles = in, o.Out, o.Err, []*os.File{slot}
+	ran := o.Child(report.Exec(cmd))
 	err = cmd.Run()
+	ran(err)
 	// Closing our read end lets git end when the job stopped reading early.
 	in.Close()
-	if failed := bundle.Wait(); cmd.ProcessState == nil || failed != nil && err == nil {
+	failed := bundle.Wait()
+	bundled(failed)
+	if cmd.ProcessState == nil || failed != nil && err == nil {
 		return 0, report.Fail("the job on %s failed: %v", host, cmp.Or(err, failed))
 	}
 	// ssh exits 255 for its own errors, such as a host it cannot reach.

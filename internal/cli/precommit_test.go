@@ -42,7 +42,8 @@ func setupSuite(tmp string) error {
 	bin := filepath.Join(tmp, "bin")
 	for _, v := range []string{"GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE",
 		"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "GIT_CONFIG", "GIT_TEMPLATE_DIR",
-		"GITLEAKS_CONFIG", "GITLEAKS_CONFIG_TOML", "CONFIRM", "OVERSIZE", "PLAN_SIGNING_KEY"} {
+		"GITLEAKS_CONFIG", "GITLEAKS_CONFIG_TOML", "CONFIRM", "OVERSIZE", "PLAN_SIGNING_KEY",
+		"KORYPH_DEBUG"} {
 		os.Unsetenv(v)
 	}
 	os.Setenv("GIT_AUTHOR_DATE", "2026-01-01T00:00:00Z")
@@ -142,9 +143,9 @@ func (r *repo) write(path, content string) {
 	}
 }
 
-// try runs git, or koryph, make or a program at an absolute path when that is the first argument; leading KEY=value
-// arguments are added to its environment.
-func (r *repo) try(args ...string) (string, error) {
+// command is git, or koryph, make or a program at an absolute path when that is the first argument, to run in r;
+// leading KEY=value arguments are added to its environment.
+func (r *repo) command(args ...string) *exec.Cmd {
 	env := append(os.Environ(), "MAKEFLAGS=", "MFLAGS=", "MAKELEVEL=", "LC_ALL=C")
 	for ; strings.Contains(args[0], "="); args = args[1:] {
 		env = append(env, args[0])
@@ -156,7 +157,12 @@ func (r *repo) try(args ...string) (string, error) {
 	cmd.Dir, cmd.Env = r.dir, env
 	// Without a controlling terminal a confirmation is refused, never waited for.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	out, err := cmd.CombinedOutput()
+	return cmd
+}
+
+// try runs command's args and returns its output, both streams in one.
+func (r *repo) try(args ...string) (string, error) {
+	out, err := r.command(args...).CombinedOutput()
 	return string(out), err
 }
 

@@ -15,10 +15,12 @@ import (
 	"unicode"
 )
 
-// IO is a command's standard output and standard error, and the CONFIRM it was run with.
+// IO is a command's standard output and standard error, the CONFIRM it was run with, and where its children's
+// records go.
 type IO struct {
 	Out, Err io.Writer
 	Confirm  string
+	Diagnostics
 }
 
 // Exit statuses: a refusal is a policy decision, a failure means the installation may be at fault.
@@ -27,8 +29,12 @@ const (
 	Failed  = 4
 )
 
-// Refusal is a policy decision: what was refused, why, what to do next and who does it (owner or you).
-type Refusal struct{ What, Why, Next, Who string }
+// Refusal is a policy decision: what was refused, why, what to do next and who does it (owner or you). Quoted, when
+// set, names the line of a user's file that Why quotes: a record holds that name in place of Why.
+type Refusal struct {
+	What, Why, Next, Who string
+	Quoted               *Command
+}
 
 func (r Refusal) Error() string {
 	return fmt.Sprintf("refused %s: %s. Next: %s (%s)", r.What, r.Why, r.Next, r.Who)
@@ -47,7 +53,9 @@ func (f Failure) Error() string {
 }
 
 // Refuse is a refusal of what: why, what to do next and who does it (owner or you).
-func Refuse(what, why, next, who string) error { return Refusal{what, why, next, who} }
+func Refuse(what, why, next, who string) error {
+	return Refusal{What: what, Why: why, Next: next, Who: who}
+}
 
 // Fail is a failure whose why is format's text; its next step is koryph doctor.
 func Fail(format string, a ...any) error {
@@ -96,13 +104,19 @@ func stop(err error) (string, int) {
 	return Fail("%v", err).Error(), Failed
 }
 
-// Exit writes err's line to o.Err and returns its exit status: 0 for no error, 3 for a refusal, 4 for a failure.
+// Exit writes err's line to o.Err and returns its exit status: 0 for no error, 3 for a refusal, 4 for a failure. In
+// JSON mode a refusal's line is followed by its record.
 func Exit(o IO, command string, err error) int {
 	if err == nil {
 		return 0
 	}
 	line, status := stop(err)
-	return say(o, command, line, status)
+	say(o, command, line, status)
+	var refusal Refusal
+	if errors.As(err, &refusal) {
+		refused(o.Log, command, refusal)
+	}
+	return status
 }
 
 // say writes command's line to o.Err and returns status. The shell hook runs enter, whose status Command drops, so

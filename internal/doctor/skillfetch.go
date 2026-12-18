@@ -52,7 +52,7 @@ func sourceGit(r *git.Repo, source string, args ...string) (string, error) {
 	cmd := exec.Command("git", slices.Concat(options, args)...)
 	var stderr strings.Builder
 	cmd.Dir, cmd.Stderr = r.Top, &stderr
-	out, err := cmd.Output()
+	out, err := r.Diagnostics.Output(cmd)
 	if err != nil {
 		message := strings.ReplaceAll(strings.TrimSpace(stderr.String()), "\n", "; ")
 		return "", errors.New(report.Printable(cmp.Or(message, err.Error()), ""))
@@ -165,7 +165,7 @@ func treeFiles(r *git.Repo, name, tree string) (files []skillFile, found []strin
 	}
 	cmd := exec.Command("git", "cat-file", "--batch")
 	cmd.Dir, cmd.Stdin = r.Top, strings.NewReader(ids.String())
-	out, err := cmd.Output()
+	out, err := r.Diagnostics.Output(cmd)
 	if err != nil {
 		return nil, nil, report.Fail("git cat-file failed: %v", err)
 	}
@@ -204,7 +204,7 @@ func checkTree(r *git.Repo, c settings.Config, name, tree string) (treeReport, e
 	for _, f := range files {
 		paths = append(paths, f.path, f.rel)
 	}
-	both, err := diffAttrs(r.Top, r.MainRef(), paths)
+	both, err := diffAttrs(r, r.MainRef(), paths)
 	if err != nil {
 		return treeReport{}, err
 	}
@@ -638,7 +638,7 @@ func commitStaged(r *git.Repo, o report.IO, paths []string) error {
 		cmd := exec.Command("git", args...)
 		cmd.Dir, cmd.Stdin, cmd.Stdout, cmd.Stderr = r.Top, strings.NewReader(stdin), o.Out, o.Err
 		cmd.Env = append(os.Environ(), "GIT_INDEX_FILE="+filepath.Join(dir, "index"))
-		return cmd.Run()
+		return o.Run(cmd)
 	}
 	if err := errors.Join(run("", "read-tree", "HEAD"),
 		run("", append([]string{"rm", "-rq", "--cached", "--ignore-unmatch", "--"}, paths...)...),

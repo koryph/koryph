@@ -58,7 +58,10 @@ func TestRelease(t *testing.T) {
 		r.fails(t, "does not match", refusal, release("1.2.3", "key", "CONFIRM=000000000000")...)
 	})
 	t.Run("and leaves no tag", untagged("v1.2.3"))
-	t.Run("release with its token pushes the tag", func(t *testing.T) { r.ok(t, release("1.2.3", "key", token())...) })
+	t.Run("release with its token pushes the tag, saying when it signs and when it pushes", func(t *testing.T) {
+		shows(t, r.ok(t, release("1.2.3", "key", token())...),
+			`^koryph release: signing the tag v1\.2\.3$`, `^koryph release: pushing the tag v1\.2\.3 to origin$`)
+	})
 	t.Run("the tag as origin holds it verifies against trust/approvers", func(t *testing.T) {
 		signers := filepath.Join(t.TempDir(), "signers")
 		if err := os.WriteFile(signers, []byte(r.ok(t, "show", "main:trust/approvers")), 0o644); err != nil {

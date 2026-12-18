@@ -492,7 +492,7 @@ func Run(r *git.Repo, o report.IO, assets fs.FS, user, command string, args []st
 	if err != nil {
 		return err
 	}
-	return start(r, argv)
+	return start(r, o, argv)
 }
 
 // launch is what a role's start is composed from.
@@ -667,13 +667,14 @@ func (l launch) argv(r *git.Repo) ([]string, error) {
 }
 
 // start runs argv in koryph's place, in the repository's top.
-func start(r *git.Repo, argv []string) error {
+func start(r *git.Repo, o report.IO, argv []string) error {
 	bin, err := exec.LookPath(argv[0])
 	if err == nil {
 		// The harness takes koryph's place, and its working directory with it.
 		if err := os.Chdir(r.Top); err != nil {
 			return report.Fail("cannot change to the repository's top: %v", err)
 		}
+		report.Launched(o.Log, report.Program(r.Top, argv[0], argv[1:]...))
 		err = syscall.Exec(bin, argv, os.Environ())
 	}
 	return report.Fail("cannot start %s: %v", argv[0], err)
