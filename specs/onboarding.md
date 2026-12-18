@@ -332,8 +332,8 @@ says "recorded run".
   setup that stops with some hooks installed or after all of them, an entry that leaves `.koryph/`
   incomplete and a missing harness each leave what UC1 says, and once the cause is gone a
   rerun goes on from there to the stand-in, with one bootstrap commit in all.
-- [ ] AC5: the harness baseline denies `koryph onboard` and `nix run` of it, and `koryph doctor`
-  requires each rule.
+- [ ] AC5: the harness baseline denies `koryph onboard`, also through `nix run` and `nix develop`, and
+  `koryph doctor` requires each rule.
 - [ ] AC6: `koryph role onboarder` and `koryph role steward` start with the shared rules, the pages
   each reads first and its own page, within the ceilings of [language guides](language-guides.md)
   F18. The onboarder's page states both modes, what it never writes and when it ends; the steward's

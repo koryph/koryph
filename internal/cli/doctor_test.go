@@ -314,7 +314,8 @@ func TestHarness(t *testing.T) {
 			t.Errorf("doctor does not list %q above the FAIL line:\n%s", rules, out)
 		}
 	}
-	for _, rule := range []string{"Bash(koryph onboard)", "Bash(koryph onboard *)", "Bash(nix run * onboard*)"} {
+	for _, rule := range []string{"Bash(koryph onboard)", "Bash(koryph onboard *)", "Bash(nix run * onboard*)",
+		"Bash(nix develop * koryph onboard*)"} {
 		t.Run("the baseline denies "+rule+", and a project without it fails", func(t *testing.T) {
 			settings(base.Permissions.Ask, without(base.Permissions.Deny, rule))
 			lacks(t, "ask 0, deny 1", "deny "+rule)

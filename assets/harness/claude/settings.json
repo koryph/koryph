@@ -34,6 +34,7 @@
       "Bash(koryph onboard)",
       "Bash(koryph onboard *)",
       "Bash(nix run * onboard*)",
+      "Bash(nix develop * koryph onboard*)",
       "Bash(make setup)",
       "Bash(make setup *)",
       "Bash(koryph approve)",
