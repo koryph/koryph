@@ -2,7 +2,7 @@
 issue: none
 spec: specs/onboarding.md
 status: draft
-size: 390
+size: 450
 files:
   - internal/doctor/onboard.go
   - internal/doctor/doctor.go
@@ -47,42 +47,66 @@ brings the role this command starts. Both must merge before the recorded runs of
     IO, the embedded files, the stamp, koryph's repository address and its release. One table of the
     seven owned files (F3) holds each path, what the command writes and the check of a present one.
 
-02. **May it start** (UC1 step 2). In this order, each a refusal with the form of N5, nothing written:
+02. **Which state, and what to do** (UC1 step 2). Nothing is written before this step ends, and each
+    refusal has the form of N5. First the refusals that hold in every state, in this order: a development
+    build (2a); a `koryph.toml` that does not load (2f); a checkout off the main branch (2b); no `origin`,
+    or one that cannot be reached (2c); no readable signing key or no `user.email` (2d). `git ls-remote`
+    tells an `origin` without the main branch from one that cannot be reached; then the branch is fetched.
 
-    1. a development build (2a); a `koryph.toml` that does not load (2f); a checkout off the main
-       branch (2b); no `origin` (2c); no readable signing key or no `user.email` (2d);
-    2. fetch `origin`'s main branch; `git ls-remote` first tells a remote without one from a remote that
-       cannot be reached (2c);
-    3. published already (2g): every owned file is on the fetched branch and the local main branch holds
-       that branch. Each owned file of the working tree is checked, then step 6 is next;
-    4. the local main branch is behind the remote's or has diverged from it (2e), before the hooks: a
-       clone that is only behind must be told to pull, not to remove its hooks;
-    5. hooks of koryph's while not published (2h): any hook file that calls `koryph hook`; then changes
-       outside the owned files, untracked ones included (2b); then a local main branch ahead by anything
-       but one bootstrap commit (F2, 2e). With no main branch on the remote, it may hold only that one;
-    6. every present owned file's check, printing what each lacks before one refusal (2f).
+    The first row that holds decides. `L` is the local main branch, `R` the fetched one.
 
-03. **The checks of present files** (F3).
+    | State     | `L` and `R`                                                                                                                        | The command                                                                                                           |
+    | --------- | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+    | published | `R` holds all seven owned files, and `L` contains `R`                                                                              | step 3 with none absent allowed, then step 6, whatever else `L` or the working tree holds                             |
+    | refused   | `L` lacks a commit of `R`                                                                                                          | 2e: pull with `--ff-only`, or reconcile where `L` has commits of its own. Before the hooks: pulling is the way out    |
+    | refused   | any hook file calls `koryph hook`                                                                                                  | 2h                                                                                                                    |
+    | refused   | the working tree has a change outside the owned files, untracked ones included                                                     | 2b                                                                                                                    |
+    | new       | `L` is `R`, or neither has a commit                                                                                                | step 3 with absent files allowed, then steps 4, 5 and 6                                                               |
+    | pending   | `L` is one commit ahead of `R`, or its only commit when there is no `R`; it changes only owned files, and its tree holds all seven | no owned file may differ from that commit; step 3 with none absent allowed; then steps 5 and 6, with no second commit |
+    | refused   | anything else                                                                                                                      | 2e: the owner pushes or drops `L`'s own commits first                                                                 |
 
-    - `flake.nix` and `flake.lock`: one `nix eval --json --no-update-lock-file` of
-      `.#devShells.<system>.default`, `<system>` from the running Go platform, with
-      `--apply 's: { hook = s.shellHook or ""; koryph = map (p: p.version or "") (builtins.filter (p: (p.pname or "") == "koryph") ((s.nativeBuildInputs or []) ++ (s.buildInputs or []))); }'`.
-      It passes when a line of `hook` starts with `koryph enter` and one version is at least
-      `onboardSince`, by `release.CompareVersions`. nix is called as `koryph upgrade` calls it.
-    - `onboardSince` is a constant, the first release with this command: `1.1.0`, since a feature after
-      1.0.0 makes the next number that. The release's plan checks it.
-    - `AGENTS.md` and `.claude/settings.json`: doctor's `pointer` and `claude`, which read the working
-      tree. `CLAUDE.md`: a line `@AGENTS.md`.
-    - `trust/approvers` and `trust/authors`, from the working tree: an entry naming `user.email`; in
-      `trust/approvers` with the signing key's public half, read from `<key>.pub` or from the file itself
-      when it is one. Neither readable is the refusal of 2d.
-    - An owned file with a change git does not hold passes only when its bytes are what step 4 writes; an
-      uncommitted `flake.lock` only beside such a `flake.nix`, and then by the `nix eval`.
+    A commit with `AGENTS.md` alone is in the last row, even with the other six in the working tree. In
+    the pending state an owned file that differs from the commit is refused with the next step
+    `git commit --amend` with that file, so what is checked, shown and pushed is one thing. koryph amends
+    nothing itself.
 
-04. **Write, lock, commit** (UC1 steps 3 and 4). Write each absent file, `git add` them, run
-    `nix flake lock` when `flake.lock` is absent, as `koryph upgrade` does, `git add` it, and commit the
-    owned paths alone with the subject `chore: bring the repository under koryph`. A failure leaves the
-    files (3a, 4a). The flake is:
+03. **One check of the owned files** (F3), one function for every state, on the working tree. Its one
+    parameter is whether a file may be absent. It prints every lack of every file, then refuses once (2f).
+    It changes neither the working tree nor the index. Absent means in neither the working tree nor `L`: an
+    owned file `L` holds and the working tree lacks is refused, to be restored, and never written anew.
+
+    | File                                     | Passes when                                                                                                                                                      |
+    | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | any, with a change git has not committed | its bytes are what step 4 writes; for `flake.lock`, `flake.nix`'s are, and the pair passes below                                                                 |
+    | `AGENTS.md`                              | doctor's `pointer`                                                                                                                                               |
+    | `CLAUDE.md`                              | a line is `@AGENTS.md`                                                                                                                                           |
+    | `.claude/settings.json`                  | doctor's `claude`                                                                                                                                                |
+    | `trust/approvers`, `trust/authors`       | an entry names `user.email`; in `trust/approvers` with the signing key's public half, from `<key>.pub` or the file itself when it is one; neither readable is 2d |
+
+    The flake and its lock are judged together:
+
+    | `flake.nix`                    | `flake.lock` | Result                                                                                              |
+    | ------------------------------ | ------------ | --------------------------------------------------------------------------------------------------- |
+    | absent                         | absent       | passes where absent files are allowed; step 4 writes and locks                                      |
+    | absent                         | present      | refused: remove the lock, or restore its flake                                                      |
+    | what step 4 writes             | absent       | passes where absent files are allowed, with no `nix eval`, which fails without a lock; step 4 locks |
+    | any other                      | absent       | refused: lock it and commit both                                                                    |
+    | present, one of them untracked | present      | refused: `git add` both, since nix reads only what git tracks                                       |
+    | present                        | present      | the `nix eval` below decides, also for a flake the command wrote                                    |
+
+    The eval is `nix eval --json --no-update-lock-file` of `.#devShells.<system>.default`, `<system>` from
+    the running Go platform, with
+    `--apply 's: { hook = s.shellHook or ""; koryph = map (p: p.version or "") (builtins.filter (p: (p.pname or "") == "koryph") ((s.nativeBuildInputs or []) ++ (s.buildInputs or []))); }'`.
+    It passes when a line of `hook` starts with `koryph enter` and one version is at least `onboardSince`,
+    by `release.CompareVersions`. nix is called as `koryph upgrade` calls it. `onboardSince` is a constant,
+    the first release with this command: `1.1.0`, since a feature after 1.0.0 makes the next number that.
+    The release's plan checks it.
+
+04. **Write, lock, commit** (UC1 steps 3 and 4), in the new state only. Write each absent file but the
+    lock. `git add` all owned files there are, those an earlier run left untracked too. With no
+    `flake.lock`, run `nix flake lock`, as `koryph upgrade` does, and `git add` it. Commit the seven paths
+    alone, with the subject `chore: bring the repository under koryph`. A failure leaves the files (3a, 4a),
+    and a rerun is in the new state again. The flake is:
 
     ```nix
     {
@@ -103,15 +127,26 @@ brings the role this command starts. Both must merge before the recorded runs of
     ```
 
 05. **Check and push** (UC1 steps 5 and 6). Read the settings again, now that the main branch has a
-    commit, and run doctor's `config` and `trust`; either failing stops here (5a). Print the commit and
-    its files, scan it with `SecretScan`, ask with `report.Confirm` on its id, and push that id to
-    `refs/heads/<main>` of `origin`, nothing else. A refusal of the remote is 6b, with git's words above.
+    commit, and run doctor's `config` and `trust`; either failing stops here (5a).
 
-06. **Setup and the role** (UC1 steps 7 and 8). Run `nix develop --command koryph setup` with the
-    terminal. Then `.koryph/VERSION`, which the entry writes last, must name the version step 3's
-    `nix eval` found, or the one just written; else 7a. Last, koryph becomes
-    `nix develop --command koryph role onboarder`, in the repository's top, so a missing harness (8a) is
-    that command's own refusal and status.
+    The commit's full id is `MainID`, which that reading of the settings captured and the two checks read. Use
+    that value alone for the rest: print
+    `git show --stat` of it; run `git rev-list --quiet` on it, since gitleaks exits 0 on a commit git cannot
+    read; scan it with `SecretScan` and `--log-opts=--root -1 <id>`, where `--root` shows a first commit whole
+    whatever `log.showRoot` says; ask with `report.Confirm`; push `<id>:refs/heads/<main>` to `origin`, and
+    nothing else. No branch name stands for the commit after the capture. A refusal of the remote is 6b, with
+    git's words above.
+
+06. **Setup and the role** (UC1 steps 7 and 8). Three runs of
+    `nix develop --no-update-lock-file --command …` in the repository's top:
+
+    1. `koryph setup`, with the terminal;
+    2. `koryph doctor`, its output read: the line `ok    version:` must be there. It is the existing drift
+       check (`setup.Drift`), run by the koryph whose files the entry wrote, which may be another release than
+       this one. A missing, changed or tracked file under `.koryph/` is its `FAIL`. Doctor's other lines and
+       its exit status decide nothing here, and its `version` line is printed when it is not `ok` (7a);
+    3. `koryph role onboarder`, in koryph's place, so a missing harness (8a) is that command's own refusal and
+       status.
 
 07. **The command.** One entry in `commandTable`, after `setup`, with no operand: an operand is a usage
     error. Its help names `CONFIRM`, `PLAN_SIGNING_KEY` and `HOME`. The command list, `koryph help onboard`
@@ -145,22 +180,34 @@ brings the role this command starts. Both must merge before the recorded runs of
     - `docs/dev/security.md`: the baseline's list names `koryph onboard`.
 
 12. **Tests.** `internal/cli/onboard_test.go`, with a local bare remote and a stand-in for `nix` first on
-    `PATH`. The stand-in writes a lock for `flake lock`, answers `eval` from a file the case sets, runs
-    the command after `develop --command` for `koryph setup`, and records `koryph role onboarder`, so
-    these tests need nothing of plan 0188.
+    `PATH`. The stand-in behaves as nix was seen to ([evidence](#evidence)): `flake lock` fails while git does not
+    track `flake.nix`, and else writes a lock naming the flake's hash; `eval` fails without
+    `--no-update-lock-file`, with no lock, with one of another flake, or with either file untracked, and else
+    answers from a file the case sets; `develop` fails on the same, and else runs `koryph enter`, then its
+    command. `koryph role onboarder` it only records, so these tests need nothing of plan 0188.
 
     - `TestOnboard` (AC1): the order of the calls, the one commit and its files, what the remote holds,
       `config` and `trust` of doctor; then a second run, without and with a later local commit.
-    - `TestOnboardRefusals` (AC2): one row for each refusal AC2 lists. Each row compares the files,
-      the local branches and the remote before and after.
-    - `TestOnboardPresent` (AC3): one row for each lack, one with two files lacking, one with all files
-      passing and unchanged.
-    - `TestOnboardStops` (AC4): one row for each stop. The cause is then removed and the command run
-      again, which must reach the onboarder's start with one bootstrap commit in all.
+    - `TestOnboardPushesTheConfirmedCommit` (AC1, F2): a stand-in for `gitleaks` runs the real one, then
+      commits a file on the local main branch. So the branch has moved after the capture and before the push,
+      with no clock. The remote's main branch must be the id that was listed and confirmed. One row has a
+      secret in a root commit, with `log.showRoot` off, and is refused.
+    - `TestOnboardRefusals` (AC2): one row for each refusal AC2 lists and each refused row of step 2's table,
+      among them the `AGENTS.md`-only commit with the other six files in the working tree. Each row compares
+      the files, what is staged, the local branches and the remote before and after.
+    - `TestOnboardPresent` (AC3): one row for each lack and each row of the flake's table; one with two files
+      lacking; one with a committed file deleted from the working tree; one with all files passing and unchanged.
+    - `TestOnboardStops` (AC4): one row for each stop. The cause is then removed and the command run again,
+      which must reach the onboarder's start with one bootstrap commit in all. Among them: a failed lock, with
+      the generated files untracked again; a confirmation refused, then given, with no second commit; an
+      uncommitted correction of the pending commit, refused until it is amended; a tracked `.koryph/` whose
+      `VERSION` is right and one of whose files is missing.
     - `doctor_test.go`: `TestDoctorSteering` (AC8, AC9), a table over the main branch's page, each with the
       verdict and the status; an uncommitted change of the page changes no line; a plan is approved,
-      merged and pushed without steering. `TestHarness` takes AC5's rules from the baseline by itself;
-      one row drops `Bash(koryph onboard)` and must fail.
+      merged and pushed without steering.
+    - `doctor_test.go`, `TestHarness` (AC5): the three rules of step 9 are written out in the test. Each must be
+      in the shipped baseline, and with each alone removed from the project's file, doctor must fail naming
+      it.
     - `help_test.go`: the entry's environment and an operand row. `setup_test.go`: `onboard` joins the
       commands without a make target.
 
@@ -171,15 +218,19 @@ None of these paths is a protected one, so the plan takes the ordinary approval.
 Run on 2026-12-18 with koryph 1.0.0 and the nix of this machine, in a throwaway repository with the
 flake of step 4 at v1.0.0:
 
-| Case                                                                 | Result                                                         |
-| -------------------------------------------------------------------- | -------------------------------------------------------------- |
-| `nix flake lock` with `flake.nix` not added to git                   | exit 1, naming `git add`                                       |
-| The same after `git add`                                             | exit 0; the lock is added with `git add -N`, so step 4 adds it |
-| Step 3's `nix eval`                                                  | `{"hook":"koryph enter","koryph":["1.0.0"]}`                   |
-| The same in koryph's own repository, whose shell hook has more lines | the hook whole, `["1.0.0"]`                                    |
-| `flake.nix` moved to another tag, the lock unchanged                 | exit 1, "requires lock file changes but they're not allowed"   |
-| The same with `--no-write-lock-file`                                 | exit 0, hiding the mismatch: not to be used                    |
-| No `flake.lock`                                                      | exit 1, the same words as the mismatch                         |
+| Case                                                                          | Result                                                           |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `nix flake lock` with `flake.nix` not added to git                            | exit 1, naming `git add`                                         |
+| The same after `git add`                                                      | exit 0; the lock is added with `git add -N`, so step 4 adds it   |
+| Step 3's `nix eval`                                                           | `{"hook":"koryph enter","koryph":["1.0.0"]}`                     |
+| The same in koryph's own repository, whose shell hook has more lines          | the hook whole, `["1.0.0"]`                                      |
+| `flake.nix` moved to another tag, the lock unchanged                          | exit 1, "requires lock file changes but they're not allowed"     |
+| The same with `--no-write-lock-file`                                          | exit 0, hiding the mismatch: not to be used                      |
+| No `flake.lock`                                                               | exit 1, the same words as the mismatch                           |
+| `nix develop --no-update-lock-file --command koryph doctor`, after its entry  | `ok    version: 1.0.0 …`, though doctor exits 1 for other checks |
+| The same with `.koryph/` tracked, its `VERSION` right and one file missing    | `FAIL  version: .koryph/docs/plans.md differs …`                 |
+| `gitleaks git --log-opts="-1 <id>"`, a root commit, with and without `--root` | exit 0, "1 commits scanned"                                      |
+| The same with an id git does not hold                                         | exit 0, "0 commits scanned": so `git rev-list` runs first        |
 
 ## Why koryph, not Orca
 
@@ -188,21 +239,25 @@ here; koryph adds the order, the checks and a safe rerun.
 
 ## Expected size
 
-About 390 added product lines; expect 310 to 460.
+About 450 added product lines; expect 380 to 520.
 
-| Part                                                                | Lines |
-| ------------------------------------------------------------------- | ----- |
-| May it start: the order, the remote's and the local branch's states | 110   |
-| The owned files: the table, their text, the checks of present ones  | 125   |
-| Write, lock, commit; preflight, listing, confirmation, push         | 65    |
-| Setup, the entry's check, becoming the role                         | 30    |
-| The command's entry and its run                                     | 20    |
-| Doctor's `steering` check and the three baseline rules              | 40    |
+| Part                                                                                            | Lines | Before the review |
+| ----------------------------------------------------------------------------------------------- | ----- | ----------------- |
+| The refusals of every state; the state from the remote, the local branch and the pending commit | 130   | 110               |
+| The owned files: their text, the one check, the flake's table and its eval                      | 145   | 125               |
+| Write, stage, lock, commit; preflight; the captured id listed, scanned, confirmed and pushed    | 75    | 65                |
+| The three dev-shell runs, with doctor's `version` line read                                     | 40    | 30                |
+| The command's entry and its run                                                                 | 20    | 20                |
+| Doctor's `steering` check and the three baseline rules                                          | 40    | 40                |
+
+The 60 lines the review added: 20 tell a pending bootstrap commit from any other and refuse an uncommitted
+correction of it; 20 give the flake and its lock an answer for each row; 10 check the captured id before the
+scan and stage files an earlier run left; 10 run doctor in the dev shell and read its line.
 
 Measured beside it: `koryph upgrade`, with one check, one edit, a lock and a commit, is 168 lines in
-`internal/release/upgrade.go`. This command has about twice its steps and more than a dozen refusals
-of about five lines each. Plan 0173, the closest in kind, was sized 445 after the spec had said 250.
-Tests: about 500 lines. koryph's product total stays within the expectation of
+`internal/release/upgrade.go`. This command has over twice its steps and about fifteen refusals
+of five lines each. Plan 0173, the closest in kind, was sized 445 after the spec had said 250.
+Tests: about 600 lines. koryph's product total stays within the expectation of
 [N3](../specs/project.md#non-functional-requirements-for-all-of-koryph).
 
 ## Start budget
@@ -219,6 +274,10 @@ ceiling. No other role page or shared page changes.
 - **The written flake names the release's tag,** so writing and locking it for real can be seen only once
   the tag exists. The recorded runs before it use a flake that names the
   candidate's commit, and come after the plan that sets the release's version, or `onboardSince` refuses it.
+- **A project that skips doctor's `version` check** in `koryph.toml` is stopped at step 6 (7a), naming the
+  skip. It is refused, not worked around.
+- **Another release's flake, left uncommitted** by a run of an older koryph, is not what this one writes: it
+  is refused, and the owner removes it or commits it.
 - **A dev shell not made by nixpkgs' `mkShell`** may carry no `shellHook`. Its owner is refused with what
   it lacks, and adds koryph by hand; the command never edits a present file.
 - **`nix eval` may fetch or build** what a present flake needs to be evaluated. It writes nothing in the
