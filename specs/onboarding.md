@@ -4,7 +4,7 @@
 
 # Guided start: from a repository to steered work
 
-**Status:** planned
+**Status:** built, but for what AC10 to AC15 show, which is planned
 
 Why each choice was made: [decision 0006](../docs/decisions/0006-onboarding-steward.md).
 
@@ -315,11 +315,11 @@ Beyond those inherited. Each is a target; none gates.
 A criterion is checked by a test with stand-ins for `nix` and the harnesses on `PATH`, unless it
 says "recorded run".
 
-- [ ] AC1: in an empty repository with a bare remote, `koryph onboard` writes the owned files, locks,
+- [x] AC1: in an empty repository with a bare remote, `koryph onboard` writes the owned files, locks,
   commits, pushes the confirmed commit, runs setup in the dev shell and starts the onboarder's
   stand-in, in that order; `config` and `trust` of `koryph doctor` pass. A second run writes, commits and pushes nothing, also with a later local commit, and starts the
   stand-in again.
-- [ ] AC2: each of these is refused with the form of N5, the checkout, the local branches and the
+- [x] AC2: each of these is refused with the form of N5, the checkout, the local branches and the
   remote as they were: a development build; a checkout off the main branch; a change outside the
   owned files; no remote; a remote that cannot be fetched; no signing key; no `user.email`; a local
   commit that is not the bootstrap commit, with and without a main branch on the remote; diverged
@@ -327,32 +327,32 @@ says "recorded run".
   installed with an owned file absent from the remote's main branch, with `trust/approvers` there, where
   the next step is a plan, and without it. A commit that changes only
   `AGENTS.md`, with other owned files absent, is such a local commit.
-- [ ] AC3: with a present owned file that does not pass, each lack of each file is printed and nothing
+- [x] AC3: with a present owned file that does not pass, each lack of each file is printed and nothing
   is written, `.koryph/` included: among them a dev shell with koryph at a version without
   `koryph onboard`, one without koryph's package, one whose shell hook lacks `koryph enter`, and an
   owned file with an edit of the owner's, staged or not. With every present file passing, only the
   absent ones are written and each present one, `flake.lock` included, is unchanged. Refused too: a lock without a
   flake, a lock that does not match its flake, also beside a flake the command wrote, and, once the
   bootstrap is published, an owned file whose working-tree content does not pass.
-- [ ] AC4: a failing lock, commit or preflight, a secret, no confirmation, a remote that refuses, a
+- [x] AC4: a failing lock, commit or preflight, a secret, no confirmation, a remote that refuses, a
   setup that stops with some hooks installed or after all of them, an entry that leaves `.koryph/`
   incomplete and a missing harness each leave what UC1 says, and once the cause is gone a
   rerun goes on from there to the stand-in, with one bootstrap commit in all.
-- [ ] AC5: the harness baseline denies `koryph onboard`, also through `nix run` and `nix develop`, and
+- [x] AC5: the harness baseline denies `koryph onboard`, also through `nix run` and `nix develop`, and
   `koryph doctor` requires each rule.
-- [ ] AC6: `koryph role onboarder` and `koryph role steward` start with the shared rules, the pages
+- [x] AC6: `koryph role onboarder` and `koryph role steward` start with the shared rules, the pages
   each reads first and its own page, within the ceilings of [language guides](language-guides.md)
   F18. The onboarder's page states both modes, what it never writes and when it ends; the steward's
   states the reads of UC4 step 2, what it never reads or writes, the milestones and the refusals of
   UC4; the designer's states UC5 step 3. `koryph status` says on an approved plan's line why its
   approval does not count, and nothing when it counts.
-- [ ] AC7: in Claude Code, the onboarder, the steward, the designer and the planner start the stand-in
+- [x] AC7: in Claude Code, the onboarder, the steward, the designer and the planner start the stand-in
   in its interactive form with the role's model, the first two with a first turn; every other role
   starts as before.
-- [ ] AC8: `koryph doctor` warns, naming what is wrong, for a main branch without `specs/project.md`,
+- [x] AC8: `koryph doctor` warns, naming what is wrong, for a main branch without `specs/project.md`,
   without a section, with an empty one, and with an `(unconfirmed)` mark in one and in a target, with the verdict and exit status it has
   without the warning; an uncommitted change of the steering does not change that line.
-- [ ] AC9: in a project without steering, `koryph approve`, `merge` and `push` of a plan succeed.
+- [x] AC9: in a project without steering, `koryph approve`, `merge` and `push` of a plan succeed.
 - [ ] AC10: recorded run on a new repository: UC1 and UC2, ending with approved steering. The
   onboarder is stopped once before the approval, and the next one goes on from its edits.
 - [ ] AC11: recorded run on an existing public repository: UC1 and UC3. Each proposed statement cites

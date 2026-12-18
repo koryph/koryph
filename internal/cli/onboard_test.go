@@ -536,6 +536,15 @@ func TestOnboardStops(t *testing.T) {
 			t.Error("koryph's hooks are installed")
 		}
 	}
+	// unstarted is the state after the push: origin has the bootstrap commit and the onboarder has not started.
+	unstarted := func(t *testing.T, r *repo) {
+		if at := r.ok(t, "ls-remote", "origin", "main"); at != r.id(t, "main")+"\trefs/heads/main\n" {
+			t.Errorf("origin does not hold the bootstrap commit:\n%s", at)
+		}
+		if calls := r.calls(); slices.Contains(calls, onboarderCall) {
+			t.Errorf("the onboarder was started, calls %q", calls)
+		}
+	}
 	for _, row := range []struct {
 		name string
 		// arrange puts the cause of the stop in an empty repository.
@@ -645,6 +654,7 @@ func TestOnboardStops(t *testing.T) {
 				if r.read(".git/hooks/pre-commit") == "" || r.read(".git/hooks/applypatch-msg") != "" {
 					t.Error("setup did not stop between two hooks")
 				}
+				unstarted(t, r)
 			},
 			fix: func(_ *testing.T, r *repo) { r.remove(".git/hooks/pre-push") }},
 		{name: "setup stops after its hooks", why: "koryph setup did not succeed in the dev shell",
@@ -656,9 +666,10 @@ func TestOnboardStops(t *testing.T) {
 				if r.read(".git/hooks/applypatch-msg") == "" {
 					t.Error("setup stopped before its last hook")
 				}
+				unstarted(t, r)
 			},
 			fix: func(_ *testing.T, r *repo) { r.tiers("") }},
-		{name: "the entry leaves a tracked .koryph/ with a file missing", why: "did not complete .koryph/",
+		{name: "the entry leaves a tracked .koryph/ with a file missing", why: "did not complete .koryph/", then: unstarted,
 			arrange: func(t *testing.T, r *repo) {
 				if err := os.CopyFS(filepath.Join(r.dir, ".koryph"), assets.FS); err != nil {
 					t.Fatal(err)

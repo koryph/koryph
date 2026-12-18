@@ -75,11 +75,10 @@ acceptance criteria that check the use case.
 - **Main flow:**
   1. A plan runs `koryph upgrade`, which moves the flake input to the newer tag (F2).
   2. The next dev-shell entry rewrites `.koryph/`.
-  3. `koryph doctor` reports the new version. Nothing else is needed.
-     **Status:** planned ([onboarding](onboarding.md) F1):
-     a release that adds a harness baseline rule also needs that rule in the project's
-     `.claude/settings.json`; the plan of step 1 adds it, on the owner's word. Until then doctor
-     fails, naming it.
+  3. `koryph doctor` reports the new version. Nothing else is needed, unless the release adds a rule
+     to the Claude baseline. Where users have Claude, the plan of step 1 then also adds that rule to
+     the project's `.claude/settings.json`, on the owner's word, or waives it with a reason in
+     `koryph.toml`. Until then doctor fails for them, naming it.
 - **Extensions:** none known.
 
 ### UC3 Commit under the guards
@@ -170,8 +169,8 @@ acceptance criteria that check the use case.
   - 1c. `origin` cannot be fetched: refused below git's own output, which tells an unreachable origin from a rejected key.
   - 2a. The remote refuses: F21.
   - 2b. The step fails or is interrupted: N9.
-  - **Status:** planned ([onboarding](onboarding.md) F2): the
-    bootstrap commit is pushed by `koryph onboard`, before any hook exists, and by no `koryph push`.
+  - The bootstrap commit is pushed by `koryph onboard`, before any hook exists, and by no
+    `koryph push` ([onboarding](onboarding.md) F2).
 
 ### UC8 Release a project
 
@@ -213,8 +212,8 @@ acceptance criteria that check the use case.
   - 1d. A harness lacks a baseline rule a step set to `owner`
     needs (F15): `FAIL`, with the count of each kind; the missing rules the check still requires
     are listed above that line, one per line.
-  - 1e. **Status:** planned ([onboarding](onboarding.md) F10): the project's steering is not
-    approved: a warning naming what is missing or unconfirmed; the verdict is unchanged.
+  - 1e. The project's steering is not approved: a warning naming what is missing or unconfirmed;
+    the verdict is unchanged ([onboarding](onboarding.md) F10).
 
 ### UC10 Start a role in a harness
 
@@ -248,9 +247,9 @@ acceptance criteria that check the use case.
   - 2b. A session started another way has no koryph role.
   - 2c. With `orca.reviewer = "job"`, a session gets no reviewer sub-agent, and with a plan as
     well the reviewer in Claude Code starts in its run-once form ([orca](orca.md) F13).
-  - 2d. **Status:** planned ([onboarding](onboarding.md) F6): the onboarder, the
-    steward, the designer and the planner start in the harness's interactive form, the first two
-    with a first turn; in Claude Code first, in Codex and Grok later.
+  - 2d. The onboarder, the steward, the designer and the planner start in Claude Code's interactive
+    form, the first two with a first turn ([onboarding](onboarding.md) F6). In Codex and Grok:
+    **Status:** planned ([onboarding](onboarding.md) AC14).
 
 ### UC11 Delegate steps
 
@@ -363,8 +362,8 @@ acceptance criteria that check the use case.
   command, or one command's help, `koryph completion` a shell's completion script, and every
   command takes `-h` ([go structure](go-structure.md) F12 to F16). No shell or make logic
   ships, but for the completion scripts and the job script `koryph remote` runs on a compute
-  host, which has no `koryph`. **Status:** planned ([onboarding](onboarding.md) F1): `koryph onboard`
-  bootstraps a repository.
+  host, which has no `koryph`. `koryph onboard` bootstraps a repository
+  ([onboarding](onboarding.md) F1).
 - **F2 Distribution** (UC1, UC2; AC1, AC5). koryph is public. A project's flake takes it at a release
   tag (`github:koryph/koryph/<tag>`) and puts the package in its dev shell; `flake.lock`
   pins it. Updating koryph is updating that input, through a plan like any other change.
@@ -387,8 +386,8 @@ acceptance criteria that check the use case.
   `role` and `hook`, which the dev shell, a harness and git run, have none. It is optional
   and holds no build target of any project. When a merge runs a plan's `verify:`
   commands in a worktree of its own, it writes `.koryph/` there first, as entry does, so a
-  command that uses the include finds it. **Status:** planned ([onboarding](onboarding.md) F1):
-  `koryph onboard` has no target, since it runs before the include exists.
+  command that uses the include finds it. `koryph onboard` has no target, since it runs before the
+  include exists.
 - **F7 Self-hosting** (UC15; AC10). koryph's own repository takes its last release as a
   flake input. Its own `Makefile` has only the build targets the engine does not provide,
   beside the make include.
@@ -399,13 +398,12 @@ acceptance criteria that check the use case.
   [workflow](../assets/docs/workflow.md) lists. One is added: `koryph merge` ends with a
   signed commit that marks the plan done and carries its review record (the note, the
   product, test and doc lines, the product total and the independence level), and
-  `koryph push` checks each range for it. **Status:** planned ([onboarding](onboarding.md) F2):
-  the one push `koryph push` does not make is `koryph onboard`'s, of the bootstrap commit.
+  `koryph push` checks each range for it. The one push `koryph push` does not make is
+  `koryph onboard`'s, of the bootstrap commit ([onboarding](onboarding.md) F2).
 - **F9 Network** (UC7, UC8, UC13; AC7). Only `koryph push`, `koryph release`,
-  `koryph remote`, `koryph outdated`, `koryph upgrade`, `koryph stats` and `koryph skill fetch`
-  run `git` or `ssh` against another machine (N6); `koryph upgrade` also runs `nix`, which
-  fetches the release. **Status:** planned ([onboarding](onboarding.md) F1, F2): `koryph onboard`
-  runs `git` against the remote, and `nix`.
+  `koryph remote`, `koryph outdated`, `koryph upgrade`, `koryph stats`, `koryph skill fetch` and
+  `koryph onboard` run `git` or `ssh` against another machine (N6); `koryph upgrade` and
+  `koryph onboard` also run `nix`, which fetches the release.
 
 ### Roles and harnesses
 
@@ -424,8 +422,8 @@ acceptance criteria that check the use case.
     lines, under its installed path; a relative link reads as the path from the project's
     top of the page it points to.
   - Nothing composed is written to disk, and no file repeats a page.
-  - **Status:** planned ([onboarding](onboarding.md) F4, F5): two more roles, the
-    onboarder and the steward.
+  - Two roles serve the owner directly: the onboarder and the steward
+    ([onboarding](onboarding.md) F4, F5).
 - **F11 Harnesses are the user's** (UC10; AC11). Which harnesses a user has (`claude`, `codex`,
   `grok`), the model each tier means in each, and which harness runs each role are that
   user's settings; a project lists none, so two contributors with different harnesses work
@@ -437,8 +435,9 @@ acceptance criteria that check the use case.
   ([orca](orca.md) F21).
 - **F12 Harness files** (UC1, UC9, UC10; AC11). koryph writes no file for a harness, in the
   clone or in a harness's home: what a role needs in context reaches its harness in the
-  arguments `koryph role` starts it with. **Status:** planned ([onboarding](onboarding.md) F3): `koryph onboard` writes the
-  project's own `CLAUDE.md` and `.claude/settings.json` once, when absent.
+  arguments `koryph role` starts it with. The one exception is the project's own `CLAUDE.md` and
+  `.claude/settings.json`, which `koryph onboard` writes once, when absent
+  ([onboarding](onboarding.md) F3).
 - **F13 Review independence** (UC5, UC6, UC9; AC17). A review has one of three levels, strongest
   first: `harness` (the reviewer runs in another harness than the implementer), `model`
   (the same harness, another model) and `session` (the same model, in a session that did
@@ -460,8 +459,8 @@ acceptance criteria that check the use case.
   protected path may change directly on the main branch, whatever `workflow.direct_on_main`
   lists. The harness baseline
   denies an agent `koryph approve`, `merge` and `push` and the make include's targets for
-  them; `koryph doctor` requires each rule while its step is `owner`. **Status:** planned
-  ([onboarding](onboarding.md) F1): the baseline denies an agent `koryph onboard` too.
+  them; `koryph doctor` requires each rule while its step is `owner`. The baseline denies an agent
+  `koryph onboard` too ([onboarding](onboarding.md) F1).
 
 ### Size, refinement and scope
 
@@ -494,8 +493,8 @@ acceptance criteria that check the use case.
 - **F21 Platform permissions** (UC7, UC8; AC15). Where an action ends on the project's remote,
   the remote's own permissions decide with koryph's: a branch or tag the platform protects
   is written only by a user it allows, and its refusal is koryph's refusal, leaving nothing
-  half-done here. **Status:** planned ([onboarding](onboarding.md) F2): when the remote refuses the
-  push of `koryph onboard`, the bootstrap commit stays here, and running the command again is safe.
+  half-done here. When the remote refuses the push of `koryph onboard`, the bootstrap commit stays
+  here, and running the command again is safe ([onboarding](onboarding.md) F2).
   koryph asks the platform nothing itself. **Status:** planned: reading a
   user's platform role to decide an action that does not end on the remote.
 
@@ -562,7 +561,7 @@ says so.
 | N6  | Security        | The binary holds no network client                                                                                                                                                                                                                                                                                                                                     | AC7, at the release audit                                                 | yes  |
 | N7  | Reproducibility | Two builds of one commit are identical                                                                                                                                                                                                                                                                                                                                 | AC18, at the release audit                                                | yes  |
 | N8  | Observability   | The record of who approved, merged and released is git history alone: the signed approval commit, the signed done commit with its review record, and the signed tag. No log is kept. koryph writes no log file: its progress and diagnostics go to standard error while a command runs and are kept nowhere. A job's record is that job's output, not a log of koryph. | not yet measured                                                          | no   |
-| N9  | Reliability     | A step that changes the main branch, a tag or the remote either completes or leaves them as they were, and running it again is safe. **Status:** planned: a refused push of `koryph onboard` (F21) leaves its commit here                                                                                                                                              | tests of the cases found so far; not yet measured for an interrupted step | no   |
+| N9  | Reliability     | A step that changes the main branch, a tag or the remote either completes or leaves them as they were, and running it again is safe; but a refused push of `koryph onboard` (F21) leaves its commit here                                                                                                                                                               | tests of the cases found so far; not yet measured for an interrupted step | no   |
 
 ## Open questions
 
@@ -587,16 +586,15 @@ says so.
   pushes.
 
 - [x] AC5: with the flake input moved to a newer tag, the next dev-shell entry rewrites
-  `.koryph/` and `koryph doctor` reports the new version; nothing else is needed to update.
-  **Status:** planned ([onboarding](onboarding.md) AC5): but for a new baseline rule (UC2).
+  `.koryph/` and `koryph doctor` reports the new version; nothing else is needed to update,
+  but for a new rule of the Claude baseline where users have Claude (UC2).
 
 - [x] AC6: `koryph doctor` changes nothing, reports a crashing check as `FAIL`, and its verdict
   and exit status agree.
 
 - [x] AC7: the binary links no network client (`go list -deps` shows no `net/http`), and no
-  command other than `push`, `release`, `remote`, `outdated`, `upgrade`, `stats` and `skill fetch` runs `git` or `ssh`
-  against another machine; `upgrade` also runs `nix`, which fetches the release.
-  **Status:** planned ([onboarding](onboarding.md) AC1): `onboard` runs both too.
+  command other than `push`, `release`, `remote`, `outdated`, `upgrade`, `stats`, `skill fetch` and `onboard` runs `git`
+  or `ssh` against another machine; `upgrade` and `onboard` also run `nix`, which fetches the release.
 
 - [x] AC8: the tests need no terminal, no network and no host configuration, and every clock
   they read is injected.
@@ -611,10 +609,9 @@ says so.
   role reads first and the role's page, each once, and with a plan the task of UC10 1e;
   `koryph brief` prints that text and starts nothing; a refusal starts no harness; the reviewer's and auditor's are started read-only by that harness's own permission
   mechanism; koryph writes no file for a
-  harness in the clone or in a harness's home; a role whose harness the user does not list runs in
+  harness in the clone or in a harness's home, but for the two `koryph onboard` writes once (F12); a role whose harness the user does not list runs in
   the first
-  they list, with a warning. **Status:** planned ([onboarding](onboarding.md) AC1, AC7): the
-  interactive starts of UC10 2d, and the two files `koryph onboard` writes once.
+  they list, with a warning. In Claude Code the four roles of UC10 2d start in its interactive form.
 
 - [x] AC12: every link in a role definition resolves inside `.koryph/`, and no role or shared
   rule tells an agent to use its memory for a rule. Each role's page names the project's
@@ -655,8 +652,7 @@ says so.
   and `koryph stats` as a make target and extends `fmt` and `lint` with its own steps; a project that does not
   include it has none of the targets and every `koryph` command still works; the harness
   baseline denies an agent the include's `approve`, `merge`, `push`, `release` and `setup`
-  targets as it denies the commands. **Status:** planned ([onboarding](onboarding.md) F1):
-  `koryph onboard` has no target.
+  targets as it denies the commands. `koryph onboard` has no target.
 
 - [x] AC21: a file under `.koryph/` that was edited, deleted or added by hand makes
   `koryph doctor` fail naming it, and the next dev-shell entry restores the directory.

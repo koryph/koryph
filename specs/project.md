@@ -8,17 +8,15 @@ What every spec of koryph inherits. A spec names the parts it relies on and repe
 
 ## Actors
 
-| Actor       | Who it is                                                                                    |
-| ----------- | -------------------------------------------------------------------------------------------- |
-| Owner       | The person who owns a project: approves, merges, pushes and releases, or delegates           |
-| Delegate    | Whoever holds a key in `trust/delegates`, acting for the owner where a step allows it        |
-| Contributor | A person working in a clone of a project, with their own harnesses                           |
-| Agent       | A session started in one role: designer, planner, implementer, reviewer, auditor, supervisor |
-| Project     | A repository that consumes koryph through its flake                                          |
-| Remote      | The platform that hosts a project's `origin`, with its own permissions                       |
-| Maintainer  | The owner of koryph's own repository                                                         |
-
-**Status:** planned ([onboarding](onboarding.md)): two more roles of an Agent, onboarder and steward.
+| Actor       | Who it is                                                                                                        |
+| ----------- | ---------------------------------------------------------------------------------------------------------------- |
+| Owner       | The person who owns a project: approves, merges, pushes and releases, or delegates                               |
+| Delegate    | Whoever holds a key in `trust/delegates`, acting for the owner where a step allows it                            |
+| Contributor | A person working in a clone of a project, with their own harnesses                                               |
+| Agent       | A session started in one role: onboarder, steward, designer, planner, implementer, reviewer, auditor, supervisor |
+| Project     | A repository that consumes koryph through its flake                                                              |
+| Remote      | The platform that hosts a project's `origin`, with its own permissions                                           |
+| Maintainer  | The owner of koryph's own repository                                                                             |
 
 ## Requirements for all of koryph
 

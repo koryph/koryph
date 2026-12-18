@@ -4,7 +4,7 @@
 
 # Go structure: packages, returned errors, help and diagnostics for koryph's own code
 
-**Status:** planned
+**Status:** built; AC34 is open
 
 Inherits: the Owner, Contributor, Agent and Maintainer actors, P1 and N1 to N5 of
 [project](project.md); the commands, their exit statuses and the make include (F1, F6, UC12),
@@ -240,8 +240,8 @@ Twelve groups by function, which both analyses reach, and the entry. A group imp
 groups above it. Where the analyses differed, the owner chose these names and placements:
 the review card and diff are in `workflow`, the user's harness settings in `roles`, and the
 counted lines in `plan`, which lets `doctor` stand below `workflow`. Code added since: the user's Orca and the
-skills' checks are in `doctor`, and `koryph stats` and the version order in `release`. **Status:** planned
-([onboarding](onboarding.md)): `koryph onboard`, which runs doctor's checks, in `doctor`.
+skills' checks are in `doctor`, and `koryph stats` and the version order in `release`;
+`koryph onboard`, which runs doctor's checks, is in `doctor` too ([onboarding](onboarding.md)).
 
 | Group      | Holds                                                                                                                                      |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
