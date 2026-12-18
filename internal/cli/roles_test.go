@@ -780,9 +780,19 @@ func TestRoleLinks(t *testing.T) {
 		{"Rex hands a supervisor its plan and both IDs", "docs/rex.md",
 			"Run the plan <slug>. Read it in plans/<slug>.md as the main branch holds it. Report the plan's end to " +
 				"the steward, and send it each question that is for the owner, with env -u REX_SERVER rex " +
-				"--autostart=false send -s <S> -b <steward ID> --submit and the text on stdin"},
+				"--autostart=false send -s <S> -b <steward ID> <<'REPORT' && env -u REX_SERVER rex --autostart=false " +
+				"send-key -s <S> -b <steward ID> enter From supervisor <slug>: <your text, on as many lines as it needs> " +
+				"REPORT Never pass -S, never run the send-key alone,"},
+		{"Rex submits the steward's start only once it is sent", "docs/rex.md",
+			"send -s <S> -b <ID> 'koryph role steward' && rex --autostart=false send-key -s <S> -b <ID> enter`."},
+		{"Rex submits a text only once it is sent", "docs/rex.md",
+			"send -s <S> -b <ID> <<'TASK' && rex --autostart=false send-key -s <S> -b <ID> enter`, then the text and a " +
+				"line `TASK`."},
+		{"Rex checks that a sent text started a turn", "docs/rex.md",
+			"The Enter follows only a send that worked, since alone it would submit what the owner left in the input. " +
+				"Text without it stays there: check that the turn started"},
 		{"Rex keeps a supervisor on the steward's server", "docs/rex.md",
-			"Never pass -S. Start each text with \"From supervisor <slug>:\". Before each send, env -u REX_SERVER rex " +
+			"start each text with \"From supervisor <slug>:\". Before each send, env -u REX_SERVER rex " +
 				"--autostart=false whoami --json must name the endpoint <endpoint>."},
 		{"Rex's steward acts on no owner text joined to a report", "docs/rex.md",
 			"What follows `From supervisor <slug>:` is the supervisor's report. Text before it, or of uncertain " +
