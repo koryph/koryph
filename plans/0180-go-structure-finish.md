@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/go-structure.md
-status: approved
+status: draft
 size: 2400
 files:
   - internal/report/report.go
@@ -62,6 +62,11 @@ files:
   - internal/cli/precommit_test.go
   - internal/cli/roles_test.go
   - internal/cli/releasenext_test.go
+  - internal/cli/diff_test.go
+  - internal/cli/job_test.go
+  - internal/cli/release_test.go
+  - internal/cli/setup_test.go
+  - internal/cli/upgrade_test.go
   - cmd/koryph/main.go
   - flake.nix
   - docs/decisions/0010-dependencies-and-command-line.md
