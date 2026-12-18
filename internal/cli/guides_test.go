@@ -875,8 +875,8 @@ func TestGuideLoading(t *testing.T) {
 		gc.onMain("app/x.zz", "text\n")
 		guidePlan(gc, "forty-nine", "approved", []string{"app/x.zz"}, "")
 		unreadable := func(field, text string) string {
-			return "app/zz.json gives " + field + " as \"" + text + "\", which the zz guide cannot read as a version " +
-				"range; no page of zz applies"
+			return "app/zz.json gives " + field + " as \"" + text + "\", which the zz guide cannot read as versions " +
+				"of one major each; no page of zz applies"
 		}
 		for _, tc := range []struct {
 			fields map[string]string

@@ -107,8 +107,8 @@ func declaration(
 				b, _ := json.Marshal(value)
 				text = string(b)
 			}
-			unusable = append(unusable, fmt.Sprintf("%s gives %s as %q, which the %s guide cannot read as a version range; "+
-				"no page of %s applies", file, field, text, guide, src.Name))
+			unusable = append(unusable, fmt.Sprintf("%s gives %s as %q, which the %s guide cannot read as versions "+
+				"of one major each; no page of %s applies", file, field, text, guide, src.Name))
 		}
 		majors = append(majors, found...)
 	}
