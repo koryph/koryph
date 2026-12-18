@@ -25,7 +25,9 @@ flowchart LR
    **Status:** planned.
 2. Set Orca and your `[orca]` settings as [configuration](config.md#the-users-settings) says.
 3. With Orca running, run `koryph setup` in a clone; what it changes in Orca:
-   [setup](install.md#setup-owner-once-per-clone).
+   [setup](install.md#setup-owner-once-per-clone). In plan 0181's recorded run it did so, and Orca
+   kept the change over a restart ([Result](../../plans/0181-orca-third-run.md#ac19-1)).
+   **Status:** planned: that Orca's settings window then shows no saving error.
 4. In each clone, run `koryph doctor`: no line is `FAIL`; `orca:settings` may warn as
    [F15](../../specs/orca.md#install-check-and-enable) says, for another agent at full access.
 

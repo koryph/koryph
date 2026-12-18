@@ -4,6 +4,8 @@
 
 # Orca: a supervisor the owner can watch, with workers and recorded jobs
 
+**Status:** planned
+
 Why each choice was made: [decision 0002](../docs/decisions/0002-orca.md).
 
 Inherits: the Owner, Contributor, Agent and Project actors, P1 to P3, N1, N2 and N5 of
@@ -569,7 +571,7 @@ harnesses on `PATH`, unless it says "recorded run".
   folder is as it was, with no file
   created, changed or removed, `sqlite3` was given only a copy of Orca's database, and the
   token is absent from the output even when Orca's refusal holds it.
-- [x] AC19: recorded run: on the owner's Orca at a version F21 makes its calls on, with
+- [ ] AC19: recorded run: on the owner's Orca at a version F21 makes its calls on, with
   `orca:settings` failing for the default or `claude`, `codex` or `grok` at full access,
   `koryph setup` prints one line for each change. Orca's settings window shows the new values
   with no saving error and keeps them after Orca restarts. The owner then sets the approvals
