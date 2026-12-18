@@ -267,7 +267,9 @@ flowchart TB
   host; its page holds it to this. That page names actions; the host's page names the
   commands and their limits ([0007](../docs/decisions/0007-cockpit-hosts.md)), and the steward reads
   only its own host's. A supervisor reports to it as that page says: in Rex by typing into its pane, in
-  Orca by a mail to the steward's Run. The supervisor is no worker of that Run and has no Task in it.
+  Orca by a mail to the steward's Run. In Rex its text starts with a fixed prefix that names it, and
+  owner text before it in the same turn counts only once the owner confirms it. The supervisor is no worker of
+  that Run and has no Task in it.
   The steward in Orca: **Status:** planned, until AC15; until then its page names Rex and a plain
   terminal only.
 - **F6 Interactive in every harness** (UC2 to UC5; AC7, AC10, AC12, AC14). `koryph role` starts the onboarder,

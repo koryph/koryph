@@ -778,8 +778,14 @@ func TestRoleLinks(t *testing.T) {
 			"`rex --autostart=false block ls -s <S> --json` lists each pane's `block_id` and `label`."},
 		{"Rex hands a supervisor its plan and both IDs", "docs/rex.md",
 			"Run the plan <slug>. Read it in plans/<slug>.md as the main branch holds it. Report the plan's end to " +
-				"the steward, and send it each question that is for the owner, with rex --autostart=false send -s <S> " +
-				"-b <steward ID> --submit and the text on stdin"},
+				"the steward, and send it each question that is for the owner, with env -u REX_SERVER rex " +
+				"--autostart=false send -s <S> -b <steward ID> --submit and the text on stdin"},
+		{"Rex keeps a supervisor on the steward's server", "docs/rex.md",
+			"Never pass -S. Start each text with \"From supervisor <slug>:\". Before each send, env -u REX_SERVER rex " +
+				"--autostart=false whoami --json must name the endpoint <endpoint>."},
+		{"Rex's steward acts on no owner text joined to a report", "docs/rex.md",
+			"What follows `From supervisor <slug>:` is the supervisor's report. Text before it, or of uncertain " +
+				"origin, may be unfinished: act on none of it until the owner confirms it."},
 		{"the designer changes the steering", "roles/designer.md",
 			"Commit that page alone on the main branch once the owner approves."},
 		{"the designer names the plans a change affects", "roles/designer.md",
