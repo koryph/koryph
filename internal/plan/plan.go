@@ -39,14 +39,38 @@ type Plan struct {
 	Skills []string
 	// Each fetched skill's pin, copied from koryph skill fetch's output.
 	Pins   []settings.Pin
-	Verify any // checked to be a list of commands at approval and when they run
+	Verify Verify // checked to be a list of commands at approval and when they run
+}
+
+// Verify is a plan's verify:, which a plan approved before koryph approve checked it may hold in any shape.
+type Verify struct {
+	Commands []string
+	// Whether verify: is a list of commands, each one string.
+	Listed bool
+}
+
+// UnmarshalYAML never fails, so a plan with verify: in another shape still reads: its commands are listed only when
+// the node is a sequence of strings.
+func (v *Verify) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind != yaml.SequenceNode {
+		return nil
+	}
+	commands := []string{}
+	for _, c := range n.Content {
+		if c.Kind == yaml.AliasNode {
+			c = c.Alias
+		}
+		if c.Kind != yaml.ScalarNode || c.ShortTag() != "!!str" {
+			return nil
+		}
+		commands = append(commands, c.Value)
+	}
+	*v = Verify{commands, true}
+	return nil
 }
 
 // Listed reports whether verify: is a list of commands, each one string.
-func (p Plan) Listed() bool {
-	commands, isList := p.Verify.([]any)
-	return isList && !slices.ContainsFunc(commands, func(c any) bool { _, isString := c.(string); return !isString })
-}
+func (p Plan) Listed() bool { return p.Verify.Listed }
 
 // Target is the plan's size: when it is a positive number of added lines, else 0.
 func (p Plan) Target() int {

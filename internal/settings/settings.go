@@ -69,8 +69,8 @@ type Config struct {
 		Width int
 	}
 	Tool []Tool
-	// all, each role's name and replace, which projectPages reads.
-	Instructions map[string]any
+	// all, each role's name and replace, which roles.ProjectPages checks.
+	Instructions map[string]Instruction
 	// The installed guides no plan's files load (specs/language-guides.md F24).
 	Guides struct {
 		Off []string
@@ -78,6 +78,40 @@ type Config struct {
 }
 
 type Skip struct{ Check, Reason string }
+
+// Instruction is the value of one key of [instructions]: a list of pages, a table of pages, or neither.
+type Instruction struct {
+	// Non-nil when the value is an array, even an empty one.
+	List []Page
+	// Non-nil when the value is a table.
+	Table map[string]Page
+}
+
+// Page is an entry of [instructions]: the path a string names, empty for an entry of another type, and the entry as
+// printed.
+type Page struct{ Path, Printed string }
+
+// UnmarshalTOML never fails, so koryph.toml loads whatever a key of [instructions] holds and roles.ProjectPages names
+// what is wrong. data is the TOML library's own value.
+func (in *Instruction) UnmarshalTOML(data any) error {
+	page := func(v any) Page {
+		path, _ := v.(string)
+		return Page{path, fmt.Sprint(v)}
+	}
+	switch v := data.(type) {
+	case []any:
+		in.List = make([]Page, 0, len(v))
+		for _, e := range v {
+			in.List = append(in.List, page(e))
+		}
+	case map[string]any:
+		in.Table = map[string]Page{}
+		for k, e := range v {
+			in.Table[k] = page(e)
+		}
+	}
+	return nil
+}
 
 type Waiver struct{ Harness, Rule, Reason string }
 
@@ -108,7 +142,7 @@ func Load(repo *git.Repo) (Config, error) {
 	// the keys the koryph of its merge ignored.
 	var unknown []string
 	for _, k := range meta.Undecoded() {
-		// A table under [instructions] decodes into a map the decoder counts as unread; projectPages names its keys.
+		// A table inside an [instructions] value can be counted as unread; roles.ProjectPages names what is wrong there.
 		if k[0] != "instructions" {
 			unknown = append(unknown, "unknown key "+k.String())
 		}
@@ -128,6 +162,15 @@ func Load(repo *git.Repo) (Config, error) {
 // Policy is koryph.toml as main has it at repo.MainID, checked but for unknown keys, with the
 // decoding's metadata; the defaults without the file.
 func Policy(repo *git.Repo) (Config, toml.MetaData, error) {
+	c, meta, err := decode(repo)
+	if err != nil {
+		return c, meta, err
+	}
+	return c, meta, validate(repo, c)
+}
+
+// decode is koryph.toml as main has it at repo.MainID over the defaults, unchecked but for the types of its values.
+func decode(repo *git.Repo) (Config, toml.MetaData, error) {
 	var c Config
 	c.Workflow.DirectOnMain = []string{"specs/*", "plans/*", "docs/*"}
 	c.Commit.Types = strings.Fields("feat fix docs style refactor perf test build ci chore revert")
@@ -149,9 +192,14 @@ func Policy(repo *git.Repo) (Config, toml.MetaData, error) {
 		// A value of the wrong type; the message names the key.
 		return c, meta, configRefuse(repo, strings.TrimPrefix(err.Error(), "toml: "))
 	}
+	return c, meta, nil
+}
+
+// validate refuses a setting of c outside what it may hold.
+func validate(repo *git.Repo, c Config) error {
 	for _, g := range c.Workflow.DirectOnMain {
 		if g == "" || strings.Contains(g, "\n") {
-			return c, meta, configRefuse(
+			return configRefuse(
 				repo,
 				"every item of workflow.direct_on_main on "+repo.Main+" must be a non-empty one-line string",
 			)
@@ -161,40 +209,40 @@ func Policy(repo *git.Repo) (Config, toml.MetaData, error) {
 	word := regexp.MustCompile(`^[a-z0-9-]+$`)
 	if len(c.Commit.Types) == 0 ||
 		slices.ContainsFunc(c.Commit.Types, func(t string) bool { return !word.MatchString(t) }) {
-		return c, meta, configRefuse(repo, "commit.types on "+repo.Main+" must be lowercase words")
+		return configRefuse(repo, "commit.types on "+repo.Main+" must be lowercase words")
 	}
 	if slices.ContainsFunc(
 		c.Commit.Scopes,
 		func(s string) bool { return !regexp.MustCompile(`^` + Scope + `$`).MatchString(s) },
 	) {
-		return c, meta, configRefuse(repo, "commit.scopes on "+repo.Main+" must be scope names")
+		return configRefuse(repo, "commit.scopes on "+repo.Main+" must be scope names")
 	}
 	if c.Commit.SubjectMax < 0 {
-		return c, meta, configRefuse(repo, "commit.subject_max on "+repo.Main+" must be a number")
+		return configRefuse(repo, "commit.subject_max on "+repo.Main+" must be a number")
 	}
 	for _, step := range []string{"approve", "merge", "push"} {
 		if c.Autonomy[step] != "owner" && c.Autonomy[step] != "delegate" {
-			return c, meta, configRefuse(repo, "autonomy."+step+" on "+repo.Main+" must be owner or delegate")
+			return configRefuse(repo, "autonomy."+step+" on "+repo.Main+" must be owner or delegate")
 		}
 	}
 	if !slices.Contains(Levels, c.Review.Independence) {
-		return c, meta, configRefuse(repo, "review.independence on "+repo.Main+" must be harness, model or session")
+		return configRefuse(repo, "review.independence on "+repo.Main+" must be harness, model or session")
 	}
 	for i, k := range c.Tool {
 		// An entry without a name is named by its place among the entries.
 		entry := "the [[tool]] entry " + cmp.Or(k.Name, strconv.Itoa(i+1)) + " in koryph.toml on " + repo.Main
 		switch {
 		case k.Name == "":
-			return c, meta, configRefuse(repo, entry+" needs a name")
+			return configRefuse(repo, entry+" needs a name")
 		case len(k.Check) == 0 || k.Check[0] == "":
-			return c, meta, configRefuse(repo, entry+" needs a check")
+			return configRefuse(repo, entry+" needs a check")
 		case slices.ContainsFunc(c.Tool[:i], func(o Tool) bool { return o.Name == k.Name }):
-			return c, meta, configRefuse(repo, entry+" has the name of an earlier entry")
+			return configRefuse(repo, entry+" has the name of an earlier entry")
 		case strings.ContainsAny(k.Glob, "[]"):
-			return c, meta, configRefuse(repo, entry+" has a glob, which takes only * and ?, not brackets")
+			return configRefuse(repo, entry+" has a glob, which takes only * and ?, not brackets")
 		case k.Commit && k.Glob == "":
 			// The commit guard holds only the staged files, so a tool that takes none cannot run there.
-			return c, meta, configRefuse(repo, entry+" runs in the commit guard only with a glob")
+			return configRefuse(repo, entry+" runs in the commit guard only with a glob")
 		}
 	}
 	for i, a := range c.Skill.Allow {
@@ -202,9 +250,9 @@ func Policy(repo *git.Repo) (Config, toml.MetaData, error) {
 		kinds := []string{"scripts", "allowed-tools", "hooks", "shell"}
 		switch {
 		case a.Name == "":
-			return c, meta, configRefuse(repo, entry+" needs a name")
+			return configRefuse(repo, entry+" needs a name")
 		case len(a.May) == 0 || slices.ContainsFunc(a.May, func(m string) bool { return !slices.Contains(kinds, m) }):
-			return c, meta, configRefuse(repo, entry+" needs may: one or more of "+strings.Join(kinds, ", "))
+			return configRefuse(repo, entry+" needs may: one or more of "+strings.Join(kinds, ", "))
 		}
 	}
 	for i, address := range c.Skill.Sources {
@@ -213,7 +261,7 @@ func Policy(repo *git.Repo) (Config, toml.MetaData, error) {
 			why = "is listed twice"
 		}
 		if why != "" {
-			return c, meta, configRefuse(repo, fmt.Sprintf("the skill.sources entry %q on %s %s", address, repo.Main, why))
+			return configRefuse(repo, fmt.Sprintf("the skill.sources entry %q on %s %s", address, repo.Main, why))
 		}
 	}
 	// The float ranges are negated so NaN, which TOML allows, is refused too.
@@ -221,18 +269,18 @@ func Policy(repo *git.Repo) (Config, toml.MetaData, error) {
 		key, rng string
 		out      bool
 	}{
-		{"size_cap", "at least 1", !(r.SizeCap >= 1)},
-		{"fix_cycles", "above 0", r.FixCycles <= 0},
-		{"ceiling", "at least 0", r.Ceiling < 0},
+		{"size_cap", "at least 1", !(c.Refinement.SizeCap >= 1)},
+		{"fix_cycles", "above 0", c.Refinement.FixCycles <= 0},
+		{"ceiling", "at least 0", c.Refinement.Ceiling < 0},
 	} {
 		if bad.out {
-			return c, meta, configRefuse(repo, "refinement."+bad.key+" on "+repo.Main+" must be "+bad.rng)
+			return configRefuse(repo, "refinement."+bad.key+" on "+repo.Main+" must be "+bad.rng)
 		}
 	}
 	if c.Lint.Width <= 0 {
-		return c, meta, configRefuse(repo, "lint.width on "+repo.Main+" must be above 0")
+		return configRefuse(repo, "lint.width on "+repo.Main+" must be above 0")
 	}
-	return c, meta, nil
+	return nil
 }
 
 // sourceFault is why address is not one git repository's exact address, or "" when it is: an absolute https, ssh

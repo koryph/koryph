@@ -744,13 +744,13 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
   was restored, and the exit status is the first's.
 - [x] AC10: with a `git` child made to fail, koryph's failure line holds the text git wrote
   on standard error, the subcommand and the exit status.
-- [ ] AC11: a plan whose `verify:` is not a list of commands is refused by `koryph approve`
+- [x] AC11: a plan whose `verify:` is not a list of commands is refused by `koryph approve`
   with today's message; one approved before that check is shown by `koryph review` and merged
   while its branch is on the main branch's tip; with the branch behind, the merge is refused
   with today's message and the main branch is unchanged.
-- [ ] AC12: a malformed `[instructions]` table is refused with today's message, and no `any`
+- [x] AC12: a malformed `[instructions]` table is refused with today's message, and no `any`
   remains at the three boundaries of F10.
-- [ ] AC13: `doctor` has one named function for each check, `loadConfig` decodes and
+- [x] AC13: `doctor` has one named function for each check, `loadConfig` decodes and
   validates in separate functions, `role` composes and starts in separate functions, and
   `runJob` is one function.
 

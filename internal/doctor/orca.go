@@ -49,11 +49,8 @@ type orcaRepo struct{ ID, Path, ExternalWorktreeVisibility string }
 // orcaChecks are doctor's checks of the user's Orca, against the user's settings u, whose file turns them off. Orca's
 // status is read here, once, so that a [[doctor.skip]] of orca skips its line and orca:clone still has the state.
 func orcaChecks(r *git.Repo, u roles.Settings) []check {
-	file := u.File
 	var status struct {
-		Result struct {
-			Runtime struct{ AppVersion, State string }
-		}
+		Result struct{ Runtime orcaStatus }
 	}
 	_, missing := exec.LookPath("orca")
 	statusErr := missing
@@ -66,55 +63,65 @@ func orcaChecks(r *git.Repo, u roles.Settings) []check {
 	runtime := status.Result.Runtime
 	ready := statusErr == nil && runtime.State == "ready"
 	return []check{
-		{"orca", func() (string, error) {
-			if missing != nil {
-				return "", finding("orca is not on PATH", "install Orca and launch it once, or turn orca.enabled off in "+file,
-					"you")
-			}
-			if statusErr != nil {
-				return "", finding("orca status --json gave no status ("+statusErr.Error()+")", "start Orca", "you")
-			}
-			line, low, high := orcaRange(orcaVersions, runtime.AppVersion)
-			line += "; runtime " + runtime.State
-			switch {
-			case !ready:
-				return "", finding(line+": Orca's runtime is not ready", "start Orca", "you")
-			case !regexp.MustCompile(`^` + release.VersionNumber + release.PreRelease + `$`).MatchString(runtime.AppVersion):
-				return "", finding(line+": Orca's version is not a version", "install an Orca within the range", "you")
-			case low:
-				return "", finding(line+": Orca is below the minimum", "install an Orca within the range", "you")
-			case high:
-				return "", warned(line + ": Orca is above the maximum")
-			}
-			return line, nil
-		}},
-		{"orca:settings", func() (string, error) { return orcaSettings(file, u.Orca.SupervisorApproves) }},
+		{"orca", func() (string, error) { return checkOrca(u.File, missing, statusErr, runtime) }},
+		{"orca:settings", func() (string, error) { return orcaSettings(u.File, u.Orca.SupervisorApproves) }},
 		{"orca:processes", harnessProcesses},
-		{"orca:clone", func() (string, error) {
-			if !ready {
-				return "", skipped("Orca's runtime is not ready")
-			}
-			clone, _, err := primaryCheckout(r)
-			if err != nil {
-				return "", err
-			}
-			add := "; to list it: orca repo add --path " + clone + " --json"
-			var list struct{ Result struct{ Repos []orcaRepo } }
-			if out, err := exec.Command("orca", "repo", "list", "--json").Output(); err != nil ||
-				json.Unmarshal(out, &list) != nil {
-				return "", warned("Orca's repository list cannot be read" + add)
-			}
-			i := slices.IndexFunc(list.Result.Repos, func(r orcaRepo) bool { return r.Path == clone })
-			if i < 0 {
-				return "", warned("Orca does not list " + clone + add)
-			}
-			if r := list.Result.Repos[i]; r.ExternalWorktreeVisibility != "show" {
-				return "", warned("Orca hides the worktrees git made in " + clone + "; to show them: orca repo set --repo id:" +
-					r.ID + " --external-worktree-visibility show")
-			}
-			return clone + " is listed, with the worktrees git made shown", nil
-		}},
+		{"orca:clone", func() (string, error) { return checkOrcaClone(r, ready) }},
 	}
+}
+
+// orcaStatus is the runtime orca status --json describes.
+type orcaStatus struct{ AppVersion, State string }
+
+// checkOrca is the line of orca: Orca's version against its range, and its runtime ready; missing is why Orca is not on
+// PATH, and statusErr why its status gave none. file is the user's settings, which turn the checks off.
+func checkOrca(file string, missing, statusErr error, runtime orcaStatus) (string, error) {
+	if missing != nil {
+		return "", finding("orca is not on PATH", "install Orca and launch it once, or turn orca.enabled off in "+file,
+			"you")
+	}
+	if statusErr != nil {
+		return "", finding("orca status --json gave no status ("+statusErr.Error()+")", "start Orca", "you")
+	}
+	line, low, high := orcaRange(orcaVersions, runtime.AppVersion)
+	line += "; runtime " + runtime.State
+	switch {
+	case runtime.State != "ready":
+		return "", finding(line+": Orca's runtime is not ready", "start Orca", "you")
+	case !regexp.MustCompile(`^` + release.VersionNumber + release.PreRelease + `$`).MatchString(runtime.AppVersion):
+		return "", finding(line+": Orca's version is not a version", "install an Orca within the range", "you")
+	case low:
+		return "", finding(line+": Orca is below the minimum", "install an Orca within the range", "you")
+	case high:
+		return "", warned(line + ": Orca is above the maximum")
+	}
+	return line, nil
+}
+
+// checkOrcaClone is the line of orca:clone: Orca lists the primary checkout and shows the worktrees git made there.
+func checkOrcaClone(r *git.Repo, ready bool) (string, error) {
+	if !ready {
+		return "", skipped("Orca's runtime is not ready")
+	}
+	clone, _, err := primaryCheckout(r)
+	if err != nil {
+		return "", err
+	}
+	add := "; to list it: orca repo add --path " + clone + " --json"
+	var list struct{ Result struct{ Repos []orcaRepo } }
+	if out, err := exec.Command("orca", "repo", "list", "--json").Output(); err != nil ||
+		json.Unmarshal(out, &list) != nil {
+		return "", warned("Orca's repository list cannot be read" + add)
+	}
+	i := slices.IndexFunc(list.Result.Repos, func(r orcaRepo) bool { return r.Path == clone })
+	if i < 0 {
+		return "", warned("Orca does not list " + clone + add)
+	}
+	if r := list.Result.Repos[i]; r.ExternalWorktreeVisibility != "show" {
+		return "", warned("Orca hides the worktrees git made in " + clone + "; to show them: orca repo set --repo id:" +
+			r.ID + " --external-worktree-visibility show")
+	}
+	return clone + " is listed, with the worktrees git made shown", nil
 }
 
 // orcaDocument is Orca's settings document, read from a copy of its database, with telemetry.optedIn at the top.

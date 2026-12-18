@@ -292,7 +292,6 @@ func rebaseAndVerify(
 			"owner",
 		)
 	}
-	commands := p.Verify.([]any)
 	wt, err := os.MkdirTemp("", "koryph-merge")
 	if err != nil {
 		return "", report.Fail("cannot make a temporary directory: %v", err)
@@ -325,9 +324,9 @@ func rebaseAndVerify(
 		" tracks files under .koryph/, which the merge writes before verify: runs"); err != nil {
 		return "", err
 	}
-	for _, command := range commands {
-		fmt.Fprintln(o.Out, "verify: "+command.(string))
-		cmd := exec.Command("sh", "-c", command.(string))
+	for _, command := range p.Verify.Commands {
+		fmt.Fprintln(o.Out, "verify: "+command)
+		cmd := exec.Command("sh", "-c", command)
 		cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Env = wt, o.Out, o.Err, job.VerifyEnv()
 		var exit *exec.ExitError
 		if err := cmd.Run(); errors.As(err, &exit) {

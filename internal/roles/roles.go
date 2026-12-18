@@ -278,10 +278,9 @@ func ProjectPages(r *git.Repo, c settings.Config, assets fs.FS) (Sources, error)
 		return Sources{}, report.Fail("cannot open the checkout: %v", err)
 	}
 	defer top.Close()
-	// project keeps the text of f if it is the exact path of a tracked file read as a regular file inside the checkout,
+	// project keeps the text of p if it is the exact path of a tracked file read as a regular file inside the checkout,
 	// and says whether it is.
-	project := func(f any) (bool, error) {
-		p, _ := f.(string)
+	project := func(p string) (bool, error) {
 		out, code, err := r.Run("ls-files", "-z", "--", ":(literal)"+p)
 		if err != nil || code != 0 || out != p+"\x00" {
 			return false, err
@@ -298,23 +297,22 @@ func ProjectPages(r *git.Repo, c settings.Config, assets fs.FS) (Sources, error)
 	}
 	for _, k := range slices.Sorted(maps.Keys(c.Instructions)) {
 		entry := "instructions." + k
-		list, isList := c.Instructions[k].([]any)
-		table, isTable := c.Instructions[k].(map[string]any)
+		in := c.Instructions[k]
 		_, isRole := roles[k]
 		switch {
-		case k == "replace" && isTable:
-			for _, installed := range slices.Sorted(maps.Keys(table)) {
-				at, by, wrongBefore := ".koryph/"+installed, table[installed], len(s.Wrong)
+		case k == "replace" && in.Table != nil:
+			for _, installed := range slices.Sorted(maps.Keys(in.Table)) {
+				at, by, wrongBefore := ".koryph/"+installed, in.Table[installed], len(s.Wrong)
 				if !slices.Contains(composed, at) {
 					s.Wrong = append(s.Wrong, entry+" "+installed+" is no page a role is composed from")
 				}
-				if tracked, err := project(by); err != nil {
+				if tracked, err := project(by.Path); err != nil {
 					return Sources{}, err
 				} else if !tracked {
-					s.Wrong = append(s.Wrong, fmt.Sprintf("%s %s %v is not a tracked file the checkout reads", entry, installed, by))
+					s.Wrong = append(s.Wrong, entry+" "+installed+" "+by.Printed+" is not a tracked file the checkout reads")
 					continue
 				}
-				s.replaced[at] = by.(string)
+				s.replaced[at] = by.Path
 				for _, t := range readFirst(s.text[s.replaced[at]], s.replaced[at]) {
 					if _, known := s.page(t); !strings.HasPrefix(installed, "roles/") || known {
 						continue
@@ -334,18 +332,17 @@ func ProjectPages(r *git.Repo, c settings.Config, assets fs.FS) (Sources, error)
 					s.Listed = append(s.Listed, at+" is replaced by "+s.replaced[at])
 				}
 			}
-		case (k == "all" || isRole) && isList:
-			for _, f := range list {
-				p, _ := f.(string)
-				tracked, err := project(f)
+		case (k == "all" || isRole) && in.List != nil:
+			for _, f := range in.List {
+				tracked, err := project(f.Path)
 				if err != nil {
 					return Sources{}, err
 				}
 				if !tracked {
-					s.Wrong = append(s.Wrong, fmt.Sprintf("%s %v is not a tracked file the checkout reads", entry, f))
-				} else if !slices.Contains(s.added[k], p) {
-					s.added[k] = append(s.added[k], p)
-					s.Listed = append(s.Listed, k+" adds "+p)
+					s.Wrong = append(s.Wrong, entry+" "+f.Printed+" is not a tracked file the checkout reads")
+				} else if !slices.Contains(s.added[k], f.Path) {
+					s.added[k] = append(s.added[k], f.Path)
+					s.Listed = append(s.Listed, k+" adds "+f.Path)
 				}
 			}
 		default:
@@ -477,153 +474,200 @@ func task(r *git.Repo, slug string) (string, plan.Plan, error) {
 
 // Run starts ROLE [PLAN] in its harness in koryph's place; as brief it prints the text instead and starts nothing.
 func Run(r *git.Repo, o report.IO, assets fs.FS, user, command string, args []string) error {
-	// Joined, a missing or extra argument is refused as a role.
-	name, slug := strings.Join(args, " "), ""
-	if len(args) == 2 {
-		name, slug = args[0], args[1]
-	}
-	roles, err := rolePages(assets)
+	l, err := compose(r, assets, user, command, args)
 	if err != nil {
 		return err
 	}
-	page, ok := roles[name]
-	if !ok {
-		return report.Refuse(
+	if command == "brief" {
+		fmt.Fprint(o.Out, instructions(l.name, l.src, l.s, l.guides, l.versions, l.skills)+l.work)
+		return nil
+	}
+	for _, w := range l.s.Warnings {
+		fmt.Fprintln(o.Err, "koryph role: warning: "+w)
+	}
+	if len(l.s.Harnesses) == 0 {
+		return report.Refuse("to start "+l.name, "the user lists no known harness", "set harnesses in "+l.s.File, "you")
+	}
+	argv, err := l.argv(r)
+	if err != nil {
+		return err
+	}
+	return start(r, argv)
+}
+
+// launch is what a role's start is composed from.
+type launch struct {
+	name  string
+	page  rolePage
+	roles map[string]rolePage
+	src   Sources
+	s     Settings
+	// What the plan names, which only the implementer's and the reviewer's start loads.
+	guides, skills []string
+	// The version pages that apply, by their guide's path.
+	versions map[string][]string
+	// The task after a blank line, or empty without a plan.
+	work string
+}
+
+// compose reads and checks what ROLE [PLAN] is composed from.
+func compose(r *git.Repo, assets fs.FS, user, command string, args []string) (launch, error) {
+	// Joined, a missing or extra argument is refused as a role.
+	l, slug := launch{name: strings.Join(args, " ")}, ""
+	if len(args) == 2 {
+		l.name, slug = args[0], args[1]
+	}
+	var err error
+	if l.roles, err = rolePages(assets); err != nil {
+		return l, err
+	}
+	var ok bool
+	if l.page, ok = l.roles[l.name]; !ok {
+		return l, report.Refuse(
 			"to start a role",
-			"there is no role '"+name+"'; the roles are "+strings.Join(slices.Sorted(maps.Keys(roles)), ", "),
+			"there is no role '"+l.name+"'; the roles are "+strings.Join(slices.Sorted(maps.Keys(l.roles)), ", "),
 			"koryph "+command+" ROLE [PLAN]",
 			"you",
 		)
 	}
 	c, err := settings.Load(r)
 	if err != nil {
-		return err
+		return l, err
 	}
-	src, err := ProjectPages(r, c, assets)
-	if err != nil {
-		return err
+	if l.src, err = ProjectPages(r, c, assets); err != nil {
+		return l, err
 	}
-	if err := src.Require(r); err != nil {
-		return err
+	if err := l.src.Require(r); err != nil {
+		return l, err
 	}
-	// The task follows the instructions after a blank line; only the implementer's and the reviewer's start loads
-	// what the plan names.
-	var work string
-	var guides, skills []string
-	var versions map[string][]string
 	if slug != "" {
 		text, p, err := task(r, slug)
 		if err != nil {
-			return err
+			return l, err
 		}
-		work = "\n" + text
-		if name == "implementer" || name == "reviewer" {
+		l.work = "\n" + text
+		if l.name == "implementer" || l.name == "reviewer" {
 			if wrong := SkillsWrong(r.Top, slug, p); wrong != nil {
-				return report.Refuse(
-					"to start "+name,
+				return l, report.Refuse(
+					"to start "+l.name,
 					strings.Join(wrong, "; "),
 					"correct skills: in plans/"+slug+".md on "+r.Main+", or install the skill through a plan",
 					"owner",
 				)
 			}
-			if guides, versions, err = planGuides(r, assets, p, c.Guides.Off); err != nil {
-				return err
+			if l.guides, l.versions, err = planGuides(r, assets, p, c.Guides.Off); err != nil {
+				return l, err
 			}
-			skills = p.Skills
+			l.skills = p.Skills
 		}
 	}
-	s, err := UserSettings(user, assets)
-	if err != nil {
-		return err
-	}
-	if command == "brief" {
-		fmt.Fprint(o.Out, instructions(name, src, s, guides, versions, skills)+work)
-		return nil
-	}
-	for _, w := range s.Warnings {
-		fmt.Fprintln(o.Err, "koryph role: warning: "+w)
-	}
-	if len(s.Harnesses) == 0 {
-		return report.Refuse("to start "+name, "the user lists no known harness", "set harnesses in "+s.File, "you")
-	}
-	h := s.Roles[name]
-	var argv []string
-	if h == "claude" {
-		agents := map[string]any{}
-		for _, a := range append([]string{name}, page.Starts...) {
-			// With orca.reviewer = "job" the reviewer runs once, as a recorded job, not as a sub-agent.
-			if s.Roles[a] != "claude" || a == "reviewer" && a != name && s.Orca.Reviewer == "job" {
-				continue
-			}
-			// What the plan adds goes to the named role alone, not to the roles it starts.
-			var g, k []string
-			var v map[string][]string
-			if a == name {
-				g, v, k = guides, versions, skills
-			}
-			agent := map[string]any{"description": roles[a].Description, "prompt": instructions(a, src, s, g, v, k)}
-			if m := s.model("claude", a); m != "" {
-				agent["model"] = m
-			}
-			if !roles[a].Write {
-				agent["tools"], agent["disallowedTools"], agent["permissionMode"] = []string{"Read", "Grep", "Glob", "Bash"},
-					[]string{"Edit", "Write", "NotebookEdit"}, "dontAsk"
-			}
-			agents["koryph-"+a] = agent
-		}
-		j, _ := json.Marshal(agents)
-		// One argument of a command is limited to 128 KiB on Linux.
-		if len(j) > 120_000 {
-			return report.Refuse(
-				"to start "+name,
-				fmt.Sprintf("its Claude Code agents are %d bytes, over the 120,000 one argument may hold", len(j)),
-				"run the roles it starts in another harness (roles in "+s.File+")",
-				"you",
-			)
-		}
-		argv = []string{"claude", "--agents", string(j), "--agent", "koryph-" + name}
-		if !page.Write {
-			// The session's sandbox keeps the shell from writing to the clone or committing; it needs absolute paths.
-			top, err := r.Must("rev-parse", "--show-toplevel")
-			if err != nil {
-				return err
-			}
-			common, err := r.CommonDir("")
-			if err != nil {
-				return err
-			}
-			deny := map[string]any{"denyWrite": []string{strings.TrimSpace(top), common}}
-			sandbox, _ := json.Marshal(
-				map[string]any{
-					"sandbox": map[string]any{
-						"enabled":                  true,
-						"failIfUnavailable":        true,
-						"allowUnsandboxedCommands": false,
-						"filesystem":               deny,
-					},
-				},
-			)
-			argv = append(argv, "--settings", string(sandbox))
-		}
-		if work != "" {
-			// The run-once form prints its verdict and exits; without a plan it would have nothing to answer.
-			if name == "reviewer" && s.Orca.Reviewer == "job" {
-				argv = append(argv, "--print")
-			}
-			argv = append(argv, strings.TrimPrefix(work, "\n"))
-		}
-	} else {
+	l.s, err = UserSettings(user, assets)
+	return l, err
+}
+
+// agent is a Claude Code agent as --agents takes it, its fields in the order of their JSON names.
+type agent struct {
+	Description     string   `json:"description"`
+	DisallowedTools []string `json:"disallowedTools,omitempty"`
+	Model           string   `json:"model,omitempty"`
+	PermissionMode  string   `json:"permissionMode,omitempty"`
+	Prompt          string   `json:"prompt"`
+	Tools           []string `json:"tools,omitempty"`
+}
+
+// sandbox is the Claude Code settings of a read-only role's session, its fields in the order of their JSON names.
+type sandbox struct {
+	Sandbox struct {
+		AllowUnsandboxedCommands bool `json:"allowUnsandboxedCommands"`
+		Enabled                  bool `json:"enabled"`
+		FailIfUnavailable        bool `json:"failIfUnavailable"`
+		Filesystem               struct {
+			DenyWrite []string `json:"denyWrite"`
+		} `json:"filesystem"`
+	} `json:"sandbox"`
+}
+
+// argv is the command line that starts l's role in its harness.
+func (l launch) argv(r *git.Repo) ([]string, error) {
+	h := l.s.Roles[l.name]
+	if h != "claude" {
 		// Each harness's command, its writing sandbox and what precedes the prompt.
 		cmd := map[string][3]string{
 			"codex": {"codex exec", "workspace-write", ""},
 			"grok":  {"grok", "workspace", "--single"},
 		}[h]
-		argv = append(strings.Fields(cmd[0]), "--sandbox", map[bool]string{false: "read-only", true: cmd[1]}[page.Write])
-		if m := s.model(h, name); m != "" {
+		argv := append(strings.Fields(cmd[0]), "--sandbox", map[bool]string{false: "read-only", true: cmd[1]}[l.page.Write])
+		if m := l.s.model(h, l.name); m != "" {
 			argv = append(argv, "--model", m)
 		}
-		argv = append(append(argv, strings.Fields(cmd[2])...), instructions(name, src, s, guides, versions, skills)+work)
+		return append(
+				append(argv, strings.Fields(cmd[2])...),
+				instructions(l.name, l.src, l.s, l.guides, l.versions, l.skills)+l.work,
+			),
+			nil
 	}
+	agents := map[string]agent{}
+	for _, a := range append([]string{l.name}, l.page.Starts...) {
+		// With orca.reviewer = "job" the reviewer runs once, as a recorded job, not as a sub-agent.
+		if l.s.Roles[a] != "claude" || a == "reviewer" && a != l.name && l.s.Orca.Reviewer == "job" {
+			continue
+		}
+		// What the plan adds goes to the named role alone, not to the roles it starts.
+		var g, k []string
+		var v map[string][]string
+		if a == l.name {
+			g, v, k = l.guides, l.versions, l.skills
+		}
+		ag := agent{
+			Description: l.roles[a].Description,
+			Prompt:      instructions(a, l.src, l.s, g, v, k),
+			Model:       l.s.model("claude", a),
+		}
+		if !l.roles[a].Write {
+			ag.Tools, ag.DisallowedTools, ag.PermissionMode = []string{"Read", "Grep", "Glob", "Bash"},
+				[]string{"Edit", "Write", "NotebookEdit"}, "dontAsk"
+		}
+		agents["koryph-"+a] = ag
+	}
+	j, _ := json.Marshal(agents)
+	// One argument of a command is limited to 128 KiB on Linux.
+	if len(j) > 120_000 {
+		return nil, report.Refuse(
+			"to start "+l.name,
+			fmt.Sprintf("its Claude Code agents are %d bytes, over the 120,000 one argument may hold", len(j)),
+			"run the roles it starts in another harness (roles in "+l.s.File+")",
+			"you",
+		)
+	}
+	argv := []string{"claude", "--agents", string(j), "--agent", "koryph-" + l.name}
+	if !l.page.Write {
+		// The session's sandbox keeps the shell from writing to the clone or committing; it needs absolute paths.
+		top, err := r.Must("rev-parse", "--show-toplevel")
+		if err != nil {
+			return nil, err
+		}
+		common, err := r.CommonDir("")
+		if err != nil {
+			return nil, err
+		}
+		var box sandbox
+		box.Sandbox.Enabled, box.Sandbox.FailIfUnavailable = true, true
+		box.Sandbox.Filesystem.DenyWrite = []string{strings.TrimSpace(top), common}
+		b, _ := json.Marshal(box)
+		argv = append(argv, "--settings", string(b))
+	}
+	if l.work != "" {
+		// The run-once form prints its verdict and exits; without a plan it would have nothing to answer.
+		if l.name == "reviewer" && l.s.Orca.Reviewer == "job" {
+			argv = append(argv, "--print")
+		}
+		argv = append(argv, strings.TrimPrefix(l.work, "\n"))
+	}
+	return argv, nil
+}
+
+// start runs argv in koryph's place, in the repository's top.
+func start(r *git.Repo, argv []string) error {
 	bin, err := exec.LookPath(argv[0])
 	if err == nil {
 		// The harness takes koryph's place, and its working directory with it.
