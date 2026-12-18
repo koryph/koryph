@@ -216,7 +216,10 @@ func TestOnboard(t *testing.T) {
 	shell := []string{"in the dev shell: koryph setup", "in the dev shell: koryph doctor", onboarderCall}
 	t.Run("an empty repository goes from nothing to the onboarder, in order", func(t *testing.T) {
 		out := r.ok(t, r.onboarding(confirm)...)
-		if calls := r.calls(); !slices.Equal(calls, append([]string{"nix flake lock", "commit", "push"}, shell...)) {
+		if calls := r.calls(); !slices.Equal(
+			calls,
+			append([]string{"nix flake lock", "commit", "nix eval", "push"}, shell...),
+		) {
 			t.Errorf("calls %q:\n%s", calls, out)
 		}
 	})
