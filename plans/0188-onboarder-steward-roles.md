@@ -53,17 +53,22 @@ the other to pass its checks. Both must merge before the recorded runs of AC10 t
    - adopt mode: UC3 steps 2 to 4 with 2b, 2c and 3a to 3c, the five areas, the 40 lines of each
      sub-agent, and ON1: only files git tracks and the read-only tracker command the project names;
    - UC2 4a, where `specs/*` may not change directly on the main branch;
-   - what it never writes: any file but `specs/project.md`, a feature spec, a plan; it starts no role;
+   - that it writes `specs/project.md` and no other file, and starts no role. Asked for a feature spec or
+     a plan, it refuses and names the steward, whose session starts the role that writes one (UC2);
    - that it ends with the owner's approval, and what its report holds.
 
 3. **`assets/roles/steward.md`:** `tier: planning`, `write: true`, no `starts:`. It reads first the
    project's `AGENTS.md` and the shared rules, nothing else. Its steps state:
 
-   - the reads of UC4 step 2, and that it reads nothing else to start;
+   - the reads of UC4 step 2, and that it reads nothing else to start; without a tracker command in the
+     project it works from the open plans alone (2a);
+   - the steering's state is doctor's `steering` line and nothing else. It reads that line before it starts
+     a designer or a planner. Only `ok` is approved: at `warn`, `skip` or with no such line it
+     starts neither, says what the line names and suggests the onboarder (3a);
    - its host: in a Rex pane it reads [`rex.md`](../assets/docs/rex.md), in a plain terminal
      [`terminal.md`](../assets/docs/terminal.md), linked outside the `Read first:` list; it names no
      other host;
-   - UC4 steps 3 to 5 with 3a to 3g, 4a and 5a, the three states of a plan and how git shows each;
+   - UC4 steps 3 to 5 with 3b to 3g, 4a and 5a, the three states of a plan and how git shows each;
    - UC5 steps 1 and 4;
    - what it never does: write or commit anything, read a feature spec, a diff or code, compact its
      context, or approve, merge or push, whatever `[autonomy]` delegates.
@@ -78,12 +83,24 @@ the other to pass its checks. Both must merge before the recorded runs of AC10 t
 
 5. **The host pages.** In both, `Start` and `Hand over` name every role the steward starts.
 
-   - `rex.md`: the `Start` row's first command serves a designer, a planner and, with the plan's slug
-     after the role, a supervisor; the text handed to a supervisor holds the steward's full pane ID,
-     which its report needs. `Observe` adds `rex --autostart=false block ls -s <S> --json`, which
-     lists the session's panes; the implementer reads `rex block ls --help` for the flags first. What
-     no recorded run has shown is marked `**Status:** planned` in its row, as
-     [0007](../docs/decisions/0007-cockpit-hosts.md) asks.
+   - `rex.md`, for the steward. The supervisor's own page does not change
+     ([budget](#start-budget)), so what it must know comes in the handoff.
+     - `Start`: the row's first command serves a designer and a planner, labelled with the role, and a
+       supervisor, labelled `supervisor-<slug>` and ended `koryph role supervisor <slug>`. The label is
+       what names the plan before its branch exists.
+     - `Observe`: `rex --autostart=false block ls -s <S> --json` lists each pane's `block_id` and `label`.
+       Before it starts a supervisor the steward reads it. A `supervisor-<slug>` pane for the plan means
+       one was started: it starts no second one and asks the owner (3e). Any other `supervisor-` pane is a
+       plan in work, also without a branch: it counts for the overlap of `files:` and for the one
+       supervisor at a time of the page's Limits (3f).
+     - `Hand over`: the text goes in on stdin from a here-document with a quoted delimiter, so the steward
+       writes no file; the row's `< task.txt` goes. It is sent once `program_status` shows the harness
+       ready. For a supervisor the page gives the text, with `<S>` and the steward's `block_id` filled in
+       from `whoami --json`: report the plan's end, and ask each question that is for the owner, by
+       `rex --autostart=false send -s <S> -b <steward ID> --submit` with the text on stdin; the answer
+       comes back as typed text in the supervisor's pane.
+     - What no recorded run has shown is marked `**Status:** planned` in its row, as
+       [0007](../docs/decisions/0007-cockpit-hosts.md) asks.
    - `terminal.md`: nothing lists sessions, so the steward asks the owner whether a supervisor for the
      plan already runs (UC4 3e).
 
@@ -106,8 +123,17 @@ the other to pass its checks. Both must merge before the recorded runs of AC10 t
      and every other role's arguments are as before. With a plan it is the task alone.
    - `TestRoleClaudeAgents`: the model row of each, tier planning.
    - One table of what the pages must state, as the planner's and the shared rules' sentences are
-     checked today: the onboarder's two modes, its one file and its end; the steward's reads, its
-     never-list and its milestones; the designer's step.
+     checked today, one row for each:
+     - the onboarder: its two modes, its one file, its end, and the refusal of a feature spec or a plan
+       that names the steward;
+     - the steward: its reads, its never-list, its milestones, and each refusal: steering not approved by
+       doctor's line (3a), writing or reading what another role does (3b), a plan not approved (3d), a
+       supervisor that may already run (3e), overlapping `files:` or the host's limit (3f);
+     - `rex.md`: the label `supervisor-<slug>`, the listing, and the handoff with both IDs;
+     - the designer: its step.
+   - `TestRoles`: the case with two harnesses and no entry compares the whole warning, which lists every
+     role without one. Its expected text gains `roles.onboarder` and `roles.steward`, in order; the
+     comparison stays exact.
    - `TestBudget` measures both by itself, since it runs over every page in `assets/roles/`.
 
 No generated page changes: koryph's help and command list come from the command table, which this plan
@@ -123,7 +149,7 @@ role may read. The pages use each host's own commands and add no queue or daemon
 
 About 10 added product lines, all in `roles.go`: the field with its comment (3) and the argument with
 its condition (4 to 6). Pages and tests are not counted. Expect about 60 lines of onboarder, 60 of
-steward, 15 in `specs.md`, 25 across the other pages, and 60 in the test.
+steward, 15 in `specs.md`, 40 across the other pages, and 80 in the test.
 
 ## Start budget
 
@@ -137,6 +163,8 @@ under 20 KB. Nothing goes into the shared rules, `workflow.md` or `review.md`.
 
 - **The roles' limits are instructions.** The steward may write (F5), so only its page stops it. AC12's
   recorded run looks for it.
+- **A supervisor may miss the handoff,** sent after its first turn has begun. It then reports in its own
+  pane, as its page says, and the steward still has git. AC12's run shows whether the text arrives.
 - **The first turn is seen with a stand-in only,** until AC10's run. If Claude Code treated the argument
   otherwise with `--agent`, the task of `koryph role <role> <plan>`, passed the same way, would fail too.
 - **A change of the steering stops approvals meanwhile.** `koryph approve`, `merge` and `push` refuse a
