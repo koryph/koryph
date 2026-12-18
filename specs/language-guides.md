@@ -21,8 +21,9 @@ guides in koryph's own words that adapt nothing, and on `go fix` as a `[[tool]]`
 guides, and every guide on by default unless the project turns it off) or of 2026-12-16 (on several
 versions of a language, or of a package a guide covers, at once, across projects and within one
 repository, from version pages per major loaded by the version a file's nearest declaring file
-names) or of 2026-12-17 (on the grammar of a version range, a declaring file that cannot be used,
-and the order of version pages), or a finding of the research a decision rests on. That research is beside the repository:
+names) or of 2026-12-17 (on a declaring file that cannot be used, and the order of version pages)
+or of 2026-12-18 (on which version ranges are read), or a finding of the research a decision rests
+on. That research is beside the repository:
 the spike's reading of published guidance, in
 `../research_notes/Go code review spike/idiom_guidance.md`, and the report on instruction length,
 in `../reports/Agent instruction length tradeoffs.md`, called the length report below.
@@ -670,14 +671,14 @@ cites.
     (or the prefix) to the top of the checkout, whose name is the source's `file`, that is tracked
     on the main branch and that holds one of the source's `fields` there. A file that holds none of
     them declares nothing, and the search goes on up (the decision of 2026-12-16).
-  - A field's value is read as a version range in npm's grammar (the owner's decision of
-    2026-12-17), a bare version being a range of one: it declares
-    each major the range admits, from its lowest to its highest, the highest capped at the newest
-    major a page of the guide lists for that source, or at the lowest where that is newer (`^5.1.0`
-    declares 5; `^4 || ^5` declares 4 and 5; `>=4` with pages for 4 and 5 declares 4 and 5; `>=6`
-    declares 6). Where several of the fields are present, the file declares every major any of them
-    admits. A value that is no range, such as `latest`, `*`, a tag, a path, a URL or `workspace:*`,
-    or a range that admits no version, is unreadable: the path loads no version page of that source,
+  - A field's value declares the major of each of its alternatives, `||` separating alternatives (the
+    owner's decision of 2026-12-18, in place of npm's whole range grammar). An alternative is one
+    version in npm's form, alone or right after `^`, `~` or `=`, with or without a `v`, which stays
+    within one major: `^5.1.0`, `~5.1`, `5.x` and `^5.0.0-rc.1` declare 5; `^4 || ^5` declares 4 and 5. Where
+    several of the fields are present, the file declares every major any of them does.
+  - A value with any other alternative is unreadable: a range that can span majors, such as `>=4`,
+    `>=4 <6`, `<5` or `4 - 5`, every other use of a comparator or of two in a row, a malformed
+    version such as `5.`, and `latest`, `*`, a tag, a path, a URL or `workspace:*`. The path loads no version page of that source,
     the search stops there, and doctor warns (F16). A file that holds a named field whose value is
     unreadable, or that does not parse in the format its name gives, is unusable: the path loads no
     version page of that source, the search stops there, and doctor warns, naming the field or the
@@ -992,8 +993,9 @@ file `zz.json` by the fields `dependencies.zz`, `devDependencies.zz` and `peerDe
   - `peerDependencies.zz` `"^4 || ^5"`: page 4 then page 5; no warning;
   - `dependencies.zz` `"^5.0.0"` and `overrides.zz` `"^4.0.0"`: page 5 only; no warning;
   - `overrides.zz` `"^5.0.0"` only: page 4, from the root; no warning;
-  - `dependencies.zz` `"<5"`: page 4; a warning naming `app/zz.json` and majors 0 to 3;
-  - `dependencies.zz` `">=6"`: page 5; a warning naming `app/zz.json` and major 6;
+  - `dependencies.zz` `">=4"`: no version page; a warning naming `app/zz.json`, the guide and the
+    text it could not read;
+  - `dependencies.zz` `"^6 || ^7"`: page 5; a warning naming `app/zz.json` and majors 6 to 7;
   - `dependencies.zz` `"workspace:*"`: no version page; a warning naming `app/zz.json`, the guide
     and the text it could not read.
 

@@ -437,8 +437,7 @@ acceptance criteria that check the use case.
   ([orca](orca.md) F21).
 - **F12 Harness files** (UC1, UC9, UC10; AC11). koryph writes no file for a harness, in the
   clone or in a harness's home: what a role needs in context reaches its harness in the
-  arguments `koryph role` starts it with. Dev-shell entry removes the sub-agent files koryph 0.1.0
-  wrote. **Status:** planned ([onboarding](onboarding.md) F3): `koryph onboard` writes the
+  arguments `koryph role` starts it with. **Status:** planned ([onboarding](onboarding.md) F3): `koryph onboard` writes the
   project's own `CLAUDE.md` and `.claude/settings.json` once, when absent.
 - **F13 Review independence** (UC5, UC6, UC9; AC17). A review has one of three levels, strongest
   first: `harness` (the reviewer runs in another harness than the implementer), `model`
@@ -612,8 +611,8 @@ says so.
   role reads first and the role's page, each once, and with a plan the task of UC10 1e;
   `koryph brief` prints that text and starts nothing; a refusal starts no harness; the reviewer's and auditor's are started read-only by that harness's own permission
   mechanism; koryph writes no file for a
-  harness in the clone or in a harness's home, and dev-shell entry removes the sub-agent
-  files koryph 0.1.0 wrote; a role whose harness the user does not list runs in the first
+  harness in the clone or in a harness's home; a role whose harness the user does not list runs in
+  the first
   they list, with a warning. **Status:** planned ([onboarding](onboarding.md) AC1, AC7): the
   interactive starts of UC10 2d, and the two files `koryph onboard` writes once.
 
