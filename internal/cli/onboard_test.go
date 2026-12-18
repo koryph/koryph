@@ -358,6 +358,12 @@ func TestOnboardRefusals(t *testing.T) {
 		}, "main and origin's have diverged"},
 		{"a hook of koryph's", func(_ *testing.T, r *repo) { r.git("koryph", "setup") },
 			"installed before the bootstrap is on origin: applypatch-msg, commit-msg"},
+		{"a hook of koryph's in a project that runs koryph already", func(t *testing.T, r *repo) {
+			r.byHand(t, map[string]string{"CLAUDE.md": "", ".claude/settings.json": ""})
+			r.published()
+			r.git("koryph", "setup")
+		}, "the project runs koryph already, and origin's main lacks CLAUDE.md, .claude/settings.json. " +
+			"Next: add what is missing by a plan, then koryph role onboarder (owner)\n"},
 		{"an untracked file outside the owned ones", func(_ *testing.T, r *repo) { r.write("docs/mine.md", "mine\n") },
 			"outside the files koryph writes: docs/mine.md"},
 		{"a staged change outside the owned ones", func(_ *testing.T, r *repo) { r.stage("a.txt", "b\n") },

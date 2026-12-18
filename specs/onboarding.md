@@ -87,9 +87,11 @@ flowchart TB
     bootstrap is published. It goes to step 7, whatever later commits or changes to other files
     the clone holds, which it neither pushes nor touches, and whether or not hooks are installed,
     since setup may have stopped half-way and is safe to repeat.
-  - 2h. A hook of koryph's is installed and the bootstrap is not published: refused, naming the
-    owner's step: remove the hook calls `koryph setup` wrote in the clone's git directory and run it
-    again.
+  - 2h. A hook of koryph's is installed and the bootstrap is not published: refused. With
+    `trust/approvers` on the remote's main branch the project runs koryph already, so its hooks stay:
+    the refusal names the absent owned files and the owner's step, add them by a plan, then
+    `koryph role onboarder`. Without it, setup ran too early: the owner's step is to remove the hook
+    calls `koryph setup` wrote in the clone's git directory and run the command again.
   - Every refusal of step 2 writes nothing in the checkout, `.koryph/` included, and commits nothing.
   - 3a. The lock fails, or 4a. the commit fails: the files stay, uncommitted; a rerun goes on from
     there.
@@ -319,7 +321,8 @@ says "recorded run".
   owned files; no remote; a remote that cannot be fetched; no signing key; no `user.email`; a local
   commit that is not the bootstrap commit, with and without a main branch on the remote; diverged
   branches; a local branch behind the remote's; a `koryph.toml` that does not load; a hook of koryph's
-  installed with an owned file absent from the remote's main branch. A commit that changes only
+  installed with an owned file absent from the remote's main branch, with `trust/approvers` there, where
+  the next step is a plan, and without it. A commit that changes only
   `AGENTS.md`, with other owned files absent, is such a local commit.
 - [ ] AC3: with a present owned file that does not pass, each lack of each file is printed and nothing
   is written, `.koryph/` included: among them a dev shell with koryph at a version without

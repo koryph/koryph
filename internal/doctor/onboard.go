@@ -348,12 +348,14 @@ func (b *onboarding) find() (bootstrap, error) {
 	} else if !current {
 		return 0, b.refuseOutdated()
 	}
-	if published, err := b.held(b.remote); err != nil {
+	published, err := b.held(b.remote)
+	if err != nil {
 		return 0, err
-	} else if len(published) == len(b.files) {
+	}
+	if len(published) == len(b.files) {
 		return bootstrapPublished, nil
 	}
-	if err := b.refuseHooks(); err != nil {
+	if err := b.refuseHooks(published); err != nil {
 		return 0, err
 	}
 	if err := b.refuseOtherChanges(); err != nil {
@@ -400,7 +402,9 @@ func (b *onboarding) refuseOutdated() error {
 }
 
 // refuseHooks refuses a clone with a hook that calls koryph: the bootstrap commit and its push would be stopped.
-func (b *onboarding) refuseHooks() error {
+// published is the owned files on origin's main branch. With trust/approvers there a plan can be approved, so the
+// project runs koryph already and keeps its hooks.
+func (b *onboarding) refuseHooks(published []string) error {
 	dir, err := b.r.CommonDir("hooks")
 	if err != nil {
 		return err
@@ -414,6 +418,11 @@ func (b *onboarding) refuseHooks() error {
 	}
 	if calls == nil {
 		return nil
+	}
+	if slices.Contains(published, "trust/approvers") {
+		absent := slices.DeleteFunc(slices.Clone(b.paths), func(p string) bool { return slices.Contains(published, p) })
+		return report.Refuse("the onboarding", "the project runs koryph already, and origin's "+b.r.Main+" lacks "+
+			strings.Join(absent, ", "), "add what is missing by a plan, then koryph role onboarder", "owner")
 	}
 	return b.refuse("hooks of koryph's are installed before the bootstrap is on origin: "+strings.Join(calls, ", "),
 		"remove their koryph hook calls from "+dir)

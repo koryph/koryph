@@ -86,11 +86,16 @@ set them in Orca's window.
 
 ## `koryph onboard` refuses
 
-Its refusal names the next step, and running it again is safe. Three need more than their line says.
+Its refusal names the next step, and running it again is safe. Four need more than their line says.
 
-- **Hooks of koryph's are installed, but the bootstrap is not on `origin`.** `koryph setup` ran too
-  early, and its hooks would stop the bootstrap commit. Remove the files the refusal names from the
-  clone's git directory, or only the `koryph hook` call from a hook that is yours.
+- **The project runs koryph already, and `origin`'s `main` lacks a file.** The files were not all needed
+  before, for example without Claude. Keep the hooks. Add what the refusal names by a plan, each
+  [as the command writes it](install.md#the-bootstrap-owner-once-per-project), then run
+  `koryph role onboarder`.
+- **Hooks of koryph's are installed, but the bootstrap is not on `origin`.** `trust/approvers` is not
+  there either, so `koryph setup` ran too early, and its hooks would stop the bootstrap commit. Remove
+  the files the refusal names from the clone's git directory, or only the `koryph hook` call from a hook
+  that is yours.
 - **`origin` did not take the push,** as one that protects its main branch does. The bootstrap
   commit stays on the local `main` and no hook is installed. Push it, by the id the refusal names, to
   a branch (`git push origin <id>:refs/heads/<branch>`) and bring it to the remote's `main` by the
