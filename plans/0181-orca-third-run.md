@@ -443,13 +443,15 @@ only a transcript's last 50 entries.
 
 12. **Remove (7a):** A's worktree, as 0123's.
 
-13. **Close:** read the version, then 0123's step 14, the coordinator's terminal last. If any reading
-    since cue 7 was not the run version, or could not be taken, every check of this run that was
-    not complete at the last reading before it that gave the run version is `fail`, its Observed
-    naming both readings, and every measure taken after that reading is `unavailable (<reason>)`.
-    Carried rows stand.
+13. **Close:** read the version, then 0123's step 14, the coordinator's terminal last.
 
 14. **Cues 13 and 14.** Stop the ps log. The Orca entries stay, as after 0128.
+
+**If the version drifts.** This holds for every Result, after an early stop too. If any reading
+since cue 7 was not the run version, or could not be taken, a must of this run that was not
+complete at the last reading before it that gave the run version is `fail`, and a finding is
+`not run`, each Observed naming both readings; every measure taken after that reading is
+`unavailable (<reason>)`. Carried rows stand.
 
 ## Checks
 
