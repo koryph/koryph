@@ -42,29 +42,34 @@ func TestSteady(t *testing.T) {
 	for _, c := range []struct {
 		name    string
 		withWal bool
-		step    func()
+		step    func() error
 		same    bool
 	}{
-		{"a step that copies, then lengthens the -wal", true, func() {
+		{"a step that copies, then lengthens the -wal", true, func() error {
 			_ = copyFiles(copyTo, db, wal)
 			f, _ := os.OpenFile(wal, os.O_APPEND|os.O_WRONLY, 0)
 			_, _ = f.WriteString("more")
 			_ = f.Close()
 			_ = os.Chtimes(wal, then, then)
+			return nil
 		}, false},
-		{"a step that sets the database's modification time", true, func() {
+		{"a step that sets the database's modification time", true, func() error {
 			_ = os.Chtimes(db, time.Unix(1e9, 0), time.Unix(1e9, 0))
+			return nil
 		}, false},
-		{"a step that creates a -wal where there was none", false, func() { _ = os.WriteFile(wal, nil, 0o644) }, false},
-		{"the real step, with nothing changed", true, func() {
-			if err := copyFiles(copyTo, db, wal); err != nil {
-				t.Error(err)
-			}
-		}, true},
+		{"a step that creates a -wal where there was none", false, func() error {
+			_ = os.WriteFile(wal, nil, 0o644)
+			return nil
+		}, false},
+		{"the real step, with nothing changed", true, func() error { return copyFiles(copyTo, db, wal) }, true},
 	} {
 		reset(c.withWal)
 		t.Run(c.name, func(t *testing.T) {
-			if same := steady(c.step, db, wal); same != c.same {
+			same, err := steady(c.step, db, wal)
+			if err != nil {
+				t.Error(err)
+			}
+			if same != c.same {
 				t.Errorf("steady = %v", same)
 			}
 		})

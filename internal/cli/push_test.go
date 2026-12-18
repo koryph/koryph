@@ -5,6 +5,7 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -382,10 +383,17 @@ func TestPushDelegate(t *testing.T) {
 }
 
 func TestConfirmAnswer(t *testing.T) {
-	stopped := func(answer string) (s any) {
-		defer func() { s = recover() }()
-		report.Answered("the push", strings.NewReader(answer))
-		return nil
+	// A refusal's line and status, as report.Exit maps them; nil when the answer is taken.
+	type stop struct {
+		Msg    string
+		Status int
+	}
+	stopped := func(answer string) any {
+		err := report.Answered("the push", strings.NewReader(answer))
+		if err == nil {
+			return nil
+		}
+		return stop{err.Error(), report.Exit(report.IO{Err: io.Discard}, "push", err)}
 	}
 	for _, a := range []string{"y", "Y", "yes", "YES", "Yes", " y "} {
 		for _, answer := range []string{a, a + "\n"} {
@@ -396,7 +404,7 @@ func TestConfirmAnswer(t *testing.T) {
 			})
 		}
 	}
-	want := report.Stop{
+	want := stop{
 		Msg:    "refused the push: it was not confirmed, so nothing was done. Next: run it again and answer y (owner)",
 		Status: report.Refused,
 	}

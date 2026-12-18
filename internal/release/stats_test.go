@@ -133,7 +133,11 @@ func (r *repo) plan(slug, status string) {
 // collected returns collectStats's figures of r as a new run of koryph release 1.2.3 reads them, with koryph's
 // repository at address: the main branch's name and commit read afresh, as a process starts with them.
 func (r *repo) collected(address string) stats {
-	return collectStats(git.Open(r.dir, ""), "1.2.3 abc1234", address, "1.2.3")
+	s, err := collectStats(git.Open(r.dir, ""), "1.2.3 abc1234", address, "1.2.3")
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return s
 }
 
 // releasesAt makes an empty git repository for koryph's releases and returns its address.
@@ -385,11 +389,14 @@ func TestStatsRelease(t *testing.T) {
 		if _, err := os.Stat(object); !os.IsNotExist(err) {
 			t.Fatalf("%s is still there: %v", object, err)
 		}
-		if out, err := r.try("rev-list", "--count", "main"); err == nil {
-			t.Fatalf("git rev-list --count main walked main: %s", out)
+		words, err := r.try("rev-list", "--count", "main")
+		if err == nil {
+			t.Fatalf("git rev-list --count main walked main: %s", words)
 		}
 		r.ok(t, "ls-tree", "main")
-		why := "git rev-list failed with exit status 128. Next: koryph doctor"
+		// git's own words, its lines on one line.
+		why := "git rev-list failed with exit status 128: " +
+			strings.Join(strings.Split(strings.TrimSpace(words), "\n"), "; ") + ". Next: koryph doctor"
 		jsonIs(t, r.collected(address), fmt.Sprintf(`{"version":{"project":"","koryph":"","error":"%s"},`+
 			`"lines":{"commit":"%s","product":7,"tests":0,"docs":0},`+
 			`"plans":{"draft":0,"approved":0,"done":0,"other":0,"approved_plans":[],"other_plans":[]},`+

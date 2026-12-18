@@ -25,31 +25,51 @@ import (
 
 var jobName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
-func Run(repo *git.Repo, o report.IO, name string, words []string) int {
+// Run runs job name's command line, words joined, recording it, and returns its exit status.
+func Run(repo *git.Repo, o report.IO, name string, words []string) (int, error) {
 	if !jobName.MatchString(name) || name == "." || name == ".." {
-		report.Refuse("the job", "bad job name '"+name+"'", "name it with letters, digits, _ . - (not . or ..)", "you")
+		return 0, report.Refuse(
+			"the job",
+			"bad job name '"+name+"'",
+			"name it with letters, digits, _ . - (not . or ..)",
+			"you",
+		)
 	}
 	if len(words) == 0 {
-		report.Refuse("the job", "no command line was given", "koryph job "+name+" LINE..., or '' for an empty one", "you")
+		return 0, report.Refuse(
+			"the job",
+			"no command line was given",
+			"koryph job "+name+" LINE..., or '' for an empty one",
+			"you",
+		)
 	}
 	line := strings.Join(words, " ")
-	locks := repo.CommonDir("koryph/job-locks")
+	locks, err := repo.CommonDir("koryph/job-locks")
+	if err != nil {
+		return 0, err
+	}
 	_ = os.MkdirAll(locks, 0o755)
 	held, err := os.OpenFile(filepath.Join(locks, name), os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
-		report.Fail("cannot open the lock of job %s: %v", name, err)
+		return 0, report.Fail("cannot open the lock of job %s: %v", name, err)
 	}
 	// Open until the job returns: closing it, as the garbage collector would, drops the lock.
 	defer held.Close()
 	// A POSIX lock, unlike flock, can be read without being taken, so listing never refuses a job.
 	err = syscall.FcntlFlock(held.Fd(), syscall.F_SETLK, &syscall.Flock_t{Type: syscall.F_WRLCK})
 	if errors.Is(err, syscall.EAGAIN) || errors.Is(err, syscall.EACCES) {
-		report.Refuse("the job", "job "+name+" is running", "wait for it to end, or choose another name", "you")
+		return 0, report.Refuse("the job", "job "+name+" is running", "wait for it to end, or choose another name", "you")
 	} else if err != nil {
-		report.Fail("cannot lock job %s: %v", name, err)
+		return 0, report.Fail("cannot lock job %s: %v", name, err)
 	}
-	dir := repo.CommonDir("koryph/jobs/" + name)
-	commit, code := repo.Run("rev-parse", "--verify", "--quiet", "HEAD")
+	dir, err := repo.CommonDir("koryph/jobs/" + name)
+	if err != nil {
+		return 0, err
+	}
+	commit, code, err := repo.Run("rev-parse", "--verify", "--quiet", "HEAD")
+	if err != nil {
+		return 0, err
+	}
 	if code != 0 {
 		commit = "none\n"
 	}
@@ -59,11 +79,11 @@ func Run(repo *git.Repo, o report.IO, name string, words []string) int {
 	_ = os.WriteFile(filepath.Join(dir, "commit"), []byte(commit), 0o644)
 	out, err := os.Create(filepath.Join(dir, "output"))
 	if err != nil {
-		report.Fail("cannot write the record of job %s: %v", name, err)
+		return 0, report.Fail("cannot write the record of job %s: %v", name, err)
 	}
 	r, w, err := os.Pipe()
 	if err != nil {
-		report.Fail("cannot make a pipe for job %s: %v", name, err)
+		return 0, report.Fail("cannot make a pipe for job %s: %v", name, err)
 	}
 	cmd := exec.Command("sh", "-c", line)
 	// One pipe for both streams keeps their order.
@@ -76,7 +96,7 @@ func Run(repo *git.Repo, o report.IO, name string, words []string) int {
 	// write instead of killing koryph job.
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	if err := cmd.Start(); err != nil {
-		report.Fail("cannot run job %s: %v", name, err)
+		return 0, report.Fail("cannot run job %s: %v", name, err)
 	}
 	w.Close()
 	buf, shown := make([]byte, 64<<10), true
@@ -138,17 +158,25 @@ wait:
 	}
 	exit := state.Sys().(syscall.WaitStatus)
 	if stop != nil {
-		return 128 + int(stop.(syscall.Signal))
+		return 128 + int(stop.(syscall.Signal)), nil
 	}
 	if exit.Signaled() {
-		return 128 + int(exit.Signal())
+		return 128 + int(exit.Signal()), nil
 	}
 	_ = os.WriteFile(filepath.Join(dir, "status"), []byte(strconv.Itoa(exit.ExitStatus())+"\n"), 0o644)
-	return exit.ExitStatus()
+	return exit.ExitStatus(), nil
 }
 
-func List(r *git.Repo, o report.IO) {
-	records, locks := r.CommonDir("koryph/jobs"), r.CommonDir("koryph/job-locks")
+// List prints each recorded job: its name, its commit and its state.
+func List(r *git.Repo, o report.IO) error {
+	records, err := r.CommonDir("koryph/jobs")
+	if err != nil {
+		return err
+	}
+	locks, err := r.CommonDir("koryph/job-locks")
+	if err != nil {
+		return err
+	}
 	entries, _ := os.ReadDir(records)
 	for _, e := range entries {
 		commit, _ := os.ReadFile(filepath.Join(records, e.Name(), "commit"))
@@ -165,6 +193,7 @@ func List(r *git.Repo, o report.IO) {
 		}
 		fmt.Fprintln(o.Out, e.Name(), strings.TrimSpace(string(commit)), state)
 	}
+	return nil
 }
 
 // VerifyEnv is the environment of a verify: line, as the owner would type it: the merge's own

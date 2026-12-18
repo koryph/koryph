@@ -731,18 +731,18 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
 
 ### Errors and types
 
-- [ ] AC7: from row 5's commit on, and when the plan merges, no refusal or failure is raised by
+- [x] AC7: from row 5's commit on, and when the plan merges, no refusal or failure is raised by
   panic, no panicking form remains, and `recover` remains only where a crash is reported (a
   doctor check, a command's entry); at row 5's commit every existing test of a refusal's or a
   failure's text and exit status passes unchanged, but those F8 and F9 change.
-- [ ] AC8: at row 5's commit the existing tests of an approval, a merge, a release and an
+- [x] AC8: at row 5's commit the existing tests of an approval, a merge, a release and an
   upgrade that stop part-way pass unchanged: the main branch, the tag and the flake's files
   are as before the step; when the plan merges they still pass.
-- [ ] AC9: for each undoing of F8, the reset, the tag's deletion and the restore, with its
+- [x] AC9: for each undoing of F8, the reset, the tag's deletion and the restore, with its
   step made to fail and the undoing made to fail too, the line on standard error holds the
   first failure and then the undoing's, says the state may not be as before and not that it
   was restored, and the exit status is the first's.
-- [ ] AC10: with a `git` child made to fail, koryph's failure line holds the text git wrote
+- [x] AC10: with a `git` child made to fail, koryph's failure line holds the text git wrote
   on standard error, the subcommand and the exit status.
 - [ ] AC11: a plan whose `verify:` is not a list of commands is refused by `koryph approve`
   with today's message; one approved before that check is shown by `koryph review` and merged

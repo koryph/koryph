@@ -47,26 +47,36 @@ func Places(user string) (pool, slots string) {
 	return filepath.Join(user, "hosts"), slots
 }
 
-func readPool(file string) []byte {
+func readPool(file string) ([]byte, error) {
 	text, err := os.ReadFile(file)
 	if err != nil {
-		report.Refuse("the job", "there is no host pool at "+file, "create it as .koryph/docs/compute.md shows", "owner")
+		return nil, report.Refuse(
+			"the job",
+			"there is no host pool at "+file,
+			"create it as .koryph/docs/compute.md shows",
+			"owner",
+		)
 	}
-	return text
+	return text, nil
 }
 
-func Pool(file string) []string {
+// Pool is the lines of the host pool file that hold an entry, each without its comment.
+func Pool(file string) ([]string, error) {
+	text, err := readPool(file)
+	if err != nil {
+		return nil, err
+	}
 	var lines []string
-	for _, line := range strings.Split(string(readPool(file)), "\n") {
+	for _, line := range strings.Split(string(text), "\n") {
 		if line, _, _ = strings.Cut(line, "#"); strings.TrimSpace(line) != "" {
 			lines = append(lines, line)
 		}
 	}
-	return lines
+	return lines, nil
 }
 
 // lock locks file with how, through flock, and keeps it open; nil only when a non-blocking lock is held elsewhere.
-func lock(flock func(fd, how int) error, file string, how int) *os.File {
+func lock(flock func(fd, how int) error, file string, how int) (*os.File, error) {
 	_ = os.MkdirAll(filepath.Dir(file), 0o755)
 	f, err := os.OpenFile(file, os.O_CREATE|os.O_WRONLY, 0o644)
 	if err == nil {
@@ -74,20 +84,35 @@ func lock(flock func(fd, how int) error, file string, how int) *os.File {
 	}
 	if err == syscall.EWOULDBLOCK && how&syscall.LOCK_NB != 0 {
 		f.Close()
-		return nil
+		return nil, nil
 	}
 	if err != nil {
-		report.Fail("cannot lock %s: %v", file, err)
+		return nil, report.Fail("cannot lock %s: %v", file, err)
 	}
-	return f
+	return f, nil
 }
 
-func Remote(r *git.Repo, o report.IO, user string, flock func(fd, how int) error, target, want, platform string) int {
+// Remote runs make target on a host of the pool that want and platform match, waiting for a slot when every one is
+// busy, and returns the job's exit status.
+func Remote(
+	r *git.Repo,
+	o report.IO,
+	user string,
+	flock func(fd, how int) error,
+	target, want, platform string,
+) (int, error) {
 	if !regexp.MustCompile(`^[A-Za-z0-9_.-]+$`).MatchString(target) {
-		report.Refuse("the job", "bad target name '"+target+"'", "name a make target (letters, digits, _ . -)", "you")
+		return 0, report.Refuse(
+			"the job",
+			"bad target name '"+target+"'",
+			"name a make target (letters, digits, _ . -)",
+			"you",
+		)
 	}
-	if _, code := r.Run("rev-parse", "-q", "--verify", r.MainRef()); code != 0 {
-		report.Refuse(
+	if _, code, err := r.Run("rev-parse", "-q", "--verify", r.MainRef()); err != nil {
+		return 0, err
+	} else if code != 0 {
+		return 0, report.Refuse(
 			"the job",
 			"there is no branch "+r.Main+" to send with it",
 			"create it from origin's (git branch "+r.Main+" origin/"+r.Main+")",
@@ -96,14 +121,18 @@ func Remote(r *git.Repo, o report.IO, user string, flock func(fd, how int) error
 	}
 	file, slots := Places(user)
 	for {
+		pool, err := Pool(file)
+		if err != nil {
+			return 0, err
+		}
 		first := ""
-		for _, line := range Pool(file) {
+		for _, line := range pool {
 			f := append(strings.Fields(line), "", "", "")
 			if f[2] != "on" || want != "auto" && want != f[0] || platform != "any" && platform != f[1] {
 				continue
 			}
 			if !regexp.MustCompile(`^[1-9][0-9]*$`).MatchString(cmp.Or(f[3], "1")) {
-				report.Refuse(
+				return 0, report.Refuse(
 					"the job",
 					"bad slot count '"+f[3]+"' for "+f[0]+" in "+file,
 					"correct that line of the pool",
@@ -112,24 +141,31 @@ func Remote(r *git.Repo, o report.IO, user string, flock func(fd, how int) error
 			}
 			n, _ := strconv.Atoi(cmp.Or(f[3], "1"))
 			for i := 1; i <= n; i++ {
-				if l := lock(
-					flock,
-					filepath.Join(slots, f[0]+"."+strconv.Itoa(i)+".lock"),
-					syscall.LOCK_EX|syscall.LOCK_NB,
-				); l != nil {
+				l, err := lock(flock, filepath.Join(slots, f[0]+"."+strconv.Itoa(i)+".lock"), syscall.LOCK_EX|syscall.LOCK_NB)
+				if err != nil {
+					return 0, err
+				}
+				if l != nil {
 					return job(r, o, f[0], target, l)
 				}
 			}
 			first = cmp.Or(first, f[0])
 		}
 		if first == "" {
-			report.Refuse("the job", "no enabled host matches host '"+want+"', platform '"+platform+"'",
+			return 0, report.Refuse("the job", "no enabled host matches host '"+want+"', platform '"+platform+"'",
 				"choose another HOST or PLATFORM, or enable a host (koryph host)", "owner")
 		}
 		fmt.Fprintln(o.Err, "remote: every slot is busy; waiting for "+first)
-		l := lock(flock, filepath.Join(slots, first+".1.lock"), syscall.LOCK_EX)
+		l, err := lock(flock, filepath.Join(slots, first+".1.lock"), syscall.LOCK_EX)
+		if err != nil {
+			return 0, err
+		}
 		// The owner may have disabled the host meanwhile; then choose again.
-		for _, line := range Pool(file) {
+		if pool, err = Pool(file); err != nil {
+			l.Close()
+			return 0, err
+		}
+		for _, line := range pool {
 			if f := append(
 				strings.Fields(line),
 				"",
@@ -145,7 +181,7 @@ func Remote(r *git.Repo, o report.IO, user string, flock func(fd, how int) error
 
 // job pipes a bundle of HEAD and main into the job script on host and returns its exit status.
 // The job's process inherits the slot lock, so a job left running keeps its slot.
-func job(r *git.Repo, o report.IO, host, target string, slot *os.File) int {
+func job(r *git.Repo, o report.IO, host, target string, slot *os.File) (int, error) {
 	fmt.Fprintln(o.Err, "remote: job on "+host)
 	cmd := exec.Command("sh", "-c", jobScript, "job", target, r.Main)
 	if host != "local" {
@@ -167,7 +203,7 @@ func job(r *git.Repo, o report.IO, host, target string, slot *os.File) int {
 		err = bundle.Start()
 	}
 	if err != nil {
-		report.Fail("cannot start git bundle: %v", err)
+		return 0, report.Fail("cannot start git bundle: %v", err)
 	}
 	out.Close()
 	cmd.Stdin, cmd.Stdout, cmd.Stderr, cmd.ExtraFiles = in, o.Out, o.Err, []*os.File{slot}
@@ -175,19 +211,20 @@ func job(r *git.Repo, o report.IO, host, target string, slot *os.File) int {
 	// Closing our read end lets git end when the job stopped reading early.
 	in.Close()
 	if failed := bundle.Wait(); cmd.ProcessState == nil || failed != nil && err == nil {
-		report.Fail("the job on %s failed: %v", host, cmp.Or(err, failed))
+		return 0, report.Fail("the job on %s failed: %v", host, cmp.Or(err, failed))
 	}
 	// ssh exits 255 for its own errors, such as a host it cannot reach.
 	if host != "local" && cmd.ProcessState.ExitCode() == 255 {
-		report.Refuse("the job", "ssh could not run it on "+host+" (exit status 255)",
+		return 0, report.Refuse("the job", "ssh could not run it on "+host+" (exit status 255)",
 			"check that "+host+" is up, or turn it off (koryph host "+host+" off)", "owner")
 	}
-	return cmd.ProcessState.ExitCode()
+	return cmd.ProcessState.ExitCode(), nil
 }
 
-func SetHost(o report.IO, user string, flock func(fd, how int) error, name, state string) {
+// SetHost turns host name of the pool on or off, as state says.
+func SetHost(o report.IO, user string, flock func(fd, how int) error, name, state string) error {
 	if state != "on" && state != "off" {
-		report.Refuse(
+		return report.Refuse(
 			"the pool change",
 			"the state must be on or off, not '"+state+"'",
 			"use koryph host NAME on or koryph host NAME off",
@@ -196,20 +233,32 @@ func SetHost(o report.IO, user string, flock func(fd, how int) error, name, stat
 	}
 	// An empty or blank name matches any indented entry by its indent and would rewrite that entry's platform.
 	if strings.TrimSpace(name) == "" {
-		report.Refuse("the pool change", "the host name is empty", "name a host that koryph hosts lists", "you")
+		return report.Refuse("the pool change", "the host name is empty", "name a host that koryph hosts lists", "you")
 	}
 	file, slots := Places(user)
 	// Concurrent edits each read the pool only after the previous one renamed its copy in.
-	defer lock(flock, filepath.Join(slots, "pool.lock"), syscall.LOCK_EX).Close()
-	text := readPool(file)
+	held, err := lock(flock, filepath.Join(slots, "pool.lock"), syscall.LOCK_EX)
+	if err != nil {
+		return err
+	}
+	defer held.Close()
+	text, err := readPool(file)
+	if err != nil {
+		return err
+	}
 	line := regexp.MustCompile(`(?m)^([ \t]*` + regexp.QuoteMeta(name) + `[ \t]+[^\s#]+[ \t]+)[^\s#]+`)
 	if !line.Match(text) {
-		report.Refuse("the pool change", "there is no host '"+name+"' in "+file, "name a host that koryph hosts lists", "you")
+		return report.Refuse(
+			"the pool change",
+			"there is no host '"+name+"' in "+file,
+			"name a host that koryph hosts lists",
+			"you",
+		)
 	}
 	info, _ := os.Stat(file)
 	tmp, err := os.CreateTemp(filepath.Dir(file), filepath.Base(file)+".*")
 	if err != nil {
-		report.Fail("cannot write %s: %v", file, err)
+		return report.Fail("cannot write %s: %v", file, err)
 	}
 	defer os.Remove(tmp.Name())
 	if _, err := tmp.Write(
@@ -217,7 +266,8 @@ func SetHost(o report.IO, user string, flock func(fd, how int) error, name, stat
 	); err != nil || tmp.Chmod(info.Mode().Perm()) != nil ||
 		tmp.Close() != nil ||
 		os.Rename(tmp.Name(), file) != nil {
-		report.Fail("cannot write %s", file)
+		return report.Fail("cannot write %s", file)
 	}
 	fmt.Fprintln(o.Out, "remote: "+name+" is "+state)
+	return nil
 }

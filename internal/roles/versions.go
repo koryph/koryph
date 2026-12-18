@@ -290,18 +290,21 @@ func declaration(
 	file, guide string,
 	src source,
 	newest int,
-) (majors []int, holds bool, unusable []string) {
-	text, _ := r.OnMain(file)
-	var doc map[string]any
-	format, err := "JSON", error(nil)
-	if path.Ext(file) == ".toml" {
-		format, err = "TOML", toml.Unmarshal([]byte(text), &doc)
-	} else {
-		err = json.Unmarshal([]byte(text), &doc)
-	}
+) (majors []int, holds bool, unusable []string, err error) {
+	text, _, err := r.OnMain(file)
 	if err != nil {
+		return nil, false, nil, err
+	}
+	var doc map[string]any
+	format, parsed := "JSON", error(nil)
+	if path.Ext(file) == ".toml" {
+		format, parsed = "TOML", toml.Unmarshal([]byte(text), &doc)
+	} else {
+		parsed = json.Unmarshal([]byte(text), &doc)
+	}
+	if parsed != nil {
 		return nil, true, []string{file + " does not parse as " + format + ", so the " + guide +
-			" guide reads no version from it"}
+			" guide reads no version from it"}, nil
 	}
 	for _, field := range src.Fields {
 		// A field present with any value, null included, holds it.
@@ -329,10 +332,10 @@ func declaration(
 		majors = append(majors, found...)
 	}
 	if unusable != nil {
-		return nil, true, unusable
+		return nil, true, unusable, nil
 	}
 	slices.Sort(majors)
-	return slices.Compact(majors), holds, nil
+	return slices.Compact(majors), holds, nil, nil
 }
 
 // newest is the newest major a page of g lists for the source src, or -1 where none does.
@@ -399,7 +402,7 @@ func startDirs(g Guide, entry string, tracked []string) []string {
 // of their source in g's versions:, then by major. For each start directory and source the search goes up to the top
 // of the checkout and ends at the first file of the source's name, tracked in tracked, that holds one of its fields
 // or does not parse: a usable one declares its majors, an unusable one none.
-func planVersions(r *git.Repo, g Guide, files, tracked []string) []string {
+func planVersions(r *git.Repo, g Guide, files, tracked []string) ([]string, error) {
 	onMain := map[string]bool{}
 	for _, f := range tracked {
 		onMain[f] = true
@@ -420,7 +423,10 @@ func planVersions(r *git.Repo, g Guide, files, tracked []string) []string {
 						key := [2]string{file, src.Name}
 						f, seen := read[key]
 						if !seen {
-							majors, holds, _ := declaration(r, file, g.Name, src, g.newest(src.Name))
+							majors, holds, _, err := declaration(r, file, g.Name, src, g.newest(src.Name))
+							if err != nil {
+								return nil, err
+							}
 							f = found{majors, holds}
 							read[key] = f
 						}
@@ -445,16 +451,23 @@ func planVersions(r *git.Repo, g Guide, files, tracked []string) []string {
 			}
 		}
 	}
-	return pages
+	return pages, nil
 }
 
 // VersionGaps are doctor's warnings on the version pages of each installed guide that off does not name (F16): for
 // each file tracked on main that a source of the guide names, each field it cannot read, once a file that does not
 // parse, and each run of declared majors that no page lists and to which the same page, or none, applies.
-func VersionGaps(r *git.Repo, assets fs.FS, off []string) []string {
-	tracked := trackedOnMain(r)
+func VersionGaps(r *git.Repo, assets fs.FS, off []string) ([]string, error) {
+	tracked, err := trackedOnMain(r)
+	if err != nil {
+		return nil, err
+	}
+	installed, err := InstalledGuides(assets)
+	if err != nil {
+		return nil, err
+	}
 	var gaps []string
-	for _, g := range InstalledGuides(assets) {
+	for _, g := range installed {
 		if slices.Contains(off, g.Name) || g.pages == nil {
 			continue
 		}
@@ -463,7 +476,10 @@ func VersionGaps(r *git.Repo, assets fs.FS, off []string) []string {
 				if path.Base(file) != src.File {
 					continue
 				}
-				majors, _, unusable := declaration(r, file, g.Name, src, g.newest(src.Name))
+				majors, _, unusable, err := declaration(r, file, g.Name, src, g.newest(src.Name))
+				if err != nil {
+					return nil, err
+				}
 				for _, w := range unusable {
 					// A file that does not parse is one warning for the guide, whichever of its sources name it.
 					if !slices.Contains(gaps, w) {
@@ -474,7 +490,7 @@ func VersionGaps(r *git.Repo, assets fs.FS, off []string) []string {
 			}
 		}
 	}
-	return gaps
+	return gaps, nil
 }
 
 // majorGaps are the warnings for the majors file declares for src that no page of g lists, one for each run of

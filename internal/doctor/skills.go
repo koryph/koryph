@@ -44,11 +44,15 @@ type skillFile struct {
 // checkSkills is doctor's skills check of the working tree, untracked files included: what the
 // contents rule refuses less c's exceptions, hidden content, the format and the link. It names the
 // skills, warns past the format's limits and fails on a finding. It writes nothing.
-func checkSkills(r *git.Repo, c settings.Config) string {
+func checkSkills(r *git.Repo, c settings.Config) (string, error) {
 	root := strings.TrimSuffix(settings.SkillsDir, "/")
 	// <mode> <object> <stage>\t<path>; the modes say what a checkout without links or execute bits hides.
 	index := map[string]string{}
-	for _, entry := range strings.Split(r.Must("ls-files", "-s", "-z", "--", root, settings.SkillsLink), "\x00") {
+	staged, err := r.Must("ls-files", "-s", "-z", "--", root, settings.SkillsLink)
+	if err != nil {
+		return "", err
+	}
+	for _, entry := range strings.Split(staged, "\x00") {
 		if meta, p, ok := strings.Cut(entry, "\t"); ok {
 			index[p] = meta[:6]
 		}
@@ -61,14 +65,21 @@ func checkSkills(r *git.Repo, c settings.Config) string {
 	}
 	skills, unread := readSkills(r.Top, root, index)
 	found = append(found, unread...)
-	found = append(found, lockFindings(r)...)
+	locks, err := lockFindings(r)
+	if err != nil {
+		return "", err
+	}
+	found = append(found, locks...)
 	var paths []string
 	for _, files := range skills {
 		for _, f := range files {
 			paths = append(paths, f.path)
 		}
 	}
-	attrs := diffAttrs(r.Top, "", paths)
+	attrs, err := diffAttrs(r.Top, "", paths)
+	if err != nil {
+		return "", err
+	}
 	names := slices.Sorted(maps.Keys(skills))
 	total := 0
 	byPath := func(f skillFile) string { return strconv.Quote(f.path) }
@@ -87,16 +98,16 @@ func checkSkills(r *git.Repo, c settings.Config) string {
 		found = append(found, why)
 	}
 	if found != nil {
-		finding(
+		return "", finding(
 			strings.Join(found, "; "),
 			"correct the skill through a plan, or ask the owner for an exception in koryph.toml",
 			"you",
 		)
 	}
 	if warnings != nil {
-		panic(warned(strings.Join(warnings, "; ")))
+		return "", warned(strings.Join(warnings, "; "))
 	}
-	return cmp.Or(strings.Join(names, ", "), "none")
+	return cmp.Or(strings.Join(names, ", "), "none"), nil
 }
 
 // readSkills walks root in the checkout at top, following no link and entering no submodule entry, and returns each
@@ -151,18 +162,22 @@ func readSkills(top, root string, index map[string]string) (map[string][]skillFi
 }
 
 // lockFindings are doctor's findings on the lock in the working tree at r.Top: a lock that does not read, and each
-// entry whose folder is missing or whose tree as committed is not the entry's.
-func lockFindings(r *git.Repo) []string {
+// entry whose folder is missing or whose tree as committed is not the entry's. Its error is git's that cannot run.
+func lockFindings(r *git.Repo) ([]string, error) {
 	text, err := os.ReadFile(filepath.Join(r.Top, settings.LockFile))
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return nil, nil
 	}
 	var pins []settings.Pin
 	if err == nil {
 		pins, err = settings.ParseLock(r, string(text))
+		// A failure is git's, which is no finding on the lock.
+		if errors.As(err, new(report.Failure)) {
+			return nil, err
+		}
 	}
 	if err != nil {
-		return []string{settings.LockFile + " does not read: " + err.Error()}
+		return []string{settings.LockFile + " does not read: " + err.Error()}, nil
 	}
 	var found []string
 	for _, p := range pins {
@@ -172,12 +187,15 @@ func lockFindings(r *git.Repo) []string {
 			found = append(found, skill+" has a lock entry and no folder")
 			continue
 		}
-		committed, _ := r.Run("rev-parse", "-q", "--verify", "--end-of-options", "HEAD:"+folder)
+		committed, _, err := r.Run("rev-parse", "-q", "--verify", "--end-of-options", "HEAD:"+folder)
+		if err != nil {
+			return nil, err
+		}
 		if strings.TrimSpace(committed) != p.Tree {
 			found = append(found, skill+"'s committed tree is not its lock entry's")
 		}
 	}
-	return found
+	return found, nil
 }
 
 // allowedFor reports whether a [[skill.allow]] entry of c lets skill name hold a kind of finding.
@@ -194,7 +212,7 @@ func allowedFor(c settings.Config, name string) func(kind string) bool {
 
 // diffAttrs is the value of git's diff attribute for each of paths in the checkout at top, read from the working
 // tree's attribute files or, when source is a revision, from that revision's.
-func diffAttrs(top, source string, paths []string) map[string]string {
+func diffAttrs(top, source string, paths []string) (map[string]string, error) {
 	args := []string{"check-attr", "-z", "--stdin"}
 	if source != "" {
 		args = append(args, "--source", source)
@@ -203,14 +221,14 @@ func diffAttrs(top, source string, paths []string) map[string]string {
 	cmd.Dir, cmd.Stdin = top, strings.NewReader(strings.Join(paths, "\x00"))
 	out, err := cmd.Output()
 	if err != nil {
-		report.Fail("git check-attr failed: %v", err)
+		return nil, report.Fail("git check-attr failed: %v", err)
 	}
 	// <path>\0diff\0<value>\0 for each path.
 	attrs := map[string]string{}
 	for f := strings.Split(string(out), "\x00"); len(f) >= 3; f = f[3:] {
 		attrs[f[0]] = f[2]
 	}
-	return attrs
+	return attrs, nil
 }
 
 // checkSkill returns the findings in skill name's files, its description and a warning past the

@@ -67,7 +67,11 @@ func TestSlotLock(t *testing.T) {
 		return nil
 	}
 	var out strings.Builder
-	status := Remote(git.Open(dir, ""), report.IO{Out: &out, Err: &out}, user, flock, "probe", "local", "any")
+	status, err := Remote(git.Open(dir, ""), report.IO{Out: &out, Err: &out}, user, flock, "probe", "local", "any")
+	// A refusal or failure panicked out of the test before; it ends it as surely now.
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
 	t.Run("with every slot held, the job blocks on the slot lock without running", func(t *testing.T) {
 		if !slices.Equal(locks, []string{"try", `wait with head ""`}) {
 			t.Errorf("locks: %q", locks)

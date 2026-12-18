@@ -66,79 +66,83 @@ func orcaChecks(r *git.Repo, u roles.Settings) []check {
 	runtime := status.Result.Runtime
 	ready := statusErr == nil && runtime.State == "ready"
 	return []check{
-		{"orca", func() string {
+		{"orca", func() (string, error) {
 			if missing != nil {
-				finding("orca is not on PATH", "install Orca and launch it once, or turn orca.enabled off in "+file, "you")
+				return "", finding("orca is not on PATH", "install Orca and launch it once, or turn orca.enabled off in "+file,
+					"you")
 			}
 			if statusErr != nil {
-				finding("orca status --json gave no status ("+statusErr.Error()+")", "start Orca", "you")
+				return "", finding("orca status --json gave no status ("+statusErr.Error()+")", "start Orca", "you")
 			}
 			line, low, high := orcaRange(orcaVersions, runtime.AppVersion)
 			line += "; runtime " + runtime.State
 			switch {
 			case !ready:
-				finding(line+": Orca's runtime is not ready", "start Orca", "you")
+				return "", finding(line+": Orca's runtime is not ready", "start Orca", "you")
 			case !regexp.MustCompile(`^` + release.VersionNumber + release.PreRelease + `$`).MatchString(runtime.AppVersion):
-				finding(line+": Orca's version is not a version", "install an Orca within the range", "you")
+				return "", finding(line+": Orca's version is not a version", "install an Orca within the range", "you")
 			case low:
-				finding(line+": Orca is below the minimum", "install an Orca within the range", "you")
+				return "", finding(line+": Orca is below the minimum", "install an Orca within the range", "you")
 			case high:
-				panic(warned(line + ": Orca is above the maximum"))
+				return "", warned(line + ": Orca is above the maximum")
 			}
-			return line
+			return line, nil
 		}},
-		{"orca:settings", func() string { return orcaSettings(file, u.Orca.SupervisorApproves) }},
+		{"orca:settings", func() (string, error) { return orcaSettings(file, u.Orca.SupervisorApproves) }},
 		{"orca:processes", harnessProcesses},
-		{"orca:clone", func() string {
+		{"orca:clone", func() (string, error) {
 			if !ready {
-				panic(skipped("Orca's runtime is not ready"))
+				return "", skipped("Orca's runtime is not ready")
 			}
-			clone, _ := primaryCheckout(r)
+			clone, _, err := primaryCheckout(r)
+			if err != nil {
+				return "", err
+			}
 			add := "; to list it: orca repo add --path " + clone + " --json"
 			var list struct{ Result struct{ Repos []orcaRepo } }
 			if out, err := exec.Command("orca", "repo", "list", "--json").Output(); err != nil ||
 				json.Unmarshal(out, &list) != nil {
-				panic(warned("Orca's repository list cannot be read" + add))
+				return "", warned("Orca's repository list cannot be read" + add)
 			}
 			i := slices.IndexFunc(list.Result.Repos, func(r orcaRepo) bool { return r.Path == clone })
 			if i < 0 {
-				panic(warned("Orca does not list " + clone + add))
+				return "", warned("Orca does not list " + clone + add)
 			}
 			if r := list.Result.Repos[i]; r.ExternalWorktreeVisibility != "show" {
-				panic(warned("Orca hides the worktrees git made in " + clone + "; to show them: orca repo set --repo id:" +
-					r.ID + " --external-worktree-visibility show"))
+				return "", warned("Orca hides the worktrees git made in " + clone + "; to show them: orca repo set --repo id:" +
+					r.ID + " --external-worktree-visibility show")
 			}
-			return clone + " is listed, with the worktrees git made shown"
+			return clone + " is listed, with the worktrees git made shown", nil
 		}},
 	}
 }
 
 // orcaDocument is Orca's settings document, read from a copy of its database, with telemetry.optedIn at the top.
-func orcaDocument(file string) map[string]any {
+func orcaDocument(file string) (map[string]any, error) {
 	db := filepath.Join(os.Getenv("HOME"), "Library/Application Support/Orca/profiles/local-default/profile-state.db")
 	dir, err := os.MkdirTemp("", "koryph-orca-")
 	if err != nil {
-		report.Fail("cannot make a temporary directory: %v", err)
+		return nil, report.Fail("cannot make a temporary directory: %v", err)
 	}
 	defer os.RemoveAll(dir)
-	var copyErr error
-	same := steady(func() { copyErr = copyFiles(dir, db, db+"-wal") }, db, db+"-wal")
-	if copyErr != nil {
-		finding("Orca's settings cannot be read ("+copyErr.Error()+")",
+	same, err := steady(func() error { return copyFiles(dir, db, db+"-wal") }, db, db+"-wal")
+	if err != nil {
+		return nil, finding("Orca's settings cannot be read ("+err.Error()+")",
 			"launch Orca once, or turn orca.enabled off in "+file, "you")
 	}
 	if !same {
-		finding("Orca's settings changed during the read", "run koryph doctor again", "you")
+		return nil, finding("Orca's settings changed during the read", "run koryph doctor again", "you")
 	}
 	// Without -init sqlite3 first runs the user's startup file, which could write or open the original.
 	out, err := exec.Command("sqlite3", "-init", os.DevNull, filepath.Join(dir, filepath.Base(db)),
 		"select payload from profile_state_documents where domain = 'settings'").Output()
 	if err != nil {
-		finding("sqlite3 cannot read a copy of "+db+" ("+err.Error()+")", "enter the dev shell, which has sqlite3", "you")
+		return nil, finding("sqlite3 cannot read a copy of "+db+" ("+err.Error()+")",
+			"enter the dev shell, which has sqlite3", "you")
 	}
 	var doc map[string]any
 	if json.Unmarshal(out, &doc) != nil || doc == nil {
-		finding(db+" holds no settings document", "launch Orca once and open its settings", "you")
+		return nil, finding(db+" holds no settings document", "launch Orca once and open its settings", "you")
 	}
 	// Orca keeps the consent to telemetry in an object of its own; under its dotted name each key is one lookup.
 	telemetry, _ := doc["telemetry"].(map[string]any)
@@ -146,13 +150,16 @@ func orcaDocument(file string) map[string]any {
 	if v, ok := telemetry["optedIn"]; ok {
 		doc["telemetry.optedIn"] = v
 	}
-	return doc
+	return doc, nil
 }
 
 // orcaSettings is the line of orca:settings: the six keys of Orca's settings koryph reads, from a copy of its database,
 // checked against approves, the user's orca.supervisor_approves.
-func orcaSettings(file string, approves bool) string {
-	doc := orcaDocument(file)
+func orcaSettings(file string, approves bool) (string, error) {
+	doc, err := orcaDocument(file)
+	if err != nil {
+		return "", err
+	}
 	var shown, bad, warnings []string
 	for _, key := range []string{"agentPermissionDefault", "agentPermissionOverrides", "telemetry.optedIn",
 		"automaticUpdates", "artifactSharingEnabled", "orchestrationCoordinatorApprovalsEnabled"} {
@@ -208,20 +215,20 @@ func orcaSettings(file string, approves bool) string {
 	}
 	line := strings.Join(append([]string{strings.Join(shown, " ")}, warnings...), "; ")
 	if bad != nil {
-		finding(line+"; "+strings.Join(bad, "; "), strings.Join(next, "; "), "you")
+		return "", finding(line+"; "+strings.Join(bad, "; "), strings.Join(next, "; "), "you")
 	}
 	if warnings != nil {
-		panic(warned(line))
+		return "", warned(line)
 	}
-	return line
+	return line, nil
 }
 
 // ConfigureOrca is setup's step for a user with orca.enabled and orca.configure on: through the running Orca, as its
 // settings window does, it moves each agent permission orca:settings fails on from full-access to own, one line each,
 // and names Orca's approvals switch, which no runtime call sets, when it differs from orca.supervisor_approves.
-func ConfigureOrca(o report.IO, u roles.Settings) {
+func ConfigureOrca(o report.IO, u roles.Settings) error {
 	if !u.Orca.Enabled || !u.Orca.Configure {
-		return
+		return nil
 	}
 	dir := filepath.Join(os.Getenv("HOME"), "Library/Application Support/Orca")
 	var status struct {
@@ -238,8 +245,7 @@ func ConfigureOrca(o report.IO, u roles.Settings) {
 		err = errors.New("runtime " + runtime.State)
 	}
 	if err != nil {
-		report.Refuse("to set Orca's settings", "Orca's runtime cannot be reached ("+err.Error()+")",
-			"start Orca, then run koryph setup again", "owner")
+		return unreachable(err)
 	}
 	// Orca's settings calls are internal, so they are made only on the versions they were read or run on: from the
 	// minimum to the maximum, or the minimum alone while no maximum is stated.
@@ -248,7 +254,7 @@ func ConfigureOrca(o report.IO, u roles.Settings) {
 	line, low, _ := orcaRange(orcaVersions, runtime.AppVersion)
 	if !regexp.MustCompile(`^`+release.VersionNumber+release.PreRelease+`$`).MatchString(runtime.AppVersion) || low ||
 		release.CompareVersions(runtime.AppVersion, cmp.Or(r.Maximum, r.Minimum)) > 0 {
-		orcaRefused("Orca " + line + " is outside the versions its settings calls were read on")
+		return orcaRefused("Orca " + line + " is outside the versions its settings calls were read on")
 	}
 	var rt orcaRuntime
 	b, err := os.ReadFile(filepath.Join(dir, "orca-runtime.json"))
@@ -256,8 +262,7 @@ func ConfigureOrca(o report.IO, u roles.Settings) {
 		err = engineType(json.Unmarshal(b, &rt))
 	}
 	if err != nil {
-		report.Refuse("to set Orca's settings", "Orca's runtime cannot be reached ("+err.Error()+")",
-			"start Orca, then run koryph setup again", "owner")
+		return unreachable(err)
 	}
 	type launch struct {
 		Settings struct {
@@ -274,9 +279,11 @@ func ConfigureOrca(o report.IO, u roles.Settings) {
 		return l.Settings.AgentPermission.Overrides[agent]
 	}
 	var have launch
-	orcaCall(rt, "settings.getAgentLaunch", nil, &have)
+	if err := orcaCall(rt, "settings.getAgentLaunch", nil, &have); err != nil {
+		return err
+	}
 	if have.Settings.AgentPermission.Default == "" {
-		orcaRefused("Orca's runtime answered settings.getAgentLaunch with no agent permissions")
+		return orcaRefused("Orca's runtime answered settings.getAgentLaunch with no agent permissions")
 	}
 	for _, agent := range []string{"", "claude", "codex", "grok"} {
 		key, params := "agentPermissionDefault", map[string]string{"type": "permission", "choice": "own"}
@@ -287,14 +294,20 @@ func ConfigureOrca(o report.IO, u roles.Settings) {
 			continue
 		}
 		var got launch
-		orcaCall(rt, "settings.mutateAgentLaunch", params, &got)
+		if err := orcaCall(rt, "settings.mutateAgentLaunch", params, &got); err != nil {
+			return err
+		}
 		if permission(got, agent) != "own" {
-			orcaRefused("Orca's runtime answered settings.mutateAgentLaunch with " + key + " not own")
+			return orcaRefused("Orca's runtime answered settings.mutateAgentLaunch with " + key + " not own")
 		}
 		fmt.Fprintln(o.Out, "Orca's "+key+": full-access -> own")
 	}
 	on := u.Orca.SupervisorApproves
-	if v, ok := orcaDocument(u.File)["orchestrationCoordinatorApprovalsEnabled"].(bool); !ok || v != on {
+	doc, err := orcaDocument(u.File)
+	if err != nil {
+		return err
+	}
+	if v, ok := doc["orchestrationCoordinatorApprovalsEnabled"].(bool); !ok || v != on {
 		fmt.Fprintf(
 			o.Out,
 			"Orca's orchestrationCoordinatorApprovalsEnabled: turn %s Let coordinators approve worker permission "+
@@ -303,11 +316,19 @@ func ConfigureOrca(o report.IO, u roles.Settings) {
 			on,
 		)
 	}
+	return nil
+}
+
+// unreachable refuses setup's step for Orca when its runtime cannot be reached, err saying why.
+func unreachable(err error) error {
+	return report.Refuse("to set Orca's settings", "Orca's runtime cannot be reached ("+err.Error()+")",
+		"start Orca, then run koryph setup again", "owner")
 }
 
 // orcaRefused refuses setup's step for Orca for why, once Orca may have been reached.
-func orcaRefused(why string) {
-	report.Refuse("to set Orca's settings", why, "run koryph doctor, and set in Orca's settings what it names", "owner")
+func orcaRefused(why string) error {
+	return report.Refuse("to set Orca's settings", why, "run koryph doctor, and set in Orca's settings what it names",
+		"owner")
 }
 
 // orcaRuntime is Orca's runtime file: where it listens and its token.
@@ -319,7 +340,7 @@ type orcaRuntime struct {
 // orcaCall sends method with params to the runtime rt, on a connection of its own, and decodes the answer's result
 // into result. It refuses when the runtime cannot be reached, and when no result comes back, which leaves unknown
 // whether a change was made.
-func orcaCall(rt orcaRuntime, method string, params, result any) {
+func orcaCall(rt orcaRuntime, method string, params, result any) error {
 	endpoint := ""
 	if i := slices.IndexFunc(
 		rt.Transports,
@@ -329,8 +350,7 @@ func orcaCall(rt orcaRuntime, method string, params, result any) {
 	}
 	conn, err := net.Dial("unix", endpoint)
 	if err != nil {
-		report.Refuse("to set Orca's settings", "Orca's runtime cannot be reached ("+err.Error()+")",
-			"start Orca, then run koryph setup again", "owner")
+		return unreachable(err)
 	}
 	defer conn.Close()
 	id := rand.Text()
@@ -351,18 +371,19 @@ func orcaCall(rt orcaRuntime, method string, params, result any) {
 	}
 	switch {
 	case err != nil:
-		orcaRefused("Orca's runtime gave no answer to " + method + " (" + err.Error() + ")")
+		return orcaRefused("Orca's runtime gave no answer to " + method + " (" + err.Error() + ")")
 	case answer.ID != id:
-		orcaRefused("Orca's runtime answered " + method + " for another request")
+		return orcaRefused("Orca's runtime answered " + method + " for another request")
 	case !answer.OK:
 		// Orca's error message is not printed, since nothing promises it leaves out what the request carried.
-		orcaRefused("Orca's runtime refused " + method)
+		return orcaRefused("Orca's runtime refused " + method)
 	}
+	return nil
 }
 
 // steady runs step between two readings of the size and modification time of each file, a missing one included, and
-// reports whether the two readings are the same.
-func steady(step func(), files ...string) bool {
+// reports whether the two readings are the same, and step's error.
+func steady(step func() error, files ...string) (bool, error) {
 	read := func() (r []string) {
 		for _, f := range files {
 			info, err := os.Stat(f)
@@ -375,8 +396,8 @@ func steady(step func(), files ...string) bool {
 		return r
 	}
 	before := read()
-	step()
-	return slices.Equal(read(), before)
+	err := step()
+	return slices.Equal(read(), before), err
 }
 
 // copyFiles copies each file into dir under its own name; any file after the first may be missing.
@@ -408,10 +429,10 @@ var bypass = map[string][]string{
 }
 
 // harnessProcesses is the line of orca:processes: no running harness carries one of its bypass spellings.
-func harnessProcesses() string {
+func harnessProcesses() (string, error) {
 	out, err := exec.Command("ps", "-A", "-ww", "-o", "pid=", "-o", "args=").Output()
 	if err != nil {
-		finding("ps failed ("+err.Error()+")", "check that ps runs on this machine", "you")
+		return "", finding("ps failed ("+err.Error()+")", "check that ps runs on this machine", "you")
 	}
 	var found []string
 	for _, line := range strings.Split(string(out), "\n") {
@@ -429,9 +450,9 @@ func harnessProcesses() string {
 		}
 	}
 	if found != nil {
-		finding(strings.Join(found, "; "), "stop each one and start its harness without the flag", "you")
+		return "", finding(strings.Join(found, "; "), "stop each one and start its harness without the flag", "you")
 	}
-	return ""
+	return "", nil
 }
 
 // engineType names a type of this package in JSON's decoding error as engine's, as before the move, so the two

@@ -38,8 +38,9 @@ var shebang = regexp.MustCompile(`^#!.*[/ ](ba)?sh(\s|$)`)
 
 // Run checks, or with write rewrites, the regular files at the paths rel under dir: one
 // command per built-in kind, then each tool in order on the files its glob matches. It returns
-// why the checks that failed did and what to do next. Files under .koryph/ keep their release's
-// format, which the project's tools may not match, and files fetched matches keep their source's.
+// why the checks that failed did and what to do next, or the error of a command that could not
+// run. Files under .koryph/ keep their release's format, which the project's tools may not match,
+// and files fetched matches keep their source's.
 func Run(
 	o report.IO,
 	dir string,
@@ -47,7 +48,7 @@ func Run(
 	write bool,
 	tools []settings.Tool,
 	fetched []string,
-) (why, next []string) {
+) (why, next []string, err error) {
 	var project []string
 	files := make([][]string, len(kinds))
 	for _, p := range rel {
@@ -74,9 +75,14 @@ func Run(
 	}
 	unformatted := false
 	for i, k := range kinds {
-		if files[i] != nil && !runFormatter(o, "to format", dir, k, files[i], write) {
-			unformatted = true
+		if files[i] == nil {
+			continue
 		}
+		passed, err := runFormatter(o, "to format", dir, k, files[i], write)
+		if err != nil {
+			return nil, nil, err
+		}
+		unformatted = unformatted || !passed
 	}
 	if unformatted {
 		why = append(why, "files are not formatted")
@@ -91,7 +97,11 @@ func Run(
 		if write && len(k.Write) == 0 || k.Glob != "" && mine == nil {
 			continue
 		}
-		if runFormatter(o, "to run "+k.Name, dir, k.Formatter, mine, write) {
+		passed, err := runFormatter(o, "to run "+k.Name, dir, k.Formatter, mine, write)
+		if err != nil {
+			return nil, nil, err
+		}
+		if passed {
 			continue
 		}
 		if len(k.Write) > 0 {
@@ -104,40 +114,45 @@ func Run(
 	if unformatted {
 		next = append([]string{"run koryph fmt"}, next...)
 	}
-	return why, next
+	return why, next, nil
 }
 
 // runFormatter runs k's check, or with write its write, from dir with files appended, and reports
 // whether it passed.
-func runFormatter(o report.IO, what, dir string, k settings.Formatter, files []string, write bool) bool {
+func runFormatter(o report.IO, what, dir string, k settings.Formatter, files []string, write bool) (bool, error) {
 	args := k.Check
 	if write {
 		args = k.Write
 	}
 	cmd := exec.Command(args[0], slices.Concat(args[1:], files)...)
 	if cmd.Err != nil {
-		report.Refuse(what, args[0]+" is not on PATH", "enter the dev shell", "you")
+		return false, report.Refuse(what, args[0]+" is not on PATH", "enter the dev shell", "you")
 	}
 	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, o.Out, o.Err
 	// In a check a command's own exit status means a finding; anything else is a failure.
 	err := cmd.Run()
 	if err != nil && (write || !errors.As(err, new(*exec.ExitError))) {
-		report.Fail("%s failed: %v", strings.Join(args, " "), err)
+		return false, report.Fail("%s failed: %v", strings.Join(args, " "), err)
 	}
-	return err == nil
+	return err == nil, nil
 }
 
-func projectFiles(r *git.Repo) []string {
-	return strings.Split(
-		strings.TrimSuffix(r.Must("ls-files", "-z", "--cached", "--others", "--exclude-standard"), "\x00"),
-		"\x00",
-	)
+func projectFiles(r *git.Repo) ([]string, error) {
+	out, err := r.Must("ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	return strings.Split(strings.TrimSuffix(out, "\x00"), "\x00"), err
 }
 
-func Files(r *git.Repo, o report.IO, args []string) {
-	c := settings.Load(r)
+func Files(r *git.Repo, o report.IO, args []string) error {
+	c, err := settings.Load(r)
+	if err != nil {
+		return err
+	}
 	var files []string
-	top := strings.TrimSpace(r.Must("rev-parse", "--show-toplevel"))
+	top, err := r.Must("rev-parse", "--show-toplevel")
+	if err != nil {
+		return err
+	}
+	top = strings.TrimSpace(top)
 	for _, a := range args {
 		// git's top has its symlinks resolved, so a path must too to be relative to it.
 		if real, err := filepath.EvalSymlinks(a); err == nil {
@@ -148,20 +163,44 @@ func Files(r *git.Repo, o report.IO, args []string) {
 	}
 	tools := c.Tool
 	if files == nil {
-		files = projectFiles(r)
+		if files, err = projectFiles(r); err != nil {
+			return err
+		}
 	} else {
 		// Paths given limit each tool to them, so a tool that takes no files is left out.
 		tools = slices.DeleteFunc(slices.Clone(tools), func(k settings.Tool) bool { return k.Glob == "" })
 	}
-	Run(o, top, files, true, tools, settings.FetchedGlobs(r, ""))
+	fetched, err := settings.FetchedGlobs(r, "")
+	if err != nil {
+		return err
+	}
+	_, _, err = Run(o, top, files, true, tools, fetched)
+	return err
 }
 
-func Lint(r *git.Repo, o report.IO) {
-	c := settings.Load(r)
-	fetched := settings.FetchedGlobs(r, "")
-	files := slices.DeleteFunc(projectFiles(r), func(p string) bool { return settings.Matches(p, fetched) })
-	why, next := Run(o, r.Top, files, false, c.Tool, nil)
-	if gaps := docsIndex(r.Top); gaps != nil {
+func Lint(r *git.Repo, o report.IO) error {
+	c, err := settings.Load(r)
+	if err != nil {
+		return err
+	}
+	fetched, err := settings.FetchedGlobs(r, "")
+	if err != nil {
+		return err
+	}
+	files, err := projectFiles(r)
+	if err != nil {
+		return err
+	}
+	files = slices.DeleteFunc(files, func(p string) bool { return settings.Matches(p, fetched) })
+	why, next, err := Run(o, r.Top, files, false, c.Tool, nil)
+	if err != nil {
+		return err
+	}
+	gaps, err := docsIndex(r.Top)
+	if err != nil {
+		return err
+	}
+	if gaps != nil {
 		why, next = append(why, gaps...), append(next, "add the links")
 	}
 	var wide []string
@@ -182,8 +221,9 @@ func Lint(r *git.Repo, o report.IO) {
 		why, next = append(why, wide...), append(next, "split the wide lines")
 	}
 	if why != nil {
-		report.Refuse("the check", strings.Join(why, "; "), strings.Join(next, ", then "), "you")
+		return report.Refuse("the check", strings.Join(why, "; "), strings.Join(next, ", then "), "you")
 	}
+	return nil
 }
 
 var (
@@ -194,8 +234,8 @@ var (
 
 // docsIndex lists each page under docs/ at top that the README.md beside it does not link, and each
 // directory's README.md that its parent's does not; docs/README.md needs no link.
-func docsIndex(top string) (gaps []string) {
-	err := filepath.WalkDir(filepath.Join(top, "docs"), func(file string, d fs.DirEntry, err error) error {
+func docsIndex(top string) (gaps []string, err error) {
+	err = filepath.WalkDir(filepath.Join(top, "docs"), func(file string, d fs.DirEntry, err error) error {
 		p, _ := filepath.Rel(top, file)
 		if err != nil || d.IsDir() || path.Ext(p) != ".md" || p == "docs/README.md" {
 			return err
@@ -224,7 +264,7 @@ func docsIndex(top string) (gaps []string) {
 		return nil
 	})
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		report.Fail("cannot read docs/: %v", err)
+		return nil, report.Fail("cannot read docs/: %v", err)
 	}
-	return gaps
+	return gaps, nil
 }

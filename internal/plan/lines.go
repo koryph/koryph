@@ -18,11 +18,22 @@ type Count struct{ Product, Tests, Docs, Removed int }
 // Lines counts base..tip, plans/ and the files of the skills the lock at either end records left out
 // (specs/skills.md F25). A path is uncounted, test, doc or product by the first of refinement's
 // uncounted, tests and docs globs it matches.
-func Lines(repo *git.Repo, c settings.Config, base, tip string) (n Count) {
+func Lines(repo *git.Repo, c settings.Config, base, tip string) (n Count, err error) {
 	r := c.Refinement
-	fetched := slices.Concat(settings.FetchedGlobs(repo, base), settings.FetchedGlobs(repo, tip))
+	atBase, err := settings.FetchedGlobs(repo, base)
+	if err != nil {
+		return n, err
+	}
+	atTip, err := settings.FetchedGlobs(repo, tip)
+	if err != nil {
+		return n, err
+	}
+	fetched := slices.Concat(atBase, atTip)
 	// -z leaves each path unquoted for the globs.
-	numstat := repo.Must("diff", "--numstat", "-z", "--no-renames", base, tip, "--", ".", ":(exclude)plans")
+	numstat, err := repo.Must("diff", "--numstat", "-z", "--no-renames", base, tip, "--", ".", ":(exclude)plans")
+	if err != nil {
+		return n, err
+	}
 	for _, line := range strings.Split(numstat, "\x00") {
 		f := strings.SplitN(line, "\t", 3)
 		if len(f) < 3 || settings.Matches(f[2], r.Uncounted) || settings.Matches(f[2], fetched) {
@@ -40,12 +51,15 @@ func Lines(repo *git.Repo, c settings.Config, base, tip string) (n Count) {
 		}
 		n.Removed += removed
 	}
-	return n
+	return n, nil
 }
 
 // Total is every line tip holds, counted as lines counts them.
-func Total(r *git.Repo, c settings.Config, tip string) Count {
+func Total(r *git.Repo, c settings.Config, tip string) (Count, error) {
 	// Asked of git, not written out: the empty tree's id depends on the repository's hash format.
-	empty := strings.TrimSpace(r.Must("hash-object", "-t", "tree", "/dev/null"))
-	return Lines(r, c, empty, tip)
+	empty, err := r.Must("hash-object", "-t", "tree", "/dev/null")
+	if err != nil {
+		return Count{}, err
+	}
+	return Lines(r, c, strings.TrimSpace(empty), tip)
 }

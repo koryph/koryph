@@ -32,7 +32,7 @@ type Guide struct {
 }
 
 // InstalledGuides are the guide pages this koryph embeds, in name order, each with its version pages.
-func InstalledGuides(assets fs.FS) []Guide {
+func InstalledGuides(assets fs.FS) ([]Guide, error) {
 	pages, _ := fs.Glob(assets, "docs/guides/*.md")
 	var guides []Guide
 	for _, page := range pages {
@@ -42,16 +42,19 @@ func InstalledGuides(assets fs.FS) []Guide {
 			Versions    []source
 		}
 		if !frontMatter(assets, page, &g) {
-			report.Fail("%s has no front matter that parses", page)
+			return nil, report.Fail("%s has no front matter that parses", page)
 		}
 		name := strings.TrimSuffix(path.Base(page), ".md")
 		guide := Guide{name, ".koryph/" + page, g.Covers, g.Description, g.Versions, nil}
-		guide.pages = guidePages(assets, guide)
+		var err error
+		if guide.pages, err = guidePages(assets, guide); err != nil {
+			return nil, err
+		}
 		guides = append(guides, guide)
 	}
 	// File order and name order differ for a name such as a-b.
 	slices.SortFunc(guides, func(a, b Guide) int { return strings.Compare(a.Name, b.Name) })
-	return guides
+	return guides, nil
 }
 
 // frontMatter decodes the front matter of the embedded page into v and reports whether it parses.
@@ -63,25 +66,25 @@ func frontMatter(assets fs.FS, page string, v any) bool {
 
 // guidePages are g's version pages, docs/guides/<name>/*.md, by the place of their first entry's source in g's
 // versions:, then by its major.
-func guidePages(assets fs.FS, g Guide) []versionPage {
+func guidePages(assets fs.FS, g Guide) ([]versionPage, error) {
 	paths, _ := fs.Glob(assets, "docs/guides/"+g.Name+"/*.md")
 	var pages []versionPage
 	for _, page := range paths {
 		var v struct{ Versions []string }
 		if !frontMatter(assets, page, &v) {
-			report.Fail("%s has no front matter that parses", page)
+			return nil, report.Fail("%s has no front matter that parses", page)
 		}
 		p := versionPage{path: ".koryph/" + page}
 		for _, entry := range v.Versions {
 			src, text, _ := strings.Cut(entry, " ")
 			major, err := strconv.Atoi(text)
 			if err != nil || major < 0 {
-				report.Fail("%s lists %q under versions:, which is not a source and a major", page, entry)
+				return nil, report.Fail("%s lists %q under versions:, which is not a source and a major", page, entry)
 			}
 			p.lists = append(p.lists, listed{src, major})
 		}
 		if p.lists == nil {
-			report.Fail("%s lists no major under versions:", page)
+			return nil, report.Fail("%s lists no major under versions:", page)
 		}
 		pages = append(pages, p)
 	}
@@ -91,46 +94,64 @@ func guidePages(assets fs.FS, g Guide) []versionPage {
 	slices.SortFunc(pages, func(a, b versionPage) int {
 		return cmp.Or(cmp.Compare(at(a), at(b)), cmp.Compare(a.lists[0].major, b.lists[0].major))
 	})
-	return pages
+	return pages, nil
 }
 
 // trackedOnMain is each file main's tree holds; nothing without main.
-func trackedOnMain(r *git.Repo) []string {
+func trackedOnMain(r *git.Repo) ([]string, error) {
 	if r.MainID == "" {
-		return nil
+		return nil, nil
 	}
-	return strings.Split(strings.TrimSuffix(r.Must("ls-tree", "-r", "-z", "--name-only", r.MainID), "\x00"), "\x00")
+	tracked, err := r.Must("ls-tree", "-r", "-z", "--name-only", r.MainID)
+	if err != nil {
+		return nil, err
+	}
+	return strings.Split(strings.TrimSuffix(tracked, "\x00"), "\x00"), nil
 }
 
 // planGuides are the installed paths of the plan's guides, in name order: each guide off does not name with a pattern
 // that matches one of the plan's files: entries read as a path, or a file tracked on main that an entry matches; and,
 // by each one's path, its version pages that apply to the plan's files.
-func planGuides(r *git.Repo, assets fs.FS, p plan.Plan, off []string) (guides []string, versions map[string][]string) {
-	tracked := trackedOnMain(r)
+func planGuides(
+	r *git.Repo,
+	assets fs.FS,
+	p plan.Plan,
+	off []string,
+) (guides []string, versions map[string][]string, err error) {
+	tracked, err := trackedOnMain(r)
+	if err != nil {
+		return nil, nil, err
+	}
 	paths := slices.Clone(p.Files)
 	for _, f := range tracked {
 		if settings.Matches(f, p.Files) {
 			paths = append(paths, f)
 		}
 	}
+	installed, err := InstalledGuides(assets)
+	if err != nil {
+		return nil, nil, err
+	}
 	versions = map[string][]string{}
-	for _, g := range InstalledGuides(assets) {
+	for _, g := range installed {
 		if !slices.Contains(off, g.Name) &&
 			slices.ContainsFunc(paths, func(f string) bool { return settings.Matches(f, g.covers) }) {
 			guides = append(guides, g.path)
-			versions[g.path] = planVersions(r, g, p.Files, tracked)
+			if versions[g.path], err = planVersions(r, g, p.Files, tracked); err != nil {
+				return nil, nil, err
+			}
 		}
 	}
-	return guides, versions
+	return guides, versions, nil
 }
 
 // guideIndex is the planner's index of the installed guides, one line each, those off names marked, ending with the
 // majors its version pages list.
-func guideIndex(assets fs.FS, off []string) string {
+func guideIndex(guides []Guide, off []string) string {
 	b := "\n<guides>\nThe guide pages, each at .koryph/docs/guides/<name>.md. A plan's files: load each guide that " +
 		"is not off and one of whose patterns matches an entry read as a path, or a file tracked on the main branch " +
 		"that an entry matches.\n\n"
-	for _, g := range InstalledGuides(assets) {
+	for _, g := range guides {
 		name := g.Name
 		if slices.Contains(off, g.Name) {
 			name += " (off)"
