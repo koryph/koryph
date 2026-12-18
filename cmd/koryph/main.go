@@ -27,33 +27,28 @@ func main() {
 	if tools != "" && !strings.HasPrefix(path+sep, tools+sep) {
 		os.Setenv("PATH", strings.Join(append([]string{tools}, filepath.SplitList(path)...), sep))
 	}
-	b := cli.Build{Assets: assets.FS, Stamp: version + " " + source, Repository: repository}
+	b := cli.Build{Assets: assets.FS, Stamp: version + " " + source, Repository: repository, Version: versionText()}
 	if commit != "" {
 		b.Release = version
 	}
-	if len(os.Args) > 2 && os.Args[1] == "hook" {
-		os.Exit(cli.Hook(os.Args[2], os.Args[3:], os.Stdout, os.Stderr))
-	}
-	if len(os.Args) > 1 && os.Args[1] == "version" {
-		fmt.Printf("koryph %s\n", version)
-		for _, l := range [][2]string{{"commit", cmp.Or(commit, "development build")}, {"date", date}, {"source", source},
-			{"go", runtime.Version()}, {"system", runtime.GOOS + "/" + runtime.GOARCH}, {"nixpkgs", nixpkgs}} {
-			if l[1] != "" {
-				fmt.Printf("%-8s %s\n", l[0], l[1])
-			}
+	os.Exit(cli.Command(os.Args[1:], b, os.Stdout, os.Stderr))
+}
+
+// versionText is what koryph version prints: the version, then a line for each fact the build holds.
+func versionText() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "koryph %s\n", version)
+	for _, fact := range [][2]string{
+		{"commit", cmp.Or(commit, "development build")},
+		{"date", date},
+		{"source", source},
+		{"go", runtime.Version()},
+		{"system", runtime.GOOS + "/" + runtime.GOARCH},
+		{"nixpkgs", nixpkgs},
+	} {
+		if fact[1] != "" {
+			fmt.Fprintf(&b, "%-8s %s\n", fact[0], fact[1])
 		}
-		return
 	}
-	out, status := os.Stdout, 0
-	if len(os.Args) > 1 {
-		if status, ok := cli.Command(os.Args[1], os.Args[2:], b, os.Stdout, os.Stderr); ok {
-			os.Exit(status)
-		}
-		out, status = os.Stderr, 2
-	}
-	fmt.Fprintln(out, "usage: koryph COMMAND\n  version\n  hook NAME [ARG...]")
-	for _, line := range cli.Usage {
-		fmt.Fprintln(out, "  "+line)
-	}
-	os.Exit(status)
+	return b.String()
 }

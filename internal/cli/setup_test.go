@@ -249,8 +249,9 @@ func TestMakeInclude(t *testing.T) {
 			"and every listed command a person runs has a target",
 		func(t *testing.T) {
 			unlisted := map[string]bool{}
-			for _, u := range Usage {
-				unlisted[strings.Fields(u)[0]] = !slices.Contains([]string{"enter", "role", "brief", "job"}, strings.Fields(u)[0])
+			for _, c := range commandTable() {
+				unlisted[c.name] = !slices.Contains(
+					[]string{"version", "hook", "enter", "role", "brief", "job", "help", "completion"}, c.name)
 			}
 			for i, l := range lines {
 				if m := rule.FindStringSubmatch(l); m != nil {
@@ -416,7 +417,6 @@ func TestMainBranch(t *testing.T) {
 	})
 	t.Run("koryph setup with a name that is no branch here is refused", func(t *testing.T) {
 		c.fails(t, "there is no branch 'nosuch' here", refusal, "koryph", "setup", "nosuch")
-		c.fails(t, "at most one argument", refusal, "koryph", "setup", "other", "trunk")
 		doctorSays(t, c, "other (koryph.main in the clone's git config)")
 	})
 }

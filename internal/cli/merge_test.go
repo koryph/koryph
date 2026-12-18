@@ -87,9 +87,6 @@ func TestMerge(t *testing.T) {
 			}
 		},
 	)
-	t.Run("a merge without a note is refused", func(t *testing.T) {
-		r.fails(t, "no note was given", refusal, "koryph", "merge", "c")
-	})
 
 	r.approved(t, "u", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - test -f docs/user/u.md\n"+
 		"  - grep -q more docs/user/a.md\n"+

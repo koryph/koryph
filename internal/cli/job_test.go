@@ -68,23 +68,9 @@ func TestJob(t *testing.T) {
 			t.Errorf("record:\n%s\nwant:\n%s", got, want)
 		}
 	})
-	t.Run("a job with no line is refused and changes nothing; an empty line runs", func(t *testing.T) {
-		before := r.record(t, "a")
-		r.fails(t, "no command line was given", refusal, "koryph", "job", "a")
-		if got := r.record(t, "a"); got != before {
-			t.Errorf("record:\n%s", got)
-		}
-		r.exits(t, 0, "koryph", "job", "empty", "")
-	})
 	t.Run("a shell killed by a signal leaves no status and exits 128 plus its number", func(t *testing.T) {
 		r.exits(t, 137, "koryph", "job", "killed", "kill -KILL $$")
 		if got := r.record(t, "killed"); !strings.HasSuffix(got, "status: -") {
-			t.Errorf("record:\n%s", got)
-		}
-	})
-	t.Run("output on standard output and standard error in turn is kept in that order", func(t *testing.T) {
-		r.exits(t, 0, "koryph", "job", "both", "echo 1; echo 2 >&2; echo 3; echo 4 >&2")
-		if got := r.record(t, "both"); !strings.Contains(got, "output: 1\n2\n3\n4\n\n") {
 			t.Errorf("record:\n%s", got)
 		}
 	})

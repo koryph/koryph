@@ -81,13 +81,9 @@ flowchart LR
   S --> L["later changes:<br/>direct_on_main or an approved plan"]
 ```
 
-```sh
-koryph setup [<branch>]
-```
-
-It writes a hook calling `koryph hook <name>` for `pre-commit`, `commit-msg`, `pre-push`,
-`pre-applypatch` and `applypatch-msg` into the clone's git directory, where every worktree runs
-them. `koryph setup <branch>` requires an existing local branch and stores its name as the clone's
+`koryph setup` (`koryph help setup`) writes a hook calling `koryph hook <name>` for `pre-commit`,
+`commit-msg`, `pre-push`, `pre-applypatch` and `applypatch-msg` into the clone's git directory,
+where every worktree runs them. Given a branch, it stores its name as the clone's
 [main branch](config.md#the-main-branch) before checking the hooks. Setup refuses a nonempty
 `core.hooksPath` that differs from the clone's hooks directory, or a foreign hook. It repairs a
 missing owner execute bit on its own hooks.
@@ -108,10 +104,10 @@ branch while the hooks are intact, only Orca's step acts. With `orca.enabled` an
 
 ## Update
 
-A new version is a changed flake input. On a plan's branch, `koryph upgrade [<version>]` moves
-koryph's input in `flake.nix` to the newest release, or the one named, locks it again and commits
-`flake.nix` and `flake.lock` alone; the plan merges like any change. The next shell entry rewrites
-`.koryph/`, and `koryph doctor` shows the new version.
+A new version is a changed flake input. On a plan's branch, `koryph upgrade`
+(`koryph help upgrade`) moves koryph's input in `flake.nix` to the newest release, or the one
+named, locks it again and commits `flake.nix` and `flake.lock` alone; the plan merges like any
+change. The next shell entry rewrites `.koryph/`, and `koryph doctor` shows the new version.
 
 In a release build, `koryph outdated` asks koryph's repository for its release tags and prints the
 running version, the newest release and whether a newer one exists.

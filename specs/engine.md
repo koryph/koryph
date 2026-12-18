@@ -346,7 +346,9 @@ acceptance criteria that check the use case.
 ### Distribution
 
 - **F1 One binary** (UC3, UC13; AC9). Every guard, check and workflow step is a `koryph` command
-  written in Go. Git hooks are one-line calls to `koryph hook <name>`. No shell or make logic
+  written in Go. Git hooks are one-line calls to `koryph hook <name>`. `koryph help` prints every
+  command, or one command's help, `koryph completion` a shell's completion script, and every
+  command takes `-h` ([go structure](go-structure.md) F12 to F16). No shell or make logic
   ships, but for the job script `koryph remote` runs on a compute host, which has no
   `koryph`.
 - **F2 Distribution** (UC1, UC2; AC1, AC5). koryph is public. A project's flake takes it at a release

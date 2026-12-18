@@ -281,44 +281,8 @@ func planBranches(r *git.Repo, statuses, unread map[string]string) (branchStats,
 	return b, nil
 }
 
-// statsHelp is what koryph stats -h prints.
-const statsHelp = `usage: koryph stats [--json]
-  --json  print the figures as one JSON object
-Operands are ignored, and no environment variable of koryph's is read.
-Exit status: 0, also when a figure cannot be read; 2 for a usage error; 3 refused; 4 failed.
-`
-
-// Stats reads the flags before the first operand, then prints the help or, through run, the figures.
-func Stats(
-	o report.IO,
-	stamp, repository, running string,
-	args []string,
-	run func(body func(r *git.Repo) error) int,
-) int {
-	asJSON, help := false, false
-	for _, a := range args {
-		if !strings.HasPrefix(a, "-") {
-			break
-		}
-		switch a {
-		case "--json":
-			asJSON = true
-		case "-h":
-			help = true
-		default:
-			fmt.Fprintf(o.Err, "koryph stats: %s is not a flag of stats. Next: koryph stats -h\n", a)
-			return 2
-		}
-	}
-	if help {
-		fmt.Fprint(o.Out, statsHelp)
-		return 0
-	}
-	return run(func(r *git.Repo) error { return printStats(r, o, stamp, repository, running, asJSON) })
-}
-
-// printStats prints the figures of the clone r, as one JSON object when asJSON.
-func printStats(r *git.Repo, o report.IO, stamp, repository, running string, asJSON bool) error {
+// Stats prints the figures of the clone r, as one JSON object when asJSON.
+func Stats(r *git.Repo, o report.IO, stamp, repository, running string, asJSON bool) error {
 	if _, code, err := r.Run("rev-parse", "--git-dir"); err != nil {
 		return err
 	} else if code != 0 {

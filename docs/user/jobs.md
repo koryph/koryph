@@ -9,17 +9,15 @@ them, with or without Orca ([spec](../../specs/orca.md), UC5).
 
 ## Running one
 
-`koryph job NAME LINE...` joins the arguments after NAME with spaces into the line and runs
-`sh -c LINE` in the current directory, with the environment `koryph merge` gives a `verify:` line.
-Standard output and standard error are one stream, shown and recorded as they come. It exits with
-the line's exit status.
+`koryph job` (`koryph help job`) runs its line with `sh -c` in the current directory, with the
+environment `koryph merge` gives a `verify:` line. Standard output and standard error are one
+stream, shown and recorded as they come.
 
-NAME is letters, digits, `.`, `_` and `-`, other than `.` and `..`. While a job of that name
-runs, another is refused; once it has ended, the next one replaces its record.
+NAME, the job's name, is letters, digits, `.`, `_` and `-`, other than `.` and `..`. While a job
+of that name runs, another is refused; once it has ended, the next one replaces its record.
 
 An interrupt, a termination or a hang-up (its terminal closing) is passed to the line's process
-group. `koryph job` waits for the line to end, records no exit status, and exits with 128 plus
-the signal's number: 143 for a termination.
+group. `koryph job` waits for the line to end and records no exit status.
 
 ## The record
 

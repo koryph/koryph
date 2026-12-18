@@ -4,7 +4,6 @@
 package cli
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -173,23 +172,4 @@ func TestDelegate(t *testing.T) {
 	t.Run("a delegate cannot approve a plan whose files reach trust/", func(t *testing.T) {
 		r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", "p")...)
 	})
-}
-
-// usageCases runs koryph with each of cases' arguments outside any clone and checks that each prints
-// only line on standard error, with exit status 2.
-func usageCases(t *testing.T, line string, cases ...[]string) {
-	for _, args := range cases {
-		t.Run(fmt.Sprintf("%q is refused with the usage line", args), func(t *testing.T) {
-			out, errOut, code := stdoutOf(t, t.TempDir(), "koryph", args...)
-			if code != 2 || out != "" || errOut != line+"\n" {
-				t.Errorf("status %d, standard output %q, standard error %q", code, out, errOut)
-			}
-		})
-	}
-}
-
-func TestApproveUsage(t *testing.T) {
-	usageCases(t, "usage: koryph approve PLAN",
-		[]string{"approve"}, []string{"approve", "a", "b"}, []string{"approve", "--help"}, []string{"approve", "-h"},
-		[]string{"approve", "a", "--help"}, []string{"approve", "--dry-run"})
 }

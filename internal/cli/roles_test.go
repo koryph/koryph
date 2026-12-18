@@ -368,11 +368,8 @@ func TestRoleRefusals(t *testing.T) {
 			t.Errorf("koryph %v started %s", args, h)
 		}
 	}
-	t.Run("an unknown role, or a missing or extra argument, is refused listing the roles", func(t *testing.T) {
-		for name, args := range map[string][]string{
-			"tester": {"role", "tester"}, "": {"role"}, "nobody": {"brief", "nobody", "q"},
-			"planner q x": {"role", "planner", "q", "x"},
-		} {
+	t.Run("an unknown role is refused listing the roles", func(t *testing.T) {
+		for name, args := range map[string][]string{"tester": {"role", "tester"}, "nobody": {"brief", "nobody", "q"}} {
 			refused(t, `^koryph `+args[0]+`: refused to start a role: there is no role '`+name+`'; the roles are `+
 				strings.Join(roleNames, ", ")+`\. Next: koryph `+args[0]+` ROLE \[PLAN\] \(you\)\n$`, args...)
 		}

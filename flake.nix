@@ -81,6 +81,10 @@
               pkgs.golines
               pkgs.go-tools
               pkgs.gnumake
+              # The suite runs koryph's completion in bash and zsh on every host; bash's
+              # completion builtins come only with the interactive build.
+              pkgs.bashInteractive
+              pkgs.zsh
               self.inputs.release.packages.${system}.koryph
             ];
             # go reads modules from the package's module copy, so it never reaches the network.

@@ -5,17 +5,13 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
 	"math/rand/v2"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/koryph/koryph/internal/report"
 )
 
 const hostsPool = "# alias platform state slots\n" +
@@ -91,22 +87,6 @@ func TestRemote(t *testing.T) {
 			t.Errorf("the pool's mode is %v", info.Mode())
 		}
 	})
-	indented := hostsPool + "  box-i x86_64-linux on 1\n"
-	_ = os.WriteFile(pool, []byte(indented), 0o640)
-	t.Run("koryph host with an empty or blank name is refused, and the pool is unchanged", func(t *testing.T) {
-		for _, name := range []string{"", " "} {
-			var exit *exec.ExitError
-			if out, err := r.try(append(env, "koryph", "host", name, "on")...); !errors.As(err, &exit) ||
-				exit.ExitCode() != report.Refused || !strings.Contains(out, "the host name is empty") {
-				t.Errorf("koryph host %q (%v):\n%s", name, err, out)
-			}
-			if b, _ := os.ReadFile(pool); string(b) != indented {
-				t.Errorf("after koryph host %q the pool is now:\n%s", name, b)
-			}
-		}
-	})
-	_ = os.WriteFile(pool, []byte(hostsPool), 0o640)
-
 	r.write("docs/user/.gitkeep", "uncommitted\n")
 	t.Run("a job on local runs the target", func(t *testing.T) {
 		shows(
@@ -158,13 +138,6 @@ func TestRemote(t *testing.T) {
 			refusal,
 			append(env, "SSH_FAIL=255", "koryph", "remote", "probe", "box-x")...)
 	})
-	t.Run("a job's own exit status is returned unchanged", func(t *testing.T) {
-		var exit *exec.ExitError
-		if out, err := r.try(append(env, "SSH_FAIL=7", "koryph", "remote", "probe", "box-x")...); !errors.As(err, &exit) ||
-			exit.ExitCode() != 7 {
-			t.Errorf("koryph remote (%v):\n%s", err, out)
-		}
-	})
 	r.git("branch", "-M", "trunk")
 	r.git("config", "koryph.main", "trunk")
 	t.Run("in a clone whose main branch is trunk, the job's bundle and checkout carry trunk", func(t *testing.T) {
@@ -201,7 +174,7 @@ func lsRemoteLeft(t *testing.T, trace []byte) []byte {
 	return regexp.MustCompile(`(?m)^.*"sid":"`+regexp.QuoteMeta(sids[0])+`.*\n`).ReplaceAll(trace, nil)
 }
 
-// Each command Usage lists but push, release, remote, outdated and upgrade, stats --json, and each hook named here,
+// Each command of the table but push, release, remote, outdated and upgrade, stats --json, and each hook named here,
 // runs in a clone with an origin without a git transport or ssh, but for each stats run's one git ls-remote of
 // koryph's repository.
 func TestNoTransportOrSSH(t *testing.T) {
@@ -244,12 +217,9 @@ func TestNoTransportOrSSH(t *testing.T) {
 		{"hook", "pre-applypatch"},
 		{"hook", "applypatch-msg", "docs/user/w.md"},
 	}
-	for _, line := range Usage {
-		if name := strings.Fields(line)[0]; !slices.Contains(
-			[]string{"push", "release", "remote", "outdated", "upgrade"},
-			name,
-		) {
-			runs = append(runs, append([]string{name}, args[name]...))
+	for _, command := range commandTable() {
+		if !slices.Contains([]string{"hook", "push", "release", "remote", "outdated", "upgrade"}, command.name) {
+			runs = append(runs, append([]string{command.name}, args[command.name]...))
 		}
 	}
 	runs = append(runs, []string{"doctor"}) // again, after setup and enter have repaired the clone

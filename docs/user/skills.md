@@ -46,11 +46,10 @@ A change or a removal of a skill is a plan under the same rule.
 skills may come from ([configuration](config.md#koryphtoml)). It is empty by default and koryph
 ships none; a plan adds one.
 
-**The fetch.** `koryph skill fetch <source> <path> [<ref>]` fetches a new skill. `<path>` is the
-skill's folder in the source, its last element the skill's name; `<ref>` is a branch, a tag or a
-full commit id, and the source's default branch (`HEAD`) when none is given. git runs against the
-source with only its own scheme allowed and no redirect followed, and fetches the commit into the
-clone's object store alone: no working-tree file, branch, tag or setting is written, and the
+**The fetch.** `koryph skill fetch` (`koryph help skill`) fetches a new skill; the last
+element of its folder's path in the source is the skill's name. git runs against the source with
+only its own scheme allowed and no redirect followed, and fetches the commit into the clone's
+object store alone: no working-tree file, branch, tag or setting is written, and the
 clone is not made shallow.
 koryph then runs doctor's checks of the contents, hidden content and format on the folder's tree,
 with the main branch's attributes and exceptions; a finding names a file by its blob id, never by
@@ -90,8 +89,8 @@ read, an entry with no folder and a folder whose committed tree is not its entry
 skill's files go to no formatter or `[[tool]]`, the width check skips them, and they count as no
 product, test or doc lines.
 
-**An update.** `koryph skill fetch <name>` takes the source, path and ref from the lock on the
-main branch, so an entry of ref `HEAD` follows the source's default branch. It refuses a skill
+**An update.** Given an installed skill's name, `koryph skill fetch` takes the source,
+path and ref from the lock on the main branch, so an entry of ref `HEAD` follows the source's default branch. It refuses a skill
 with no lock entry, a source no longer listed and an installed tree that is not its entry's. A
 folder whose tree is unchanged is reported so, whatever else changed in the source; otherwise the
 checks run as for a new skill, and the diff command shows the change against the installed copy.

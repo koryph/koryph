@@ -756,25 +756,25 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
 
 ### Command line
 
-- [ ] AC14: for every command in the table, `koryph help <command>` and `koryph <command> -h`
+- [x] AC14: for every command in the table, `koryph help <command>` and `koryph <command> -h`
   print the same help on standard output and exit 0, outside a repository too; the help names
   the operands the command's usage line names, the environment variables it reads and its
   exit statuses.
-- [ ] AC15: `koryph` alone and `koryph help` list every command of the table with its
+- [x] AC15: `koryph` alone and `koryph help` list every command of the table with its
   summary and exit 0; a name that is no command exits 2 with the list on standard error; a
   word that starts with `-` before a command's first operand and is no flag of it exits 2.
-- [ ] AC16: one table test holds every row of F16's table, each with the outcome and the exit
+- [x] AC16: one table test holds every row of F16's table, each with the outcome and the exit
   status the row states.
-- [ ] AC17: `koryph job t go test -run X` runs `go test -run X`; a job's line reads end of
+- [x] AC17: `koryph job t go test -run X` runs `go test -run X`; a job's line reads end of
   file from standard input, and what it writes to standard output and to standard error
   arrives in order on koryph's standard output and in the record; a hook's argument that
   starts with `-` and its standard input reach the hook unchanged.
-- [ ] AC18: `koryph completion bash` and `koryph completion zsh` each print a script that
+- [x] AC18: `koryph completion bash` and `koryph completion zsh` each print a script that
   holds every command of the table and no other, taken from the table, and that completes the
   project's plan slugs after `approve`, `merge`, `review` and `diff` and as the optional plan
   of `role` and `brief`; outside a project it completes command names alone; another shell's
   name is refused.
-- [ ] AC19: one table test over the commands shows the statuses of F16: 0, doctor's 1, 2, 3,
+- [x] AC19: one table test over the commands shows the statuses of F16: 0, doctor's 1, 2, 3,
   4, a child's status through `diff`, `remote` and `job`, an unreachable host as 3, and
   `enter` as 0.
 

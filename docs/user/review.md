@@ -8,9 +8,9 @@
 
 ## The card
 
-`koryph review <slug> [<note>]` prints one card for `plan/<slug>` against `main`. It changes
-nothing. `<note>` is the reviewer's note, a Markdown file; `koryph merge` prints the same card
-and takes the note into the done commit.
+`koryph review` (`koryph help review`) prints one card for `plan/<slug>` against `main`. It
+changes nothing. `koryph merge` (`koryph help merge`) prints the same card and takes the
+reviewer's note into the done commit.
 
 ```text
 plan/<slug> against main
@@ -43,7 +43,7 @@ other line comes from git, `koryph.toml` and the user's settings.
 
 ## Seeing the change
 
-`koryph diff [<slug>]` shows the branch against its merge base with `main`
+`koryph diff` (`koryph help diff`) shows the branch against its merge base with `main`
 (`git diff main...plan/<slug>`) side by side through `delta`. Without a slug it takes the plan of
 the branch checked out, and refuses on any other branch.
 

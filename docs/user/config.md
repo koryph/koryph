@@ -143,7 +143,7 @@ Settings, guards and messages use one branch, found in this order: the name give
 ## The user's settings
 
 Which harnesses a user has and the models they use are the user's, in
-`~/.config/koryph/tiers.toml` (`$XDG_CONFIG_HOME/koryph/tiers.toml` when that is set); a project
+`tiers.toml` in the directory `koryph help role` names, `~/.config/koryph/` by default; a project
 lists none.
 
 ```toml
@@ -190,14 +190,14 @@ overrides off full access through the running Orca
 
 ## Starting a role
 
-`koryph role <role> [<plan>]` composes the role's instructions from the pages this koryph holds:
-the shared rules, each page the role's `Read first:` list links to, then the role's page, each once,
+`koryph role` (`koryph help role`) composes the role's instructions from the pages this koryph
+holds: the shared rules, each page the role's `Read first:` list links to, then the role's page, each once,
 without front matter or licence lines, its links leading from the project's top; the project's
 [instructions](#project-instructions) add pages and replace them. With a plan, the implementer's and the reviewer's add, after the pages for every role, each guide its `files:` load, in name order, but for one the role's `Read first:` list holds, which stays where that list puts it, each followed by its version pages that apply, by source, then major, and end with one line for each skill its `skills:` names; the planner's end with an index of the guides. With `orca.enabled` on, the
 supervisor's end with a line stating `orca.supervisor_approves`. With a plan it adds
 the task: the plan's path, status and text as the main branch holds them, its spec, its branch, the
 worktree that has the branch checked out and the main branch. koryph then becomes the role's harness,
-which keeps koryph's terminal, environment and exit status. Nothing composed is written to disk.
+which keeps koryph's terminal and environment. Nothing composed is written to disk.
 
 | Harness  | `koryph role reviewer <plan>` starts                                                                                                                                 |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -222,5 +222,5 @@ available, retries no command unsandboxed and denies shell writes to the checkou
 git directory. koryph passes Codex and Grok `--sandbox read-only`; Grok may go on without it
 ([known limits](../dev/security.md#known-limits)).
 
-`koryph brief <role> [<plan>]` prints the instructions and the task and starts nothing. A session
-started another way, such as a plain `claude`, has no koryph role.
+`koryph brief` (`koryph help brief`) prints the instructions and the task and starts nothing. A
+session started another way, such as a plain `claude`, has no koryph role.
