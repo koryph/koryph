@@ -113,8 +113,10 @@ The steps name the functions as 0180 leaves them, where each check returns its e
        four-change row runs one patch above and passes.
      - New refusal rows: an answer with a default of `own` and no overrides; an answer with an unknown
        choice; a first store that differs from the runtime, with no change sent; a change answered
-       `own` that the store never shows; and a store that cannot be read after the change.
-   - `TestOrcaSupervisorApproves`, `TestOrcaTypeNames` and the refusal rows take the new ending.
+       `own` that the store never shows; a change answered `own` for the agent asked for while another
+       of the four turns `full-access`; and a store that cannot be read after the change.
+   - `TestOrcaSupervisorApproves`' mismatch, with nothing else wrong, runs one patch above the minimum
+     and is `FAIL`. It, `TestOrcaTypeNames` and the refusal rows take the new ending.
      `TestSteady` is unchanged.
 
 ## Why koryph, not Orca
