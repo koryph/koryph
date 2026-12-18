@@ -11,7 +11,7 @@ files:
 verify:
   - make lint
   - "! cat docs/decisions/0001-reboot.md docs/decisions/0004-engine.md docs/dev/architecture.md | tr -s '[:space:]' ' ' | grep -qE 'an Orca plugin,|Orca plugin in its own|stays with Orca|Orca plugin<br/>|engine and the plugin|a project configurator|starts each role itself'"
-  - cat docs/decisions/0001-reboot.md docs/decisions/0004-engine.md docs/dev/architecture.md assets/docs/orca.md | tr -s '[:space:]' ' ' | grep -qE 'Go engine that projects consume as a Nix flake input.*starts each standalone role session with `koryph role`.*acts on Orca only through its commands and runtime.*never writes its store or files directly.*Where Orca.s orchestration skill, or the guide it loads, says otherwise on worktrees, `--agent` or closing finished workers, this page wins'
+  - cat docs/decisions/0001-reboot.md docs/decisions/0004-engine.md docs/dev/architecture.md assets/docs/orca.md | tr -s '[:space:]' ' ' | grep -qE 'Go engine that projects consume as a Nix flake input.*starts each standalone role session with `koryph role`.*worker-start` takes only an agent Orca knows or a terminal already open.*acts on Orca only through its commands and runtime; it may read Orca.s files.*never writes its store or files directly.*Where Orca.s orchestration skill, or the guide it loads, says otherwise on worktrees, `--agent` or closing finished workers, this page wins'
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
