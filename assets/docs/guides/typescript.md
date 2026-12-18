@@ -89,8 +89,8 @@ library, and stands for the project's check that a call throws.
 on a finding, while ESLint's warnings alone exit 0. The `tsc --noEmit` entry checks the one
 project its `tsconfig.json` holds and has no glob: given paths, that command stops with `TS5112`. A
 solution-style `tsconfig.json`, with empty `files` and its projects under `references`, leaves that
-command nothing to check, so such a project puts its own type-check command in `check` instead,
-such as the `tsc -b` its build runs.
+command nothing to check, so such a project puts a type-check command of its own that writes no
+file in `check` instead, and not `tsc -b`, which writes its output.
 ESLint runs the project's configuration, which extends ESLint's and typescript-eslint's recommended
 rules; typescript-eslint reads TypeScript 6.0's API, which 7.0 does not ship, so the project
 installs 6.0 beside 7.0 as the TypeScript team's 7.0 announcement shows. ESLint's write exits 1

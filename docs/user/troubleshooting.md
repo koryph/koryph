@@ -21,7 +21,8 @@ command list and exits with status 2. Every command takes `-h`, which prints its
 other word that starts with `-` before the first operand and is no flag of the command prints the
 command's usage and exits with status 2. `koryph doctor` exits
 1 when it finds a problem ([koryph doctor](#koryph-doctor)). `koryph job` exits with its line's
-exit status ([recorded jobs](jobs.md#running-one)), or with 128 plus the signal's number when a
+exit status ([recorded jobs](jobs.md#running-one)), unless the job's record could not be written,
+which is 4, or with 128 plus the signal's number when a
 signal kills the line or `koryph job` receives SIGINT, SIGTERM or SIGHUP. When `koryph remote` runs its job, it ends
 with the job's exit status, except as [compute hosts](../../assets/docs/compute.md#commands)
 states.
@@ -81,6 +82,16 @@ succeeds only when Orca's runtime and store agree before and after
 ([Orca spec](../../specs/orca.md) F21,
 [setup](install.md#setup-owner-once-per-clone)); if setup refuses, and for the approvals switch,
 set them in Orca's window.
+
+## `koryph.toml` on `main` does not load
+
+The commit guard and `koryph approve` then refuse, so no plan can correct the file. The owner does:
+
+- While the commit that broke it is not pushed, reset `main` to the commit before it.
+- Once it is pushed, correct the file on `main` in a fresh clone where `koryph setup` has not run,
+  push it, and run `git pull --ff-only` here.
+
+For a key that a newer koryph no longer reads, see [configuration](config.md#koryphtoml).
 
 ## Known limits
 

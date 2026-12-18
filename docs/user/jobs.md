@@ -25,16 +25,16 @@ A job's record is the directory `koryph/jobs/NAME/` in the clone's common git di
 (`git rev-parse --git-common-dir`), so every worktree of the clone sees the same records and git
 tracks none of them. A record stays until a job of the same name replaces it.
 
-| File     | Holds                                                           |
-| -------- | --------------------------------------------------------------- |
-| `line`   | The command line                                                |
-| `commit` | The `HEAD` it ran at, or `none`                                 |
-| `output` | Standard output and standard error, in the order they came      |
-| `status` | The exit status, written only when the line has ended by itself |
+| File     | Holds                                                                                                  |
+| -------- | ------------------------------------------------------------------------------------------------------ |
+| `line`   | The command line                                                                                       |
+| `commit` | The `HEAD` it ran at, or `none`                                                                        |
+| `output` | Standard output and standard error, in the order they came                                             |
+| `status` | The exit status, written only when the line has ended by itself and the rest of the record was written |
 
 **A record without `status` is never a pass**: a running job has none yet, and none is ever
-written when the job is stopped, `koryph job` is killed before the command ends, or a signal
-ends the line's shell.
+written when the job is stopped, `koryph job` is killed before the command ends, a signal ends
+the line's shell, or a write of the record fails.
 
 `koryph job` alone lists every record, one line each: the name, the commit, then `running`,
 `exit N` or `not finished`. It changes nothing. A job is `running` while its process holds the

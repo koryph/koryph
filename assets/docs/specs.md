@@ -158,8 +158,10 @@ Inherits: the Member actor and P2 (members sign in) of this project's `specs/pro
 ## Status
 
 What the owner gave or confirmed in a spec ([propose, then confirm](#rules)) is the approved
-intent for the plans that implement it, not documentation. While those plans are in flight it is
-frozen: behaviour that changes during implementation is changed in the docs page that owns it.
+intent for the plans that implement it, not documentation. While those plans are in flight it
+changes only with the owner. When the work shows that a requirement or a criterion must change,
+stop; the owner amends the spec and the affected plan, and the plan is approved again
+([plans](plans.md)).
 When the last plan merges, the Use cases, Functional requirements and Non-functional requirements
 are replaced by links to the docs pages that now own each fact; Problem, Acceptance criteria and
 Out of scope stay. A spec written before this form need not be converted to be valid.

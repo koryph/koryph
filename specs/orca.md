@@ -258,7 +258,7 @@ flowchart TB
   it stops the job.
 - **F12 `koryph job`** (UC5; AC6 to AC8).
   - `koryph job <name> <command line>` runs the line as `koryph merge` runs a `verify:` line
-    and exits with its status; `koryph job` alone lists the clone's records: running, an exit
+    and exits with its status, unless its record could not be written, which is 4; `koryph job` alone lists the clone's records: running, an exit
     status, or not finished. A name that is running is refused; one that finished is replaced.
   - The record is in the clone's git directory, which every worktree shares and git never
     tracks: the command, the commit it ran at, the output and the exit status.

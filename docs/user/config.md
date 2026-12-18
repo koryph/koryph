@@ -27,7 +27,7 @@ still reads the key, and keep it first on `PATH` for the git hooks as well as fo
 | ----------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `workflow.direct_on_main`                             | `["specs/*", "plans/*", "docs/*"]`                             | Globs that may be committed directly on `main`; `*` matches across directories; never `koryph.toml`, `.agents/skills` itself, `.agents/skills.lock`, `.claude/skills`, `.gitattributes`, `.agents/.gitattributes` or a path under `trust/` or `.agents/skills/`                                                                          |
 | `commit.types`                                        | `feat fix docs style refactor perf test build ci chore revert` | Allowed Conventional Commits types (lowercase words)                                                                                                                                                                                                                                                                                     |
-| `commit.scopes`                                       | `[]`                                                           | Allowed scopes; empty allows any. A scope stays optional                                                                                                                                                                                                                                                                                 |
+| `commit.scopes`                                       | `[]`                                                           | Allowed scopes; empty allows any. A scope stays optional. A list that is not empty must hold `plans`, `deps` and `skills`, which koryph's own commits, listed below, use                                                                                                                                                                 |
 | `commit.subject_max`                                  | `72`                                                           | Longest subject, in characters                                                                                                                                                                                                                                                                                                           |
 | `autonomy.approve`, `autonomy.merge`, `autonomy.push` | `"owner"`                                                      | `owner` or `delegate` ([autonomy](../../assets/docs/workflow.md#autonomy))                                                                                                                                                                                                                                                               |
 | `review.independence`                                 | `"session"`                                                    | The least independence a review must reach: `harness`, `model` or `session` ([review](../../assets/docs/review.md#independence))                                                                                                                                                                                                         |
@@ -43,6 +43,17 @@ still reads the key, and keep it first on `PATH` for the git hooks as well as fo
 | `skill.sources`                                       | `[]`                                                           | The git repositories skills are fetched from ([skills](skills.md#fetching-a-skill)), each matched as written: an absolute `https`, `ssh` or `file` URL, with a host for `https` and `ssh` and a repository path, without a password, a query, a fragment, white space or a leading `-`, listed once. Any other entry stops the command   |
 | `[instructions]` `all`, `<role>`, `replace`           | none                                                           | Project pages a role is composed from; see [project instructions](#project-instructions)                                                                                                                                                                                                                                                 |
 | `[guides]` `off`                                      | `[]`                                                           | Installed guides no plan's files load, and with each its version pages; a name that is no installed guide fails doctor's `guides` check                                                                                                                                                                                                  |
+
+koryph makes these commits itself, and they pass the same commit guard:
+
+- `docs(plans): approve <slug>` (`koryph approve`) and `docs(plans): mark <slug> done`
+  (`koryph merge`);
+- `build(deps): koryph v<old> to v<new>` (`koryph upgrade`);
+- `chore(skills): place fetched skills` (`koryph skill apply`).
+
+So `commit.types` keeps `docs`, `build` and `chore`, and `commit.subject_max` fits the longest of
+the four: 35, 23 more than the longest plan slug, and 26 more than the two version numbers
+together.
 
 ### Tools
 
@@ -68,24 +79,17 @@ the next step when the tool has a `write`; a command not on `PATH` is refused, n
 
 ```toml
 [commit]
-scopes = ["api", "web"]
+scopes = ["api", "web", "plans", "deps", "skills"]
 subject_max = 60
 
 [autonomy]
 approve = "delegate"
 merge = "delegate"
-
-[[tool]]
-name = "rustfmt"
-glob = "*.rs"
-check = ["rustfmt", "--edition", "2021", "--check"]
-write = ["rustfmt", "--edition", "2021"]
-commit = true
-
-[[tool]]
-name = "clippy"
-check = ["cargo", "clippy", "--", "--deny", "warnings"]
 ```
+
+The [Rust guide's checks](../../assets/docs/guides/rust.md#checks) are a working example of
+`[[tool]]` entries; a tool that follows a file to others, as `rustfmt` follows `mod`, cannot set
+`commit = true`, since the scratch copy holds the staged files alone.
 
 ### Project instructions
 

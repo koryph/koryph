@@ -529,7 +529,7 @@ rough targets in product lines; an independent review put the first two together
 
 - [x] AC12: the agents' rule says where the project's skills are, to use a fitting one, to go
   on and report a missing one, never to fetch one outside koryph and never to read waiting
-  content; no message of koryph about a skill that passed its checks says the skill is safe.
+  content, unless it is the reviewer of the plan that pins it; no message of koryph about a skill that passed its checks says the skill is safe.
 
 - [x] AC13: in a clone and in a new worktree of a project with one skill, `.claude/skills` is
   a tracked symbolic link that resolves to `.agents/skills`, and git tracks each of the skill's

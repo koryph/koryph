@@ -24,6 +24,7 @@ reads `.agents/skills/`. Claude Code reads `.claude/skills`, a tracked relative 
 directory, made once from the project's top:
 
 ```sh
+mkdir -p .claude
 ln -s ../.agents/skills .claude/skills
 ```
 

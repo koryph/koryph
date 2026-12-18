@@ -89,8 +89,8 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
 - **Hooks run the `koryph` on `PATH`.** A local user who puts another `koryph` first runs
   theirs; `git am` applies a patch before its hooks run. `koryph merge` re-checks every
   commit's files, author and `Plan:` trailer against the plan on `main`.
-- **gitleaks does not scan merge commits' diffs.** `main` has none, and `koryph merge` refuses
-  a branch that contains one.
+- **The hooks' gitleaks scan skips merge commits' diffs.** `main` has none, and `koryph merge`
+  refuses a branch that contains one. The scan before a remote job reads them.
 - **Harness deny rules match command text.** They cannot list every spelling of a hook bypass or
   a piped shell; a bypassed commit is still checked at `koryph merge` and push. The rules guide
   agents; they are not a boundary. `make -s approve` or a make variable assignment after `make`
@@ -101,7 +101,7 @@ blocks the commit. Never bypass it. Remove the secret and rotate it.
 - **`koryph diff` returns the pager's status**, so a `git diff` that fails (a shallow clone
   without the merge base) reports success whenever the pager exits 0.
 - **An empty `core.hooksPath` reads as unset**: setup, enter, doctor and push see the hooks as
-  installed while git runs none. `git config --unset core.hooksPath` is the remedy.
+  installed while git runs none. The remedy is to remove the setting where it is set.
 - **A first push of `main` to an empty remote is not checked for merge records**; its secrets are.
 - **Grok may run a read-only role without its sandbox.** koryph asks Grok for the read-only
   sandbox for the reviewer and auditor; Grok goes on with a warning when it cannot apply it, so

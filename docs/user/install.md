@@ -81,6 +81,11 @@ flowchart LR
   S --> L["later changes:<br/>direct_on_main or an approved plan"]
 ```
 
+After committing those files, and before pushing them or running `koryph setup`, the owner runs
+`koryph doctor`, which reads `koryph.toml` and `trust/` from `main`: `config` and `trust` must be
+`ok`, and `hooks` fails until setup. A `koryph.toml` that does not load is harder to correct once
+the hooks run ([the way out](troubleshooting.md#koryphtoml-on-main-does-not-load)).
+
 `koryph setup` (`koryph help setup`) writes a hook calling `koryph hook <name>` for `pre-commit`,
 `commit-msg`, `pre-push`, `pre-applypatch` and `applypatch-msg` into the clone's git directory,
 where every worktree runs them. Given a branch, it stores its name as the clone's

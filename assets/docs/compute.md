@@ -31,8 +31,13 @@ koryph host local off                  # owner: take a host out of the pool
 `~/koryph-jobs`, runs `nix develop --command make -- <target>`, streams the output, returns the
 job's exit status and removes the directory. When `ssh` itself fails (its exit status 255, as for a
 host it cannot reach), `koryph remote` refuses, naming the host (exit status 3 like any refusal),
-and changes nothing in the clone it was run from. Uncommitted changes are never tested. Each
-numbered slot has its own `flock` lock under `~/.cache/koryph/slots`
+and changes nothing in the clone it was run from. Uncommitted changes are never tested.
+
+Before a job goes to a host other than `local`, `koryph remote` scans the history it sends, `HEAD`
+and `main`, for secrets; a finding is refused and nothing is sent. A false positive the owner has
+judged goes into gitleaks' own `.gitleaksignore`.
+
+Each numbered slot has its own `flock` lock under `~/.cache/koryph/slots`
 (`$XDG_CACHE_HOME/koryph/slots` when that is set); the slots limit concurrent jobs started from
 this workstation; when every matching slot is busy, the job waits on a lock.
 

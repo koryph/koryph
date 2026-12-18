@@ -107,6 +107,7 @@ acceptance criteria that check the use case.
     mode.
   - 1c. The step fails or is interrupted: N9.
   - 1d. The plan's `verify:` is absent or is not a list of commands, each one string (an unquoted entry holding `: ` reads as a mapping): refused before anything is signed.
+  - 1e. The plan's status is not `draft`: refused.
 
 ### UC5 Read a change before it merges
 
@@ -285,6 +286,7 @@ acceptance criteria that check the use case.
   2. It returns the check's output and exit status.
 - **Extensions:**
   - 1a. The host cannot be reached: refused, and nothing in the clone changes.
+  - 1b. The history that would be sent holds a possible secret: refused, and nothing is sent.
   - Nothing on a host is relied on between runs: a run works on a fresh host and leaves
     nothing a later run needs.
   - No harness, model call or secret goes to a host.
