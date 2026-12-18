@@ -45,9 +45,10 @@ Read first:
      or correct.
 5. Show the owner the result. When they do not approve, change what they name and show it again. Commit
    nothing before they approve.
-6. Once they approve, commit `specs/project.md` alone on the main branch. Where
-   `workflow.direct_on_main` in `koryph.toml` does not list `specs/*`, commit nothing: leave the page in
-   the working tree and give the owner this request for a planner, which they start with
+6. Once they approve, commit `specs/project.md` alone on the main branch. Read
+   `workflow.direct_on_main` from `koryph.toml` as the main branch holds it; without the file or the key,
+   the default lists `specs/*`. Where it does not list `specs/*`, commit nothing: leave the page in the
+   working tree and give the owner this request for a planner, which they start with
    `koryph role planner`: "Write the whole text of `specs/project.md` in the working tree into a step of
    a new plan and commit that draft. Then put `specs/project.md` back as the main branch holds it, or
    remove it if the main branch holds none."

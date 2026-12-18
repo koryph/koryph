@@ -236,8 +236,9 @@ Two roles serve the owner directly:
 | `onboarder` | Records the project's steering (objectives, users and markets, team, constraints) in `specs/project.md`: it asks the owner, or reads an existing repository and has the owner confirm. Then it ends |
 | `steward`   | Takes the owner's requests day by day: it starts a designer, a planner or a supervisor for each and reports the state of the work from files and git. It writes nothing                             |
 
-Started without a plan in Claude Code, each gets a first turn as the last argument, so the onboarder
-asks and the steward reports before the owner types. Run the onboarder, the steward, the designer and
+Started without a plan in Claude Code, each gets a first turn as the last argument; a test with a
+stand-in for Claude Code shows the argument. **Status:** planned, until a recorded run shows it: the
+onboarder asks and the steward reports before the owner types. Run the onboarder, the steward, the designer and
 the planner in Claude Code: in Codex and Grok each runs once and cannot ask.
 
 Where `workflow.direct_on_main` does not list `specs/*`, the onboarder commits nothing and gives the
