@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/orca.md
-status: approved
+status: draft
 size: 1
 files:
   - plans/0181-orca-third-run.md
@@ -11,7 +11,7 @@ files:
 verify:
   - make lint
   - make site-build
-  - p="$(sed -n '/^````awk$/,/^````$/p' plans/0181-orca-third-run.md | sed '1d;$d')" && test -n "$p" && awk "$p" plans/0181-orca-third-run.md specs/orca.md
+  - p="$(sed -n '/^````awk$/,/^````$/p' plans/0181-orca-third-run.md | sed '1d;$d')" && test -n "$p" && { out="$(awk "$p" plans/0181-orca-third-run.md specs/orca.md)"; test $? = 3 && test "$out" = "record complete; open:"" AC19"; }
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -517,7 +517,9 @@ pinned commit's dev shell (owner answer 5).
 The last `verify:` line runs this program on the plan and the spec. It reads only the Result,
 outside fences. Exit 0: the Result is whole and all six criteria close. Exit 3: the Result is
 whole and the spec agrees with it, but a criterion stays open; `koryph merge` then refuses, and
-the record goes to the owner, who decides. Exit 1: a fault, each printed. Each table needs its
+the record goes to the owner, who decides. Exit 1: a fault, each printed. The owner decided on
+2026-12-18: the record merges with AC19 alone open, since nobody could say whether Orca's window
+showed a saving error at cue 6. The line therefore passes on exit 3 with exactly that output. Each table needs its
 `| # | Result | Observed |` header with its separator on the next line; row 23 must be `not run`
 (owner answer 2). An Observed cell holds no bare `|`.
 
