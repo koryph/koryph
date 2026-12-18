@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"errors"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -26,7 +27,7 @@ const bootstrapSubject = "chore: bring the repository under koryph"
 const goodShell = `{"hook":"export A=1\nkoryph enter\n","koryph":["1.1.0"]}`
 
 // nixStub stands in for nix. Beside it are calls, which it appends to, shell, which eval answers with, and, when a
-// test sets them, lock-fails and no-harness. Like nix it reads only tracked files, and a lock only of its own flake.
+// test sets them, lock-fails, no-doctor and no-harness. Like nix it reads only tracked files, and a lock only of its own flake.
 const nixStub = `#!/bin/sh
 here=$(dirname "$0")
 shift 2
@@ -54,6 +55,7 @@ develop)
 	shift 3
 	echo "in the dev shell: $*" >>"$here/calls"
 	koryph enter
+	if [ "$*" = "koryph doctor" ] && [ -e "$here/no-doctor" ]; then echo "cannot run" >&2; exit 1; fi
 	if [ "$*" != "koryph role onboarder" ]; then exec "$@"; fi
 	if [ -e "$here/no-harness" ]; then echo "no harness is listed" >&2; exit 3; fi
 	;;
@@ -290,6 +292,16 @@ func TestOnboardPushesTheConfirmedCommit(t *testing.T) {
 		r.git("commit", "-q", "--amend", "--no-edit")
 		r.onboarded(t)
 	})
+	t.Run("no tag goes with it, whatever push.followTags says", func(t *testing.T) {
+		r := onboardable(t)
+		r.published()
+		r.git("tag", "-a", "-m", "test", "reachable")
+		r.git("config", "push.followTags", "true")
+		r.onboarded(t)
+		if tags := r.ok(t, "ls-remote", "--tags", "origin"); tags != "" {
+			t.Errorf("origin holds tags:\n%s", tags)
+		}
+	})
 }
 
 func TestOnboardRefusals(t *testing.T) {
@@ -317,6 +329,11 @@ func TestOnboardRefusals(t *testing.T) {
 		{"a remote that cannot be fetched", func(_ *testing.T, r *repo) {
 			r.git("remote", "set-url", "origin", filepath.Join(r.dir, "../nowhere.git"))
 		}, "origin cannot be reached ("},
+		{"a main branch that cannot be fetched from a remote that answers", func(_ *testing.T, r *repo) {
+			// git fetch must then write the branch it cannot lock.
+			r.git("update-ref", "-d", "refs/remotes/origin/main")
+			r.write(".git/refs/remotes/origin/main.lock", "")
+		}, "origin cannot be fetched ("},
 		{"no signing key", func(_ *testing.T, r *repo) { r.git("config", "--unset", "user.signingkey") },
 			"there is no readable signing key"},
 		{"a signing key without its public half", func(_ *testing.T, r *repo) {
@@ -391,6 +408,9 @@ func TestOnboardPresent(t *testing.T) {
 			wants: []string{"      deny Bash(git push)\n", ".claude/settings.json: .claude/settings.json lacks baseline rules"}},
 		{name: "approvers with another key", texts: with("trust/approvers", signer(t, "test@example.com", "other1")),
 			wants: []string{"trust/approvers: no entry names " + strings.TrimSpace(signer(t, "test@example.com", "key"))}},
+		{name: "approvers with another key, and the owner's in its comment",
+			texts: with("trust/approvers", strings.TrimSpace(signer(t, "test@example.com", "other1"))+signer(t, "", "key")),
+			wants: []string{"trust/approvers: no entry names ", "Next: correct them, commit and push, then"}},
 		{name: "two files that lack something",
 			texts: map[string]string{"CLAUDE.md": "See AGENTS.md\n", "trust/authors": signer(t, "a@example.com", "key")},
 			wants: []string{"CLAUDE.md: no line is @AGENTS.md", "trust/authors: no entry names test@example.com"}},
@@ -413,8 +433,9 @@ func TestOnboardPresent(t *testing.T) {
 			edit:  func(r *repo) { r.remove("AGENTS.md") },
 			wants: []string{"AGENTS.md: it is deleted from the working tree"}},
 		{name: "a published file that does not pass in the working tree",
-			edit:  func(r *repo) { r.write("AGENTS.md", "# Ours\n") },
-			wants: []string{"AGENTS.md: it holds an edit that is not committed"}},
+			edit: func(r *repo) { r.write("AGENTS.md", "# Ours\n") },
+			wants: []string{"AGENTS.md: it holds an edit that is not committed",
+				"Next: correct them, through a plan where koryph's hooks are installed"}},
 
 		{name: "a lock without a flake", texts: with("flake.nix", ""),
 			wants: []string{"flake.lock: there is no flake.nix beside it"}},
@@ -432,6 +453,12 @@ func TestOnboardPresent(t *testing.T) {
 			edit: func(r *repo) {
 				stopped(r)
 				r.git("reset", "-q")
+			},
+			wants: []string{"Next: git add flake.nix flake.lock"}},
+		{name: "the command's lock alone untracked", texts: none,
+			edit: func(r *repo) {
+				stopped(r)
+				r.git("rm", "-q", "--cached", "flake.lock")
 			},
 			wants: []string{"Next: git add flake.nix flake.lock"}},
 		{name: "a dev shell whose koryph is too old", texts: noClaude,
@@ -456,20 +483,33 @@ func TestOnboardPresent(t *testing.T) {
 			r.refusedUnchanged(t, r.onboarding(), row.wants...)
 		})
 	}
-	t.Run("with every present file passing only the absent one is written", func(t *testing.T) {
-		r := onboardable(t)
-		r.byHand(t, noClaude)
-		r.published()
-		present := slices.DeleteFunc(slices.Clone(ownedPaths), func(p string) bool { return p == "CLAUDE.md" })
-		before := r.state(present...)
-		r.onboarded(t)
-		if after := r.state(present...); after != before {
-			t.Errorf("before:\n%s\nafter:\n%s", before, after)
-		}
-		if files := r.ok(t, "show", "--format=", "--name-only", "main"); files != "CLAUDE.md\n" {
-			t.Errorf("the bootstrap commit holds:\n%s", files)
-		}
-	})
+	baseline, _ := fs.ReadFile(assets.FS, "harness/claude/settings.json")
+	lifted := strings.NewReplacer(`"Bash(koryph push)",`, "", `"Bash(npx *)",`, "").Replace(string(baseline))
+	for _, row := range []struct {
+		name, toml string
+		texts      map[string]string
+	}{
+		{"with every present file passing only the absent one is written", "", noClaude},
+		{"also with baseline rules that koryph.toml lifts and waives", "[autonomy]\npush = \"delegate\"\n" +
+			"[[harness.waive]]\nharness = \"claude\"\nrule = \"Bash(npx *)\"\nreason = \"ours\"\n",
+			with(".claude/settings.json", lifted)},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			r := onboardable(t)
+			r.byHand(t, row.texts)
+			r.stage("koryph.toml", row.toml)
+			r.published()
+			present := slices.DeleteFunc(slices.Clone(ownedPaths), func(p string) bool { return p == "CLAUDE.md" })
+			before := r.state(present...)
+			r.onboarded(t)
+			if after := r.state(present...); after != before {
+				t.Errorf("before:\n%s\nafter:\n%s", before, after)
+			}
+			if files := r.ok(t, "show", "--format=", "--name-only", "main"); files != "CLAUDE.md\n" {
+				t.Errorf("the bootstrap commit holds:\n%s", files)
+			}
+		})
+	}
 }
 
 func TestOnboardStops(t *testing.T) {
@@ -482,8 +522,8 @@ func TestOnboardStops(t *testing.T) {
 		if at := r.ok(t, "ls-remote", "origin"); strings.Contains(at, r.id(t, "main")) {
 			t.Errorf("origin holds the commit:\n%s", at)
 		}
-		if r.read(".git/hooks/pre-commit") != "" {
-			t.Error("a hook is installed")
+		if r.read(".git/hooks/pre-push") != "" {
+			t.Error("koryph's hooks are installed")
 		}
 	}
 	for _, row := range []struct {
@@ -510,6 +550,50 @@ func TestOnboardStops(t *testing.T) {
 		{name: "the commit fails", why: "the commit was refused", then: uncommitted,
 			arrange: func(_ *testing.T, r *repo) { r.script(".git/hooks/pre-commit", "#!/bin/sh\nexit 1\n") },
 			fix:     func(_ *testing.T, r *repo) { r.remove(".git/hooks/pre-commit") }},
+		{name: "the commit fails, and the lock is only added with git add -N", why: "the commit was refused",
+			arrange: func(_ *testing.T, r *repo) { r.script(".git/hooks/pre-commit", "#!/bin/sh\nexit 1\n") },
+			fix: func(_ *testing.T, r *repo) {
+				r.remove(".git/hooks/pre-commit")
+				r.git("rm", "-q", "--cached", "flake.lock")
+				r.git("add", "-N", "flake.lock")
+			}},
+		{name: "a commit hook adds another file", why: "Next: remove such a hook and take the commit back, " +
+			"which keeps its files (git update-ref -d refs/heads/main), then", then: unpushed,
+			arrange: func(_ *testing.T, r *repo) {
+				r.script(".git/hooks/pre-commit", "#!/bin/sh\necho extra >extra.md\ngit add extra.md\n")
+			},
+			fix: func(_ *testing.T, r *repo) {
+				r.remove(".git/hooks/pre-commit")
+				r.git("update-ref", "-d", "refs/heads/main")
+				r.remove("extra.md")
+			}},
+		{name: "a link to nowhere stands for an absent file", why: "cannot write CLAUDE.md (",
+			arrange: func(_ *testing.T, r *repo) { r.link("../nowhere", "CLAUDE.md") },
+			then: func(t *testing.T, r *repo) {
+				if text := r.read("../nowhere"); text != "" {
+					t.Errorf("written through the link:\n%s", text)
+				}
+			},
+			fix: func(_ *testing.T, r *repo) { r.remove("CLAUDE.md") }},
+		{name: "another file in an empty repository", why: "Next: commit and push every such change, then",
+			arrange: func(_ *testing.T, r *repo) { r.write("a.txt", "a\n") },
+			fix: func(_ *testing.T, r *repo) {
+				r.git("add", "a.txt")
+				r.published()
+			}},
+		{name: "a staged edit that the working tree lacks in an empty repository",
+			why: "Next: git restore CLAUDE.md to keep what is staged, or git add CLAUDE.md",
+			arrange: func(_ *testing.T, r *repo) {
+				r.stage("CLAUDE.md", "ours\n@AGENTS.md\n")
+				r.write("CLAUDE.md", "@AGENTS.md\n")
+			},
+			fix: func(t *testing.T, r *repo) {
+				r.git("restore", "CLAUDE.md")
+				if text := r.read("CLAUDE.md"); text != "ours\n@AGENTS.md\n" {
+					t.Errorf("the staged edit is lost:\n%s", text)
+				}
+				r.published()
+			}},
 		{name: "the preflight fails", why: "fails a check of koryph doctor (above)", then: unpushed,
 			arrange: func(t *testing.T, r *repo) {
 				r.byHand(t, map[string]string{"CLAUDE.md": "",
@@ -548,6 +632,11 @@ func TestOnboardStops(t *testing.T) {
 				t.Setenv("XDG_CONFIG_HOME", filepath.Join(r.dir, "../config"))
 				r.tiers("[\n")
 			},
+			then: func(t *testing.T, r *repo) {
+				if r.read(".git/hooks/applypatch-msg") == "" {
+					t.Error("setup stopped before its last hook")
+				}
+			},
 			fix: func(_ *testing.T, r *repo) { r.tiers("") }},
 		{name: "the entry leaves a tracked .koryph/ with a file missing", why: "did not complete .koryph/",
 			arrange: func(t *testing.T, r *repo) {
@@ -563,6 +652,15 @@ func TestOnboardStops(t *testing.T) {
 				r.git("rm", "-q", "-r", "--cached", ".koryph")
 				r.git("commit", "-q", "--no-verify", "-m", "test: no generated files")
 			}},
+		{name: "doctor's version check is skipped", why: "Next: remove its [[doctor.skip]] entry from koryph.toml",
+			arrange: func(_ *testing.T, r *repo) {
+				r.stage("koryph.toml", "[[doctor.skip]]\ncheck = \"version\"\nreason = \"ours\"\n")
+				r.published()
+			},
+			fix: func(_ *testing.T, r *repo) { r.onMain("koryph.toml", "") }},
+		{name: "doctor does not run", why: "gave no version line in the dev shell (exit status 1, output above)",
+			arrange: func(_ *testing.T, r *repo) { r.write("../stub/no-doctor", "") },
+			fix:     func(_ *testing.T, r *repo) { r.remove("../stub/no-doctor") }},
 		{name: "a harness is missing", why: "no harness is listed",
 			arrange: func(_ *testing.T, r *repo) { r.write("../stub/no-harness", "") },
 			fix:     func(_ *testing.T, r *repo) { r.remove("../stub/no-harness") }},
@@ -576,8 +674,9 @@ func TestOnboardStops(t *testing.T) {
 			if token := confirmToken.FindString(out); token != "" && !row.unconfirmed {
 				out, err = r.try(r.onboarding(token)...)
 			}
-			if err == nil || !strings.Contains(out, row.why) {
-				t.Errorf("not stopped with %q (%v):\n%s", row.why, err, out)
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || exit.ExitCode() != 3 || !strings.Contains(out, row.why) {
+				t.Errorf("not stopped with %q and status 3 (%v):\n%s", row.why, err, out)
 			}
 			if row.then != nil {
 				row.then(t, r)

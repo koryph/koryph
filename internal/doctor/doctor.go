@@ -417,10 +417,11 @@ func (d *doctor) steering() (string, error) {
 // sectionHasText is whether lines hold text before the next # or ## heading.
 func sectionHasText(lines []string) bool {
 	for _, line := range lines {
+		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "# ") || strings.HasPrefix(line, "## ") {
 			return false
 		}
-		if strings.TrimSpace(line) != "" {
+		if line != "" {
 			return true
 		}
 	}

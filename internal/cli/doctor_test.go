@@ -146,7 +146,8 @@ func TestDoctor(t *testing.T) {
 			line: "primary: git worktree failed with exit status 139$",
 			then: func(t *testing.T, _ *repo, out string) {
 				t.Run("and the checks after it still run", func(t *testing.T) {
-					if !strings.Contains(out, "\nok    pointer\nwarn  steering: ") {
+					if !regexp.MustCompile(`\nok    pointer\nwarn  steering: .*\nskip  harnesses: the user lists no known harness in `).
+						MatchString(out) {
 						t.Errorf("doctor:\n%s", out)
 					}
 				})
@@ -438,6 +439,8 @@ func TestDoctorSteering(t *testing.T) {
 			"## Constraints is missing" + next},
 		{"a section missing", head + section("Constraints", "None."), unapproved + "## Team is missing" + next},
 		{"a section empty", head + section("Team", "") + section("Constraints", "None."),
+			unapproved + "## Team is empty" + next},
+		{"a section empty before an indented heading", head + "## Team\n\n  " + section("Constraints", "None."),
 			unapproved + "## Team is empty" + next},
 		{"a mark in a section and one in a target",
 			strings.NewReplacer("One.", "One. (unconfirmed)", "Fast.", "Fast. (unconfirmed)").Replace(full),

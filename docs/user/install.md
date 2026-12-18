@@ -48,7 +48,7 @@ what each file lacks and stops, having written nothing.
 
 It asks before its one push, which is of the commit it shows and nothing else. `CONFIRM` answers
 without a terminal. Stopped anywhere, it goes on from there when you run it again. Once the files are
-on the remote's `main`, a run writes, commits and pushes nothing: it runs setup and starts the
+on the remote's `main`, a run writes, commits and pushes none of them: it runs setup and starts the
 onboarder again. What its refusals need: [troubleshooting](troubleshooting.md#koryph-onboard-refuses).
 
 The sections below are what the command does, for who cannot run it.

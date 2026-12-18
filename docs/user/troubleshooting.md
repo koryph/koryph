@@ -92,10 +92,12 @@ Its refusal names the next step, and running it again is safe. Three need more t
   early, and its hooks would stop the bootstrap commit. Remove the files the refusal names from the
   clone's git directory, or only the `koryph hook` call from a hook that is yours.
 - **`origin` did not take the push,** as one that protects its main branch does. The bootstrap
-  commit stays on the local `main` and no hook is installed. Push it to a branch
-  (`git push origin main:<branch>`) and bring it to the remote's `main` by the remote's rules. If
-  they made another commit of it, the two branches have diverged: once the remote's holds the
-  files, drop the local commit (`git reset --hard origin/main`).
+  commit stays on the local `main` and no hook is installed. Push it, by the id the refusal names, to
+  a branch (`git push origin <id>:refs/heads/<branch>`) and bring it to the remote's `main` by the
+  remote's rules. If they made another commit of it, the two branches have diverged. Then run
+  `git fetch origin` and check three things: `git ls-tree -r --name-only origin/main` lists the seven
+  files, `git log origin/main..main` lists the bootstrap commit alone, and `git status --short` prints
+  nothing. Only then drop the local commit with `git reset --keep origin/main`.
 - **A file of the project's own does not pass where the hooks already run.** Correct it through a
   plan ([what each must hold](install.md#the-bootstrap-owner-once-per-project)).
 

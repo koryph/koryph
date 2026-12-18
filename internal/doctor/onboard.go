@@ -97,7 +97,7 @@ func Onboard(r *git.Repo, o report.IO, assets fs.FS, stamp, repository, running 
 	if err != nil {
 		return err
 	}
-	if err := b.checkFiles(found == bootstrapAbsent); err != nil {
+	if err := b.checkFiles(found); err != nil {
 		return err
 	}
 	if found == bootstrapAbsent {
@@ -148,7 +148,8 @@ func (b *onboarding) requireStart(running string) error {
 		return b.refuse("this koryph is a development build, and the project's flake needs a release's tag",
 			"take a release of koryph")
 	}
-	_, err := ksettings.Load(b.r)
+	var err error
+	b.c, err = ksettings.Load(b.r)
 	// Without a main branch there is no koryph.toml to correct: the checkout is off it, as the next check says.
 	if err != nil && b.r.MainID != "" {
 		if failure, ok := errors.AsType[report.Failure](err); ok {
@@ -190,7 +191,7 @@ func (b *onboarding) fetch() error {
 	}
 	tracking := "refs/remotes/origin/" + b.r.Main
 	if _, err := b.r.Must("fetch", "--quiet", "origin", "+"+b.r.MainRef()+":"+tracking); err != nil {
-		return err
+		return b.refuse("origin cannot be fetched ("+report.Why(err)+")", "fix what git reports")
 	}
 	id, err := b.r.Must("rev-parse", "--verify", tracking)
 	b.remote = strings.TrimSpace(id)
@@ -219,14 +220,22 @@ func (b *onboarding) identify() error {
 
 // publicHalf is the type and data of the public key beside the signing key file, or in it; empty without one.
 func publicHalf(file string) string {
-	public := regexp.MustCompile(`^(?:ssh|ecdsa|sk)-\S+ [A-Za-z0-9+/]+=*`)
 	for _, name := range []string{file + ".pub", file} {
 		text, _ := os.ReadFile(name)
-		if key := public.Find(text); key != nil {
-			return string(key)
+		if key := publicKey(string(text)); key != "" {
+			return key
 		}
 	}
 	return ""
+}
+
+// publicKey is the type and data of the first public key in text, where a comment after a key may hold another.
+func publicKey(text string) string {
+	key := regexp.MustCompile(`(?:^|\s)((?:ssh|ecdsa|sk)-\S+\s+[A-Za-z0-9+/]+=*)(?:\s|$)`).FindStringSubmatch(text)
+	if key == nil {
+		return ""
+	}
+	return strings.Join(strings.Fields(key[1]), " ")
 }
 
 // listFiles is the table of the owned files: each path, what the command writes and the check of a committed one.
@@ -280,7 +289,7 @@ func (b *onboarding) requireTrusted(file, key string) error {
 		if len(entry) == 0 || !slices.Contains(strings.Split(entry[0], ","), b.email) {
 			continue
 		}
-		if key == "" || strings.Contains(strings.Join(entry, " ")+" ", " "+key+" ") {
+		if key == "" || publicKey(line) == key {
 			return nil
 		}
 	}
@@ -391,10 +400,15 @@ func (b *onboarding) refuseHooks() error {
 // refuseOtherChanges refuses a working tree with a change, staged or not, or an untracked file outside the owned files.
 func (b *onboarding) refuseOtherChanges() error {
 	for _, file := range slices.Sorted(maps.Keys(b.changes)) {
-		if !slices.Contains(b.paths, file) {
-			return b.refuse("the working tree has a change outside the files koryph writes: "+file,
-				"commit and push every such change, or stash it (git stash -u)")
+		if slices.Contains(b.paths, file) {
+			continue
 		}
+		next := "commit and push every such change"
+		// git cannot stash before the first commit.
+		if b.r.MainID != "" {
+			next += ", or stash it (git stash -u)"
+		}
+		return b.refuse("the working tree has a change outside the files koryph writes: "+file, next)
 	}
 	return nil
 }
@@ -448,11 +462,11 @@ func (b *onboarding) tracked(file string) bool {
 }
 
 // checkFiles prints what every owned file in the working tree lacks and then refuses; it changes nothing. Absent files
-// pass when mayBeAbsent is set.
-func (b *onboarding) checkFiles(mayBeAbsent bool) error {
+// pass when the bootstrap commit is.
+func (b *onboarding) checkFiles(found bootstrap) error {
 	var lacks []string
 	for _, f := range b.files {
-		if lack := b.lack(f, mayBeAbsent); lack != "" {
+		if lack := b.lack(f, found == bootstrapAbsent); lack != "" {
 			lacks = append(lacks, f.path+": "+lack)
 		}
 	}
@@ -466,8 +480,12 @@ func (b *onboarding) checkFiles(mayBeAbsent bool) error {
 	for _, l := range lacks {
 		fmt.Fprintln(b.o.Out, l)
 	}
-	return b.refuse(fmt.Sprintf("the project's own files lack what is listed above: %d", len(lacks)),
-		"correct and commit them (git commit --amend for a bootstrap commit not yet pushed, else push the commit too)")
+	next := map[bootstrap]string{
+		bootstrapAbsent:    "correct them, commit and push",
+		bootstrapPending:   "correct them and git commit --amend",
+		bootstrapPublished: "correct them, through a plan where koryph's hooks are installed, else commit and push",
+	}[found]
+	return b.refuse(fmt.Sprintf("the project's own files lack what is listed above: %d", len(lacks)), next)
 }
 
 // lack is why f does not pass, with its next step; empty when it does.
@@ -481,9 +499,9 @@ func (b *onboarding) lack(f ownedFile, mayBeAbsent bool) string {
 	case absent && slices.Contains(b.committed, f.path):
 		return "it is deleted from the working tree. Next: git restore " + f.path
 	case code != "" && !strings.ContainsAny(code, " ?"):
-		// Both letters are set: git add would drop what is staged.
-		return "what is staged differs from the working tree. Next: git add " + f.path +
-			", or git restore --staged " + f.path
+		// Both letters are set: koryph's git add would drop what is staged.
+		return "what is staged differs from the working tree. Next: git restore " + f.path +
+			" to keep what is staged, or git add " + f.path + " to keep the working tree's"
 	case absent && mayBeAbsent:
 		return ""
 	case absent:
@@ -498,8 +516,8 @@ func (b *onboarding) lack(f ownedFile, mayBeAbsent bool) string {
 		return ""
 	}
 	_, err = f.check()
-	// A warning or a waiver of doctor's is no lack.
-	if err == nil || errors.As(err, new(warned)) || errors.As(err, new(skipped)) {
+	// A check doctor skips, as for a waived baseline rule, is no lack.
+	if err == nil || errors.As(err, new(skipped)) {
 		return ""
 	}
 	return err.Error()
@@ -565,7 +583,8 @@ func (b *onboarding) shellLacks() []string {
 }
 
 // commit writes each absent owned file, locks the flake when it has no lock, and commits the owned files alone.
-// Whatever stops it leaves the files, which the next run takes as they are.
+// Whatever stops it leaves the files, which the next run takes as they are. Known limit: an owned file edited or staged
+// while the command runs is committed as it then is, without another check.
 func (b *onboarding) commit() error {
 	present := slices.Clone(b.paths)
 	_, err := os.Stat(filepath.Join(b.r.Top, "flake.lock"))
@@ -596,21 +615,31 @@ func (b *onboarding) commit() error {
 	return b.step("the commit was refused", fix, append(commit, b.paths...)...)
 }
 
-// writeAbsent writes f unless it is there already or nix writes it.
+// writeAbsent writes f unless it is there already or nix writes it. Creating it exclusively never truncates a file that
+// appears meanwhile, nor writes through a link.
 func (b *onboarding) writeAbsent(f ownedFile) error {
 	name := filepath.Join(b.r.Top, f.path)
-	if _, err := os.Lstat(name); err == nil || f.text == "" {
+	if _, err := os.Stat(name); err == nil || f.text == "" {
 		return nil
 	}
-	err := os.MkdirAll(filepath.Dir(name), 0o755)
-	if err == nil {
-		err = os.WriteFile(name, []byte(f.text), 0o644)
-	}
-	if err != nil {
-		return report.Fail("cannot write %s: %v", f.path, err)
+	if err := createFile(name, f.text); err != nil {
+		return b.refuse(fmt.Sprintf("cannot write %s (%v)", f.path, err), "correct what the error names")
 	}
 	fmt.Fprintln(b.o.Out, "wrote "+f.path)
 	return nil
+}
+
+// createFile writes text to the new file name, making its directories.
+func createFile(name, text string) error {
+	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = file.WriteString(text)
+	return errors.Join(err, file.Close())
 }
 
 // publish checks the bootstrap commit, shows it, scans it and pushes it once confirmed. From the settings' reading on,
@@ -628,7 +657,12 @@ func (b *onboarding) publish() error {
 	if alone, err := b.isBootstrap(commit); err != nil {
 		return err
 	} else if !alone {
-		return b.refuse(b.r.Main+" holds more than the bootstrap commit", "drop what is not part of it")
+		takeBack := "git reset --soft origin/" + b.r.Main
+		if b.remote == "" {
+			takeBack = "git update-ref -d " + b.r.MainRef()
+		}
+		return b.refuse(b.r.Main+" holds more than the bootstrap commit, as when a commit hook adds to it",
+			"remove such a hook and take the commit back, which keeps its files ("+takeBack+")")
 	}
 	shown, err := b.r.Must("show", "--stat", commit)
 	if err != nil {
@@ -663,14 +697,22 @@ func (b *onboarding) startRole() error {
 	cmd := exec.Command(args[0], args[1:]...)
 	cmd.Dir, cmd.Stderr = b.r.Top, b.o.Err
 	// Doctor's status covers checks that do not count here, so only its version line is read.
-	out, _ := b.o.Output(cmd)
+	out, err := b.o.Output(cmd)
 	line := string(regexp.MustCompile(`(?m)^\w+ +version: .*$`).Find(out))
-	if !strings.HasPrefix(line, "ok ") {
-		fmt.Fprintln(b.o.Out, cmp.Or(line, "koryph doctor printed no version line"))
-		return b.refuse("the dev shell's entry did not complete .koryph/, as doctor's version check says above",
-			"do what that line says")
+	switch {
+	case strings.HasPrefix(line, "ok "):
+		return b.become(inShell("koryph", "role", "onboarder"))
+	case line == "":
+		return b.refuse(fmt.Sprintf("koryph doctor gave no version line in the dev shell (%v, output above)", err),
+			"fix what it reports")
 	}
-	return b.become(inShell("koryph", "role", "onboarder"))
+	fmt.Fprintln(b.o.Out, line)
+	if strings.HasPrefix(line, "skip ") {
+		return b.refuse("doctor's version check, which shows that .koryph/ is complete, is skipped",
+			"remove its [[doctor.skip]] entry from koryph.toml through a plan")
+	}
+	return b.refuse("the dev shell's entry did not complete .koryph/, as doctor's version check says above",
+		"do what that line says")
 }
 
 // become runs argv in koryph's place, in the repository's top.
