@@ -128,7 +128,8 @@ func (c Command) attrs() []slog.Attr {
 
 // Child is called just before a child starts; the function it returns is called with the
 // child's Wait (or Run) error just after it, and writes the child's record: c, its exit status
-// and its duration from now. A child that never ran has status -1 and its error.
+// and its duration from now. A child that never ran has status -1 and, unless c is named, its error, which may hold the
+// user's line.
 func Child(log *slog.Logger, now func() time.Time, c Command) func(error) {
 	if log == nil {
 		return func(error) {}
@@ -137,7 +138,7 @@ func Child(log *slog.Logger, now func() time.Time, c Command) func(error) {
 	return func(err error) {
 		attrs := append(c.attrs(), slog.Int("status", exitStatus(err)))
 		var exit *exec.ExitError
-		if err != nil && !errors.As(err, &exit) {
+		if err != nil && c.named == nil && !errors.As(err, &exit) {
 			attrs = append(attrs, slog.String("error", err.Error()))
 		}
 		attrs = append(attrs, slog.Duration("duration", now().Sub(start)))

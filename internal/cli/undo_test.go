@@ -26,7 +26,8 @@ func standIn(t *testing.T, pattern string) string {
 	return dir + string(os.PathListSeparator) + os.Getenv("PATH")
 }
 
-// TestUndoFails stops a step as the step's own test does, and fails its undoing through a stand-in git: the line holds
+// TestUndoFails stops a step as the step's own test does, and fails its undoing, through a stand-in git where the
+// undoing is git's: the line holds
 // the first failure, then the undoing's, says what may not be as before and never that it was restored, and the
 // status is the first's.
 func TestUndoFails(t *testing.T) {
@@ -67,6 +68,15 @@ func TestUndoFails(t *testing.T) {
 			what:     "main",
 			restored: "is unchanged",
 			start:    unsignedApproval,
+		},
+		{
+			name:     "a skill's apply whose commit a hook refuses, and whose file cannot be removed",
+			undo:     "'no call: the hook makes the folder read-only'",
+			first:    `the commit was refused \(exit status 1, output above\)`,
+			undoing:  `remove \S+/\.agents/skills/good/SKILL\.md: permission denied`,
+			what:     "the skills' folders, the lock and the link",
+			restored: "nothing is placed",
+			start:    refusedApply,
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -124,6 +134,30 @@ func unsignedApproval(t *testing.T) (*exec.Cmd, func(t *testing.T)) {
 	return cmd, func(t *testing.T) {
 		if r.id(t, "main") == draft {
 			t.Errorf("main is at %s, the draft, not at the status commit the reset failed to undo", draft)
+		}
+	}
+}
+
+// refusedApply is TestSkillApply's commit that a hook refuses, the hook making the placed skill's folder read-only.
+func refusedApply(t *testing.T) (*exec.Cmd, func(t *testing.T)) {
+	c, s := sourced(t)
+	out, _ := c.fetched(s.address, "skills/good")
+	block, _, _ := pinned(t, out)
+	c.pinPlan(t, "place", []string{".agents/skills/good/*", ".agents/skills.lock", ".claude/skills"}, block)
+	c.git("switch", "-q", "-c", "plan/place")
+	c.write(".git/hooks/pre-commit", "#!/bin/sh\nchmod a-w .agents/skills/good\nexit 1\n")
+	folder := filepath.Join(c.dir, ".agents/skills/good")
+	t.Cleanup(func() { _ = os.Chmod(folder, 0o755) })
+	cmd := exec.Command("koryph", "skill", "apply")
+	cmd.Dir, cmd.Env = c.dir, os.Environ()
+	return cmd, func(t *testing.T) {
+		if _, err := os.Stat(filepath.Join(folder, "SKILL.md")); err != nil {
+			t.Errorf("the file the undoing failed to remove: %v", err)
+		}
+		for _, p := range []string{".agents/skills.lock", ".claude/skills"} {
+			if _, err := os.Lstat(filepath.Join(c.dir, p)); err == nil {
+				t.Errorf("%s is left: the undoing stopped at the file it could not remove", p)
+			}
 		}
 	}
 }

@@ -248,12 +248,12 @@ func countPlans(r *git.Repo, statuses, unread map[string]string) (planStats, err
 
 // newestRelease is koryph's newest release against the running one; zero with its error.
 func newestRelease(r *git.Repo, repository, running string) (koryphReleaseStats, error) {
-	newest, _, reached, err := koryphReleases(r, repository, "the release check")
+	newest, _, unreached, err := koryphReleases(r, repository, "the release check")
 	switch {
 	case err != nil:
 		return koryphReleaseStats{}, err
-	case !reached:
-		return koryphReleaseStats{}, errors.New("koryph's repository " + repository + " cannot be reached")
+	case unreached != "":
+		return koryphReleaseStats{}, errors.New(unreached)
 	}
 	return koryphReleaseStats{Running: running, Newest: newest, Newer: newerRelease(running, newest)}, nil
 }

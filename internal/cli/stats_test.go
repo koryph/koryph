@@ -316,7 +316,10 @@ func TestStatsCommand(t *testing.T) {
 	t.Run("a word starting with - that is no flag is a usage error", func(t *testing.T) {
 		for _, words := range [][]string{{"-x"}, {"--jsn"}, {"--json=maybe"}, {"-json"}, {"--json=true"},
 			{"-json=false"}, {"--"}, {"-"}, {"-h", "-x"}, {"-x", "-h"}} {
-			if out, errs, status := koryph(append([]string{"stats"}, words...)...); out != "" || status != 2 {
+			// The word the line names is the first that is no flag.
+			bad := words[slices.IndexFunc(words, func(w string) bool { return w != "-h" })]
+			want := "koryph stats: " + bad + " is not a flag of stats. Next: koryph stats -h\n"
+			if out, errs, status := koryph(append([]string{"stats"}, words...)...); out != "" || status != 2 || errs != want {
 				t.Errorf("%v: exit %d\n%s%s", words, status, out, errs)
 			}
 		}
@@ -338,12 +341,12 @@ func TestStatsCommand(t *testing.T) {
 
 	t.Run("with koryph's repository unreachable that line says so and the rest are given", func(t *testing.T) {
 		text, _, status := koryph("stats")
-		why := "koryph's repository " + rel + " cannot be reached"
-		if status != 0 || line(text, "koryph") != "koryph    "+why || strings.Count(text, "\n\n") != 4 {
+		why := "koryph's repository " + rel + " cannot be reached (git ls-remote failed with exit status 128: fatal: "
+		if status != 0 || !strings.HasPrefix(line(text, "koryph"), "koryph    "+why) || strings.Count(text, "\n\n") != 4 {
 			t.Errorf("exit %d\n%s", status, text)
 		}
 		out, _, status := koryph("stats", "--json")
-		if want := `"koryph":{"running":"","newest":"","newer":false,"error":"` + why + `"}}`; status != 0 ||
+		if want := `"koryph":{"running":"","newest":"","newer":false,"error":"` + why; status != 0 ||
 			!strings.Contains(out, want) {
 			t.Errorf("JSON: exit %d\n%s", status, out)
 		}

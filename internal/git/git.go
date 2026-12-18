@@ -65,25 +65,49 @@ func Open(dir, signingKey string, d report.Diagnostics) *Repo {
 // it from running, or git's own words where it exits with another status than 0.
 func (r *Repo) run(args ...string) (string, int, error) { return r.runWith(nil, args) }
 
-// runWith is run with git's options config before the subcommand, args[0].
+// runWith is run with git's options config before args.
 func (r *Repo) runWith(config, args []string) (string, int, error) {
 	cmd := exec.Command("git", append(config, args...)...)
 	cmd.Dir = r.Top
 	out, err := r.Diagnostics.Output(cmd)
-	var exit *exec.ExitError
-	switch {
-	case err == nil:
+	if err == nil {
 		return string(out), 0, nil
-	case !errors.As(err, &exit):
-		return string(out), 0, report.Fail("cannot run git: %v", err)
 	}
+	var exit *exec.ExitError
+	code := 0
+	if errors.As(err, &exit) {
+		code = exit.ExitCode()
+	}
+	return string(out), code, Failure(cmd, err)
+}
+
+// Failure is the failure of the git child cmd, whose Output returned err: what kept it from running, or its
+// subcommand, its exit status and git's own words.
+func Failure(cmd *exec.Cmd, err error) error {
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) {
+		return report.Fail("cannot run git: %v", err)
+	}
+	failure := fmt.Sprintf("git %s failed with exit status %d", subcommand(cmd.Args[1:]), exit.ExitCode())
 	// git's standard error, which Output keeps on the exit error, its lines on one line.
 	words := report.Printable(strings.Join(strings.Split(strings.TrimSpace(string(exit.Stderr)), "\n"), "; "), "")
-	failure := fmt.Sprintf("git %s failed with exit status %d", args[0], exit.ExitCode())
 	if words != "" {
 		failure += ": " + words
 	}
-	return string(out), exit.ExitCode(), report.Fail("%s", failure)
+	return report.Fail("%s", failure)
+}
+
+// subcommand is the first of git's arguments args past git's own options, of which -C and -c take a value.
+func subcommand(args []string) string {
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "-C" || args[i] == "-c":
+			i++
+		case !strings.HasPrefix(args[i], "-"):
+			return args[i]
+		}
+	}
+	return ""
 }
 
 // Run runs git in the checkout's top and returns its standard output and exit status, or the failure of git that
@@ -100,6 +124,16 @@ func (r *Repo) Run(args ...string) (string, int, error) {
 func (r *Repo) Must(args ...string) (string, error) {
 	out, _, err := r.run(args...)
 	return out, err
+}
+
+// LsRemote runs git ls-remote with args and returns its standard output. unreached is git's failure in its own words,
+// empty when the remote answered; err is the failure of git that cannot run.
+func (r *Repo) LsRemote(args ...string) (out, unreached string, err error) {
+	out, code, err := r.run(append([]string{"ls-remote"}, args...)...)
+	if code != 0 {
+		return "", report.Why(err), nil
+	}
+	return out, "", err
 }
 
 // MainRef is main's full name: policy is read from the main branch by it, so a tag of that name must not stand in.

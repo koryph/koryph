@@ -55,8 +55,11 @@ func Command(args []string, b Build, stdout, stderr io.Writer) int {
 	if !ok {
 		return usageError(o, commandList())
 	}
-	flags, operands, ok := c.parse(args[1:])
-	if !ok {
+	flags, operands, err := c.parse(args[1:])
+	switch {
+	case err != nil && len(c.flags) > 0:
+		return usageError(o, fmt.Sprintf("koryph %s: %v. Next: koryph %s -h\n", c.name, err, c.name))
+	case err != nil:
 		return usageError(o, c.usage())
 	}
 	if flags["h"] {
@@ -90,17 +93,17 @@ func keyTail(key string) string {
 	return tail
 }
 
-// usageError prints text, a command's usage or the command list, on standard error and returns 2, the status of a
-// usage error.
+// usageError prints text, a command's usage, the command list or the line naming a word that is no flag, on standard
+// error and returns 2, the status of a usage error.
 func usageError(o report.IO, text string) int {
 	fmt.Fprint(o.Err, text)
 	return 2
 }
 
 // parse splits words, those after the command's name, into the flags given, by name, and the operands. It checks
-// every word starting with - before the first operand, and is false when one is neither -h nor a flag spelt as the
-// command's help spells it: package flag alone would also take -json, --json=true and --.
-func (c command) parse(words []string) (flags map[string]bool, operands []string, ok bool) {
+// every word starting with - before the first operand, and its error names one that is neither -h nor a flag spelt as
+// the command's help spells it: package flag alone would also take -json, --json=true and --.
+func (c command) parse(words []string) (flags map[string]bool, operands []string, err error) {
 	set := flag.NewFlagSet(c.name, flag.ContinueOnError)
 	set.SetOutput(io.Discard)
 	set.Bool("h", false, "print the command's help")
@@ -114,18 +117,18 @@ func (c command) parse(words []string) (flags map[string]bool, operands []string
 			break
 		}
 		if !slices.Contains(spellings, word) {
-			return nil, nil, false
+			return nil, nil, fmt.Errorf("%s is not a flag of %s", word, c.name)
 		}
 	}
 	if c.raw && len(words) > 0 && words[0] != "-h" {
-		return nil, words, true
+		return nil, words, nil
 	}
-	if set.Parse(words) != nil {
-		return nil, nil, false
+	if err := set.Parse(words); err != nil {
+		return nil, nil, err
 	}
 	flags = map[string]bool{}
 	set.Visit(func(f *flag.Flag) { flags[f.Name] = true })
-	return flags, set.Args(), true
+	return flags, set.Args(), nil
 }
 
 // onRepo runs body as the command, on the repository the working directory is in.

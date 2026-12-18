@@ -57,15 +57,18 @@ func CompareVersions(a, b string) int {
 }
 
 // koryphReleases reads the release tags of koryph's repository, refused as what when this build names none; it
-// returns the newest release, empty when there is none, every release, whether the repository was reached, and the
-// failure of git that cannot run.
-func koryphReleases(r *git.Repo, repository, what string) (newest string, all []string, reached bool, err error) {
+// returns the newest release, empty when there is none, every release, why the repository cannot be reached, empty when
+// it was, and the failure of git that cannot run.
+func koryphReleases(r *git.Repo, repository, what string) (newest string, all []string, unreached string, err error) {
 	if repository == "" {
-		return "", nil, false, report.Refuse(what, "this build names no repository", "use a koryph built by its flake", "you")
+		return "", nil, "", report.Refuse(what, "this build names no repository", "use a koryph built by its flake", "you")
 	}
-	out, code, err := r.Run("ls-remote", "--refs", "--tags", repository)
-	if code != 0 || err != nil {
-		return "", nil, false, err
+	out, unreached, err := r.LsRemote("--refs", "--tags", repository)
+	switch {
+	case err != nil:
+		return "", nil, "", err
+	case unreached != "":
+		return "", nil, "koryph's repository " + repository + " cannot be reached (" + unreached + ")", nil
 	}
 	all = []string{}
 	for _, m := range releaseTag.FindAllStringSubmatch(out, -1) {
@@ -74,15 +77,14 @@ func koryphReleases(r *git.Repo, repository, what string) (newest string, all []
 			newest = m[1]
 		}
 	}
-	return newest, all, true, nil
+	return newest, all, "", nil
 }
 
 // releaseTags is koryphReleases for command, refused as what when the repository cannot be reached.
 func releaseTags(r *git.Repo, repository, what, command string) (string, []string, error) {
-	newest, all, reached, err := koryphReleases(r, repository, what)
-	if err == nil && !reached {
-		err = report.Refuse(what, "koryph's repository "+repository+" cannot be reached",
-			"check the network, then koryph "+command+" again", "you")
+	newest, all, unreached, err := koryphReleases(r, repository, what)
+	if unreached != "" {
+		err = report.Refuse(what, unreached, "check the network, then koryph "+command+" again", "you")
 	}
 	return newest, all, err
 }

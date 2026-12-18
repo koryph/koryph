@@ -23,8 +23,8 @@ func TestOutdated(t *testing.T) {
 		}
 	}
 	t.Run("an unreachable repository is refused", func(t *testing.T) {
-		away.fails(t, "refused the release check: koryph's repository "+releases+" cannot be reached", refusal,
-			"koryph", "outdated")
+		away.fails(t, "refused the release check: koryph's repository "+releases+
+			` cannot be reached \(git ls-remote failed with exit status 128: fatal: .*\)`, refusal, "koryph", "outdated")
 		if _, err := away.try("koryph", "outdated"); !errors.As(err, new(*exec.ExitError)) ||
 			err.(*exec.ExitError).ExitCode() != report.Refused {
 			t.Errorf("outdated: %v, not exit status %d", err, report.Refused)

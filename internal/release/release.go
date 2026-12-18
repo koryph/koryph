@@ -34,14 +34,14 @@ func Run(r *git.Repo, o report.IO, v string) error {
 	if err := r.RequireCleanMain("the release"); err != nil {
 		return err
 	}
-	remote, code, err := r.Run("ls-remote", "origin", r.MainRef())
+	remote, unreached, err := r.LsRemote("origin", r.MainRef())
 	switch {
 	case err != nil:
 		return err
-	case code != 0:
+	case unreached != "":
 		return report.Refuse(
 			"the release",
-			"origin cannot be reached",
+			"origin cannot be reached ("+unreached+")",
 			"check the network and origin's URL, then koryph release "+v+" again",
 			"owner",
 		)

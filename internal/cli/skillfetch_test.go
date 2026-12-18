@@ -236,6 +236,15 @@ func TestSkillFetch(t *testing.T) {
 			t.Errorf("the output holds content or calls the skill safe:\n%s", out)
 		}
 	})
+	for _, call := range []string{"cat-file --batch", "check-attr"} {
+		t.Run("git "+call+" that fails is a failure in git's words", func(t *testing.T) {
+			sub, _, _ := strings.Cut(call, " ")
+			out, code := c.fetched("PATH="+standIn(t, "'"+call+"'*"), s.address, "skills/good")
+			if code != 4 || !strings.Contains(out, "git "+sub+" failed with exit status 1: the stand-in fails this") {
+				t.Errorf("status %d:\n%s", code, out)
+			}
+		})
+	}
 	t.Run("no file of the skill is in a checkout, and no ref, setting or depth changed", func(t *testing.T) {
 		for _, r := range []*repo{c, w} {
 			if status := r.ok(t, "status", "--porcelain"); status != "" {

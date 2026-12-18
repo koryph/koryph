@@ -304,7 +304,8 @@ func TestMasking(t *testing.T) {
 				t.Fatal(err)
 			}
 			env, _ := r.remoteEnv(t, filepath.Join(tmp, "config"))
-			r.onMain("koryph.toml", "[[tool]]\nname = \"t\"\ncheck = [\"test\", \"-n\", \""+marker+"\"]\n")
+			r.onMain("koryph.toml", "[[tool]]\nname = \"t\"\ncheck = [\"test\", \"-n\", \""+marker+"\"]\n"+
+				"[[tool]]\nname = \"absent\"\ncheck = [\"./bin/check-"+marker+"\"]\n")
 			r.onMain("plans/a.md", "---\nstatus: draft\n"+plain+"---\n")
 			env = append(env, "KORYPH_DEBUG="+mode, "CONFIRM=x"+marker, "OVERSIZE=over "+marker, "PLAN_SIGNING_KEY="+relative)
 			var errs string
@@ -357,6 +358,8 @@ func TestMasking(t *testing.T) {
 					named(map[string]any{"plan": "plans/s.md", "step": 2.0, "next": nil})},
 				{"the job's record names the job", named(map[string]any{"job": "j", "status": 0.0})},
 				{"the tool's record names the tool", named(map[string]any{"tool": "t"})},
+				{"the record of a tool that cannot start names the tool",
+					named(map[string]any{"tool": "absent", "status": -1.0})},
 				{"a composed argument is in its record", argued(regexp.MustCompile(`^rev-parse$`))},
 				{"one over 256 bytes is there as its length", argued(regexp.MustCompile(`^\[\d+ bytes\]$`))},
 			} {
@@ -368,10 +371,10 @@ func TestMasking(t *testing.T) {
 	}
 }
 
-// TestStreamsKept runs a job, a diff through its viewer and a merge whose verify: step writes to both streams with
-// diagnostics off, text and JSON, each in a project of its own made alike: what each writes and what the viewer
-// receives are the same in all three, once the records and merge's progress lines, records in JSON mode, are taken
-// from standard error.
+// TestStreamsKept runs a job whose line runs koryph too, a diff through its viewer and a merge whose verify: step
+// writes to both streams, with diagnostics off, text and JSON, each in a project of its own made alike: what each
+// writes and what the viewer receives are the same in all three, once the records and merge's progress lines, records
+// in JSON mode, are taken from standard error.
 func TestStreamsKept(t *testing.T) {
 	var off []string
 	for _, mode := range []string{"", "1", "json"} {
@@ -393,7 +396,7 @@ func TestStreamsKept(t *testing.T) {
 				args    []string
 			}{
 				{"diff", []string{"koryph", "diff", "s"}},
-				{"job", []string{"koryph", "job", "j", "echo hi; echo err >&2"}},
+				{"job", []string{"koryph", "job", "j", "echo hi; echo err >&2; koryph status >/dev/null"}},
 				{"merge", merging("s", confirm)},
 			} {
 				out, errs, status := r.split(t, append(slices.Clone(env), run.args...)...)

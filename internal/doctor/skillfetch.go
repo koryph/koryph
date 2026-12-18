@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path"
@@ -15,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"unicode/utf8"
 
 	"github.com/BurntSushi/toml"
@@ -167,7 +169,7 @@ func treeFiles(r *git.Repo, name, tree string) (files []skillFile, found []strin
 	cmd.Dir, cmd.Stdin = r.Top, strings.NewReader(ids.String())
 	out, err := r.Diagnostics.Output(cmd)
 	if err != nil {
-		return nil, nil, report.Fail("git cat-file failed: %v", err)
+		return nil, nil, git.Failure(cmd, err)
 	}
 	// Each object is <id> <type> <size>\n<content>\n, in the order asked.
 	for i := range files {
@@ -596,13 +598,21 @@ func place(r *git.Repo, o report.IO, pins, locked []settings.Pin, link string, m
 }
 
 // unplace undoes a placing that stopped: every changed path was as committed before it, so it removes them, and the
-// folders they leave empty, and puts back those HEAD holds. Its error is the undoing's.
+// folders they leave empty, and puts back those HEAD holds, also when a file cannot be removed. Its error is the
+// undoing's.
 func unplace(r *git.Repo, changed []string) error {
 	if _, err := r.Must(append([]string{"rm", "-rq", "--cached", "--ignore-unmatch", "--"}, changed...)...); err != nil {
 		return err
 	}
-	for _, f := range changed {
-		_ = os.Remove(filepath.Join(r.Top, f))
+	slices.Sort(changed)
+	var failed []string
+	// Backward, so that where the apply made a file a folder, the folder's files go before its own path is removed.
+	for _, f := range slices.Backward(changed) {
+		err := os.Remove(filepath.Join(r.Top, f))
+		// A path under a file, as one whose folder the apply made a file, does not exist either.
+		if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR) {
+			failed = append(failed, err.Error())
+		}
 		// Else doctor would find an empty skill folder with no SKILL.md.
 		for d := path.Dir(f); d != "."; d = path.Dir(d) {
 			if os.Remove(filepath.Join(r.Top, d)) != nil {
@@ -610,7 +620,18 @@ func unplace(r *git.Repo, changed []string) error {
 			}
 		}
 	}
-	listed, err := r.Must(append([]string{"ls-tree", "-r", "-z", "--name-only", "HEAD", "--"}, changed...)...)
+	if err := putBack(r, changed); err != nil {
+		failed = append(failed, report.Why(err))
+	}
+	if failed != nil {
+		return report.Fail("%s", strings.Join(failed, "; "))
+	}
+	return nil
+}
+
+// putBack checks out those of paths that HEAD holds.
+func putBack(r *git.Repo, paths []string) error {
+	listed, err := r.Must(append([]string{"ls-tree", "-r", "-z", "--name-only", "HEAD", "--"}, paths...)...)
 	if err != nil {
 		return err
 	}

@@ -72,12 +72,7 @@ func Undone(first, undo error, what string) error {
 	if first == nil {
 		return undo
 	}
-	why := undo.Error()
-	var undoing Failure
-	if errors.As(undo, &undoing) {
-		why = undoing.Why
-	}
-	clause := "; the undoing failed too, so " + what + " may not be as before: " + why
+	clause := "; the undoing failed too, so " + what + " may not be as before: " + Why(undo)
 	var refusal Refusal
 	var failure Failure
 	switch {
@@ -89,6 +84,15 @@ func Undone(first, undo error, what string) error {
 		return failure
 	}
 	return Fail("%s%s", first.Error(), clause)
+}
+
+// Why is a failure's why, without its next step, for a line that holds it; any other error is its text.
+func Why(err error) string {
+	var failure Failure
+	if errors.As(err, &failure) {
+		return failure.Why
+	}
+	return err.Error()
 }
 
 // stop is err's line and exit status; an error that is neither a refusal nor a failure is a failure of its text.

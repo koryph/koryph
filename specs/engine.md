@@ -349,8 +349,8 @@ acceptance criteria that check the use case.
   written in Go. Git hooks are one-line calls to `koryph hook <name>`. `koryph help` prints every
   command, or one command's help, `koryph completion` a shell's completion script, and every
   command takes `-h` ([go structure](go-structure.md) F12 to F16). No shell or make logic
-  ships, but for the job script `koryph remote` runs on a compute host, which has no
-  `koryph`.
+  ships, but for the completion scripts and the job script `koryph remote` runs on a compute
+  host, which has no `koryph`.
 - **F2 Distribution** (UC1, UC2; AC1, AC5). koryph is public. A project's flake takes it at a release
   tag (`github:koryph/koryph/<tag>`) and puts the package in its dev shell; `flake.lock`
   pins it. Updating koryph is updating that input, through a plan like any other change.

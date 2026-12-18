@@ -494,6 +494,12 @@ func TestMergeIndependence(t *testing.T) {
 			tiers: "harnesses = [\"gork\", \"codex\", \"claude\"]\n[roles]\nimplementer = \"grok\"\nreviewer = \"claude\"\n",
 			level: "harness (implementer codex, reviewer claude)",
 		},
+		{
+			name:  "with the floor at model, one harness and two different models reach it",
+			floor: "model",
+			tiers: "harnesses = [\"claude\"]\n[claude]\nimplementer = \"mid\"\nreviewer = \"big\"\n",
+			level: "model (implementer claude mid, reviewer claude big)",
+		},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			r := newRepo(t)

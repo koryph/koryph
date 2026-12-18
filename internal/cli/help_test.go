@@ -19,7 +19,7 @@ import (
 var helpEnvironment = map[string][]string{
 	"version":    nil,
 	"hook":       nil,
-	"approve":    {"PLAN_SIGNING_KEY"},
+	"approve":    {"PLAN_SIGNING_KEY", "HOME"},
 	"review":     {"XDG_CONFIG_HOME", "HOME"},
 	"merge":      {"CONFIRM", "OVERSIZE", "PLAN_SIGNING_KEY", "XDG_CONFIG_HOME", "HOME"},
 	"diff":       nil,
@@ -35,8 +35,8 @@ var helpEnvironment = map[string][]string{
 	"remote":     {"XDG_CONFIG_HOME", "XDG_CACHE_HOME", "HOME"},
 	"job":        nil,
 	"hosts":      {"XDG_CONFIG_HOME", "HOME"},
-	"host":       {"XDG_CONFIG_HOME", "HOME"},
-	"release":    {"CONFIRM", "PLAN_SIGNING_KEY"},
+	"host":       {"XDG_CONFIG_HOME", "XDG_CACHE_HOME", "HOME"},
+	"release":    {"CONFIRM", "PLAN_SIGNING_KEY", "HOME"},
 	"outdated":   nil,
 	"upgrade":    nil,
 	"skill":      nil,
@@ -124,7 +124,7 @@ func TestCommandList(t *testing.T) {
 		})
 	}
 	for _, args := range [][]string{
-		{"status", "--bogus"}, {"approve", "--dry-run"}, {"stats", "--json=true"}, {"diff", "-"},
+		{"status", "--bogus"}, {"approve", "--dry-run"}, {"diff", "-"},
 		{"review", "--", "p"}, {"version", "-x"}, {"job", "-x", "true"}, {"lint", "-h", "-x"},
 	} {
 		t.Run(strings.Join(args, " ")+" is a usage error", func(t *testing.T) {
@@ -361,8 +361,8 @@ func TestOperands(t *testing.T) {
 		{args: []string{"remote", "all", "", "", "x"}, code: 0, want: `remote: job on box-x`},
 
 		{args: []string{"host"}, code: 3, want: `the state must be on or off, not ''`},
-		{args: []string{"host", "", "on"}, code: 3, want: `the host name is empty`},
-		{args: []string{"host", " ", "on"}, code: 3, want: `the host name is empty`},
+		{args: []string{"host", "", "on"}, code: 3, want: `the host name is empty`, after: poolIs(childPool)},
+		{args: []string{"host", " ", "on"}, code: 3, want: `the host name is empty`, after: poolIs(childPool)},
 		{args: []string{"host", "box-x"}, code: 3, want: `the state must be on or off, not ''`},
 		{args: []string{"host", "box-x", ""}, code: 3, want: `the state must be on or off, not ''`},
 		{args: []string{"host", "box-y", "on"}, code: 3, want: `there is no host 'box-y'`, after: poolIs(childPool)},

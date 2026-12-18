@@ -48,8 +48,11 @@ const (
 	helpDebug        = "KORYPH_DEBUG, when set, records each child command on standard error: JSON for json, else text.\n"
 	helpUserSettings = "XDG_CONFIG_HOME, else HOME, places the user's settings: $XDG_CONFIG_HOME/koryph, else " +
 		"$HOME/.config/koryph.\n"
-	helpSigningKey = "PLAN_SIGNING_KEY, when set, is the key that signs, in place of git's user.signingkey.\n"
-	helpConfirm    = "CONFIRM, the first 12 or more characters of the commit id the question names, answers it " +
+	helpSigningKey = "PLAN_SIGNING_KEY, when set, is the key that signs, in place of git's user.signingkey; " +
+		"HOME replaces a leading ~ in either.\n"
+	helpSlots = "XDG_CACHE_HOME, else HOME, places the slots' and the pool's locks: $XDG_CACHE_HOME/koryph/slots, else " +
+		"$HOME/.cache/koryph/slots.\n"
+	helpConfirm = "CONFIRM, the first 12 or more characters of the commit id the question names, answers it " +
 		"without a terminal.\n"
 	helpStatuses = "Exit status: 0; 2 for a usage error; 3 refused; 4 failed.\n"
 )
@@ -111,8 +114,7 @@ func commandTable() []command {
 			summary:  "show a plan's change against the main branch, side by side",
 			help: "PLAN is the plan's slug; without it, the plan of the branch checked out, plan/PLAN.\n" +
 				helpDebug +
-				"Exit status: 0; git diff's or delta's own when either fails; 2 for a usage error; " +
-				"3 refused; 4 failed.\n",
+				"Exit status: delta's own, also when git diff fails; 2 for a usage error; 3 refused; 4 failed.\n",
 			run: runDiff,
 		},
 		{
@@ -197,9 +199,7 @@ func commandTable() []command {
 				"PLATFORM is a platform, such as x86_64-linux, or any, the default. Operands past the third " +
 				"are ignored.\n" +
 				helpUserSettings +
-				"XDG_CACHE_HOME, else HOME, places the slots' locks: $XDG_CACHE_HOME/koryph/slots, else " +
-				"$HOME/.cache/koryph/slots.\n" +
-				helpDebug +
+				helpSlots + helpDebug +
 				"Exit status: the target's on the host; 2 for a usage error; 3 refused, also for a host " +
 				"that cannot be reached; 4 failed.\n",
 			run: runRemote,
@@ -228,7 +228,7 @@ func commandTable() []command {
 			summary:  "put a host of the pool in use, or take it out",
 			help: "NAME is a host the pool lists; on puts it in use, off takes it out. Operands past the " +
 				"second are ignored.\n" +
-				helpUserSettings + helpDebug + helpStatuses,
+				helpUserSettings + helpSlots + helpDebug + helpStatuses,
 			run: runHost,
 		},
 		{
@@ -261,7 +261,7 @@ func commandTable() []command {
 			operands: []string{"fetch SOURCE PATH [REF]", "fetch NAME", "apply"},
 			summary:  "fetch a skill from a listed source, or place the skills an approved plan pins",
 			help: "fetch SOURCE PATH [REF] fetches a new skill: SOURCE is a source koryph.toml lists, PATH the " +
-				"skill's folder there and REF a branch, a tag or a commit, the source's default branch " +
+				"skill's folder there and REF a branch, a tag or a full commit ID, the source's default branch " +
 				"without it. fetch NAME fetches the installed skill NAME again from its lock entry. apply " +
 				"places the skills the approved plan pins, on its branch.\n" +
 				helpDebug + helpStatuses,

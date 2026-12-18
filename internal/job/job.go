@@ -86,8 +86,9 @@ func Run(repo *git.Repo, o report.IO, name string, words []string) (int, error) 
 		return 0, report.Fail("cannot make a pipe for job %s: %v", name, err)
 	}
 	cmd := exec.Command("sh", "-c", line)
-	// One pipe for both streams keeps their order.
-	cmd.Env, cmd.Stdout, cmd.Stderr = VerifyEnv(), w, w
+	// One pipe for both streams keeps their order. Diagnostics are off in the line: a koryph it runs would write its
+	// records into the job's output.
+	cmd.Env, cmd.Stdout, cmd.Stderr = append(VerifyEnv(), "KORYPH_DEBUG="), w, w
 	// In a group of its own, the line gets the terminal's signals only through koryph job.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	signals := make(chan os.Signal, 1)

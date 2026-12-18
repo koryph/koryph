@@ -37,6 +37,14 @@ func TestGitWords(t *testing.T) {
 			[]string{"git rev-parse failed with exit status 128: fatal: Needed a single revision"},
 		},
 		{
+			"Must with git's own options before the subcommand, two of them with a value",
+			func() error {
+				_, err := in.Must("-C", repo, "--no-pager", "-c", "core.abbrev=12", "rev-parse", "--verify", "nothing")
+				return err
+			},
+			[]string{"git rev-parse failed with exit status 128: fatal: Needed a single revision"},
+		},
+		{
 			"Branch outside a repository",
 			func() error { _, err := none.Branch(); return err },
 			[]string{"git symbolic-ref failed with exit status 128: " + notRepo},

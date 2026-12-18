@@ -150,12 +150,17 @@ func TestDelegate(t *testing.T) {
 		})
 	}
 
-	// Work under a delegate's approval, once autonomy.approve on main is owner again.
+	// Work under a delegate's approval, then once autonomy.approve on main is owner again.
 	r := delegating(t, "delegate")
 	r.plan("d", "draft", false)
 	r.ok(t, approveAs("delegate", "d")...)
-	r.onMain("koryph.toml", "[autonomy]\napprove = \"owner\"\n")
 	r.startBranch("d")
+	t.Run("work under a delegated approval is accepted while the setting on main is delegate",
+		func(t *testing.T) { r.commit(t) })
+	r.git("switch", "-q", "main")
+	r.onMain("koryph.toml", "[autonomy]\napprove = \"owner\"\n")
+	r.git("switch", "-q", "plan/d")
+	r.stage("docs/user/d2.md", "d2\n")
 	for _, row := range []struct{ name, tree string }{
 		{"work under a delegated approval is refused once the setting on main is owner again", ""},
 		{"an autonomy setting in the working tree changes nothing", "[autonomy]\napprove = \"delegate\"\n"},

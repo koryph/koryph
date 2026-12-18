@@ -45,6 +45,12 @@ func TestRelease(t *testing.T) {
 		r.fails(t, "main is not equal to origin/main", refusal, release("1.2.3", "key")...)
 	})
 	r.git("reset", "-q", "--hard", "origin/main")
+	r.git("remote", "set-url", "origin", origin+"-absent")
+	t.Run("release refuses an origin that cannot be reached, in git's words", func(t *testing.T) {
+		r.fails(t, `origin cannot be reached \(git ls-remote failed with exit status 128: fatal: .*\)`, refusal,
+			release("1.2.3", "key")...)
+	})
+	r.git("remote", "set-url", "origin", origin)
 	for _, v := range []string{"1.2", "0.03.0", "1.2.3-01"} {
 		t.Run("release refuses the version "+v+", not in the form", func(t *testing.T) {
 			r.fails(t, "'"+regexp.QuoteMeta(v)+"' is not a version MAJOR\\.MINOR\\.PATCH", refusal, release(v, "key")...)

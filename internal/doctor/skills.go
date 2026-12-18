@@ -221,7 +221,7 @@ func diffAttrs(r *git.Repo, source string, paths []string) (map[string]string, e
 	cmd.Dir, cmd.Stdin = r.Top, strings.NewReader(strings.Join(paths, "\x00"))
 	out, err := r.Diagnostics.Output(cmd)
 	if err != nil {
-		return nil, report.Fail("git check-attr failed: %v", err)
+		return nil, git.Failure(cmd, err)
 	}
 	// <path>\0diff\0<value>\0 for each path.
 	attrs := map[string]string{}
