@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/go-structure.md
-status: approved
+status: done
 size: 2400
 files:
   - internal/report/report.go
