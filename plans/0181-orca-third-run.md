@@ -688,9 +688,9 @@ The owner, 2026-12-18, with [plan 0183](0183-follow-orca-releases.md):
 7. koryph follows Orca's releases. Plan 0183 merges first; this plan then accepts whatever Orca
    version is current, is approved again and is restaged. The first staging's records move to
    `$C/old-pin/`, and nothing is deleted.
+8. An Orca release that arrives during the sitting, before its release review, does not stop the run:
+   it goes on when the version check's quick check passes, and the full review follows the run.
 
 ## For the owner
 
-1. **An update that arrives during the sitting.** Such a version cannot have had its release review.
-   Should the run go on after a quick check that no Orca command or flag it uses is gone or renamed,
-   with the full review afterwards (recommended), or stop until that version is reviewed?
+Nothing open.
