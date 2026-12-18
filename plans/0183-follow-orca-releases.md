@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/orca.md
-status: approved
+status: draft
 size: 65
 files:
   - internal/doctor/orca.go
@@ -9,6 +9,7 @@ files:
   - internal/doctor/orca_test.go
   - internal/cli/orca_test.go
   - specs/orca.md
+  - docs/user/install.md
   - docs/user/troubleshooting.md
 verify:
   - make lint
