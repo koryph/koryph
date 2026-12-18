@@ -146,7 +146,8 @@ func TestDoctor(t *testing.T) {
 			line: "primary: git worktree failed with exit status 139$",
 			then: func(t *testing.T, _ *repo, out string) {
 				t.Run("and the checks after it still run", func(t *testing.T) {
-					if !regexp.MustCompile(`\nok    pointer\nwarn  steering: .*\nskip  harnesses: the user lists no known harness in `).
+					if !regexp.MustCompile(`\nok    pointer\nwarn  steering: .*\n` +
+						`skip  harnesses: the user lists no known harness in `).
 						MatchString(out) {
 						t.Errorf("doctor:\n%s", out)
 					}

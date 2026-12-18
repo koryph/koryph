@@ -27,7 +27,8 @@ const bootstrapSubject = "chore: bring the repository under koryph"
 const goodShell = `{"hook":"export A=1\nkoryph enter\n","koryph":["1.1.0"]}`
 
 // nixStub stands in for nix. Beside it are calls, which it appends to, shell, which eval answers with, and, when a
-// test sets them, lock-fails, no-doctor and no-harness. Like nix it reads only tracked files, and a lock only of its own flake.
+// test sets them, lock-fails, no-doctor and no-harness. Like nix it reads only tracked files, and a lock only of its
+// own flake.
 const nixStub = `#!/bin/sh
 here=$(dirname "$0")
 shift 2
