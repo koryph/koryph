@@ -98,8 +98,8 @@ branch while the hooks are intact, only Orca's step acts. With `orca.enabled` an
 - names the value to set in Orca's window for "Let coordinators approve worker permission
   prompts" when it differs from `orca.supervisor_approves`, since no runtime call sets it;
 - with the runtime unreachable or not ready, refuses: start Orca and run `koryph setup` again;
-- on an Orca other than the versions its calls were read on
-  ([Orca spec](../../specs/orca.md) F21), refuses too: set the permissions in Orca's window;
+- on an Orca below the minimum version, or one whose stored permissions do not match what it
+  answers ([Orca spec](../../specs/orca.md) F21), refuses too, and names the next step;
 - writes none of Orca's files.
 
 ## Update
