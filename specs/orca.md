@@ -301,11 +301,14 @@ flowchart TB
     It prints these and no other part of the document.
   - `FAIL` when `agentPermissionDefault` is `full-access`, when an override sets `claude`,
     `codex` or `grok` to it (the spike found `grok` and about 25 other agents set so), and
-    when the settings cannot be read: what koryph cannot read never passes; and when
+    when the settings cannot be read, or the default or one of these three overrides is none of
+    Orca's choices (`own`, `ask`, `accept-edits`, `auto`, `full-access`), on every version: what
+    koryph cannot read never passes; and when
     `orchestrationCoordinatorApprovalsEnabled` differs from `orca.supervisor_approves`, a
     missing or non-boolean value included; the next step names Orca's switch, and the flip of
-    `orca.supervisor_approves` only when Orca's value is a boolean (F20). A warning for
-    another agent at full access and for telemetry, artifact sharing or automatic updates on.
+    `orca.supervisor_approves` only when Orca's value is a boolean (F20). A `FAIL` names Orca's
+    version when it is known. A warning for another agent at full access and for telemetry or
+    artifact sharing on; automatic updates on is none.
   - `FAIL`, naming it, when a running process of a harness koryph knows carries a bypass
     flag. Both runs found one, started by Orca in the home folder.
   - In a clone: a warning when Orca does not list the clone, or lists it with worktrees made
@@ -315,12 +318,12 @@ flowchart TB
   store or files or to a harness's home.
   Nothing of Orca's is tracked in a project, and koryph writes no file of Orca's into the tree.
 - **F17 The Orca versions a release works with** (UC1; AC14). Each koryph release states the
-  lowest Orca version it works with and may state a highest. The first minimum is 1.4.291, the
-  version both runs of the spike used.
-  - The range is one small file of koryph's repository, built into the binary:
+  lowest Orca version it works with, and no highest. The first minimum is 1.4.291, the version
+  both runs of the spike used.
+  - The minimum is one small file of koryph's repository, built into the binary:
     `koryph doctor` prints it beside the installed version, and a release's notes carry it.
-    The maximum is the highest version a recorded run passed on; koryph refuses nothing above
-    it but setup's step for Orca (F21). `koryph doctor` prints `FAIL` below the minimum and a warning above the maximum.
+    Its `orca` check prints `FAIL` below the minimum and passes at or above it; the other
+    checks judge for themselves.
 
 ### The supervisor's page
 
@@ -431,14 +434,19 @@ flowchart TB
   at 1.4.291). Another agent at full access stays a warning of F15. When Orca's approvals
   switch, read as F15 reads it, differs from `orca.supervisor_approves`, setup prints a line
   naming the value to set in Orca's window: no runtime call sets it.
-  - The calls are Orca's internal ones, so setup makes them only on F17's minimum to its
-    maximum, or the minimum alone while no maximum is stated.
+  - The calls are Orca's internal ones, so setup makes them on F17's minimum or any later
+    version and checks what Orca does. It succeeds only when Orca's runtime and Orca's store
+    agree on the default and the `claude`, `codex` and `grok` overrides before the first change
+    and after the last, and each change's answer shows that change and no other of the four.
   - Setup refuses, and prints no text of Orca's error:
     - when the runtime cannot be reached or is not `ready`, saying to start Orca and run
       `koryph setup` again; there is no path while Orca is stopped;
-    - on a malformed version or one outside that range, on an answer with no agent permissions
-      or not showing the change, and on a call refused or with no answer, saying to run
-      `koryph doctor` and set in Orca's settings what it names.
+    - on a malformed version or one below the minimum, on an answer that is incomplete, holds an
+      unknown choice or does not show the change alone, on a call refused or with no answer, on
+      a store that cannot be read or differs from the runtime, and on a change the store does
+      not show, saying to run `koryph doctor` and set in Orca's settings what it names.
+  - A refusal after the version check names Orca's version. One after a change leaves the change
+    made.
   - Orca restarting while setup runs is not handled: run `koryph setup` again.
   - `koryph doctor` stays the check (F15).
 
@@ -469,7 +477,7 @@ machine with Orca whose commands and output a plan's record keeps; it is no test
 - [engine](engine.md) F10, F11 and AC12: the user's settings gain `orca.enabled`,
   `orca.reviewer`, `orca.supervisor_approves` and `orca.configure`; `koryph role` gains the run-once form of F13 and the supervisor's line of F20; the shared docs gain the page
   of F18, and the supervisor's page one line.
-- [releases](releases.md): a release's notes name the Orca range of F17.
+- [releases](releases.md): a release's notes name the Orca minimum of F17.
 - koryph's package carries `sqlite3`, as it carries `git`.
 - [Decision 0002](../docs/decisions/0002-orca.md) left three runs for the first plan. The
   spike's second run did two: a supervisor inside Orca, and a worker on a worktree made with
@@ -478,7 +486,7 @@ machine with Orca whose commands and output a plan's record keeps; it is no test
 ## Order of building
 
 1. `koryph job`: the command, the record and the list. About 70 product lines.
-2. The user's setting, `koryph doctor`'s lines for Orca and the Orca range of F17. About 135
+2. The user's setting, `koryph doctor`'s lines for Orca and the Orca minimum of F17. About 135
    product lines.
 3. The run-once form of `koryph role` and its option (F13). About 30 product lines. It follows
    the [plan](../plans/0089-role-start.md) by which `koryph role` becomes the harness.
@@ -495,9 +503,11 @@ harnesses on `PATH`, unless it says "recorded run".
 - [x] AC2: with Orca on, `koryph doctor` prints the six keys of F15 and no other part of the
   settings; it fails when `agentPermissionDefault` is `full-access` and when an override sets
   `claude`, `codex` or `grok` to it, naming the agent; another agent at full access,
-  telemetry, artifact sharing and automatic updates are each a warning.
-- [x] AC3: with no database, no settings row, a permission key missing or no `sqlite3`,
-  `koryph doctor` fails and prints no `ok` for the settings; after any run the database's
+  telemetry and artifact sharing are each a warning, and automatic updates on is none.
+- [x] AC3: with no database, no settings row, a permission key missing, a default or a
+  `claude`, `codex` or `grok` override that is none of Orca's choices, or no `sqlite3`,
+  `koryph doctor` fails on every version, names the version when it is known, and prints no
+  `ok` for the settings; after any run the database's
   bytes are unchanged and nothing was written under a harness's home.
 - [x] AC4: with `orca` missing or the runtime not `ready`, `koryph doctor` fails and names
   the next step; a clone Orca does not list, or lists with worktrees made by git hidden, is a
@@ -532,15 +542,16 @@ harnesses on `PATH`, unless it says "recorded run".
   unchanged and its verdict whole; a worker is stopped by closing its terminal and its Task
   settled by hand; no process carried a bypass flag; a second plan runs beside it in another
   project. N4 and N6 are measured.
-- [x] AC14: a built koryph holds the Orca range of its repository's file; `koryph doctor`
-  prints the range and the installed version, fails below the minimum, warns above the
-  maximum and passes within; with no maximum stated no version is too high.
+- [x] AC14: a built koryph holds the Orca minimum of its repository's file; `koryph doctor`
+  prints the minimum and the installed version, and its `orca` check fails below the minimum and
+  passes at or above it.
 - [x] AC15: with `orca.reviewer = "job"`, `koryph role reviewer <plan>` starts the Claude Code
   stand-in in its run-once form with the read-only settings and the task, and the
   supervisor's definition holds no reviewer; without the key both are as today.
 - [x] AC16: with `orca.enabled` on, `orca.supervisor_approves` absent or `true` and Orca's switch
   on, or both off, `orca:settings` passes; when two booleans differ it fails naming both fixes;
-  when Orca's key is missing or no boolean it fails naming only Orca's switch; a key value that
+  when Orca's key is missing or no boolean it fails naming only Orca's switch; a mismatch beside a
+  permission that cannot be read fails naming both; a key value that
   is no boolean is refused. With `orca.enabled` on, the supervisor's instructions from
   `koryph role` and `koryph brief` end with the line of F20, `on` with the key absent or `true`
   and `off` with it `false`; no other role's has it, and without `orca.enabled` none has.
@@ -553,9 +564,11 @@ harnesses on `PATH`, unless it says "recorded run".
   it runs nothing of Orca's; with both on it moves the default and `claude`,
   `codex` and `grok` from `full-access` to `own`, one line each, and leaves another agent; it
   names Orca's approvals switch when it differs; it refuses with the runtime stopped or its
-  file missing, on a version above the minimum with no maximum or a malformed one, on an
-  answer with no agent permissions, one not showing the change, a refusal, another request's
-  answer, a cut-off answer and none. After each the home folder is as it was, with no file
+  file missing, on a version below the minimum or a malformed one, on an
+  answer that is incomplete, holds an unknown choice or does not show the change alone, a
+  refusal, another request's answer, a cut-off answer and none, on a store that cannot be read
+  or differs from the runtime, and on a change the store does not show. After each the home
+  folder is as it was, with no file
   created, changed or removed, `sqlite3` was given only a copy of Orca's database, and the
   token is absent from the output even when Orca's refusal holds it.
 - [ ] AC19: recorded run: on the owner's Orca at a version F21 makes its calls on, with

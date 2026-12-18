@@ -60,7 +60,7 @@ check still requires, one per line, as `ask <rule>` or `deny <rule>`.
 | `pointer`         | `AGENTS.md` contains the literal text `.koryph/AGENTS.md`                                                                                                                                                                                                                                                                                                |
 | `harnesses`       | Your settings file reads; shows its harnesses and warnings, or `skip` when you list no known harness                                                                                                                                                                                                                                                     |
 | `harness:claude`  | With `claude` listed: `.claude/settings.json` holds every baseline rule not waived, or lifted by `[autonomy]`; `skip` lists the waived ones                                                                                                                                                                                                              |
-| `orca`            | With `orca.enabled`: `orca status --json` reads a runtime `ready` and a version in this koryph's Orca range; shows both; `warn` above its maximum                                                                                                                                                                                                        |
+| `orca`            | With `orca.enabled`: `orca status --json` reads a runtime `ready` and a version at or above this koryph's minimum Orca; shows both                                                                                                                                                                                                                       |
 | `orca:settings`   | With `orca.enabled`: Orca's settings read, and neither their default nor `claude`, `codex` or `grok` is at `full-access`, and "Let coordinators approve worker permission prompts" matches `orca.supervisor_approves`; shows six of their keys                                                                                                           |
 | `orca:processes`  | With `orca.enabled`: no running `claude`, `codex` or `grok` carries a flag that lifts its prompts or its sandbox; names each that does                                                                                                                                                                                                                   |
 | `orca:clone`      | With `orca.enabled`: Orca lists the primary checkout and shows the worktrees git made; `warn` names the command; `skip` unless the runtime is `ready`                                                                                                                                                                                                    |
@@ -73,12 +73,13 @@ judges scope (the hooks and `koryph merge` do).
 With `orca.enabled` on, doctor runs `orca`, `sqlite3` and `ps` on this machine, writes only its
 own temporary directory, removed in every outcome, and leaves Orca's store, the harnesses' homes
 and the clone unchanged. `orca:settings` reads a copy of Orca's profile database and warns for
-another agent at `full-access` and for telemetry, artifact sharing or automatic updates on.
+another agent at `full-access` and for telemetry or artifact sharing on.
 
-With `orca.enabled` and `orca.configure` on and Orca running at a version its calls were read on
-([Orca spec](../../specs/orca.md) F21), `koryph setup` moves the full-access permissions
-`orca:settings` fails on to `own` when Orca accepts the change
-([setup](install.md#setup-owner-once-per-clone)); if setup refuses, and for the approvals switch,
+With `orca.enabled` and `orca.configure` on and Orca running at this koryph's minimum version or
+later, `koryph setup` moves the full-access permissions `orca:settings` fails on to `own`. It
+succeeds only when Orca's runtime and store agree before and after
+([Orca spec](../../specs/orca.md) F21,
+[setup](install.md#setup-owner-once-per-clone)); if setup refuses, and for the approvals switch,
 set them in Orca's window.
 
 ## Known limits

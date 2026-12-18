@@ -160,6 +160,13 @@ var orcaMinimum, orcaMinimumErr = func() (string, error) {
 	return r.Minimum, err
 }()
 
+// orcaPatch is the minimum with by added to its patch number.
+func orcaPatch(by int) string {
+	numbers := strings.Split(orcaMinimum, ".")
+	patch, _ := strconv.Atoi(numbers[2])
+	return numbers[0] + "." + numbers[1] + "." + strconv.Itoa(patch+by)
+}
+
 // orcaPayload is a settings document that passes, with keys doctor does not print.
 const orcaPayload = `{"agentPermissionDefault":"own","agentPermissionOverrides":{"grok":"own","claude":"ask"},` +
 	`"telemetry":{"optedIn":false,"installId":"id-7f3a"},"automaticUpdates":false,` +
@@ -218,9 +225,11 @@ func TestOrcaVersion(t *testing.T) {
 			t.Errorf("before:\n%s\nafter:\n%s", before, after)
 		}
 	})
-	numbers := strings.Split(orcaMinimum, ".")
-	patch, _ := strconv.Atoi(numbers[2])
-	below := numbers[0] + "." + numbers[1] + "." + strconv.Itoa(patch-1)
+	above, below := orcaPatch(1), orcaPatch(-1)
+	r.standIn(t, "orca", r.status(above, "ready", r.listed("show")), 0)
+	t.Run("one patch above the minimum is ok", func(t *testing.T) {
+		has(t, r.doctor(t, ""), "ok    orca: "+regexp.QuoteMeta(above)+", minimum "+minimum+"; runtime ready")
+	})
 	r.standIn(t, "orca", r.status(below, "ready", r.listed("show")), 0)
 	t.Run("one patch below the minimum is FAIL and names both", func(t *testing.T) {
 		has(t, r.doctor(t, ""), "FAIL  orca: "+regexp.QuoteMeta(below)+", minimum "+minimum+
@@ -305,7 +314,10 @@ func TestOrcaSettings(t *testing.T) {
 	})
 	set := func(from, to string) string { return strings.Replace(orcaPayload, from, to, 1) }
 	overrides := `{"grok":"own","claude":"ask"}`
-	// Each case's line is FAIL with why and a next step, or warn ending in why.
+	above := orcaPatch(1)
+	r.standIn(t, "orca", r.status(above, "ready", r.listed("show")), 0)
+	on := ` on Orca ` + regexp.QuoteMeta(above)
+	// Each case's line is FAIL with why, Orca's version and a next step, or ok or warn ending in why.
 	for _, c := range []struct{ name, payload, label, why string }{
 		{"full-access as the default", set(`"own",`, `"full-access",`), "FAIL", `agentPermissionDefault is full-access`},
 		{"claude at full-access", set(`"claude":"ask"`, `"claude":"full-access"`), "FAIL", `claude is at full-access`},
@@ -315,8 +327,8 @@ func TestOrcaSettings(t *testing.T) {
 		{"telemetry on", set(`"optedIn":false`, `"optedIn":true`), "warn", `telemetry\.optedIn is on`},
 		{"artifact sharing on", set(`"theme"`, `"artifactSharingEnabled":true,"theme"`), "warn",
 			`artifactSharingEnabled is on`},
-		{"automatic updates on", set(`"automaticUpdates":false`, `"automaticUpdates":true`), "warn",
-			`automaticUpdates is on`},
+		{"automatic updates on", set(`"automaticUpdates":false`, `"automaticUpdates":true`), "ok",
+			`automaticUpdates=true artifactSharingEnabled=missing orchestrationCoordinatorApprovalsEnabled=true`},
 		{"a warning beside a failure",
 			strings.Replace(set(`"optedIn":false`, `"optedIn":true`), `"claude":"ask"`, `"claude":"full-access"`, 1),
 			"FAIL", `; telemetry\.optedIn is on; claude is at full-access`},
@@ -325,6 +337,12 @@ func TestOrcaSettings(t *testing.T) {
 		{"the default missing", set(`"agentPermissionDefault":"own",`, ``), "FAIL", `agentPermissionDefault is no string`},
 		{"the default null", set(`"own",`, `null,`), "FAIL", `agentPermissionDefault is no string`},
 		{"the default a number", set(`"own",`, `3,`), "FAIL", `agentPermissionDefault is no string`},
+		{"the default no choice koryph knows", set(`"own",`, `"always",`), "FAIL",
+			`agentPermissionDefault is no choice koryph knows`},
+		{"the default a number beside an approvals mismatch",
+			strings.Replace(set(`"own",`, `3,`), `ApprovalsEnabled":true`, `ApprovalsEnabled":false`, 1), "FAIL",
+			`agentPermissionDefault is no string; orchestrationCoordinatorApprovalsEnabled differs from ` +
+				`orca\.supervisor_approves \(true\)`},
 		{"the overrides missing", set(`"agentPermissionOverrides":`+overrides+`,`, ``), "FAIL",
 			`agentPermissionOverrides is no object`},
 		{"the overrides null", set(overrides, `null`), "FAIL", `agentPermissionOverrides is no object`},
@@ -335,12 +353,12 @@ func TestOrcaSettings(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			out := r.doctor(t, "")
 			if c.label == "FAIL" {
-				has(t, out, `FAIL  orca:settings: .*`+c.why+`\. Next: .*`)
+				has(t, out, `FAIL  orca:settings: .*`+c.why+on+`\. Next: .*`)
 				if regexp.MustCompile(`(?m)^ok    orca:settings`).MatchString(out) {
 					t.Errorf("doctor:\n%s", out)
 				}
 			} else {
-				has(t, out, `warn  orca:settings: .*; `+c.why)
+				has(t, out, c.label+` +orca:settings: .*`+c.why)
 			}
 			after(t)
 		})
@@ -348,7 +366,7 @@ func TestOrcaSettings(t *testing.T) {
 	r.standIn(t, "sqlite3", orcaPayload, 0)
 	_ = os.Remove(filepath.Join(r.bin, "sqlite3"))
 	t.Run("no sqlite3 on PATH", func(t *testing.T) {
-		has(t, r.doctor(t, ""), `FAIL  orca:settings: sqlite3 cannot read a copy of .*\. Next: enter the dev shell, `+
+		has(t, r.doctor(t, ""), `FAIL  orca:settings: sqlite3 cannot read a copy of .*`+on+`\. Next: enter the dev shell, `+
 			`which has sqlite3 \(you\)`)
 		if calls := r.calls("sqlite3"); calls != nil {
 			t.Errorf("sqlite3 ran: %q", calls)
@@ -359,7 +377,7 @@ func TestOrcaSettings(t *testing.T) {
 	_ = os.Rename(filepath.Join(r.home, orcaDB), filepath.Join(r.home, "db"))
 	after = r.untouched(t)
 	t.Run("no database", func(t *testing.T) {
-		has(t, r.doctor(t, ""), `FAIL  orca:settings: Orca's settings cannot be read \(.*\)\. Next: launch Orca once, `+
+		has(t, r.doctor(t, ""), `FAIL  orca:settings: Orca's settings cannot be read \(.*\)`+on+`\. Next: launch Orca once, `+
 			`or turn orca\.enabled off in `+regexp.QuoteMeta(r.file)+` \(you\)`)
 		if calls := r.calls("sqlite3"); calls != nil {
 			t.Errorf("sqlite3 ran: %q", calls)
@@ -405,7 +423,7 @@ func TestOrcaSettings(t *testing.T) {
 	after = r.untouched(t)
 	t.Run("the real sqlite3 reads the update in the -wal and leaves both files as they were", func(t *testing.T) {
 		has(t, r.doctor(t, ""), `FAIL  orca:settings: agentPermissionDefault="full-access" .*; `+
-			`agentPermissionDefault is full-access\. Next: .*`)
+			`agentPermissionDefault is full-access`+on+`\. Next: .*`)
 		if _, err := os.Stat(db + "-shm"); err == nil {
 			t.Error("a -shm is beside the database")
 		}
@@ -456,12 +474,16 @@ func TestOrcaProcesses(t *testing.T) {
 
 func TestOrcaSupervisorApproves(t *testing.T) {
 	r := newOrcaRig(t)
+	above := orcaPatch(1)
+	r.standIn(t, "orca", r.status(above, "ready", r.listed("show")), 0)
 	set := func(v string) string {
 		return strings.Replace(orcaPayload, `"orchestrationCoordinatorApprovalsEnabled":true,`, v, 1)
 	}
 	differs := `FAIL  orca:settings: .*; orchestrationCoordinatorApprovalsEnabled differs from orca\.supervisor_approves `
 	fix := func(orca, koryph string) string {
-		next := `\. Next: turn ` + orca + ` Let coordinators approve worker permission prompts in Orca's settings`
+		next := ` on Orca ` + regexp.QuoteMeta(
+			above,
+		) + `\. Next: turn ` + orca + ` Let coordinators approve worker permission prompts in Orca's settings`
 		if koryph != "" {
 			next += `, or set orca\.supervisor_approves = ` + koryph + ` in ` + regexp.QuoteMeta(r.file)
 		}
@@ -496,6 +518,7 @@ const orcaRuntimeFile = "Library/Application Support/Orca/orca-runtime.json"
 
 // runtime is a fake Orca runtime: it writes the runtime file under the rig's home, then answers each connection's one
 // request line with the next of replies, %s replaced by the request's id and nothing for an empty one, and closes it.
+// Just before the last answer it puts the stand-in sqlite3.last, when there is one, in sqlite3's place.
 // The function it returns gives the request lines received so far.
 func (r *orcaRig) runtime(t *testing.T, replies ...string) func() []string {
 	// macOS caps a socket's path at 104 bytes, which t.TempDir() can pass.
@@ -535,7 +558,11 @@ func (r *orcaRig) runtime(t *testing.T, replies ...string) func() []string {
 				if len(lines) <= len(replies) {
 					reply = replies[len(lines)-1]
 				}
+				last := len(lines) == len(replies)
 				mu.Unlock()
+				if last {
+					_ = os.Rename(filepath.Join(r.bin, "sqlite3.last"), filepath.Join(r.bin, "sqlite3"))
+				}
 				if reply != "" {
 					_, _ = conn.Write([]byte(strings.ReplaceAll(reply, "%s", request.ID) + "\n"))
 				}
@@ -557,11 +584,24 @@ func launch(def, overrides string) string {
 		`","overrides":{` + overrides + `}}}},"_meta":{"runtimeId":"rt-1"}}`
 }
 
+// stored is the settings document of a store with the agent permissions of answer, one of the runtime's.
+func stored(answer string) string {
+	var a struct {
+		Result struct {
+			Settings struct {
+				AgentPermission struct{ Default, Overrides json.RawMessage }
+			}
+		}
+	}
+	_ = json.Unmarshal([]byte(answer), &a)
+	p := a.Result.Settings.AgentPermission
+	return `{"agentPermissionDefault":` + string(p.Default) + `,"agentPermissionOverrides":` + string(p.Overrides) +
+		`,"orchestrationCoordinatorApprovalsEnabled":true}`
+}
+
 func TestOrcaConfigure(t *testing.T) {
 	r := newOrcaRig(t)
-	numbers := strings.Split(orcaMinimum, ".")
-	patch, _ := strconv.Atoi(numbers[2])
-	above := numbers[0] + "." + numbers[1] + "." + strconv.Itoa(patch+1)
+	below := orcaPatch(-1)
 	read := `{"id":"ID","authToken":"test-token","method":"settings.getAgentLaunch"}`
 	change := func(agent string) string {
 		if agent != "" {
@@ -570,31 +610,36 @@ func TestOrcaConfigure(t *testing.T) {
 		return `{"id":"ID","authToken":"test-token","method":"settings.mutateAgentLaunch","params":{` + agent +
 			`"choice":"own","type":"permission"}}`
 	}
-	refused := func(why string) string {
+	refusedVersion := func(why string) string {
 		return "koryph setup: refused to set Orca's settings: " + why +
 			". Next: run koryph doctor, and set in Orca's settings what it names (owner)"
 	}
-	unreachable := "koryph setup: refused to set Orca's settings: Orca's runtime cannot be reached (…). " +
-		"Next: start Orca, then run koryph setup again (owner)"
+	refused := func(why string) string { return refusedVersion(why + " on Orca " + orcaMinimum) }
+	unreachable := "koryph setup: refused to set Orca's settings: Orca's runtime cannot be reached (…) " +
+		"on Orca " + orcaMinimum + ". Next: start Orca, then run koryph setup again (owner)"
 	all := `"claude":"full-access","codex":"full-access","cursor":"full-access","grok":"full-access"`
-	// Each row's output after the hooks line is want, a line at a time, … standing for any text.
+	changed := "Orca's agentPermissionDefault: full-access -> own"
+	// Each row's output after the hooks line is want, a line at a time, … standing for any text. Orca's store holds
+	// first until the runtime's last answer and last from then on, by default what its first and last answers say.
+	// A refusal comes after reads reads of the store; a success always takes two.
 	for _, c := range []struct {
 		name, settings, version, status string
 		off, noRuntime                  bool
 		replies                         []string
-		code                            int
+		first, last                     string
+		code, reads                     int
 		want, requests                  []string
 	}{
 		{name: "enabled off", settings: "enabled = false\n", off: true},
 		{name: "configure off", settings: "enabled = true\nconfigure = false\n", off: true},
-		{name: "the default, claude, codex and grok at full-access, cursor too", replies: []string{
+		{name: "the default, claude, codex and grok at full-access, cursor too", version: orcaPatch(1), replies: []string{
 			launch("full-access", all),
 			launch("own", all),
 			launch("own", strings.Replace(all, `"claude":"full-access"`, `"claude":"own"`, 1)),
 			launch("own", `"claude":"own","codex":"own","cursor":"full-access","grok":"full-access"`),
 			launch("own", `"claude":"own","codex":"own","cursor":"full-access","grok":"own"`),
 		}, want: []string{
-			"Orca's agentPermissionDefault: full-access -> own",
+			changed,
 			"Orca's agentPermissionOverrides.claude: full-access -> own",
 			"Orca's agentPermissionOverrides.codex: full-access -> own",
 			"Orca's agentPermissionOverrides.grok: full-access -> own",
@@ -606,12 +651,12 @@ func TestOrcaConfigure(t *testing.T) {
 			replies: []string{launch("ask", "")}, want: []string{"Orca's orchestrationCoordinatorApprovalsEnabled: " +
 				"turn off Let coordinators approve worker permission prompts in Orca's settings, " +
 				"as orca.supervisor_approves is false; no call of Orca's runtime sets it"}, requests: []string{read}},
-		{name: "one patch above the minimum with no maximum", version: above, replies: []string{launch("ask", "")},
-			code: 3, want: []string{refused("Orca " + above + ", minimum " + orcaMinimum +
-				" is outside the versions its settings calls were read on")}},
+		{name: "one patch below the minimum", version: below, replies: []string{launch("ask", "")},
+			code: 3, want: []string{refusedVersion(below + ", minimum " + orcaMinimum +
+				"; runtime ready: Orca is below the minimum")}},
 		{name: "the minimum followed by a dash", version: orcaMinimum + "-", replies: []string{launch("ask", "")},
-			code: 3, want: []string{refused("Orca " + orcaMinimum + "-, minimum " + orcaMinimum +
-				" is outside the versions its settings calls were read on")}},
+			code: 3, want: []string{refusedVersion(orcaMinimum + "-, minimum " + orcaMinimum +
+				"; runtime ready: Orca's version is not a version")}},
 		{name: "a stopped runtime, with no version",
 			status:  `{"result":{"runtime":{"appVersion":"","state":"stopped"},"repos":[]}}`,
 			replies: []string{launch("ask", "")}, code: 3,
@@ -622,16 +667,40 @@ func TestOrcaConfigure(t *testing.T) {
 			replies: []string{`{"id":"%s","ok":true,"result":{"settings":{}}}`}, code: 3,
 			want:     []string{refused("Orca's runtime answered settings.getAgentLaunch with no agent permissions")},
 			requests: []string{read}},
-		{name: "a change whose answer does not show it",
-			replies: []string{launch("full-access", ""), launch("full-access", "")}, code: 3,
-			want: []string{
-				refused("Orca's runtime answered settings.mutateAgentLaunch with agentPermissionDefault not own"),
-			},
+		{name: "an answer with a default and no overrides",
+			replies: []string{`{"id":"%s","ok":true,"result":{"settings":{"agentPermission":{"default":"own"}}}}`}, code: 3,
+			want:     []string{refused("Orca's runtime answered settings.getAgentLaunch with no agentPermissionOverrides")},
+			requests: []string{read}},
+		{name: "an answer with an unknown choice", replies: []string{launch("own", `"codex":"always"`)}, code: 3,
+			want: []string{refused("Orca's runtime answered settings.getAgentLaunch with " +
+				"codex at no choice koryph knows")},
+			requests: []string{read}},
+		{name: "a store that differs from the runtime before any change",
+			replies: []string{launch("full-access", ""), launch("own", "")}, first: stored(launch("own", "")),
+			code: 3, reads: 1, want: []string{refused("Orca's store and its runtime differ on the agent permissions")},
+			requests: []string{read}},
+		{name: "a change the store never shows",
+			replies: []string{launch("full-access", ""), launch("own", "")}, last: stored(launch("full-access", "")),
+			code: 3, reads: 2,
+			want:     []string{changed, refused("Orca's store and its runtime differ on the agent permissions")},
 			requests: []string{read, change("")}},
+		{name: "a store that cannot be read after the change",
+			replies: []string{launch("full-access", ""), launch("own", "")}, last: "not json", code: 3, reads: 2,
+			want: []string{changed, refused("… holds no settings document")}, requests: []string{read, change("")}},
+		{name: "a change whose answer does not show it",
+			replies: []string{launch("full-access", ""), launch("full-access", "")}, code: 3, reads: 1,
+			want: []string{refused("Orca's runtime answered settings.mutateAgentLaunch with agentPermissionDefault not own " +
+				"or another permission changed")},
+			requests: []string{read, change("")}},
+		{name: "a change whose answer shows another agent at full-access", replies: []string{
+			launch("own", `"claude":"full-access","codex":"own"`), launch("own", `"claude":"own","codex":"full-access"`),
+		}, code: 3, reads: 1, want: []string{refused("Orca's runtime answered settings.mutateAgentLaunch with " +
+			"agentPermissionOverrides.claude not own or another permission changed")},
+			requests: []string{read, change("claude")}},
 		{name: "a change refused with the token in Orca's error", replies: []string{
 			launch("full-access", ""),
 			`{"id":"%s","ok":false,"error":{"code":"runtime_error test-token","message":"Bad token test-token"}}`,
-		}, code: 3, want: []string{refused("Orca's runtime refused settings.mutateAgentLaunch")},
+		}, code: 3, reads: 1, want: []string{refused("Orca's runtime refused settings.mutateAgentLaunch")},
 			requests: []string{read, change("")}},
 		{name: "an answer to another request", replies: []string{strings.Replace(launch("ask", ""), "%s", "x", 1)},
 			code: 3, want: []string{refused("Orca's runtime answered settings.getAgentLaunch for another request")},
@@ -646,6 +715,10 @@ func TestOrcaConfigure(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			r.settings(t, "[orca]\n"+cmp.Or(c.settings, "enabled = true\n"))
 			r.standIn(t, "orca", cmp.Or(c.status, r.status(c.version, "ready", "")), 0)
+			if len(c.replies) > 0 {
+				r.standIn(t, "sqlite3", cmp.Or(c.first, stored(c.replies[0])), 0)
+				r.standIn(t, "sqlite3.last", cmp.Or(c.last, stored(c.replies[len(c.replies)-1])), 0)
+			}
 			received := func() []string { return nil }
 			if c.noRuntime {
 				if err := os.Remove(filepath.Join(r.home, orcaRuntimeFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -688,8 +761,12 @@ func TestOrcaConfigure(t *testing.T) {
 			if ran := r.calls("orca") != nil; ran == c.off {
 				t.Errorf("orca ran: %q", r.calls("orca"))
 			}
-			if ran := r.calls("sqlite3") != nil; ran != (!c.off && c.code == 0) {
-				t.Errorf("sqlite3 ran: %q", r.calls("sqlite3"))
+			reads := c.reads
+			if !c.off && c.code == 0 {
+				reads = 2
+			}
+			if calls := r.calls("sqlite3"); len(calls) != reads {
+				t.Errorf("sqlite3 ran %d times, want %d: %q", len(calls), reads, calls)
 			}
 		})
 	}
@@ -703,11 +780,11 @@ func TestOrcaTypeNames(t *testing.T) {
 	for _, c := range []struct{ name, file, reply, want string }{
 		{"a runtime file that is no object", "[]", "", "koryph setup: refused to set Orca's settings: " +
 			"Orca's runtime cannot be reached (json: cannot unmarshal array into Go value of type " +
-			"engine.orcaRuntime). Next: start Orca, then run koryph setup again (owner)"},
+			"engine.orcaRuntime) on Orca " + orcaMinimum + ". Next: start Orca, then run koryph setup again (owner)"},
 		{"an answer whose result is no object", "", `{"id":"%s","ok":true,"result":"x"}`, "koryph setup: " +
 			"refused to set Orca's settings: Orca's runtime gave no answer to settings.getAgentLaunch " +
-			"(json: cannot unmarshal string into Go struct field .result of type engine.launch). " +
-			"Next: run koryph doctor, and set in Orca's settings what it names (owner)"},
+			"(json: cannot unmarshal string into Go struct field .result of type engine.launch) " +
+			"on Orca " + orcaMinimum + ". Next: run koryph doctor, and set in Orca's settings what it names (owner)"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r.runtime(t, c.reply)

@@ -13,15 +13,14 @@ import (
 func TestOrcaRange(t *testing.T) {
 	for _, c := range []struct {
 		text, version, line string
-		low, high           bool
+		low                 bool
 	}{
-		{"minimum = \"1.2.0\"\nmaximum = \"1.4.0\"\n", "1.4.1", "1.4.1, minimum 1.2.0, maximum 1.4.0", false, true},
-		{"minimum = \"1.2.0\"\nmaximum = \"1.4.0\"\n", "1.4.0", "1.4.0, minimum 1.2.0, maximum 1.4.0", false, false},
-		{"minimum = \"1.2.0\"\nmaximum = \"1.4.0\"\n", "1.1.9", "1.1.9, minimum 1.2.0, maximum 1.4.0", true, false},
-		{"minimum = \"1.2.0\"\n", "99.0.0", "99.0.0, minimum 1.2.0", false, false},
+		{"minimum = \"1.2.0\"\n", "1.1.9", "1.1.9, minimum 1.2.0", true},
+		{"minimum = \"1.2.0\"\n", "1.2.0", "1.2.0, minimum 1.2.0", false},
+		{"minimum = \"1.2.0\"\n", "99.0.0", "99.0.0, minimum 1.2.0", false},
 	} {
-		if line, low, high := orcaRange(c.text, c.version); line != c.line || low != c.low || high != c.high {
-			t.Errorf("orcaRange(%q, %s) = %q, %v, %v", c.text, c.version, line, low, high)
+		if line, low := orcaRange(c.text, c.version); line != c.line || low != c.low {
+			t.Errorf("orcaRange(%q, %s) = %q, %v", c.text, c.version, line, low)
 		}
 	}
 }

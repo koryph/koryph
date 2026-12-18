@@ -30,17 +30,27 @@ import (
 //go:embed orca-versions.toml
 var orcaVersions string
 
-// orcaRange is the text that puts version beside the range the file text states, and whether version is below its
-// minimum or above its maximum; with no maximum no version is above it.
-func orcaRange(text, version string) (line string, low, high bool) {
-	var r struct{ Minimum, Maximum string }
+// orcaRange is the text that puts version beside the minimum the file text states, and whether version is below it.
+func orcaRange(text, version string) (line string, low bool) {
+	var r struct{ Minimum string }
 	_, _ = toml.Decode(text, &r)
-	line = version + ", minimum " + r.Minimum
-	if r.Maximum != "" {
-		line += ", maximum " + r.Maximum
-		high = release.CompareVersions(version, r.Maximum) > 0
+	return version + ", minimum " + r.Minimum, release.CompareVersions(version, r.Minimum) < 0
+}
+
+// onOrca ends the reason of err, when it is a failure or a refusal, with Orca's version, when that is known.
+func onOrca(err error, version string) error {
+	if version == "" {
+		return err
 	}
-	return line, release.CompareVersions(version, r.Minimum) < 0, high
+	switch e := err.(type) {
+	case report.Failure:
+		e.Why += " on Orca " + version
+		return e
+	case report.Refusal:
+		e.Why += " on Orca " + version
+		return e
+	}
+	return err
 }
 
 // orcaRepo is one repository orca repo list --json lists.
@@ -64,7 +74,10 @@ func orcaChecks(r *git.Repo, u roles.Settings) []check {
 	ready := statusErr == nil && runtime.State == "ready"
 	return []check{
 		{"orca", func() (string, error) { return checkOrca(u.File, missing, statusErr, runtime) }},
-		{"orca:settings", func() (string, error) { return orcaSettings(r.Diagnostics, u.File, u.Orca.SupervisorApproves) }},
+		{"orca:settings", func() (string, error) {
+			line, err := orcaSettings(r.Diagnostics, u.File, u.Orca.SupervisorApproves)
+			return line, onOrca(err, runtime.AppVersion)
+		}},
 		{"orca:processes", func() (string, error) { return harnessProcesses(r.Diagnostics) }},
 		{"orca:clone", func() (string, error) { return checkOrcaClone(r, ready) }},
 	}
@@ -73,8 +86,8 @@ func orcaChecks(r *git.Repo, u roles.Settings) []check {
 // orcaStatus is the runtime orca status --json describes.
 type orcaStatus struct{ AppVersion, State string }
 
-// checkOrca is the line of orca: Orca's version against its range, and its runtime ready; missing is why Orca is not on
-// PATH, and statusErr why its status gave none. file is the user's settings, which turn the checks off.
+// checkOrca is the line of orca: Orca's version against the minimum, and its runtime ready; missing is why Orca is not
+// on PATH, and statusErr why its status gave none. file is the user's settings, which turn the checks off.
 func checkOrca(file string, missing, statusErr error, runtime orcaStatus) (string, error) {
 	if missing != nil {
 		return "", finding("orca is not on PATH", "install Orca and launch it once, or turn orca.enabled off in "+file,
@@ -83,7 +96,7 @@ func checkOrca(file string, missing, statusErr error, runtime orcaStatus) (strin
 	if statusErr != nil {
 		return "", finding("orca status --json gave no status ("+statusErr.Error()+")", "start Orca", "you")
 	}
-	line, low, high := orcaRange(orcaVersions, runtime.AppVersion)
+	line, low := orcaRange(orcaVersions, runtime.AppVersion)
 	line += "; runtime " + runtime.State
 	switch {
 	case runtime.State != "ready":
@@ -92,8 +105,6 @@ func checkOrca(file string, missing, statusErr error, runtime orcaStatus) (strin
 		return "", finding(line+": Orca's version is not a version", "install an Orca within the range", "you")
 	case low:
 		return "", finding(line+": Orca is below the minimum", "install an Orca within the range", "you")
-	case high:
-		return "", warned(line + ": Orca is above the maximum")
 	}
 	return line, nil
 }
@@ -160,6 +171,52 @@ func orcaDocument(d report.Diagnostics, file string) (map[string]any, error) {
 	return doc, nil
 }
 
+// orcaChoices are the agent permissions Orca offers, as far as koryph knows.
+var orcaChoices = []string{"own", "ask", "accept-edits", "auto", "full-access"}
+
+// orcaAgents name the four permissions koryph controls: the default, as "", and the overrides of three agents.
+var orcaAgents = [4]string{"", "claude", "codex", "grok"}
+
+// orcaPermissions are the permissions of orcaAgents, in its order, by the default def and the overrides, from Orca's
+// runtime or its store; an agent with no override has an empty one. Its error completes "answered with".
+func orcaPermissions(def any, overrides map[string]any) (permissions [4]string, err error) {
+	if def == nil {
+		return permissions, errors.New("no agent permissions")
+	}
+	if overrides == nil {
+		return permissions, errors.New("no agentPermissionOverrides")
+	}
+	for i, agent := range orcaAgents {
+		value, ok := overrides[agent]
+		if agent == "" {
+			value, ok = def, true
+		}
+		if !ok {
+			continue
+		}
+		choice, _ := value.(string)
+		if !slices.Contains(orcaChoices, choice) {
+			return permissions, errors.New(cmp.Or(agent, "the default") + " at no choice koryph knows")
+		}
+		permissions[i] = choice
+	}
+	return permissions, nil
+}
+
+// orcaStored is Orca's settings document and its orcaPermissions, for setup, which refuses on any failure.
+func orcaStored(d report.Diagnostics, file string) (map[string]any, [4]string, error) {
+	doc, err := orcaDocument(d, file)
+	if err != nil {
+		return nil, [4]string{}, orcaRefused(report.Why(err))
+	}
+	overrides, _ := doc["agentPermissionOverrides"].(map[string]any)
+	permissions, err := orcaPermissions(doc["agentPermissionDefault"], overrides)
+	if err != nil {
+		return nil, permissions, orcaRefused("Orca's store has " + err.Error())
+	}
+	return doc, permissions, nil
+}
+
 // orcaSettings is the line of orca:settings: the six keys of Orca's settings koryph reads, from a copy of its database,
 // checked against approves, the user's orca.supervisor_approves.
 func orcaSettings(d report.Diagnostics, file string, approves bool) (string, error) {
@@ -183,6 +240,8 @@ func orcaSettings(d report.Diagnostics, file string, approves bool) (string, err
 		bad = append(bad, "agentPermissionDefault is no string")
 	} else if def == "full-access" {
 		bad = append(bad, "agentPermissionDefault is full-access")
+	} else if !slices.Contains(orcaChoices, def.(string)) {
+		bad = append(bad, "agentPermissionDefault is no choice koryph knows")
 	}
 	overrides, ok := doc["agentPermissionOverrides"].(map[string]any)
 	if !ok {
@@ -191,13 +250,15 @@ func orcaSettings(d report.Diagnostics, file string, approves bool) (string, err
 	for _, agent := range slices.Sorted(maps.Keys(overrides)) {
 		if _, ok := overrides[agent].(string); !ok {
 			bad = append(bad, "the override of "+agent+" is no string")
-		} else if overrides[agent] == "full-access" && slices.Contains([]string{"claude", "codex", "grok"}, agent) {
+		} else if overrides[agent] == "full-access" && slices.Contains(orcaAgents[1:], agent) {
 			bad = append(bad, agent+" is at full-access")
 		} else if overrides[agent] == "full-access" {
 			warnings = append(warnings, agent+" is at full-access")
+		} else if slices.Contains(orcaAgents[1:], agent) && !slices.Contains(orcaChoices, overrides[agent].(string)) {
+			bad = append(bad, agent+" is at no choice koryph knows")
 		}
 	}
-	for _, key := range []string{"telemetry.optedIn", "automaticUpdates", "artifactSharingEnabled"} {
+	for _, key := range []string{"telemetry.optedIn", "artifactSharingEnabled"} {
 		if doc[key] == true {
 			warnings = append(warnings, key+" is on")
 		}
@@ -237,7 +298,6 @@ func ConfigureOrca(o report.IO, u roles.Settings) error {
 	if !u.Orca.Enabled || !u.Orca.Configure {
 		return nil
 	}
-	dir := filepath.Join(os.Getenv("HOME"), "Library/Application Support/Orca")
 	var status struct {
 		Result struct {
 			Runtime struct{ AppVersion, State string }
@@ -254,65 +314,61 @@ func ConfigureOrca(o report.IO, u roles.Settings) error {
 	if err != nil {
 		return unreachable(err)
 	}
-	// Orca's settings calls are internal, so they are made only on the versions they were read or run on: from the
-	// minimum to the maximum, or the minimum alone while no maximum is stated.
-	var r struct{ Minimum, Maximum string }
-	_, _ = toml.Decode(orcaVersions, &r)
-	line, low, _ := orcaRange(orcaVersions, runtime.AppVersion)
-	if !regexp.MustCompile(`^`+release.VersionNumber+release.PreRelease+`$`).MatchString(runtime.AppVersion) || low ||
-		release.CompareVersions(runtime.AppVersion, cmp.Or(r.Maximum, r.Minimum)) > 0 {
-		return orcaRefused("Orca " + line + " is outside the versions its settings calls were read on")
+	if _, err := checkOrca(u.File, nil, nil, runtime); err != nil {
+		return orcaRefused(report.Why(err))
 	}
+	return onOrca(setOrcaPermissions(o, u), runtime.AppVersion)
+}
+
+// setOrcaPermissions is ConfigureOrca on a ready Orca at the minimum or above. The settings calls are Orca's internal
+// ones, so its runtime and its store must agree on the permissions before the first change and after the last.
+func setOrcaPermissions(o report.IO, u roles.Settings) error {
 	var rt orcaRuntime
-	b, err := os.ReadFile(filepath.Join(dir, "orca-runtime.json"))
+	b, err := os.ReadFile(filepath.Join(os.Getenv("HOME"), "Library/Application Support/Orca/orca-runtime.json"))
 	if err == nil {
 		err = engineType(json.Unmarshal(b, &rt))
 	}
 	if err != nil {
 		return unreachable(err)
 	}
-	type launch struct {
-		Settings struct {
-			AgentPermission struct {
-				Default   string
-				Overrides map[string]string
-			}
-		}
-	}
-	permission := func(l launch, agent string) string {
-		if agent == "" {
-			return l.Settings.AgentPermission.Default
-		}
-		return l.Settings.AgentPermission.Overrides[agent]
-	}
-	var have launch
-	if err := orcaCall(rt, "settings.getAgentLaunch", nil, &have); err != nil {
+	const differ = "Orca's store and its runtime differ on the agent permissions"
+	have, err := orcaLaunch(rt, "settings.getAgentLaunch", nil)
+	if err != nil {
 		return err
 	}
-	if have.Settings.AgentPermission.Default == "" {
-		return orcaRefused("Orca's runtime answered settings.getAgentLaunch with no agent permissions")
+	_, stored, err := orcaStored(o.Diagnostics, u.File)
+	if err != nil {
+		return err
 	}
-	for _, agent := range []string{"", "claude", "codex", "grok"} {
+	if stored != have {
+		return orcaRefused(differ)
+	}
+	for i, agent := range orcaAgents {
 		key, params := "agentPermissionDefault", map[string]string{"type": "permission", "choice": "own"}
 		if agent != "" {
 			key, params["agent"] = "agentPermissionOverrides."+agent, agent
 		}
-		if permission(have, agent) != "full-access" {
+		if have[i] != "full-access" {
 			continue
 		}
-		var got launch
-		if err := orcaCall(rt, "settings.mutateAgentLaunch", params, &got); err != nil {
+		got, err := orcaLaunch(rt, "settings.mutateAgentLaunch", params)
+		if err != nil {
 			return err
 		}
-		if permission(got, agent) != "own" {
-			return orcaRefused("Orca's runtime answered settings.mutateAgentLaunch with " + key + " not own")
+		have[i] = "own"
+		if got != have {
+			return orcaRefused("Orca's runtime answered settings.mutateAgentLaunch with " + key +
+				" not own or another permission changed")
 		}
 		fmt.Fprintln(o.Out, "Orca's "+key+": full-access -> own")
 	}
 	on := u.Orca.SupervisorApproves
-	doc, err := orcaDocument(o.Diagnostics, u.File)
+	doc, stored, err := orcaStored(o.Diagnostics, u.File)
 	if err != nil {
 		return err
+	}
+	if stored != have {
+		return orcaRefused(differ)
 	}
 	if v, ok := doc["orchestrationCoordinatorApprovalsEnabled"].(bool); !ok || v != on {
 		fmt.Fprintf(
@@ -342,6 +398,28 @@ func orcaRefused(why string) error {
 type orcaRuntime struct {
 	Transports []struct{ Kind, Endpoint string }
 	AuthToken  string
+}
+
+// orcaLaunch calls method with params, and returns the orcaPermissions of the answer or refuses.
+func orcaLaunch(rt orcaRuntime, method string, params any) ([4]string, error) {
+	type launch struct {
+		Settings struct {
+			AgentPermission struct {
+				Default   any
+				Overrides map[string]any
+			}
+		}
+	}
+	var answer launch
+	if err := orcaCall(rt, method, params, &answer); err != nil {
+		return [4]string{}, err
+	}
+	p := answer.Settings.AgentPermission
+	permissions, err := orcaPermissions(p.Default, p.Overrides)
+	if err != nil {
+		return permissions, orcaRefused("Orca's runtime answered " + method + " with " + err.Error())
+	}
+	return permissions, nil
 }
 
 // orcaCall sends method with params to the runtime rt, on a connection of its own, and decodes the answer's result
