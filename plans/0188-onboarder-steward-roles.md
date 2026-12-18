@@ -86,7 +86,8 @@ the other to pass its checks. Both must merge before the recorded runs of AC10 t
    - `rex.md`, for the steward. The supervisor's own page does not change
      ([budget](#start-budget)), so what it must know comes in the handoff.
      - `Start`: the row's first command serves a designer and a planner, labelled with the role, and a
-       supervisor, labelled `supervisor-<slug>` and ended `koryph role supervisor <slug>`. The label is
+       supervisor, labelled `supervisor-<slug>` and ended `koryph role supervisor`, without the plan: a plan given there is Claude Code's
+       first prompt, and its work would begin before the handoff. The label is
        what names the plan before its branch exists.
      - `Observe`: `rex --autostart=false block ls -s <S> --json` lists each pane's `block_id` and `label`.
        Before it starts a supervisor the steward reads it. A `supervisor-<slug>` pane for the plan means
@@ -95,8 +96,9 @@ the other to pass its checks. Both must merge before the recorded runs of AC10 t
        supervisor at a time of the page's Limits (3f).
      - `Hand over`: the text goes in on stdin from a here-document with a quoted delimiter, so the steward
        writes no file; the row's `< task.txt` goes. It is sent once `program_status` shows the harness
-       ready. For a supervisor the page gives the text, with `<S>` and the steward's `block_id` filled in
-       from `whoami --json`: report the plan's end, and ask each question that is for the owner, by
+       ready: for a supervisor, Claude Code's first `idle`. The supervisor's first task is that text, with
+       `<S>` and the steward's `block_id` filled in from `whoami --json`: the plan's slug; read the plan
+       from `main`; report the plan's end, and ask each question that is for the owner, by
        `rex --autostart=false send -s <S> -b <steward ID> --submit` with the text on stdin; the answer
        comes back as typed text in the supervisor's pane.
      - What no recorded run has shown is marked `**Status:** planned` in its row, as
@@ -129,7 +131,8 @@ the other to pass its checks. Both must merge before the recorded runs of AC10 t
      - the steward: its reads, its never-list, its milestones, and each refusal: steering not approved by
        doctor's line (3a), writing or reading what another role does (3b), a plan not approved (3d), a
        supervisor that may already run (3e), overlapping `files:` or the host's limit (3f);
-     - `rex.md`: the label `supervisor-<slug>`, the listing, and the handoff with both IDs;
+     - `rex.md`: the label `supervisor-<slug>`, the listing, the start without a plan, and the handoff with the
+       slug and both IDs;
      - the designer: its step.
    - `TestRoles`: the case with two harnesses and no entry compares the whole warning, which lists every
      role without one. Its expected text gains `roles.onboarder` and `roles.steward`, in order; the
@@ -163,8 +166,6 @@ under 20 KB. Nothing goes into the shared rules, `workflow.md` or `review.md`.
 
 - **The roles' limits are instructions.** The steward may write (F5), so only its page stops it. AC12's
   recorded run looks for it.
-- **A supervisor may miss the handoff,** sent after its first turn has begun. It then reports in its own
-  pane, as its page says, and the steward still has git. AC12's run shows whether the text arrives.
 - **The first turn is seen with a stand-in only,** until AC10's run. If Claude Code treated the argument
   otherwise with `--agent`, the task of `koryph role <role> <plan>`, passed the same way, would fail too.
 - **A change of the steering stops approvals meanwhile.** `koryph approve`, `merge` and `push` refuse a
