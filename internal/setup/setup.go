@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -18,18 +17,6 @@ import (
 	"github.com/koryph/koryph/internal/report"
 	"github.com/koryph/koryph/internal/settings"
 )
-
-// legacyRoles are the roles of koryph 0.1.0, which wrote .claude/agents/koryph-<role>.md for each, and
-// their descriptions then. Entry removes such a file only when its whole text is what 0.1.0 wrote: one
-// that differs anywhere but in its model is a contributor's.
-var legacyRoles = map[string]string{
-	"auditor":     "Audits the whole project before a release and returns its trim plan; changes nothing.",
-	"designer":    "Turns the owner's request into a spec, asking the owner what it does not know.",
-	"implementer": "Implements one approved plan on its branch and reports the real verify output.",
-	"planner":     "Turns an approved spec into the one plan that is next to be built.",
-	"reviewer":    "Reviews one plan branch against its spec, plan and the review rules; changes nothing.",
-	"supervisor":  "Runs one approved plan through implementation, review and its fix cycles, and keeps its record.",
-}
 
 var hookNames = []string{"pre-commit", "commit-msg", "pre-push", "pre-applypatch", "applypatch-msg"}
 
@@ -197,9 +184,6 @@ func Enter(r *git.Repo, o report.IO, assets fs.FS, stamp string) error {
 	if _, err := settings.Load(r); err != nil {
 		return err
 	}
-	if err := removeLegacyRoles(r); err != nil {
-		return err
-	}
 	dir, err := r.CommonDir("hooks")
 	if err != nil {
 		return err
@@ -210,36 +194,6 @@ func Enter(r *git.Repo, o report.IO, assets fs.FS, stamp string) error {
 	}
 	if !installed {
 		fmt.Fprintln(o.Err, "koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)")
-	}
-	return nil
-}
-
-// removeLegacyRoles removes each untracked .claude/agents/koryph-<role>.md whose text is what 0.1.0 wrote.
-func removeLegacyRoles(r *git.Repo) error {
-	// Untracked files, ignored ones included; the glob's * does not cross a /.
-	untracked, err := r.Must("ls-files", "-o", "-z", "--", ":(glob).claude/agents/koryph-*.md")
-	if err != nil {
-		return err
-	}
-	for _, p := range strings.Split(untracked, "\x00") {
-		role := strings.TrimSuffix(strings.TrimPrefix(p, ".claude/agents/koryph-"), ".md")
-		description, ok := legacyRoles[role]
-		file := filepath.Join(r.Top, p)
-		// 0.1.0 wrote regular files; a link is a contributor's, whatever it leads to.
-		if info, err := os.Lstat(file); !ok || err != nil || !info.Mode().IsRegular() {
-			continue
-		}
-		front := "---\nname: koryph-" + role + "\ndescription: " + description + "\n"
-		rest := "---\n\nRead and follow `.koryph/roles/" + role + ".md`.\n"
-		if role == "auditor" || role == "reviewer" {
-			rest = "tools: Read, Grep, Glob, Bash\ndisallowedTools: Edit, Write, NotebookEdit\npermissionMode: dontAsk\n" + rest
-		}
-		written := regexp.MustCompile(`\A` + regexp.QuoteMeta(front) + "(model: .*\n)?" + regexp.QuoteMeta(rest) + `\z`)
-		if text, _ := os.ReadFile(file); written.Match(text) {
-			if err := wrote(p, os.Remove(file)); err != nil {
-				return err
-			}
-		}
 	}
 	return nil
 }

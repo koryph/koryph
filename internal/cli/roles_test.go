@@ -422,110 +422,13 @@ func TestRoles(t *testing.T) {
 	c, env := roled(t, "harnesses = [\"claude\"]\n[claude]\nplanning = \"big\"\n")
 	outside := func() string { return c.state("../home", "../config", "../codex") }
 	before := outside()
-	// legacy is the sub-agent file koryph 0.1.0 wrote for role with description, and model's line when it is set.
-	legacy := func(role, description, model string) string {
-		front := "name: koryph-" + role + "\ndescription: " + description + "\n"
-		if model != "" {
-			front += "model: " + model + "\n"
-		}
-		if readOnly(role) {
-			front += "tools: Read, Grep, Glob, Bash\ndisallowedTools: Edit, Write, NotebookEdit\npermissionMode: dontAsk\n"
-		}
-		return "---\n" + front + "---\n\nRead and follow `.koryph/roles/" + role + ".md`.\n"
-	}
-	implementer := legacy(
-		"implementer",
-		"Implements one approved plan on its branch and reports the real verify output.",
-		"",
-	)
-	// Each file in .claude/agents/ before the entry and whether the entry keeps it.
-	agents := []struct {
-		path, text string
-		kept       bool
-	}{
-		{
-			"koryph-planner.md",
-			legacy("planner", "Turns an approved spec into the one plan that is next to be built.", "big"),
-			false,
-		},
-		{
-			"koryph-reviewer.md",
-			legacy("reviewer", "Reviews one plan branch against its spec, plan and the review rules; changes nothing.", ""),
-			false,
-		},
-		{
-			"koryph-auditor.md",
-			legacy("auditor", "Audits the whole project before a release and returns its trim plan; changes nothing.", ""),
-			true,
-		},
-		{"koryph-designer.md", legacy("designer", "Writes the specs my way.", ""), true},
-		{"koryph-implementer.md", strings.Replace(implementer, "\n---\n\n", "\ntools: Read, Bash\n---\n\n", 1), true},
-		{"koryph-notes.md", legacy("notes", "Takes notes.", ""), true},
-		{
-			"koryph-old/koryph-supervisor.md",
-			legacy(
-				"supervisor",
-				"Runs one approved plan through implementation, review and its fix cycles, and keeps its record.",
-				"",
-			),
-			true,
-		},
-		{"mine.md", "mine\n", true},
-	}
-	for _, a := range agents {
-		c.write(".claude/agents/"+a.path, a.text)
-	}
-	c.git("add", ".claude/agents/koryph-auditor.md")
-	c.git("commit", "-q", "--no-verify", "-m", "chore: the project's own auditor")
-	// The line koryph 0.1.0 left, so the files it wrote are ignored ones.
-	c.write(".git/info/exclude", c.read(".git/info/exclude")+"/.claude/agents/koryph-*.md\n")
-	// A contributor's link to the text 0.1.0 wrote.
-	link := "koryph-supervisor.md"
-	c.link("koryph-old/koryph-supervisor.md", ".claude/agents/"+link)
+	claude := c.state(".claude")
 	c.ok(t, append(env, "koryph", "enter")...)
-	t.Run("entering writes no file and removes none but 0.1.0's", func(t *testing.T) {
-		want := []string{link}
-		for _, a := range agents {
-			if a.kept {
-				want = append(want, a.path)
-			}
-		}
-		var have []string
-		dir := filepath.Join(c.dir, ".claude/agents")
-		_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
-				have = append(have, strings.TrimPrefix(p, dir+"/"))
-			}
-			return err
-		})
-		if slices.Sort(want); !slices.Equal(have, want) {
-			t.Errorf(".claude/agents holds %q, not %q", have, want)
+	t.Run("entering writes no file for a harness", func(t *testing.T) {
+		if after := c.state(".claude"); after != claude {
+			t.Errorf("before:\n%s\nafter:\n%s", claude, after)
 		}
 	})
-	t.Run("entering keeps "+link+", a link", func(t *testing.T) {
-		if info, err := os.Lstat(filepath.Join(c.dir, ".claude/agents", link)); err != nil ||
-			info.Mode()&fs.ModeSymlink == 0 {
-			t.Errorf("%s: %v", link, err)
-		}
-	})
-	for _, a := range agents {
-		name := "entering removes " + a.path
-		if a.kept {
-			name = "entering keeps " + a.path
-		}
-		t.Run(name, func(t *testing.T) {
-			text, err := os.ReadFile(filepath.Join(c.dir, ".claude/agents", a.path))
-			if a.kept && string(text) != a.text || !a.kept && !errors.Is(err, fs.ErrNotExist) {
-				t.Errorf("%s (%v):\n%s", a.path, err, text)
-			}
-		})
-	}
-	c.remove(".claude/agents/" + link)
-	for _, a := range agents {
-		if a.kept && a.path != "koryph-auditor.md" {
-			c.remove(".claude/agents/" + a.path)
-		}
-	}
 	t.Run("entering changes nothing outside the clone", func(t *testing.T) {
 		if outside() != before {
 			t.Error("outside the clone changed")
