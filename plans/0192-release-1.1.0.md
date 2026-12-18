@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/onboarding.md
-status: draft
+status: approved
 size: 36
 files:
   - VERSION
