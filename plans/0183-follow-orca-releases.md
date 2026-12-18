@@ -2,7 +2,7 @@
 issue: none
 spec: specs/orca.md
 status: draft
-size: 50
+size: 65
 files:
   - internal/doctor/orca.go
   - internal/doctor/orca-versions.toml
@@ -12,8 +12,7 @@ files:
   - docs/user/troubleshooting.md
 verify:
   - make lint
-  - '! grep -q -i maximum internal/doctor/orca-versions.toml internal/doctor/orca.go'
-  - go test -count=1 -run '^TestOrca' ./internal/doctor ./internal/cli
+  - go test -count=1 -v -run '^(TestOrca|TestSteady$)' ./internal/doctor ./internal/cli
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -27,81 +26,96 @@ refuses its settings step on every Orca but 1.4.291: `internal/doctor/orca-versi
 only that minimum, and F21 allows no version above it while no maximum is stated. So setup breaks
 the day Orca updates.
 
-A version number does not say whether Orca's calls still work. This plan checks what they do
-instead. Setup works on the minimum and every later version, and refuses when a call fails, answers
-in another shape, or leaves a value that doctor's own read of the store does not show. Doctor loses
-the maximum, warns when a newer Orca's settings no longer read as expected, and stops warning that
-automatic updates are on.
+A version number does not say whether Orca's calls still work. Setup will work on the minimum and
+every later version, and check what Orca does instead: it succeeds only when Orca's runtime and
+Orca's store agree, before and after, on the four permissions koryph controls: the default,
+`claude`, `codex` and `grok`. Doctor loses the maximum and its warning that automatic updates are
+on. Settings it cannot read stay `FAIL`, on every version.
 
 koryph still writes nothing of Orca's: it reads a copy of the store, and setup changes settings
-only through Orca's runtime ([F16](../specs/orca.md)).
+only through Orca's runtime ([F16](../specs/orca.md)). The release review that turns new Orca
+versions into plans is already in place outside the product, in
+`research_notes/orca-releases/snapshot.sh`.
 
-The release review that turns new Orca versions into plans is already in place outside the product,
-in `research_notes/orca-releases/snapshot.sh`; nothing of it is built here.
+**Depends on [0180](0180-go-structure-finish.md),** which merges first. Both change
+`internal/doctor/orca.go`, `internal/doctor/orca_test.go` and the user page, so they never run at the same time.
+The steps name the functions as 0180 leaves them, where each check returns its error.
 
 ## Steps
 
 1. **Minimum only.** `orca-versions.toml` keeps `minimum = "1.4.291"`, and its comment says it is the
    lowest Orca this koryph works with. `orcaRange` returns the line `<version>, minimum <minimum>`
-   and whether the version is below it. Doctor's `orca` check loses its "above the maximum" warning.
+   and whether the version is below it. `checkOrca` loses its "above the maximum" warning.
 
-2. **`orcaDocument` returns an error** instead of ending the check. The error holds today's reason
-   and next step, and says whether the store's *format* is the problem: `sqlite3` ran and failed, or
-   the settings row is missing or is no JSON. A missing `sqlite3`, a missing database and a store
-   that changed during the read are not format problems.
+2. **Doctor's `orca:settings`.** `automaticUpdates` being on is no longer a warning; its value stays on
+   the line. Each `FAIL` of the check ends its reason with ` on Orca <version>` when the version is
+   known. A default, or an override of `claude`, `codex` or `grok`, that is none of Orca's five
+   choices (`own`, `ask`, `accept-edits`, `auto`, `full-access`) is `FAIL` too: koryph cannot tell
+   what it allows. Nothing else changes.
 
-3. **Doctor's `orca:settings`.**
+3. **One comparison.** A small function takes a default and the overrides, from Orca's runtime or its
+   store, and returns the four permissions as one comparable value. An agent with no override has an
+   empty one. It returns an error when the default or the overrides object is missing, or one of the
+   four is none of the five choices.
 
-   - Above the minimum, a format problem, or a permission key that is missing or of another type, is
-     a warning: `Orca <version>'s settings do not read as on <minimum>: <reason>`.
-   - Everything else stays `FAIL` on every version: a full-access value it can read, an approvals
-     switch that differs or is missing, and the three problems that are not about format. At the
-     minimum, or with the version unknown, nothing changes.
-   - `automaticUpdates` being on is no longer a warning. Its value stays on the line.
+4. **One store read for setup.** A second function calls `orcaDocument` and returns the document and
+   its four permissions from step 3. Any error becomes a refusal (`orcaRefused`, exit 3) that keeps
+   the reason; `orcaDocument` and doctor keep their failures as they are.
 
-4. **Setup's guard,** in `ConfigureOrca`:
+5. **Setup's guard,** in `ConfigureOrca`:
 
-   1. Orca is `ready`, as today. Refuse a malformed version (`Orca <line> is not a version`) and one
-      below the minimum (`Orca <line> is below the minimum`).
-   2. `settings.getAgentLaunch` answers with agent permissions, as today. An Orca without the method
-      refuses the call, and so does setup.
-   3. Read the store as doctor does. If that fails, refuse: no change has been made, and none could
-      be confirmed.
-   4. Make each change with `settings.mutateAgentLaunch`; each answer shows `own`, as today.
-   5. If anything changed, read the store again. Refuse unless each changed key is `own` there. The
-      lines printed stay as today; the approvals line comes from the last read.
+   1. Orca is `ready`, as today. `checkOrca` then judges the version, in place of setup's own test; its
+      finding becomes a refusal.
+   2. `settings.getAgentLaunch` gives the four permissions (step 3), or setup refuses. An Orca without
+      the method refuses the call, which is a refusal as today.
+   3. The store's four are the same, or setup refuses. Nothing has been changed so far.
+   4. For each of the four at `full-access`, `settings.mutateAgentLaunch` moves it to `own`. The answer's
+      four must be the earlier ones with that one change. This replaces today's check of the one key.
+      The line is printed as today.
+   5. The store is read once more, also when nothing was changed. Its four must be the expected ones,
+      or setup refuses. The approvals line comes from this read.
 
-   Each refusal that says to run `koryph doctor` ends its reason with ` on Orca <version>`, unless
-   the reason already names the version. The refusals that say to start Orca keep their text.
+   Every refusal after the version check ends its reason with ` on Orca <version>`, added in one place.
+   0180's returned errors and the other reasons stay as they are.
 
-5. **Spec.** In `specs/orca.md`:
+6. **Spec.** In `specs/orca.md`:
 
-   - F15 and AC3: step 3's warning above the minimum; at the minimum these cases still fail.
-   - F15 and AC2: automatic updates on is no warning; the key is still printed.
-   - F17 and AC14: a release states the lowest Orca it works with and no highest. Doctor fails below
-     it and passes at or above it.
-   - F21 and AC18: setup makes its calls on the minimum or any later version and checks what they
-     do, as step 4 says. The refusals gain a store that cannot be read and one that does not show
-     the change, and name the version. AC18's refusal "on a version above the minimum with no
-     maximum" becomes "on a version below the minimum".
+   - F15 and AC2: automatic updates on is no warning; the key is still printed. Another agent at full
+     access, telemetry and artifact sharing stay warnings.
+   - F15 and AC3: settings that cannot be read fail on every version, and so does a permission of the
+     four that is none of Orca's choices. The line names the version when it is known.
+   - AC16: a permission that cannot be read and an approvals mismatch together fail, naming both.
+   - F17 and AC14: a release states the lowest Orca it works with and no highest. The `orca` check
+     fails below it and passes at or above it; the other checks judge for themselves.
+   - F21 and AC18: setup makes its calls on the minimum or any later version, and succeeds only as step
+     5 says. The refusals gain an answer that is incomplete or holds an unknown choice, a store that
+     cannot be read or differs from the runtime, and a change the store does not show. AC18's refusal
+     "on a version above the minimum with no maximum" becomes "on a version below the minimum".
    - "Orca range" becomes "Orca minimum" in What changes elsewhere and Order of building.
 
-6. **User page.** In `docs/user/troubleshooting.md`, the `orca` row, the sentence on
+7. **User page.** In `docs/user/troubleshooting.md`, the `orca` row, the sentence on
    `orca:settings` warnings and the one on the versions setup makes its calls on say the same.
 
-7. **Tests,** as rows of the existing tables:
+8. **Tests,** in the tables that exist:
 
    - `TestOrcaRange`: remove the three rows with a maximum, since none exists any more; add one row
      below the minimum and one at it.
-   - `TestOrcaSettings`: the "automatic updates on" row is removed with its warning. Two rows one
-     patch above the minimum, with no settings row and with a default that is no string, are `warn`
-     and name the version.
-   - `TestOrcaConfigure`: the row one patch above the minimum, which expected a refusal, is removed;
-     the four-change row runs on that version instead and passes. New rows: one patch below the
-     minimum, a store that cannot be read (no change sent), and a store that does not show the
-     change. Rows can set what the `sqlite3` stand-in prints, and the check on whether it ran
-     follows step 4's order.
-   - `TestOrcaTypeNames` and the refusal rows take the new ending.
+   - `TestOrcaVersion`: one patch above the minimum is `ok`.
+   - `TestOrcaSettings`: its table of payloads runs one patch above the minimum, so each existing
+     failure, full access and unreadable settings among them, is proved there and names the version.
+     "Automatic updates on" becomes `ok` with `automaticUpdates=true` on the line. New rows: a default
+     koryph does not know, and a default that is no string beside an approvals mismatch, naming both.
+   - `TestOrcaConfigure`: the store's content comes from the row's first runtime answer, and the fake
+     runtime replaces it with its last answer's just before sending that answer. So a store read too
+     early or too late fails. A row can set either content itself. The check on whether `sqlite3` ran
+     becomes an exact count: two on success.
+     - The row one patch above the minimum, which expected a refusal, becomes one patch below it. The
+       four-change row runs one patch above and passes.
+     - New refusal rows: an answer with a default of `own` and no overrides; an answer with an unknown
+       choice; a first store that differs from the runtime, with no change sent; a change answered
+       `own` that the store never shows; and a store that cannot be read after the change.
+   - `TestOrcaSupervisorApproves`, `TestOrcaTypeNames` and the refusal rows take the new ending.
+     `TestSteady` is unchanged.
 
 ## Why koryph, not Orca
 
@@ -110,21 +124,20 @@ koryph uses Orca's internal calls and has to notice by itself when they change.
 
 ## Expected size
 
-About 50 added product lines, all in `internal/doctor/orca.go`, and 25 removed: 20 for the returned
-error, 10 for doctor's warning, 20 for setup's guard. Tests: about 35 added and 10 removed. Docs:
-about 25 changed lines in the spec and 4 in the user page.
+About 65 added product lines and 45 removed, all in `internal/doctor/orca.go`: 5 for the version in
+doctor's line, 5 for unknown choices, 20 for the comparison, 15 for setup's store read and 20 for its
+guard. Setup's own version test, the maximum and the one-key check go. Tests: about 50 added and 15
+removed. Docs: about 25 changed lines in the spec and 4 in the user page.
 
 ## Risks
 
-- **A changed format is only a warning.** Doctor then no longer shows that no agent has full access.
-  The warning names the version, and setup still refuses a change it cannot
-  confirm.
-- **A store Orca moved is `FAIL`,** because doctor cannot tell it from an Orca never launched.
-- **A refusal after a change leaves the change made.** The refusal sends the owner to
-  `koryph doctor`, and running setup again is safe.
-- **An Orca that answers before it saves** fails the second read, so setup refuses. At 1.4.291 it
-  saves first (F21).
-- **Plan 0181 also lists `specs/orca.md`,** so the two never run at the same time.
+- **A new permission choice in Orca** is refused by setup and fails doctor until koryph knows it. That
+  is meant: a renamed `full-access` would otherwise pass. The release review catches it.
+- **A refusal after a change leaves the change made.** Its line is already printed, the refusal sends
+  the owner to `koryph doctor`, and running setup again is safe.
+- **An Orca that answers before it saves,** or a setting changed by hand during setup, makes setup
+  refuse. At 1.4.291 Orca saves first (F21).
+- **Plan 0181 also lists `specs/orca.md`,** so it runs after this one.
 
 ## Owner answers
 
