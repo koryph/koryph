@@ -29,6 +29,7 @@ var helpEnvironment = map[string][]string{
 	"lint":       nil,
 	"doctor":     {"PLAN_SIGNING_KEY", "XDG_CONFIG_HOME", "HOME"},
 	"setup":      {"XDG_CONFIG_HOME", "HOME"},
+	"onboard":    {"CONFIRM", "PLAN_SIGNING_KEY", "HOME"},
 	"enter":      nil,
 	"role":       {"XDG_CONFIG_HOME", "HOME"},
 	"brief":      {"XDG_CONFIG_HOME", "HOME"},
@@ -355,6 +356,8 @@ func TestOperands(t *testing.T) {
 				t.Errorf("koryph.main is %q", main)
 			}
 		}},
+
+		{args: []string{"onboard", "x"}, code: 2, want: usage("koryph onboard")},
 
 		{args: []string{"remote"}, code: 3, want: `bad target name ''`},
 		{args: []string{"remote", ""}, code: 3, want: `bad target name ''`},

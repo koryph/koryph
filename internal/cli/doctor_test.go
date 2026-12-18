@@ -146,7 +146,7 @@ func TestDoctor(t *testing.T) {
 			line: "primary: git worktree failed with exit status 139$",
 			then: func(t *testing.T, _ *repo, out string) {
 				t.Run("and the checks after it still run", func(t *testing.T) {
-					if !strings.Contains(out, "\nok    pointer\nskip  harnesses: the user lists no known harness in ") {
+					if !strings.Contains(out, "\nok    pointer\nwarn  steering: ") {
 						t.Errorf("doctor:\n%s", out)
 					}
 				})
@@ -301,6 +301,23 @@ func TestHarness(t *testing.T) {
 		c.onMain(".claude/settings.json", string(b))
 	}
 	full := c.read(".claude/settings.json")
+	// lacks runs doctor, which must list each rule above harness:claude's FAIL line, which gives the counts.
+	lacks := func(t *testing.T, counts string, rules ...string) {
+		out := c.broken(
+			t,
+			`harness:claude: \.claude/settings\.json lacks baseline rules listed above: `+counts+`\. Next: add the rules`,
+			env...,
+		)
+		if want := "\n      " + strings.Join(rules, "\n      ") + "\nFAIL  harness:claude: "; !strings.Contains(out, want) {
+			t.Errorf("doctor does not list %q above the FAIL line:\n%s", rules, out)
+		}
+	}
+	for _, rule := range []string{"Bash(koryph onboard)", "Bash(koryph onboard *)", "Bash(nix run * onboard*)"} {
+		t.Run("the baseline denies "+rule+", and a project without it fails", func(t *testing.T) {
+			settings(base.Permissions.Ask, without(base.Permissions.Deny, rule))
+			lacks(t, "ask 0, deny 1", "deny "+rule)
+		})
+	}
 	for _, v := range []string{"", `"disableSkillShellExecution": false,`} {
 		c.onMain(".claude/settings.json", strings.Replace(full, `"disableSkillShellExecution": true,`, v, 1))
 		t.Run("without disableSkillShellExecution true ("+cmp.Or(v, "absent")+")", func(t *testing.T) {
@@ -326,17 +343,6 @@ func TestHarness(t *testing.T) {
 		append(without(base.Permissions.Ask, "Bash(curl *)"), "Bash(git push)"),
 		append(without(base.Permissions.Deny, "Bash(git push)"), "Bash(curl *)"),
 	)
-	// lacks runs doctor, which must list each rule above harness:claude's FAIL line, which gives the counts.
-	lacks := func(t *testing.T, counts string, rules ...string) {
-		out := c.broken(
-			t,
-			`harness:claude: \.claude/settings\.json lacks baseline rules listed above: `+counts+`\. Next: add the rules`,
-			env...,
-		)
-		if want := "\n      " + strings.Join(rules, "\n      ") + "\nFAIL  harness:claude: "; !strings.Contains(out, want) {
-			t.Errorf("doctor does not list %q above the FAIL line:\n%s", rules, out)
-		}
-	}
 	t.Run("a baseline deny rule moved to ask is listed above the counts", func(t *testing.T) {
 		lacks(t, "ask 0, deny 1", "deny Bash(git push)")
 	})
@@ -417,6 +423,54 @@ func TestHarness(t *testing.T) {
 			)
 		},
 	)
+}
+
+// The steering is read from main, and its line is the only one that changes with it.
+func TestDoctorSteering(t *testing.T) {
+	const next = ". Next: koryph role onboarder (owner)\n"
+	const unapproved = "\nwarn  steering: the steering in specs/project.md on main is not approved: "
+	section := func(heading, text string) string { return "## " + heading + "\n\n" + text + "\n\n" }
+	head := "# Project\n\n" + section("Objectives", "Ship.") + section("Users and markets", "Owners.")
+	full := head + section("Team", "One.") + section("Constraints", "None.") + section("Targets", "Fast.")
+	c := doctored(t)
+	for _, row := range []struct{ name, page, line string }{
+		{"no page", "", unapproved + "## Objectives is missing, ## Users and markets is missing, ## Team is missing, " +
+			"## Constraints is missing" + next},
+		{"a section missing", head + section("Constraints", "None."), unapproved + "## Team is missing" + next},
+		{"a section empty", head + section("Team", "") + section("Constraints", "None."),
+			unapproved + "## Team is empty" + next},
+		{"a mark in a section and one in a target",
+			strings.NewReplacer("One.", "One. (unconfirmed)", "Fast.", "Fast. (unconfirmed)").Replace(full),
+			unapproved + "line 13 is (unconfirmed), line 21 is (unconfirmed)" + next},
+		{"approved", full, "\nok    steering\n"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			if row.page != "" {
+				c.onMain("specs/project.md", row.page)
+			}
+			if out := c.healthy(t); !strings.Contains(out, row.line) {
+				t.Errorf("doctor does not print %q:\n%s", row.line, out)
+			}
+		})
+	}
+	t.Run("an uncommitted change changes no line", func(t *testing.T) {
+		c.write("specs/project.md", "(unconfirmed)\n")
+		defer c.git("checkout", "--", "specs/project.md")
+		if out, _ := c.try("koryph", "doctor"); !strings.Contains(out, "\nok    steering\n") {
+			t.Errorf("doctor:\n%s", out)
+		}
+	})
+	t.Run("a plan is approved, merged and pushed without steering", func(t *testing.T) {
+		c := doctored(t)
+		c.ok(t, "push", "-q", "--no-verify", "origin", "main")
+		c.cleanNote()
+		c.approved(t, "p", plain)
+		c.startBranch("p")
+		c.commit(t)
+		c.git("switch", "-q", "main")
+		c.ok(t, merging("p", "CONFIRM="+c.id(t, "plan/p")[:12])...)
+		c.ok(t, c.pushing(t)...)
+	})
 }
 
 func TestSkillAllow(t *testing.T) {

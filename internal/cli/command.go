@@ -238,6 +238,15 @@ func runSetup(in invocation) int {
 	})
 }
 
+func runOnboard(in invocation) int {
+	if len(in.args) > 0 {
+		return usageError(in.o, in.c.usage())
+	}
+	return in.onRepo(func(r *git.Repo) error {
+		return doctor.Onboard(r, in.o, in.b.Assets, in.b.Stamp, in.b.Repository, in.b.Release)
+	})
+}
+
 // runEnter returns 0 also when a step fails, so that the dev shell still opens.
 func runEnter(in invocation) int {
 	in.onRepo(func(r *git.Repo) error { return setup.Enter(r, in.o, in.b.Assets, in.b.Stamp) })

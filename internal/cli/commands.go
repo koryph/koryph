@@ -164,6 +164,19 @@ func commandTable() []command {
 			run: runSetup,
 		},
 		{
+			name:    "onboard",
+			summary: "bring a repository under koryph and start the onboarder; safe to run again",
+			help: "Writes the files the project owns where they are absent, commits them, pushes that commit to " +
+				"origin once confirmed, runs koryph setup and starts koryph role onboarder.\n" +
+				helpConfirm +
+				"PLAN_SIGNING_KEY, when set, is the signing key whose public half the trust lists take, in place of " +
+				"git's user.signingkey; HOME replaces a leading ~ in either.\n" +
+				helpDebug +
+				"Exit status: koryph role's own once it starts, koryph becoming it; 2 for a usage error; " +
+				"3 refused; 4 failed.\n",
+			run: runOnboard,
+		},
+		{
 			name:    "enter",
 			summary: "write .koryph/, as the dev shell does on entry",
 			help: "Operands are ignored.\n" + helpDebug +

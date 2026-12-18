@@ -251,7 +251,7 @@ func TestMakeInclude(t *testing.T) {
 			unlisted := map[string]bool{}
 			for _, c := range commandTable() {
 				unlisted[c.name] = !slices.Contains(
-					[]string{"version", "hook", "enter", "role", "brief", "job", "help", "completion"}, c.name)
+					[]string{"version", "hook", "onboard", "enter", "role", "brief", "job", "help", "completion"}, c.name)
 			}
 			for i, l := range lines {
 				if m := rule.FindStringSubmatch(l); m != nil {

@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-// Package doctor holds every check of koryph doctor, the skills' among them with the koryph skill commands, and
-// the user's Orca: its checks, its range file and the settings koryph setup writes.
+// Package doctor holds every check of koryph doctor, the skills' among them with the koryph skill commands, the
+// user's Orca: its checks, its range file and the settings koryph setup writes, and koryph onboard, which runs
+// doctor's checks.
 package doctor
 
 import (
@@ -89,6 +90,7 @@ func Run(r *git.Repo, o report.IO, assets fs.FS, stamp, user string) int {
 		{"plan-skills", d.planSkills},
 		{"guides", d.guides},
 		{"pointer", d.pointer},
+		{"steering", d.steering},
 		{"harnesses", d.harnesses},
 	}
 	checks = append(checks, d.instructions()...)
@@ -381,6 +383,48 @@ func (d *doctor) pointer() (string, error) {
 		return "", finding("AGENTS.md does not point at .koryph/AGENTS.md", "add the pointer line", "you")
 	}
 	return "", nil
+}
+
+// steering warns of each steering section that specs/project.md on main lacks or leaves empty, and of each line not
+// yet confirmed. It only warns, since nothing but the steward waits on the steering.
+func (d *doctor) steering() (string, error) {
+	text, _, err := d.r.OnMain("specs/project.md")
+	if err != nil {
+		return "", warned(report.Why(err))
+	}
+	lines := strings.Split(text, "\n")
+	var open []string
+	for _, heading := range []string{"## Objectives", "## Users and markets", "## Team", "## Constraints"} {
+		at := slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == heading })
+		if at < 0 {
+			open = append(open, heading+" is missing")
+		} else if !sectionHasText(lines[at+1:]) {
+			open = append(open, heading+" is empty")
+		}
+	}
+	for n, line := range lines {
+		if strings.Contains(line, "(unconfirmed)") {
+			open = append(open, fmt.Sprintf("line %d is (unconfirmed)", n+1))
+		}
+	}
+	if open != nil {
+		return "", warned("the steering in specs/project.md on " + d.r.Main + " is not approved: " +
+			strings.Join(open, ", ") + ". Next: koryph role onboarder (owner)")
+	}
+	return "", nil
+}
+
+// sectionHasText is whether lines hold text before the next # or ## heading.
+func sectionHasText(lines []string) bool {
+	for _, line := range lines {
+		if strings.HasPrefix(line, "# ") || strings.HasPrefix(line, "## ") {
+			return false
+		}
+		if strings.TrimSpace(line) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // harnesses is the user's known harnesses, with the warnings of their settings.
