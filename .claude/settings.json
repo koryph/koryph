@@ -104,6 +104,10 @@
       "Bash(make * setup *)",
       "Bash(koryph setup)",
       "Bash(koryph setup *)",
+      "Bash(koryph onboard)",
+      "Bash(koryph onboard *)",
+      "Bash(nix run * onboard*)",
+      "Bash(nix develop * koryph onboard*)",
       "Bash(koryph release)",
       "Bash(koryph release *)",
       "Bash(*.config/koryph/*)"
