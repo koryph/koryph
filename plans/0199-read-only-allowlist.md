@@ -1,11 +1,12 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 1
 files:
   - .claude/settings.json
 verify:
+  - test "$(jq '.permissions.allow | length' .claude/settings.json)" -eq 30
   - test "$(jq -r '.permissions.allow[]' .claude/settings.json)" = "$(git show 8315b3b:.claude/settings.json | jq -r '.permissions.allow[]'; sed -n '/^```text$/,/^```$/p' plans/0199-read-only-allowlist.md | grep '^Bash')"
   - test "$(git show main:.claude/settings.json | jq -S 'del(.permissions.allow)')" = "$(jq -S 'del(.permissions.allow)' .claude/settings.json)"
   - nix develop --command make lint
