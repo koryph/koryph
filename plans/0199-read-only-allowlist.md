@@ -1,13 +1,12 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 1
 files:
   - .claude/settings.json
 verify:
-  - test "$(jq '.permissions.allow | length' .claude/settings.json)" -eq 35
-  - test "$(jq '.permissions.allow | unique | length' .claude/settings.json)" -eq 35
+  - test "$(jq -r '.permissions.allow[]' .claude/settings.json)" = "$(git show 8315b3b:.claude/settings.json | jq -r '.permissions.allow[]'; sed -n '/^```text$/,/^```$/p' plans/0199-read-only-allowlist.md | grep '^Bash')"
   - test "$(git show main:.claude/settings.json | jq -S 'del(.permissions.allow)')" = "$(jq -S 'del(.permissions.allow)' .claude/settings.json)"
   - nix develop --command make lint
   - nix develop --command koryph doctor
@@ -31,28 +30,29 @@ there. Remove nothing, and change no `deny`, no `ask` and no other setting.
 ```text
 Bash(koryph doctor)
 Bash(koryph status)
-Bash(nix develop --command make lint)
 Bash(orca terminal wait *)
 Bash(rex --autostart=false whoami --json)
-Bash(nix develop --command koryph doctor)
 Bash(orca terminal read *)
 Bash(orca terminal list *)
-Bash(shasum *)
 Bash(orca --version)
 Bash(koryph brief *)
 Bash(orca status *)
-Bash(nix develop --command koryph brief *)
 Bash(bd list)
 Bash(bd ready)
 Bash(orca orchestration worker-read *)
-Bash(koryph review *)
 Bash(orca orchestration worker-list *)
 ```
 
 Each was among the commands the owner's 50 most recent sessions ran most, and its help says that it
-prints, lists, reads or waits. Left out: what changes something (`orca orchestration check` marks mail
-as read, `koryph fmt` writes), and what can run any command (`nix develop *`, `koryph job`). The two `bd`
-entries allow no option, since `bd ready --claim` takes an issue and `--mem-profile` writes a file.
+prints, lists, reads or waits. `koryph doctor` and `koryph status` also write a temporary file of their
+own and remove it. Left out:
+
+- what changes something: `orca orchestration check` marks mail as read, `koryph fmt` writes, and each
+  `nix develop` writes `.koryph/` again on entry;
+- what can run any command: `nix develop *`, `koryph job`;
+- what could read a file the `deny` rules keep from an agent: `koryph review` prints any note it is
+  given, `shasum --check` opens the files a list names;
+- options of `bd`: `bd ready --claim` takes an issue, and `--mem-profile` writes a file.
 
 ## Expected size
 
@@ -62,6 +62,4 @@ No product line; `1` is the least the form allows.
 
 - **Reading is not nothing.** The two Orca `read` entries show an agent the text of the owner's other
   Orca terminals without a prompt. The owner was told before agreeing.
-- **The `nix develop` entries run the checkout's own flake**, as `make lint`, allowed before, runs its
-  own `Makefile`.
 - **No full suite.** No code changes.
