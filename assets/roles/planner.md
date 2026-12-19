@@ -2,6 +2,7 @@
 description: Turns an approved spec into the one plan that is next to be built.
 tier: planning
 write: true
+interactive: true
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->

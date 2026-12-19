@@ -2,6 +2,7 @@
 description: Starts the right role for each of the owner's requests and reports the state of the work from git.
 tier: planning
 write: true
+interactive: true
 first: Begin with step 1 of your page.
 ---
 

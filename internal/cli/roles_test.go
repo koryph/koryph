@@ -40,6 +40,17 @@ var reads = map[string][]string{
 	"onboarder": {"specs.md"}, "steward": nil,
 }
 
+// firstTurns is the first turn of each role that talks with the owner, when it is started without a plan; Claude Code
+// gets the onboarder's and the steward's alone.
+var firstTurns = map[string]string{
+	"onboarder": "Begin with step 1 of your page.",
+	"steward":   "Begin with step 1 of your page.",
+	"designer": "You have no request yet. Read nothing and change nothing. Say that you are ready and end your turn; " +
+		"the next message is the request.",
+	"planner": "You have no request yet. Read nothing and change nothing. Say that you are ready and end your turn; " +
+		"the next message is the request.",
+}
+
 func readOnly(role string) bool { return role == "reviewer" || role == "auditor" }
 
 // roled is a doctored clone with the baseline as its Claude settings, and the environment that puts the user's
@@ -208,13 +219,13 @@ func harnessText(h, role, slug string, got []string) string {
 }
 
 func TestRoleStart(t *testing.T) {
-	models := map[string]string{"implementer": "mid", "reviewer": "o'big"}
-	// The first turn each role's page gives Claude Code when there is no plan.
-	turns := map[string]string{
-		"onboarder": "Begin with step 1 of your page.", "steward": "Begin with step 1 of your page.",
+	models := map[string]string{
+		"implementer": "mid", "reviewer": "o'big",
+		"onboarder": "big", "steward": "big", "designer": "big", "planner": "big",
 	}
 	for _, h := range []string{"claude", "codex", "grok"} {
-		c, env := roled(t, "harnesses = [\""+h+"\"]\n["+h+"]\nstandard = \"mid\"\nreviewer = \"o'big\"\n")
+		c, env := roled(t, "harnesses = [\""+h+"\"]\n["+h+"]\nstandard = \"mid\"\nreviewer = \"o'big\"\n"+
+			"onboarder = \"big\"\nsteward = \"big\"\ndesigner = \"big\"\nplanner = \"big\"\n")
 		c.onMain("plans/q.md", planQ)
 		before := c.state("../home", "../config", "../codex", ".claude", ".grok")
 		for _, r := range roleNames {
@@ -229,10 +240,14 @@ func TestRoleStart(t *testing.T) {
 					sandbox := map[bool]string{true: "read-only", false: map[string]string{
 						"codex": "workspace-write", "grok": "workspace",
 					}[h]}[readOnly(r)]
+					_, interactive := firstTurns[r]
 					var want []string
 					switch h {
 					case "codex":
-						want = []string{"exec", "--sandbox", sandbox}
+						if !interactive {
+							want = []string{"exec"}
+						}
+						want = append(want, "--sandbox", sandbox)
 					case "grok":
 						want = []string{"--sandbox", sandbox}
 					case "claude":
@@ -244,7 +259,7 @@ func TestRoleStart(t *testing.T) {
 					if m := models[r]; m != "" && h != "claude" {
 						want = append(want, "--model", m)
 					}
-					if h == "grok" {
+					if h == "grok" && !interactive {
 						want = append(want, "--single")
 					}
 					text := harnessText(h, r, slug, got)
@@ -264,8 +279,8 @@ func TestRoleStart(t *testing.T) {
 							got[last] = "<task>"
 							want = append(want, "<task>")
 						}
-						if slug == "" && turns[r] != "" {
-							want = append(want, turns[r])
+						if slug == "" && (r == "onboarder" || r == "steward") {
+							want = append(want, firstTurns[r])
 						}
 					}
 					title := map[string]string{"q": "# Plan q"}[slug]
@@ -280,19 +295,28 @@ func TestRoleStart(t *testing.T) {
 				t.Errorf("before:\n%s\nafter:\n%s", before, after)
 			}
 		})
-		t.Run(h+": koryph brief starts nothing and prints what the harness got", func(t *testing.T) {
+		t.Run(h+": koryph brief starts nothing and prints what the harness got but for the first turn", func(t *testing.T) {
 			for _, r := range roleNames {
-				c.ok(t, append(env, "koryph", "role", r, "q")...)
-				_, got := started(c)
-				out := c.ok(t, append(env, "koryph", "brief", r, "q")...)
-				want := got[len(got)-1]
-				if h == "claude" {
-					var agents map[string]agent
-					_ = json.Unmarshal([]byte(got[1]), &agents)
-					want = agents["koryph-"+r].Prompt + "\n" + want
-				}
-				if name, _ := started(c); name != "" || out != want {
-					t.Errorf("koryph brief %s started %q and printed:\n%s", r, name, out)
+				for _, plan := range [][]string{{"q"}, nil} {
+					if h == "claude" && plan == nil {
+						continue
+					}
+					c.ok(t, append(append(env, "koryph", "role", r), plan...)...)
+					_, got := started(c)
+					out := c.ok(t, append(append(env, "koryph", "brief", r), plan...)...)
+					name, _ := started(c)
+					last, want := got[len(got)-1], out
+					if h == "claude" {
+						var agents map[string]agent
+						_ = json.Unmarshal([]byte(got[1]), &agents)
+						last = agents["koryph-"+r].Prompt + "\n" + last
+					}
+					if turn := firstTurns[r]; plan == nil && turn != "" {
+						want += "\n" + turn + "\n"
+					}
+					if name != "" || last != want {
+						t.Errorf("koryph brief %s %q started %q; the harness got:\n%s\nnot:\n%s", r, plan, name, last, want)
+					}
 				}
 			}
 		})
@@ -945,12 +969,17 @@ func TestRoleProject(t *testing.T) {
 		c.onMain(p, text)
 	}
 	c.onMain("koryph.toml", projectTable)
-	// composed is role's text as koryph brief prints it in at, which must be what koryph role gives the stand-in.
+	// composed is role's text as koryph brief prints it in at, which must be what koryph role gives the stand-in, but
+	// for the first turn after it.
 	composed := func(t *testing.T, at *repo, role string) string {
 		out := at.ok(t, append(env, "koryph", "brief", role)...)
+		want := out
+		if turn := firstTurns[role]; turn != "" {
+			want += "\n" + turn + "\n"
+		}
 		at.ok(t, append(env, "koryph", "role", role)...)
-		if _, got := started(c); len(got) == 0 || got[len(got)-1] != out {
-			t.Errorf("koryph role %s gave %q, not what brief printed:\n%s", role, got, out)
+		if _, got := started(c); len(got) == 0 || got[len(got)-1] != want {
+			t.Errorf("koryph role %s gave %q, not:\n%s", role, got, want)
 		}
 		return out
 	}

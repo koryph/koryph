@@ -2,6 +2,7 @@
 description: Records a project's steering in specs/project.md with the owner, then ends.
 tier: planning
 write: true
+interactive: true
 first: Begin with step 1 of your page.
 ---
 

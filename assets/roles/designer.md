@@ -2,6 +2,7 @@
 description: Turns the owner's request into a spec, asking the owner what it does not know.
 tier: planning
 write: true
+interactive: true
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->

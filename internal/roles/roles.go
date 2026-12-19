@@ -192,8 +192,10 @@ type rolePage struct {
 	Write             bool
 	// The roles it starts, which Claude Code gets as its sub-agents.
 	Starts []string
-	// The turn a Claude Code session of the role begins with when it is started without a plan.
+	// The turn a session of the role begins with when it is started without a plan.
 	First string
+	// Whether the role talks with the owner, so that Codex and Grok start it in their interactive form.
+	Interactive bool
 }
 
 func rolePages(assets fs.FS) (map[string]rolePage, error) {
@@ -589,6 +591,11 @@ type sandbox struct {
 	} `json:"sandbox"`
 }
 
+// noRequest ends the prompt of a role that waits for the owner's request: in Codex and Grok its instructions are a
+// turn of their own.
+const noRequest = "You have no request yet. Read nothing and change nothing. Say that you are ready and end your " +
+	"turn; the next message is the request."
+
 // argv is the command line that starts l's role in its harness.
 func (l launch) argv(r *git.Repo) ([]string, error) {
 	h := l.s.Roles[l.name]
@@ -598,15 +605,19 @@ func (l launch) argv(r *git.Repo) ([]string, error) {
 			"codex": {"codex exec", "workspace-write", ""},
 			"grok":  {"grok", "workspace", "--single"},
 		}[h]
+		text := instructions(l.name, l.src, l.s, l.guides, l.versions, l.skills) + l.work
+		if l.page.Interactive {
+			// The interactive form is the harness's own name.
+			cmd[0], cmd[2] = h, ""
+			if l.work == "" {
+				text += "\n" + cmp.Or(l.page.First, noRequest) + "\n"
+			}
+		}
 		argv := append(strings.Fields(cmd[0]), "--sandbox", map[bool]string{false: "read-only", true: cmd[1]}[l.page.Write])
 		if m := l.s.model(h, l.name); m != "" {
 			argv = append(argv, "--model", m)
 		}
-		return append(
-				append(argv, strings.Fields(cmd[2])...),
-				instructions(l.name, l.src, l.s, l.guides, l.versions, l.skills)+l.work,
-			),
-			nil
+		return append(append(argv, strings.Fields(cmd[2])...), text), nil
 	}
 	agents := map[string]agent{}
 	for _, a := range append([]string{l.name}, l.page.Starts...) {
