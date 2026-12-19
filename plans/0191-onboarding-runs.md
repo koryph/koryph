@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/onboarding.md
-status: approved
+status: draft
 size: 1
 files:
   - plans/0191-onboarding-runs.md
@@ -331,7 +331,6 @@ recursive search that does not honour git's ignore rules, leaves the row `not ru
   an empty throwaway repository, 3 minutes. A failure there needs a patch release.
 - **The tracker.** The clone has none, so the onboarder must report that the tracker's command failed, and no
   statement cites it.
-- **How the designer's list reaches the steward.** No page names a way; the runner carries it.
 
 ## Stops
 
