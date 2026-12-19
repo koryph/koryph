@@ -139,8 +139,8 @@ flowchart TB
     during a Run, not run). The supervisor lists again and reads git and koryph's records.
   - Several plans, in one project or several: one supervisor for each, started by the owner.
     Orca neither queues nor limits (read); two ran at once without cross-talk (observed).
-  - **Status:** planned ([onboarding](onboarding.md) F5, AC15): the steward may start the supervisor
-    at step 1, on the owner's word. The supervisor then mails its report of step 6 to the steward's
+  - The steward may start the supervisor at step 1, on the owner's word ([onboarding](onboarding.md) F5;
+    observed in plan 0200's recorded run). The supervisor then mails its report of step 6 to the steward's
     Run too; it is no worker of that Run and has no Task in it.
 
 ### UC4 Run a role as a worker
@@ -219,8 +219,8 @@ flowchart TB
   `koryph role supervisor <plan>` in an Orca terminal on the clone, inside the dev shell. That
   terminal is its Run's inbox: Orca wakes it, and it answers its workers' questions. A
   supervisor outside Orca needed a separate mailbox terminal, was never woken and answered no
-  question in time (observed, first run). One supervisor runs one plan; the owner starts each.
-  **Status:** planned ([onboarding](onboarding.md) F5, AC15): or the steward, on the owner's word.
+  question in time (observed, first run). One supervisor runs one plan; the owner starts each,
+  or the steward on the owner's word ([onboarding](onboarding.md) F5, AC15).
 - **F5 The worktree** (UC4; AC13). A plan's worktree is made with git on exactly
   `plan/<slug>`, from the main branch, and Orca is given its path. A taken branch is refused,
   by git, and the supervisor reports it to the owner and never reuses it: in plan 0123's run a supervisor that left out `-b` took an existing branch ([Result](../plans/0123-orca-recorded-runs.md#result), check 8). No plan's worktree is made by Orca, which names the branch after the worktree or

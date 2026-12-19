@@ -8,7 +8,8 @@
 terminals you can watch. What koryph needs from Orca, and why: the [Orca spec](../../specs/orca.md).
 What the supervisor does there is its page, `.koryph/docs/orca.md` in your project. A step that
 neither plan 0128's recorded run, on Orca 1.4.291, nor plan 0181's, on Orca 1.4.314, exercised is
-marked planned.
+marked planned. The [steward](config.md#starting-a-role) may start the supervisor for you and pass its questions on. Plan
+0200's recorded run, on Orca 1.4.314, showed this ([Result](../../plans/0200-live-runs.md#result)).
 
 ```mermaid
 flowchart LR

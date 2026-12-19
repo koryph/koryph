@@ -247,18 +247,21 @@ interactive form:
 | `grok`  | `grok --sandbox workspace --model '<model>' '<instructions and first turn or task>'`        |
 
 In Codex and Grok this is the first prompt. Without a plan it tells the designer and the planner to say that
-they are ready and to wait for your request. `koryph brief` prints it without the first turn. koryph tests that
-this form starts; no recorded run has shown a role at work in it, so prefer Claude Code for these four. What to
-expect:
+they are ready and to wait for your request. `koryph brief` prints it without the first turn. A
+recorded run on macOS showed all four at work in each ([Result](../../plans/0200-live-runs.md#result)); Linux and a
+session whose context was compacted were not tried. What to expect:
 
 - **Codex** keeps `.git` read-only and refuses local sockets in this sandbox, so a commit and the steward's
-  commands to Rex need your approval. By its documentation the model decides when to ask under the default
+  commands to Rex need your approval. In the recorded run Codex asked for each, and its own reviewer allowed them,
+  since Codex was set to let it. By its documentation the model decides when to ask under the default
   approval policy, `on-request`. With `never` it cannot ask, so these roles can neither commit nor reach Rex.
-- **Grok** applies its sandbox to the whole session and cannot lift it for one command. From its documentation
-  we expect that it can commit in the clone, but not in a linked worktree, whose git directory lies outside.
+- **Grok** applies its sandbox to the whole session and cannot lift it for one command. In the
+  recorded run it committed in the clone and reached Rex. From its documentation we expect that it cannot commit
+  in a linked worktree, whose git directory lies outside.
   Before the first such start in a folder, run `grok --trust` there once and leave it with `/exit`.
   Otherwise Grok asks whether to trust the folder, cannot save your answer under this sandbox, and ends.
-  Your own permission mode decides what it asks. Without a terminal it runs once.
+  Your own permission mode decides what it asks: in auto-review it asked for the commit, `koryph fmt` and some reads.
+  Without a terminal it runs once.
 
 Where `workflow.direct_on_main` does not list `specs/*`, the onboarder commits nothing and gives the
 owner a request for a planner, which brings the approved steering in through a plan. The designer does

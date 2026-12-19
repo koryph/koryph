@@ -4,7 +4,7 @@
 
 # Guided start: from a repository to steered work
 
-**Status:** built, but for what AC14 and AC15 show, which is planned
+**Status:** built
 
 Why each choice was made: [decision 0006](../docs/decisions/0006-onboarding-steward.md).
 
@@ -289,19 +289,18 @@ flowchart TB
   In Orca the same holds for owner text before Orca's note. A new steward there takes up the Run of the
   one before it, so that a running supervisor's mail still reaches the steward; that Run is an address
   and says nothing of the work's state.
-  The steward in Orca: **Status:** planned, until AC15; until then its Orca page says so first.
+  The steward in Orca was seen in plan 0200's recorded run, but not such owner text.
 - **F6 Interactive in every harness** (UC2 to UC5; AC7, AC10, AC12, AC14). `koryph role` starts the onboarder,
   the steward, the designer and the planner in each harness's interactive form, with the role's model
   and sandbox, so each can ask the owner. It gives the first two a first turn, so the onboarder asks
   and the steward reports before the owner types.
   In Codex and Grok the instructions are the first prompt, so there the designer and the planner are
   told to wait for the request. The user's own approval policy decides what each harness asks. That a
-  role asks, commits and reaches its host there: **Status:** planned, until AC14; until then the user
-  docs say that the form starts and that no recorded run has shown it.
+  role asks, commits and reaches its host there was seen on macOS, with Rex as the host (plan 0200's recorded run).
 - **F7 Without sub-agents** (UC3, UC4; AC14). Where the harness gives a role none, the role reads
   itself, in its one context, what its sub-agents would have read: the areas of UC3 step 2, or the files
   of UC4 3c. That is a larger context, not a refusal. Codex and Grok have sub-agents
-  unless their user turns them off. A run without them: **Status:** planned, until AC14.
+  unless their user turns them off. A run without them, in both, was seen in the same recorded run.
 
 ### The steering
 
@@ -385,12 +384,12 @@ says "recorded run".
   In a plain terminal, the steward prints the line that starts each role for the owner to run, and reads
   git again when the owner says a session ended.
 - [x] AC13: recorded run: UC5, ending with the committed section and the designer's list of plans passed on unchanged.
-- [ ] AC14: for each of Codex and Grok, the four roles of F6 start the stand-in in its interactive form
+- [x] AC14: for each of Codex and Grok, the four roles of F6 start the stand-in in its interactive form
   with the role's model and sandbox, every other role as before. Recorded run for each: the onboarder asks, takes an answer, commits
   the approved page, and reads an existing repository in its one context within ON1, citing the command for what only the tracker
   shows; the steward takes a second request, reads the CI or the docs itself to answer a question, and
   refuses one that needs a diff; the designer and the planner it starts each ask and take an answer.
-- [ ] AC15: recorded run in Orca: as AC12, with the supervisor's report a mail to the steward's Run
+- [x] AC15: recorded run in Orca: as AC12, with the supervisor's report a mail to the steward's Run
   that wakes it, while the supervisor has its own Run for the plan.
 
 ## What changes elsewhere
@@ -409,12 +408,11 @@ says "recorded run".
   - UC2 step 3 and AC5: a release that adds a baseline rule also needs that rule in the project's
     `.claude/settings.json`, which the upgrade's plan adds with the owner's word; until then doctor
     fails, naming it.
-  - UC9: doctor gains the warning of F10. UC10 and AC11: the interactive start of F6, its use in
-    Codex and Grok marked planned.
+  - UC9: doctor gains the warning of F10. UC10 and AC11: the interactive start of F6.
 - [go structure](go-structure.md), the package map: `doctor` also holds `koryph onboard`, which runs
   its checks.
 - [orca](orca.md):
-  - UC3 and F4, marked planned until AC15: the steward may start a supervisor, on the owner's word;
+  - UC3 and F4: the steward may start a supervisor, on the owner's word;
     that supervisor mails its report to the steward's Run.
   - F18 and AC9: the steward's page links an Orca page of its own, outside its `Read first:` list.
   - AC10 to AC13 stay about a supervisor the owner starts.

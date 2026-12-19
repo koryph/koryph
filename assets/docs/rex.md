@@ -35,7 +35,7 @@ The answer comes back as typed text in your pane.
 
 ## Codex and Grok
 
-**Status:** planned: no recorded run has shown one of these roles in either.
+One recorded run on macOS showed the onboarder, the steward, a designer and a planner in each.
 
 - **Hand over to a designer or a planner there** by the same commands, but not at the first `idle`. Its
   instructions are its first prompt, which tells it to say that it is ready. Hand over only once

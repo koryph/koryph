@@ -67,8 +67,8 @@ flowchart LR
   under koryph until its upgrade's plan adds them to `.claude/settings.json`. Engine AC5 changes to
   say so.
 - The first release with the guided start claims it with Claude Code, in a plain terminal and in Rex.
-  The steward in Orca stays planned. The interactive starts in Codex and Grok exist; their recorded
-  runs are planned. No page promises either until its recorded run, after that release.
+  The recorded runs of [0200](../../plans/0200-live-runs.md#result), after that release, showed the
+  steward in Orca, and the four interactive roles in Codex and in Grok, all on macOS.
 
 ## Checked against 0001
 
