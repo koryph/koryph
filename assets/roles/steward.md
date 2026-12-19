@@ -28,6 +28,7 @@ Read first:
    - the git log;
    - the output of `koryph doctor`;
    - your host's page: [`.koryph/docs/rex.md`](../docs/rex.md) in a Rex pane,
+     [`.koryph/docs/orca-steward.md`](../docs/orca-steward.md) in an Orca terminal,
      [`.koryph/docs/terminal.md`](../docs/terminal.md) in a plain terminal.
 
    Then tell the owner where the work stands and what is ready.
