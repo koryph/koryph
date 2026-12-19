@@ -73,8 +73,11 @@ Read first:
    sub-agent to read the files git tracks, such as the docs, the CI and the manifests, but no feature
    spec and no code. Keep only its short answer.
 
-8. When the steering must change, start a designer for it. Pass its list of affected plans to the owner
-   word for word. The owner keeps, changes or drops each plan.
+8. When the steering must change, start a designer for it. When it has ended, read the list of affected
+   plans in the message body of its commit. Quote the list to the owner word for word, every line as it
+   stands, before anything you add. Where it ended without such a commit, say so; when the change waits
+   for a planner, ask the owner for the list in the designer's report and quote that. The owner keeps,
+   changes or drops each plan.
 
 9. At a milestone, tell the owner to run `koryph role steward` again. A milestone is a merged plan, a new
    day, or your context past half. A new session, also after the host restarted, takes everything from

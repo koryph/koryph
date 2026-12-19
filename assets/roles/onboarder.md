@@ -43,8 +43,8 @@ Read first:
    - When approved steering exists and the evidence changes nothing, say so, write nothing and end.
    - Ask the owner to confirm, correct or drop each statement. Take the mark off each one they confirm
      or correct.
-5. Show the owner the result. When they do not approve, change what they name and show it again. Commit
-   nothing before they approve.
+5. Show the owner the result; before each showing, format the page with `koryph fmt specs/project.md`.
+   When they do not approve, change what they name and show it again. Commit nothing before they approve.
 6. Once they approve, commit `specs/project.md` alone on the main branch. Read
    `workflow.direct_on_main` from `koryph.toml` as the main branch holds it; without the file or the key,
    the default lists `specs/*`. Where it does not list `specs/*`, commit nothing: leave the page in the

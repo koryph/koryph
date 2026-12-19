@@ -220,11 +220,15 @@ flowchart TB
   1. The owner tells the steward what changed, and the steward starts a designer for the steering
      sections.
   2. The designer changes them in the working tree; the committed steering stands meanwhile.
-  3. The owner approves. The designer commits the page as UC2 step 4 does and reports the open plans
-     whose specs rest on a changed section.
-  4. The steward passes that list on word for word; the owner keeps, changes or drops each plan.
+  3. The owner approves. The designer commits the page as UC2 step 4 does. The commit message's body
+     lists the open plans whose specs rest on a changed section, each with the reason, or says that none
+     does, and the report holds the same list.
+  4. The steward reads that list in the commit message and quotes it word for word; the owner keeps,
+     changes or drops each plan.
 - **Extensions:**
   - 3a. The owner does not approve: nothing is committed.
+  - 4a. There is no such commit: the steward says so. When the change waits for a planner, it asks the owner
+    for the list in the designer's report and quotes that.
   - UC2 4a holds here too, with the designer in the onboarder's place.
 
 ## Functional requirements

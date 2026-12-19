@@ -32,8 +32,10 @@ Read first:
    questions. Report separately each decision only the owner can make, stated as the problem
    and its consequence in plain words.
 7. When the request is to change the steering, edit only the four steering sections of
-   `specs/project.md`, in the working tree. Show them to the owner. Commit that page alone on the main
-   branch once the owner approves. When they drop the change, commit nothing and restore the page
-   before you end. Where `workflow.direct_on_main` does not list `specs/*`, do instead what
-   [the onboarder's page](onboarder.md) says for that case. Report each plan not `done` whose spec
-   rests on a changed section.
+   `specs/project.md`, in the working tree. Show them to the owner; before each showing, format the page
+   with `koryph fmt specs/project.md`. Commit that page alone on the main branch once the owner approves.
+   In the commit message's body, list each plan not `done` whose spec rests on a changed section, one
+   line each, `- plans/<slug>.md: <reason>`, or say that none does. When the owner drops the change,
+   commit nothing and restore the page before you end. Where `workflow.direct_on_main` does not list
+   `specs/*`, do instead what [the onboarder's page](onboarder.md) says for that case. Committed or not,
+   your report of an approved change holds the same list.

@@ -749,6 +749,8 @@ func TestRoleLinks(t *testing.T) {
 				"feature spec or a plan, refuse and name the steward"},
 		{"the onboarder ends with the approval", "roles/onboarder.md",
 			"Report and end: you are done when the owner has approved."},
+		{"the onboarder shows the page as it will be committed", "roles/onboarder.md",
+			"Show the owner the result; before each showing, format the page with `koryph fmt specs/project.md`."},
 		{"the steward reads little to start", "roles/steward.md",
 			"To start, read these and nothing else: - the [steering](../docs/specs.md#steering) sections of " +
 				"`specs/project.md`, as the main branch holds them; - the ready work, by the tracker command the " +
@@ -773,6 +775,10 @@ func TestRoleLinks(t *testing.T) {
 		{"the steward starts no overlapping plan", "roles/steward.md",
 			"its `files:` overlap those of an unfinished plan, whoever started it; - your host's page allows no more " +
 				"supervisors at once."},
+		{"the steward quotes the plans a steering change affects", "roles/steward.md",
+			"read the list of affected plans in the message body of its commit. Quote the list to the owner word for " +
+				"word, every line as it stands, before anything you add. Where it ended without such a commit, say so; " +
+				"when the change waits for a planner, ask the owner for the list in the designer's report and quote that."},
 		{"Rex starts a supervisor under its plan's label, without the plan", "docs/rex.md",
 			"with `--label supervisor-<slug>`, ended `koryph role supervisor`, without the plan"},
 		{"Rex lists the panes", "docs/rex.md",
@@ -800,7 +806,12 @@ func TestRoleLinks(t *testing.T) {
 		{"the designer changes the steering", "roles/designer.md",
 			"Commit that page alone on the main branch once the owner approves."},
 		{"the designer names the plans a change affects", "roles/designer.md",
-			"Report each plan not `done` whose spec rests on a changed section."},
+			"In the commit message's body, list each plan not `done` whose spec rests on a changed section, one line " +
+				"each, `- plans/<slug>.md: <reason>`, or say that none does."},
+		{"the designer reports the list without a commit too", "roles/designer.md",
+			"Committed or not, your report of an approved change holds the same list."},
+		{"the designer shows the page as it will be committed", "roles/designer.md",
+			"Show them to the owner; before each showing, format the page with `koryph fmt specs/project.md`."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			text, _ := fs.ReadFile(assets.FS, tc.page)
