@@ -286,8 +286,10 @@ flowchart TB
   Orca by a mail to the steward's Run. In Rex its text starts with a fixed prefix that names it, and
   owner text before it in the same turn counts only once the owner confirms it. The supervisor is no worker of
   that Run and has no Task in it.
-  The steward in Orca: **Status:** planned, until AC15; until then its page names Rex and a plain
-  terminal only.
+  In Orca the same holds for owner text before Orca's note. A new steward there takes up the Run of the
+  one before it, so that a running supervisor's mail still reaches the steward; that Run is an address
+  and says nothing of the work's state.
+  The steward in Orca: **Status:** planned, until AC15; until then its Orca page says so first.
 - **F6 Interactive in every harness** (UC2 to UC5; AC7, AC10, AC12, AC14). `koryph role` starts the onboarder,
   the steward, the designer and the planner in each harness's interactive form, with the role's model
   and sandbox, so each can ask the owner. It gives the first two a first turn, so the onboarder asks
@@ -412,7 +414,7 @@ says "recorded run".
 - [orca](orca.md), each marked planned until AC15:
   - UC3 and F4: the steward may start a supervisor, on the owner's word; that supervisor mails its
     report to the steward's Run.
-  - F18 and AC9: the steward's page also links the Orca page, outside its `Read first:` list.
+  - F18 and AC9: the steward's page links an Orca page of its own, outside its `Read first:` list.
   - AC10 to AC13 stay about a supervisor the owner starts.
 - [specs](../assets/docs/specs.md): `specs/project.md` gains the sections of F8; that page owns their
   form.

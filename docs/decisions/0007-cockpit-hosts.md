@@ -18,7 +18,7 @@ later, with plan [0188](../../plans/0188-onboarder-steward-roles.md).
 ```mermaid
 flowchart LR
   SP["the steward's page: actions"] --> A{"its host"}
-  A -->|Orca terminal| O[".koryph/docs/orca.md"]
+  A -->|Orca terminal| O[".koryph/docs/orca-steward.md"]
   A -->|Rex pane| R[".koryph/docs/rex.md"]
   A -->|plain terminal| T[".koryph/docs/terminal.md"]
   D["decision 0007"] -.->|"what each run showed"| O & R & T
@@ -50,7 +50,9 @@ its report into the steward's pane, and the steward re-reads git and never trust
 - A new claim about how a host carries a cockpit action states only what a recorded run showed;
   an action no run showed is marked `**Status:** planned` on that page's row. The plain-terminal
   page names existing koryph commands and the owner's manual handoffs, which claim no host
-  behaviour. The existing `.koryph/docs/orca.md` is Orca's host page, unchanged.
+  behaviour. Orca has two host pages, so that each role loads only its own:
+  `.koryph/docs/orca-steward.md` for the steward, planned until its recorded run, and
+  `.koryph/docs/orca.md`, unchanged, for the supervisor.
 - A report is never evidence: the steward re-reads git and koryph's job records, as the
   supervisor does under 0002, and never trusts the report.
 - One supervisor at a time is a limit on both Rex and Orca until a recorded run shows two.

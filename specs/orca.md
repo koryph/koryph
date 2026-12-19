@@ -334,8 +334,9 @@ flowchart TB
 - **F18 One page, read only under Orca** (UC3 to UC5; AC9). What
   the supervisor must know to work under Orca is one page of koryph's shared docs, installed
   as `.koryph/docs/orca.md`. The supervisor's page links to it in one line and does not list it
-  under `Read first:`, so a supervisor without Orca never loads it. **Status:** planned
-  ([onboarding](onboarding.md) AC15): the steward's page links it the same way. The page holds this table and
+  under `Read first:`, so a supervisor without Orca never loads it. The
+  steward has a page of its own, `.koryph/docs/orca-steward.md`, which its role page links outside that
+  list too, so neither loads the other's. The supervisor's page holds this table and
   these rules. `WT` is `path:<absolute path of the worktree>`; each command but the
   permission prompt's was observed on 1.4.291, most of them typed by a caller outside the
   session; of that one, plan 0128's recorded run observed `approve` and `deny`
@@ -527,7 +528,8 @@ harnesses on `PATH`, unless it says "recorded run".
   refused and one that finished is replaced.
 - [x] AC9: the page of F18 is written into `.koryph/docs/`, every link in it resolves inside
   `.koryph/`, the supervisor's page links to it outside its `Read first:` list, and no other
-  role's page does. **Status:** planned ([onboarding](onboarding.md) AC15): the steward's too.
+  role's page does. The steward's page links `.koryph/docs/orca-steward.md` the same way, and no other
+  role's page does.
 - [x] AC10: recorded run: a supervisor and a worker are each started through
   `nix develop --command koryph role`, past Orca's shell function. The supervisor creates its
   Run with no separate mailbox and is woken by Orca for the worker's question and for its
