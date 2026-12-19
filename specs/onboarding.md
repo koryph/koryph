@@ -294,12 +294,14 @@ flowchart TB
   the steward, the designer and the planner in each harness's interactive form, with the role's model
   and sandbox, so each can ask the owner. It gives the first two a first turn, so the onboarder asks
   and the steward reports before the owner types.
-  This holds in Claude Code first. In Codex and Grok: **Status:** planned, until AC14; until then all
-  four start there as they do today, and the user docs say to run them in Claude Code.
+  In Codex and Grok the instructions are the first prompt, so there the designer and the planner are
+  told to wait for the request. The user's own approval policy decides what each harness asks. That a
+  role asks, commits and reaches its host there: **Status:** planned, until AC14; until then the user
+  docs say that the form starts and that no recorded run has shown it.
 - **F7 Without sub-agents** (UC3, UC4; AC14). Where the harness gives a role none, the role reads
   itself, in its one context, what its sub-agents would have read: the areas of UC3 step 2, or the files
-  of UC4 3c. That is a larger context, not a refusal. It comes with Codex and Grok: **Status:** planned,
-  until AC14.
+  of UC4 3c. That is a larger context, not a refusal. Codex and Grok have sub-agents
+  unless their user turns them off. A run without them: **Status:** planned, until AC14.
 
 ### The steering
 
@@ -407,8 +409,8 @@ says "recorded run".
   - UC2 step 3 and AC5: a release that adds a baseline rule also needs that rule in the project's
     `.claude/settings.json`, which the upgrade's plan adds with the owner's word; until then doctor
     fails, naming it.
-  - UC9: doctor gains the warning of F10. UC10 and AC11: the interactive start of F6, in Codex and
-    Grok marked planned.
+  - UC9: doctor gains the warning of F10. UC10 and AC11: the interactive start of F6, its use in
+    Codex and Grok marked planned.
 - [go structure](go-structure.md), the package map: `doctor` also holds `koryph onboard`, which runs
   its checks.
 - [orca](orca.md):

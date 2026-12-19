@@ -230,7 +230,8 @@ flowchart TB
   Orca terminal on the plan's worktree, inside the dev shell (`nix develop --command`), and its
   task is handed over with Orca's `worker-start` on that terminal. No role is started by
   Orca's own agent launch, which starts the bare harness with what Orca's settings add
-  (observed). `koryph role` runs Codex and Grok once, and Orca hands a Task only to a session
+  (observed). `koryph role` runs every role that a supervisor starts once in Codex and Grok, and
+  Orca hands a Task only to a session
   that stays open: a role the user's settings run in either is a recorded job (UC5), and
   under Orca the supervisor and every worker run in Claude Code.
 - **F7 Reports** (UC4; AC11, AC13). A worker reports once, with `worker_done`, and its Task's

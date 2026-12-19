@@ -238,7 +238,8 @@ acceptance criteria that check the use case.
   - 1e. A plan is named: the text ends with the task: the plan's path, status and text as the
     main branch holds them, its spec, its branch, the worktree that holds the branch and the
     main branch.
-  - 1f. `koryph brief <role> [<plan>]` prints the same text and starts nothing.
+  - 1f. `koryph brief <role> [<plan>]` prints the instructions and any task, not the first turn a
+    start adds, and starts nothing.
   - 2a. The harness is Claude Code: the session also gets the roles this role starts that the
     settings run in Claude Code, each with its own composed instructions, as sub-agents. A
     role the settings run in another harness is started by its own `koryph role`. A read-only
@@ -247,9 +248,10 @@ acceptance criteria that check the use case.
   - 2b. A session started another way has no koryph role.
   - 2c. With `orca.reviewer = "job"`, a session gets no reviewer sub-agent, and with a plan as
     well the reviewer in Claude Code starts in its run-once form ([orca](orca.md) F13).
-  - 2d. The onboarder, the steward, the designer and the planner start in Claude Code's interactive
-    form, the first two with a first turn ([onboarding](onboarding.md) F6). In Codex and Grok:
-    **Status:** planned ([onboarding](onboarding.md) AC14).
+  - 2d. The onboarder, the steward, the designer and the planner start in their harness's
+    interactive form, the first two with a first turn ([onboarding](onboarding.md) F6). That they
+    work so in Codex and Grok: **Status:** planned, until the recorded runs of
+    [onboarding](onboarding.md) AC14.
 
 ### UC11 Delegate steps
 
@@ -611,7 +613,7 @@ says so.
   mechanism; koryph writes no file for a
   harness in the clone or in a harness's home, but for the two `koryph onboard` writes once (F12); a role whose harness the user does not list runs in
   the first
-  they list, with a warning. In Claude Code the four roles of UC10 2d start in its interactive form.
+  they list, with a warning. The four roles of UC10 2d start in their harness's interactive form.
 
 - [x] AC12: every link in a role definition resolves inside `.koryph/`, and no role or shared
   rule tells an agent to use its memory for a rule. Each role's page names the project's

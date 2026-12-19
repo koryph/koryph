@@ -235,9 +235,28 @@ Two roles serve the owner directly:
 | `onboarder` | Records the project's steering (objectives, users and markets, team, constraints) in `specs/project.md`: it asks the owner, or reads an existing repository and has the owner confirm. Then it ends |
 | `steward`   | Takes the owner's requests day by day: it starts a designer, a planner or a supervisor for each and reports the state of the work from files and git. It writes nothing                             |
 
-Started without a plan in Claude Code, each gets a first turn as the last argument, so the onboarder
-asks and the steward reports before the owner types. Run the onboarder, the steward, the designer and
-the planner in Claude Code: in Codex and Grok each runs once and cannot ask.
+Started without a plan, each gets a first turn at the end of its text, so the onboarder asks and the
+steward reports before the owner types.
+
+The onboarder, the steward, the designer and the planner talk with you, so each starts in its harness's
+interactive form:
+
+| Harness | `koryph role designer` starts                                                               |
+| ------- | ------------------------------------------------------------------------------------------- |
+| `codex` | `codex --sandbox workspace-write --model '<model>' '<instructions and first turn or task>'` |
+| `grok`  | `grok --sandbox workspace --model '<model>' '<instructions and first turn or task>'`        |
+
+In Codex and Grok this is the first prompt. Without a plan it tells the designer and the planner to say that
+they are ready and to wait for your request. `koryph brief` prints it without the first turn. koryph tests that
+this form starts; no recorded run has shown a role at work in it, so prefer Claude Code for these four. What to
+expect:
+
+- **Codex** keeps `.git` read-only and refuses local sockets in this sandbox, so a commit and the steward's
+  commands to Rex need your approval. By its documentation the model decides when to ask under the default
+  approval policy, `on-request`. With `never` it cannot ask, so these roles can neither commit nor reach Rex.
+- **Grok** applies its sandbox to the whole session and cannot lift it for one command. From its documentation
+  we expect that it can commit in the clone, but not in a linked worktree, whose git directory lies outside.
+  Your own permission mode decides what it asks. Without a terminal it runs once.
 
 Where `workflow.direct_on_main` does not list `specs/*`, the onboarder commits nothing and gives the
 owner a request for a planner, which brings the approved steering in through a plan. The designer does
