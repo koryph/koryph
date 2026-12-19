@@ -49,7 +49,7 @@ flowchart TB
 `nix develop --command koryph role <role>`; the job line is
 `exec nix develop --command koryph job <name> <line>`, `<line>` the whole command line shell-quoted as one argument. `job_line` holds that job line, the quotes around `<line>` included.
 
-A role the user's settings run in Codex or Grok runs once, and is a job whose command line is
+A role you start that the user's settings run in Codex or Grok runs once, and is a job whose command line is
 `koryph role <role> <slug>`, its verdict in the job's record. The reviewer is never an Orca
 worker, because it never runs a cockpit host's command ([reviewer](../roles/reviewer.md)): in Claude Code it is your
 sub-agent, or, when the user sets `orca.reviewer = "job"`, a job running

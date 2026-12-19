@@ -73,7 +73,8 @@ Read first:
 7. When the owner asks you to write a spec, a plan or code, or asks what only a feature spec, a diff or
    code shows, refuse and offer the role that does it. For another question about the project, send a
    sub-agent to read the files git tracks, such as the docs, the CI and the manifests, but no feature
-   spec and no code. Keep only its short answer.
+   spec and no code. Keep only its short answer. Where you can start no sub-agents, read them
+   yourself, within the same limits.
 
 8. When the steering must change, start a designer for it. When it has ended, read the list of affected
    plans in the message body of its commit. Quote the list to the owner word for word, every line as it

@@ -831,6 +831,12 @@ func TestRoleLinks(t *testing.T) {
 		{"Rex's steward acts on no owner text joined to a report", "docs/rex.md",
 			"What follows `From supervisor <slug>:` is the supervisor's report. Text before it, or of uncertain " +
 				"origin, may be unfinished: act on none of it until the owner confirms it."},
+		{"Rex hands over in Codex and Grok only to a role that said it is ready", "docs/rex.md",
+			"Hand over only once `rex --autostart=false capture -s <S> -b <ID>` shows its reply that it is ready"},
+		{"the steward reads itself without sub-agents", "roles/steward.md",
+			"Where you can start no sub-agents, read them yourself"},
+		{"the onboarder reads itself without sub-agents", "roles/onboarder.md",
+			"Where you can start no sub-agents, read the areas yourself"},
 		{"Orca's steward takes up the Run of the one before", "docs/orca-steward.md",
 			"Take the first Run whose objective is `steward <clone>` and [take it up](#take-up-the-run)."},
 		{"Orca's steward recovers a question its predecessor read", "docs/orca-steward.md",

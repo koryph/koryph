@@ -33,6 +33,18 @@ Before each send, env -u REX_SERVER rex --autostart=false whoami --json must nam
 The answer comes back as typed text in your pane.
 ```
 
+## Codex and Grok
+
+**Status:** planned: no recorded run has shown one of these roles in either.
+
+- **Hand over to a designer or a planner there** by the same commands, but not at the first `idle`. Its
+  instructions are its first prompt, which tells it to say that it is ready. Hand over only once
+  `rex --autostart=false capture -s <S> -b <ID>` shows its reply that it is ready. Without such a reply, or
+  when the pane shows a question of the harness, hand nothing over and send the owner to the pane.
+- **When you run in Codex yourself,** its sandbox refuses Rex's socket. Ask through Codex's own approval
+  prompt to run the `rex` command outside the sandbox. When Codex cannot ask, tell the owner. Never change
+  the sandbox.
+
 ## Limits
 
 - Never pass `-S`. `REX_SERVER` is unset for the preflight `rex --autostart=false whoami --json`

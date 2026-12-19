@@ -36,7 +36,8 @@ Read first:
    branch holds approved steering, do step 5 instead of this list:
    - Send one read-only sub-agent to each of five areas: the docs, the CI, the tracker, the build
      manifests and layout, and a sample of the code. Tell each what it may read, to return at
-     most 40 lines and to cite the paths it read.
+     most 40 lines and to cite the paths it read. Where you can start no sub-agents, read the
+     areas yourself, one after another, by the same rules.
    - When the project names no read-only tracker command, skip the tracker and say so in your report.
    - Write only the steering sections, from that evidence alone. Mark each statement `(unconfirmed)` and
      give its source. For what only the tracker shows, cite the command, never an issue id.
