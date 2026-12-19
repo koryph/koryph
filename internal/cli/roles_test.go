@@ -747,6 +747,10 @@ func TestRoleLinks(t *testing.T) {
 		{"the onboarder writes one file and refuses a spec or a plan", "roles/onboarder.md",
 			"You write `specs/project.md` and no other file, and you start no role. When the owner asks for a " +
 				"feature spec or a plan, refuse and name the steward"},
+		{"the onboarder checks approved steering against what changed", "roles/onboarder.md",
+			"Check each approved statement that a change bears on, whether or not it cites the changed file. Where " +
+				"the file or the tracker now says otherwise, correct the statement. - Add a statement only for what a " +
+				"change itself brought"},
 		{"the onboarder ends with the approval", "roles/onboarder.md",
 			"Report and end: you are done when the owner has approved."},
 		{"the onboarder shows the page as it will be committed", "roles/onboarder.md",

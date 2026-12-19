@@ -154,6 +154,17 @@ flowchart TB
      tracker issues for what it found missing.
   4. The owner confirms, corrects or drops each statement; the flow goes on as UC2 steps 3 and 4.
 - **Extensions:**
+  - 1a. In adopt mode the main branch holds approved steering (F8): the onboarder refreshes it in place
+    of steps 2 and 3. Its evidence is what changed on the main branch since the last commit there that
+    touched `specs/project.md`, or an earlier one the owner names, and the tracker command by 2b and 3a.
+    It reads the files as the main branch holds them. It checks each
+    approved statement that a change bears on, whether or not the statement cites the changed file,
+    and corrects it where the evidence now says otherwise. It adds only what a change itself brought,
+    and asks the owner about what only the tracker shows when its output does not show that it is new.
+    Only what it corrects or adds is marked; a correction the owner drops gives the approved statement
+    back. A statement that was already wrong when it was approved is not looked for.
+  - 1b. A refresh finds nothing to correct or add: the onboarder says so, names the commit it compared
+    with, writes nothing and ends.
   - 2a. The harness gives no sub-agents: F7.
   - 2b. The project names no read-only tracker command: the tracker is skipped and the report says
     so.
@@ -162,7 +173,6 @@ flowchart TB
   - 3a. Only the tracker shows a statement: it cites the command the onboarder ran, never an issue
     id.
   - 3b. `specs/project.md` exists: only its steering sections are added or changed.
-  - 3c. A refresh shows nothing to change: the onboarder says so and writes nothing.
   - UC2 1b (a stopped onboarder's edits), 3a and 4a hold here too.
 
 ### UC4 Steer daily work
