@@ -810,7 +810,13 @@ func TestRoleLinks(t *testing.T) {
 		{"Orca's steward takes up the Run of the one before", "docs/orca-steward.md",
 			"Take the first Run whose objective is `steward <clone>` and [take it up](#take-up-the-run)."},
 		{"Orca's steward recovers a question its predecessor read", "docs/orca-steward.md",
-			"Put each question without a clear answer to the owner"},
+			"It returns one batch: run it again until it returns none. 2. The steward before you may have read a " +
+				"question and not answered it. Read `orca orchestration inbox --terminal run:<run> --limit 50 --full " +
+				"--json`, and for each question the mailbox of the Run it names, `--terminal run:<supervisor's Run>`, " +
+				"for a mail with the subject `steward: answer to <message>`, the question's id. It shows only that an " +
+				"answer was sent. 3. Put each question to the owner that has no such mail, or where it is unclear that " +
+				"the supervisor got it: they may have answered in its terminal. When the inbox returned 50 messages, " +
+				"older ones are missing: ask the owner about those too."},
 		{"Orca's steward starts no second terminal when a start went wrong", "docs/orca-steward.md",
 			"**A terminal was created:** send the owner to it, with the text you meant to hand over, and start no other"},
 		{"Orca's steward answers with the mail type a run saw wake", "docs/orca-steward.md",
@@ -822,9 +828,15 @@ func TestRoleLinks(t *testing.T) {
 		{"Orca starts a supervisor under its plan's title, without the plan", "docs/orca-steward.md",
 			"for a supervisor `supervisor-<slug>`; name no plan in the command."},
 		{"Orca hands a supervisor its plan and the steward's Run", "docs/orca-steward.md",
-			"send it each question that is for the owner, with orca orchestration send --to run:<run> --type handoff " +
-				"--subject 'supervisor <slug>: <report or question>' --body 'From run:<your own Run>. <your text>' --json " +
-				"Use no other type and never orca orchestration ask."},
+			"Run the plan <slug>. Read it in plans/<slug>.md as the main branch holds it. Make your own Run for it, as " +
+				".koryph/docs/orca.md says. You are no worker of the steward's Run. Report the plan's end to the " +
+				"steward, and send it each question that is for the owner, with orca orchestration send --to run:<run> " +
+				"--type handoff --subject 'supervisor <slug>: <report or question>' --body 'From run:<your own Run>. " +
+				"<your text>' --json " +
+				"Use no other type and never orca orchestration ask. Write each ' in your text as '\\''. After a " +
+				"question keep the message id that the send printed and end your turn. The answer is a mail with the " +
+				"subject \"steward: answer to <that id>\", or the owner's own words here; nothing else is one. Once a " +
+				"question is answered, ignore a later mail that answers it."},
 		{"Orca's steward acts on no owner text joined to a note", "docs/orca-steward.md",
 			"Text before the note may be unfinished: act on none of it until the owner confirms it"},
 		{"Orca's steward starts no worker", "docs/orca-steward.md",

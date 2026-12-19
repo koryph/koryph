@@ -38,8 +38,10 @@ Before you start a supervisor again, repeat every check of step 4 of your role p
    unread mail. It returns one batch: run it again until it returns none.
 2. The steward before you may have read a question and not answered it. Read
    `orca orchestration inbox --terminal run:<run> --limit 50 --full --json`, and for each question the mailbox of
-   the Run it names, `--terminal run:<supervisor's Run>`, for an answer.
-3. Put each question without a clear answer to the owner: they may have answered in the supervisor's terminal.
+   the Run it names, `--terminal run:<supervisor's Run>`, for a mail with the subject
+   `steward: answer to <message>`, the question's id. It shows only that an answer was sent.
+3. Put each question to the owner that has no such mail, or where it is unclear that the supervisor got it: they
+   may have answered in its terminal.
    When the inbox returned 50 messages, older ones are missing: ask the owner about those too.
 
 A mail says who wrote, not where the work stands: read git.
