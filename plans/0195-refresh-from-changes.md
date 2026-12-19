@@ -28,7 +28,7 @@ code. Spec: UC3; AC11. F8 and AC11 say nothing else and stay.
 **What the run showed.** A decision record was changed so that one approved statement became wrong. That statement
 cites the record. The refresh read the whole project again, as at the first adoption, and looked for what the
 steering lacks. It left the wrong statement standing and proposed seven additions. None came from the change, and
-one was a statement the owner had dropped an hour before. Nothing was committed, so the approval stood.
+one was a statement the owner had dropped ten minutes before. Nothing was committed, so the approval stood.
 
 **The cause.** The page gives a refresh the whole adopt procedure. It never says to check the approved statements
 against their evidence, and nothing tells the onboarder what is new since the approval.
@@ -40,12 +40,17 @@ One commit.
 1. **The onboarder's page** gets a step of its own for a refresh, and step 4 sends the onboarder there when the main
    branch holds approved steering. The rule of step 4 on what may be read still holds. The new step says:
 
+   - It applies in adopt mode, with approved steering on the main branch. Every other start goes on to step 6. After a
+     stopped refresh, step 1's rule for a stopped onboarder holds, and then step 6.
    - The evidence is what changed on the main branch since the last commit there that touched `specs/project.md`, or
      since an earlier commit the owner names, and the tracker command. It gives both git commands.
-   - Read each changed file and its diff, with one read-only sub-agent for each area with changes, or alone.
+     Step 4's rules for the tracker hold.
+   - Read each changed file as the main branch holds it, not the working tree, and its diff; of a deleted file, the diff
+     alone. Do it with one read-only sub-agent for each area with changes, or alone.
    - Check each approved statement that a change bears on, whether or not it cites the changed file, and correct it
      where the file or the tracker now says otherwise.
-   - Add a statement only for what a change itself brought.
+   - Add a statement only for what a change itself brought; from the tracker alone, only when its output shows that it
+     is new, and otherwise ask the owner.
    - Mark only what was corrected or added. When the owner drops a correction, put the approved statement back.
    - With nothing to correct or add, say so, name the commit compared with, write nothing and end.
 
@@ -70,7 +75,7 @@ changes starts no sub-agent, and the proposals are few.
 
 In a throwaway clone, with the patch applied. The new row fails on `main`'s page and passes on the new one; lint and
 the site build pass. In the clone of sitting A the two git commands name the commit of the approved steering, and
-after the runner's edit the one changed record. `TestBudget` measures 18273 of the 32768 bytes for the onboarder,
+after the runner's edit the one changed record. `TestBudget` measures 18725 of the 32768 bytes for the onboarder,
 before 17162. No session has run with the new words.
 
 ## Expected size
