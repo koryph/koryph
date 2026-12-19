@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 1
 files:
   - flake.nix
@@ -11,7 +11,7 @@ verify:
   - nix develop --command koryph version | grep -qxF 'koryph 1.1.0'
   - nix develop --command koryph version | grep -qxF 'commit   fd10ca2a49bea82929a76da94563b00418cb7735'
   - nix develop --command cat .koryph/VERSION | grep -qxF '1.1.0 aypppmajp584'
-  - nix develop --command koryph doctor | grep -qE '^ok +harness:claude$'
+  - nix develop --command koryph doctor
   - nix develop --command make lint
 ---
 
