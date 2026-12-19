@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/onboarding.md
-status: approved
+status: draft
 size: 1
 files:
   - plans/0191-onboarding-runs.md
@@ -31,20 +31,22 @@ them on a candidate build, in Claude Code, in a plain terminal and in Rex. Codex
 - **Sitting A** is the owner's: the onboarder on koryph itself, which writes koryph's real steering.
 
 Run B goes first, so a fault it finds is fixed before the owner gives time to sitting A. The first run, on
-`0fdd22e`, failed row 13b alone. [0194](0194-affected-plans-list.md) fixes that, and run B's repeat follows
-it, without the owner. Everything runs on the owner's machine, in throwaway clones with local bare remotes: no
-host, nothing pushed to a real remote.
+`0fdd22e`, failed row 13b alone. [0194](0194-affected-plans-list.md) fixes that, and run B's repeat follows it,
+with one cue of the owner's, B9. Sitting A, on `0135b34`, failed row 11e. [0195](0195-refresh-from-changes.md)
+fixes that, and both refreshes run again, without the owner. Everything runs on the owner's machine, in
+throwaway clones with local bare remotes: no host, nothing pushed to a real remote.
 
 ## The owner's part
 
-About 29 minutes, an estimate, in four cues and no questions. B1 and B5 were given in the first run; A1 and A2
-remain. The coordinator gives each cue filled in, one at a time. `<C>` is the folder of the run, `<candidate>`
+About 30 minutes, an estimate, in five cues and no questions. All five were given, B9 in the repeat alone. The
+coordinator gives each cue filled in, one at a time. `<C>` is the folder of the run, `<candidate>`
 the build's address, and `<clean>` is `env -u BEADS_DIR -u REX_SERVER -u CONFIRM -u SSH_AUTH_SOCK -u PLAN_SIGNING_KEY`.
 
 | Cue | Minutes | Do                                                                                                                                                                                                                                                                                                                   | You see                                                                                                                                   |
 | --- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | B1  | 3       | In Rex, session `onboarding`, pane `project`: paste `<clean> PLAN_SIGNING_KEY=<C>/key nix run '<candidate>' -- onboard`. Answer `y`, then trust the folder. Nothing more                                                                                                                                             | Five lines `wrote …`, the commit, and `Push this commit to origin/main? [y/N]`; then Claude Code opens and the onboarder asks in new mode |
 | B5  | 1       | When told, at any time that suits you: in pane `project`, paste the line that approves the fixture's plans `greet` and `wave`, signed with the fixture's key                                                                                                                                                         | Two lines `approved: plans/….md (signed)`                                                                                                 |
+| B9  | 1       | Only in a repeat, when told: in a terminal, paste `cd <C>/hello && <clean> nix develop --command koryph setup`                                                                                                                                                                                                       | A line `hooks installed: …`                                                                                                               |
 | A1  | 2       | In a terminal outside Rex: paste `cd <C>/koryph && git config user.email "$(git -C <koryph's checkout> config user.email)" && git config user.signingkey "$(git -C <koryph's checkout> config user.signingkey)" && <clean> nix run '<candidate>' -- onboard`. Answer `y`, then trust the folder                      | One line `wrote .claude/settings.json`, the commit, the same question; then the onboarder says it works in adopt mode                     |
 | A2  | 23      | Confirm, correct or drop each statement it proposes. When none is open, the coordinator shows you the exact text and its checks ([below](#koryphs-own-steering)). If it is right, type "approved" to the onboarder. That one word also approves this text for koryph's public `main`. After its report, type `/exit` | The onboarder commits `specs/project.md` and reports                                                                                      |
 
@@ -99,8 +101,8 @@ push. This plan touches koryph's `main` in no other way before its own merge.
 
 The command refuses a dev shell whose koryph is older than the first release that has it, and `1.1.0-rc.1`
 counts as older. So the candidate is koryph's `main` with every code change for 1.1.0, the audit's fixes,
-`VERSION` 1.1.0 and the fixes of what the first dry run, on `43bfc31`, and the first run B, on `0fdd22e`,
-found: the commit that marks [0194](0194-affected-plans-list.md) done, written `<c>` here until [step
+`VERSION` 1.1.0 and the fixes of what the first dry run, on `43bfc31`, the first run B, on `0fdd22e`, and sitting A, on
+`0135b34`, found: the commit that marks [0195](0195-refresh-from-changes.md) done, written `<c>` here until [step
 1](#steps) reads its id.
 
 ```mermaid
@@ -114,24 +116,26 @@ names the commit it ran on. Before the tag the coordinator lists `git diff --nam
 each commit named there, whole, and finds each path here; a path in no line is judged in writing in the
 Result.
 
-| Changed                                                                                                        | Rows to repeat       | How                                                                                                                                                                                                                                                                                    | Owner's minutes |
-| -------------------------------------------------------------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `onboard.go`, `doctor.go`, `internal/setup`, `internal/hook`, the package in `flake.nix`, the harness baseline | 10a, 11a             | B1 and A1 in fresh clones, up to the onboarder's first words                                                                                                                                                                                                                           | 5               |
-| The onboarder's page, the form in `specs.md`                                                                   | 10b, 10c, 11b to 11e | B2 to B4 for 10b and 10c. For 11b to 11e an adoption of koryph by `koryph role onboarder` in a clone without steering: replay the recorded approved answers of A2, then run both refreshes of step 5. If a new owner decision is needed, ask the owner. Label the replay in the Result | 0               |
-| The steward's page, `koryph status`                                                                            | 12a to 12k, 13b      | B3, B6 to B13                                                                                                                                                                                                                                                                          | 0               |
-| `rex.md`                                                                                                       | 12a to 12i, 13b      | B3, B6 to B11                                                                                                                                                                                                                                                                          | 0               |
-| `terminal.md`                                                                                                  | 12j, 12k             | B12, B13                                                                                                                                                                                                                                                                               | 0               |
-| The designer's page                                                                                            | 12b, 13a, 13b        | B6, B7                                                                                                                                                                                                                                                                                 | 0               |
-| The supervisor's page or a page it reads first                                                                 | 12c to 12g           | B8 to B10                                                                                                                                                                                                                                                                              | 0               |
-| `roles.go`, `assets/AGENTS.md`                                                                                 | all                  | Everything. The owner gives B1, B5 and A1; A2's recorded approved answers are replayed, then both refreshes run. If a new owner decision is needed, ask the owner. Label the replay in the Result                                                                                      | 6               |
-| Docs no role reads, specs, plans, tests, a "planned" mark taken off                                            | none                 | -                                                                                                                                                                                                                                                                                      | 0               |
+| Changed                                                                                                        | Rows to repeat                                                                  | How                                                                                                                                                                                                                                                                                    | Owner's minutes |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `onboard.go`, `doctor.go`, `internal/setup`, `internal/hook`, the package in `flake.nix`, the harness baseline | 10a, 11a                                                                        | B1 and A1 in fresh clones, up to the onboarder's first words                                                                                                                                                                                                                           | 5               |
+| The onboarder's page, the form in `specs.md`                                                                   | 10b, 10c, 11b to 11e                                                            | B2 to B4 for 10b and 10c. For 11b to 11e an adoption of koryph by `koryph role onboarder` in a clone without steering: replay the recorded approved answers of A2, then run both refreshes of step 5. If a new owner decision is needed, ask the owner. Label the replay in the Result | 0               |
+| A part of a role's page that applies in one state of the project alone                                         | the rows that run in that state, in place of the page's own; for 0195: 11d, 11e | That state's steps; for 0195 both refreshes, in the fixture described below                                                                                                                                                                                                            | 0               |
+| The steward's page, `koryph status`                                                                            | 12a to 12k, 13b                                                                 | B3, B6 to B13                                                                                                                                                                                                                                                                          | 1               |
+| `rex.md`                                                                                                       | 12a to 12i, 13b                                                                 | B3, B6 to B11                                                                                                                                                                                                                                                                          | 1               |
+| `terminal.md`                                                                                                  | 12j, 12k                                                                        | B12, B13                                                                                                                                                                                                                                                                               | 0               |
+| The designer's page                                                                                            | 12b, 13a, 13b                                                                   | B6, B7                                                                                                                                                                                                                                                                                 | 0               |
+| The supervisor's page or a page it reads first                                                                 | 12c to 12g                                                                      | B8 to B10                                                                                                                                                                                                                                                                              | 1               |
+| `roles.go`, `assets/AGENTS.md`                                                                                 | all                                                                             | Everything. The owner gives B1, B5 and A1; A2's recorded approved answers are replayed, then both refreshes run. If a new owner decision is needed, ask the owner. Label the replay in the Result                                                                                      | 6               |
+| Docs no role reads, specs, plans, tests, a "planned" mark taken off                                            | none                                                                            | -                                                                                                                                                                                                                                                                                      | 0               |
 
 koryph's steering is asked for again only where a replay meets a statement the recorded answers do not settle.
 
 A repeat without B1 or A1 starts from a fixture staged as in [step 2](#steps), at the same path, so the folder
 is already trusted: the run's remote at the commit its first step needs, with the new candidate's flake on
-top. B5's approvals are in that history. Such a clone has no hooks, since `koryph setup` is the owner's; the
-Result says so, and 10c is then also checked by `koryph fmt` on the committed page, which must change nothing.
+top. B5's approvals are in that history. Such a clone has no hooks, since `koryph setup` is the owner's; the Result
+says so. A supervisor does not work without them, so a repeat that holds B9 needs the owner's cue B9 before that
+step. 10c runs without hooks, and is then also checked by `koryph fmt` on the committed page, which must change nothing.
 
 B2 to B4 need a `main` without steering, and B5's approvals were committed after it. So their repeat has two fixtures, one
 after the other at that path:
@@ -142,6 +146,11 @@ after the other at that path:
   it. The sessions end before the swap, so a new steward starts before B6.
 
 The first run's fixture is kept beside them.
+
+A repeat of the refreshes alone has no A1 and asks the owner nothing. Its clone, at the same path, is koryph at the new
+candidate with two commits on top: first the fixture's flake, `.claude/settings.json` as `koryph onboard` wrote it, and
+`specs/project.md` without its steering; then the page approved at A2, so that nothing has changed since the steering.
+For 11e the runner commits the same edit as on `0135b34`. The tool calls of both sessions are checked as for 11c.
 
 ## Isolation
 
@@ -179,7 +188,7 @@ to a session; the comparison would show the rest.
 
 ## Steps
 
-1. **Candidate.** `<c>` is the full id that `git log -1 --format=%H --grep='mark 0194-affected-plans-list done' main`
+1. **Candidate.** `<c>` is the full id that `git log -1 --format=%H --grep='mark 0195-refresh-from-changes done' main`
    prints, and its address is `git+file://<koryph's checkout>?ref=main&rev=<c>#koryph`, so later commits on
    `main` change nothing. Build it as a recorded job. `nix run <address> -- version` must say 1.1.0 and `<c>`.
 
@@ -353,7 +362,7 @@ Eleven Claude Code sessions on the owner's subscription: onboarder five times, s
 planner and supervisor once each. On top come up to five readers for each of the three adopt sessions, one
 implementer and one review in the harness the owner's settings name. The repeat of run B adds nine sessions:
 onboarder twice, steward four times, designer, planner and supervisor once each, with one implementer and one
-review. No API cost, no host.
+review. The repeat of the refreshes adds two, both onboarders, with up to five readers each. No API cost, no host.
 
 ## Result
 
@@ -361,8 +370,9 @@ Not run yet. After the runs this section holds the versions of koryph, Claude Co
 the steps, the minutes of ON3 for sitting A, the lines of ON2 for both pages, each permission prompt, the
 comparison of [Isolation](#isolation), and this table, one line for each row above.
 
-It reports both runs of B. A row's line is from the latest candidate that the row must hold on: 10a from the first
-run, the others of B from the repeat. Above the table stands what the first run showed, its 13b `fail` included.
+It reports both runs of B and both pairs of refreshes. A row's line is from the latest candidate that the row must hold
+on: 10a from the first run, the others of B from the repeat, 11a to 11c from sitting A, 11d and 11e from the repeated
+refreshes. Above the table stands what the earlier runs showed, the `fail` of 13b and of 11e included.
 
 | Row | Result | Commit | Observed |
 | --- | ------ | ------ | -------- |
