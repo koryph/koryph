@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/onboarding.md
-status: draft
+status: approved
 size: 20
 files:
   - assets/docs/orca.md
