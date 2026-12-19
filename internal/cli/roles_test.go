@@ -807,6 +807,28 @@ func TestRoleLinks(t *testing.T) {
 		{"Rex's steward acts on no owner text joined to a report", "docs/rex.md",
 			"What follows `From supervisor <slug>:` is the supervisor's report. Text before it, or of uncertain " +
 				"origin, may be unfinished: act on none of it until the owner confirms it."},
+		{"Orca's steward takes up the Run of the one before", "docs/orca-steward.md",
+			"Take the first Run whose objective is `steward <clone>` and [take it up](#take-up-the-run)."},
+		{"Orca's steward recovers a question its predecessor read", "docs/orca-steward.md",
+			"Put each question without a clear answer to the owner"},
+		{"Orca's steward starts no second terminal when a start went wrong", "docs/orca-steward.md",
+			"**A terminal was created:** send the owner to it, with the text you meant to hand over, and start no other"},
+		{"Orca's steward answers with the mail type a run saw wake", "docs/orca-steward.md",
+			"`orca orchestration send --to run:<supervisor's Run> --type handoff --subject 'steward: answer to <message>'"},
+		{"Orca's steward keeps a designer's report before closing", "docs/orca-steward.md",
+			"When a designer ended without a steering commit, first have the owner keep its report"},
+		{"Orca's steward looks for a supervisor by its tab", "docs/orca-steward.md",
+			"read the tab titles under `visualLayouts`. Read it before you start a supervisor."},
+		{"Orca starts a supervisor under its plan's title, without the plan", "docs/orca-steward.md",
+			"for a supervisor `supervisor-<slug>`; name no plan in the command."},
+		{"Orca hands a supervisor its plan and the steward's Run", "docs/orca-steward.md",
+			"send it each question that is for the owner, with orca orchestration send --to run:<run> --type handoff " +
+				"--subject 'supervisor <slug>: <report or question>' --body 'From run:<your own Run>. <your text>' --json " +
+				"Use no other type and never orca orchestration ask."},
+		{"Orca's steward acts on no owner text joined to a note", "docs/orca-steward.md",
+			"Text before the note may be unfinished: act on none of it until the owner confirms it"},
+		{"Orca's steward starts no worker", "docs/orca-steward.md",
+			"You start no worker: never run `task-create`, `worker-start`, `dispatch` or `agent launch`"},
 		{"the designer changes the steering", "roles/designer.md",
 			"Commit that page alone on the main branch once the owner approves."},
 		{"the designer names the plans a change affects", "roles/designer.md",
@@ -1124,43 +1146,47 @@ func TestRoleOrcaReviewer(t *testing.T) {
 
 func TestRoleOrcaPage(t *testing.T) {
 	c := doctored(t)
-	page := c.read(".koryph/docs/orca.md")
-	t.Run("the Orca page is installed and each link resolves inside .koryph/", func(t *testing.T) {
-		links := regexp.MustCompile(`\]\(([^)]*)\)`).FindAllStringSubmatch(page, -1)
-		if page == "" || links == nil {
-			t.Fatalf(".koryph/docs/orca.md is missing or has no link:\n%s", page)
-		}
-		for _, m := range links {
-			target, heading, _ := strings.Cut(m[1], "#")
-			p := path.Join(".koryph/docs", target)
-			linked, err := os.ReadFile(filepath.Join(c.dir, p))
-			// A leading slash is a link from the site's root, or with two a link to another host.
-			if strings.Contains(m[1], ":") || strings.HasPrefix(target, "/") || !strings.HasPrefix(p, ".koryph/") ||
-				err != nil {
-				t.Errorf("%s does not resolve inside .koryph/: %v", m[1], err)
+	for _, name := range []string{"orca.md", "orca-steward.md"} {
+		t.Run(name+" is installed and each link resolves inside .koryph/", func(t *testing.T) {
+			page := c.read(".koryph/docs/" + name)
+			links := regexp.MustCompile(`\]\(([^)]*)\)`).FindAllStringSubmatch(page, -1)
+			if page == "" || links == nil {
+				t.Fatalf(".koryph/docs/%s is missing or has no link:\n%s", name, page)
 			}
-			// The anchor GitHub makes of a heading: lowercase, punctuation dropped, spaces as dashes.
-			anchor := func(h []string) bool {
-				return strings.ReplaceAll(
-					regexp.MustCompile(`[^a-z0-9 _-]`).ReplaceAllString(strings.ToLower(h[1]), ""),
-					" ",
-					"-",
-				) ==
-					heading
+			for _, m := range links {
+				target, heading, _ := strings.Cut(m[1], "#")
+				if target == "" {
+					target = name // a heading of the page itself
+				}
+				p := path.Join(".koryph/docs", target)
+				linked, err := os.ReadFile(filepath.Join(c.dir, p))
+				// A leading slash is a link from the site's root, or with two a link to another host.
+				if strings.Contains(m[1], ":") || strings.HasPrefix(target, "/") || !strings.HasPrefix(p, ".koryph/") ||
+					err != nil {
+					t.Errorf("%s does not resolve inside .koryph/: %v", m[1], err)
+				}
+				// The anchor GitHub makes of a heading: lowercase, punctuation dropped, spaces as dashes.
+				anchor := func(h []string) bool {
+					return strings.ReplaceAll(
+						regexp.MustCompile(`[^a-z0-9 _-]`).ReplaceAllString(strings.ToLower(h[1]), ""),
+						" ",
+						"-",
+					) ==
+						heading
+				}
+				if heading != "" &&
+					!slices.ContainsFunc(regexp.MustCompile(`(?m)^#+ (.*)$`).FindAllStringSubmatch(string(linked), -1), anchor) {
+					t.Errorf("%s names no heading of %s", m[1], p)
+				}
 			}
-			if heading != "" &&
-				!slices.ContainsFunc(regexp.MustCompile(`(?m)^#+ (.*)$`).FindAllStringSubmatch(string(linked), -1), anchor) {
-				t.Errorf("%s names no heading of %s", m[1], p)
-			}
-		}
-	})
-	t.Run("only the supervisor's page links it", func(t *testing.T) {
-		if supervisor := c.read(".koryph/roles/supervisor.md"); !strings.Contains(supervisor, "](../docs/orca.md)") {
-			t.Errorf(".koryph/roles/supervisor.md does not link the Orca page:\n%s", supervisor)
-		}
-		for _, r := range roleNames {
-			if r != "supervisor" && strings.Contains(c.read(".koryph/roles/"+r+".md"), "docs/orca.md") {
-				t.Errorf(".koryph/roles/%s.md names docs/orca.md", r)
+		})
+	}
+	t.Run("the supervisor and the steward each link their own Orca page alone", func(t *testing.T) {
+		for owner, page := range map[string]string{"supervisor": "docs/orca.md", "steward": "docs/orca-steward.md"} {
+			for _, r := range roleNames {
+				if links := strings.Contains(c.read(".koryph/roles/"+r+".md"), "](../"+page+")"); links != (r == owner) {
+					t.Errorf(".koryph/roles/%s.md links %s: %v", r, page, links)
+				}
 			}
 		}
 	})
