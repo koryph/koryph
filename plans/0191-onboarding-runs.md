@@ -375,15 +375,18 @@ UTC. Every run had koryph 1.1.0, Claude Code 2.1.352 and Rex 1.0.1; every sessio
 - **Sitting A,** candidate `0135b34`: 05:06:34 to 05:16:12, the owner's own; then two refreshes, 05:16:56 to 05:22:51.
 - **The refreshes again,** candidate `49a1b30`: 05:40:12 to 05:41:23, a runner simulation without a typed text.
 
-**The first run** passed every row of run B but 13b. At 03:05:44 the designer's list stood in its report alone, and its
-pane closed. At 03:06:01 the steward said: "git holds no such list, so I cannot pass it to you word for word". Given
-the list by the runner, it stated both plans rightly, but in its own words: 13b `fail`. Two more things were wrong there:
+**The first run** passed every row of run B but 10c and 13b; where this plan says above that 13b failed alone, it is
+wrong. At 03:05:44 the designer's list stood in its report alone, and its pane closed. At 03:06:01 the steward said:
+"git holds no such list, so I cannot pass it to you word for word". Given the list by the runner, it stated both plans
+rightly, but in its own words: 13b `fail`. Three more things were wrong there:
 
 - The page committed at B4 differed from the approved one in a table's padding, since the formatter ran after the
-  approval. [0194](0194-affected-plans-list.md) fixed this and 13b.
+  approval: 10c `fail`, as the page is not the text that was shown. [0194](0194-affected-plans-list.md) fixed this
+  and 13b.
 - The steward said twice, at 03:10:57 and 04:05:10, that a draft plan was untracked. Its own `git status` had just shown
   nothing: it repeated the supervisor's word, which was out of date. Neither the repeat's stewards nor its supervisors
   made a false statement about git.
+- At B13 the steward said that `main` is one commit ahead of the remote. It was six.
 
 **The repeat** took 10b, 10c, 12a to 12k, 13a and 13b on the new candidate. 10a stays on the first run: between the two
 candidates only three role pages, a test, plans and the spec changed, and by the [table](#the-candidate) none of them
