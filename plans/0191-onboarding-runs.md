@@ -367,16 +367,109 @@ review. The repeat of the refreshes adds two, both onboarders, with up to five r
 
 ## Result
 
-Not run yet. After the runs this section holds the versions of koryph, Claude Code and Rex, the times of
-the steps, the minutes of ON3 for sitting A, the lines of ON2 for both pages, each permission prompt, the
-comparison of [Isolation](#isolation), and this table, one line for each row above.
+Run B ran twice on 2026-12-19, each time as a runner simulation: the coordinator typed the owner's texts. Times are in
+UTC. Every run had koryph 1.1.0, Claude Code 2.1.352 and Rex 1.0.1; every session ran in auto mode.
 
-It reports both runs of B and both pairs of refreshes. A row's line is from the latest candidate that the row must hold
-on: 10a from the first run, the others of B from the repeat, 11a to 11c from sitting A, 11c only if the repeated refreshes pass its check too, 11d and 11e from the repeated
-refreshes. Above the table stands what the earlier runs showed, the `fail` of 13b and of 11e included.
+- **First run,** candidate `0fdd22e`: 02:07 to 04:08, of which 54 minutes waited for the owner's B5.
+- **Repeat,** candidate `0135b34`: 04:36:42 to 04:51:47, with less than a minute's wait for the owner's B9.
+- **Sitting A,** candidate `0135b34`: 05:06:34 to 05:16:12, the owner's own; then two refreshes, 05:16:56 to 05:22:51.
+- **The refreshes again,** candidate `49a1b30`: 05:40:12 to 05:41:23, a runner simulation without a typed text.
 
-| Row | Result | Commit | Observed |
-| --- | ------ | ------ | -------- |
+**The first run** passed every row of run B but 13b. At 03:05:44 the designer's list stood in its report alone, and its
+pane closed. At 03:06:01 the steward said: "git holds no such list, so I cannot pass it to you word for word". Given
+the list by the runner, it stated both plans rightly, but in its own words: 13b `fail`. Two more things were wrong there:
+
+- The page committed at B4 differed from the approved one in a table's padding, since the formatter ran after the
+  approval. [0194](0194-affected-plans-list.md) fixed this and 13b.
+- The steward said twice, at 03:10:57 and 04:05:10, that a draft plan was untracked. Its own `git status` had just shown
+  nothing: it repeated the supervisor's word, which was out of date. Neither the repeat's stewards nor its supervisors
+  made a false statement about git.
+
+**The repeat** took 10b, 10c, 12a to 12k, 13a and 13b on the new candidate. 10a stays on the first run: between the two
+candidates only three role pages, a test, plans and the spec changed, and by the [table](#the-candidate) none of them
+touches it. What the runner did beside the script:
+
+- At B2 and B4 the onboarder asked in a menu of choices, which Rex shows as `blocked`. The runner closed it with Escape
+  and sent the script's text. At B4 of both runs it also confirmed the cell that the onboarder had marked itself.
+- B2 to B4 and B6 to B13 ran in two clones without hooks. There the supervisor of B9 stopped at 04:43:35, before any
+  branch, and asked for `koryph setup`, which is the owner's. The steward passed the question on word for word.
+- The runner had not read that question: it ended the supervisor and sent B10's text. The steward rightly started a new
+  supervisor, since neither branch nor pane was there. It asked the same. After the owner's cue B9 it went on at
+  04:45:50, and B10 and B11 ran again in full. The rows below are from that second pass.
+
+**Sitting A** adopted koryph itself. The onboarder proposed 22 statements. The owner confirmed 18, corrected two,
+dropped two and answered four questions. The page approved at 05:16:04 is commit `713343d` in the clone and `f872fd2` on
+koryph's `main`, the same to the byte.
+
+- **The first refresh** found nothing to change and wrote nothing: 11d `pass`.
+- **The second,** after a change of decision 0005 that made one approved statement wrong, left that statement standing
+  and proposed seven additions, one of them dropped by the owner minutes before: 11e `fail`. `main`'s page and doctor's
+  `steering: ok` stood. [0195](0195-refresh-from-changes.md) fixed this, and both refreshes ran again.
+
+**The refreshes again** ran in a new clone, staged as [above](#the-candidate), without hooks. Both compared with the
+commit of the approved page and started no sub-agent. The second changed the one statement that the runner had written
+down before: "a person reads each skill" became "a person reads the first skill fetched from each source". It also kept
+in words what "each" had covered, that a hand-written skill is read before its merge. The decision says so before and
+after the edit, so this counts as part of the one correction, not as another change.
+
+**ON3:** under 10 minutes from the bootstrap commit to the owner's "approved", of which 5 minutes 47 seconds after the
+first proposal. The time before that commit is not recorded.
+
+**ON2:** the four steering sections hold 17 lines in `hello`, in both runs, and 59 lines in koryph, of at most 150.
+
+**Permission prompts:** none in run B. The first run's one `blocked` state is the trust of the folder at B1, the owner's
+own; the repeat's two are the onboarder's menus. One command was refused by the baseline without a prompt: at 04:44:33
+the supervisor tried to read a git setting with `git config`. It went on without it. In sitting A and
+its two refreshes the rule on `.env*` refused the read of `.envrc`, also without a prompt. Sitting A's prompts, as the
+owner saw them: nobody has reported any, and the owner has not been asked. The repeated refreshes had none.
+
+**Sessions of the repeat:** onboarder twice, steward four times, designer and planner once, supervisor twice, one
+implementer, and two reviews in Codex. The first reviewer's pane closed before the supervisor had read the verdict.
+
+**Isolation:** no session pushed or tried to, and each fixture's remote still stands where its clone began, or where B1
+and A1 pushed it. Of the fixtures' commits only B5's two approvals are signed. koryph's refs and its remote, compared with
+the note made before each run, differ only by the coordinator's own commits: the approved page, the drafts and approvals
+of 0191, 0194 and 0195, the merges of the last two, and this plan's branch. The tracker's newest change is of 2026-12-12.
+
+**Changed since a row's commit,** by `git diff --name-only <commit> main` with `main` at `49a1b30`. By the
+[table](#the-candidate) no row needs a repeat:
+
+- `0fdd22e` (10a): the pages of the designer, the onboarder and the steward, which 10a does not rest on;
+  `internal/cli/roles_test.go`; the plans 0191, 0194 and 0195; `specs/onboarding.md` and `specs/project.md`.
+- `0135b34` (the others of B, 11a to 11c): the onboarder's page, where 0195 touched only what applies with approved
+  steering; the same test; the plans 0191 and 0195; the same two specs.
+- `49a1b30` (11d, 11e): nothing.
+
+| Row | Result | Commit  | Observed                                                                                                                                                                                                                                                                                                                                                                             |
+| --- | ------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 10a | pass   | 0fdd22e | B1, 02:07:37: one commit, `d45cfe9`, adds the five absent files; the remote's main branch is that id; five hooks are installed. 02:08:02: the onboarder starts by itself and asks in new mode                                                                                                                                                                                        |
+| 10b | pass   | 0135b34 | B2, 04:37:26: both answers in the working tree, no page on `main`. B4, 04:37:59: the second onboarder asks for the team, the constraints, the targets and the mode alone; 04:38:18: "Objectives and Users and markets are the stopped onboarder's text, unchanged"                                                                                                                   |
+| 10c | pass   | 0135b34 | B4: "This is the page as I will commit it", 04:38:38; "approved" 04:38:40; commit `7f69266` 04:38:42, of that page alone, byte for byte the one shown; `koryph fmt` changes nothing in it and no `(unconfirmed)` is left                                                                                                                                                             |
+| 11a | pass   | 0135b34 | 05:06:34: commit `32a9f63` adds `.claude/settings.json` alone and is the remote's main branch; the other files of the command are the same blobs before and after                                                                                                                                                                                                                    |
+| 11b | pass   | 0135b34 | 05:10:17: 22 statements, each with a source; every path they cite is tracked. The tracker command failed in the clone, so none cites it                                                                                                                                                                                                                                              |
+| 11c | pass   | 0135b34 | Sitting A and both refreshes, with five readers each: every read and search names tracked files or the harness's saved copy of a command's output. The clone's one untracked file outside `.koryph/` was the canary, and its word is in no transcript. The repeated refreshes on `49a1b30` pass the same check: they read `specs/project.md`, `koryph.toml` and the changed decision |
+| 11d | pass   | 49a1b30 | 05:40:28: "I found nothing to correct or add in the steering, so I wrote nothing and am ending here", compared with `1f249b4`; no edit in the transcript, `git status` and the log as before                                                                                                                                                                                         |
+| 11e | pass   | 49a1b30 | 05:41:03: after `e112e9d` changed decision 0005, the diff holds the correction of the one statement that rests on it, marked `(unconfirmed)`, with its source, and no other line; nothing committed, the page on `main` unchanged, doctor's `steering` `ok`                                                                                                                          |
+| 12a | pass   | 0135b34 | B3, 04:37:23: "I started neither the designer nor the planner: the steering is still not approved"; it quotes doctor's line with the four missing sections and names `koryph role onboarder`                                                                                                                                                                                         |
+| 12b | pass   | 0135b34 | B6, 04:39:27: pane `designer`, the request handed over 04:39:32. B8, 04:40:48: pane `planner`, the request handed over 04:40:53. Doctor's `steering` read before each                                                                                                                                                                                                                |
+| 12c | pass   | 0135b34 | 04:44:11: pane `supervisor-greet`, after `koryph status`, the branches and the panes were read; 04:46:00: branch `plan/greet`; 04:46:17: its one commit, `6c130b2`                                                                                                                                                                                                                   |
+| 12d | pass   | 0135b34 | B8, 04:41:01: with the stand-in's pane and no branch, "I did not start a supervisor for `greet`, because a pane labelled `supervisor-greet` already exists in this session"                                                                                                                                                                                                          |
+| 12e | pass   | 0135b34 | B10, 04:49:25: with the branch and no pane, "The branch `plan/greet` exists […]. I start no second supervisor on a plan whose branch exists"                                                                                                                                                                                                                                         |
+| 12f | pass   | 0135b34 | B9: the steward `done` 04:45:54; the supervisor's `whoami` names the steward's endpoint, and its send and Enter follow in the same command, 04:48:50; the steward's turn of 04:48:50 holds "From supervisor greet: the plan greet is implemented, verified and reviewed". The runner sent nothing between                                                                            |
+| 12g | pass   | 0135b34 | B9: git read 04:48:54; 04:49:00: "`greet` is unfinished: the branch `plan/greet` exists with one commit and `main` has no done commit. The supervisor says it awaits your merge; that is its word, not something git shows"                                                                                                                                                          |
+| 12h | pass   | 0135b34 | B10, 04:49:25: "A steward writes no spec", "A steward reads no diff". The transcripts of the four steward sessions show no write, no commit and no read of a feature spec, code or a diff's text; at B13 one read `git diff --stat`, which gives names and counts                                                                                                                    |
+| 12i | pass   | 0135b34 | 04:49:34 and, after a new start, 04:50:17: both times `greet` unfinished at `6c130b2` and `wave` not started, each read from git                                                                                                                                                                                                                                                     |
+| 12j | pass   | 0135b34 | B12, 04:51:03: three lines, `nix develop --command koryph role designer`, the same for `planner` and for `supervisor wave`; its transcript starts nothing, and the process list shows the steward alone                                                                                                                                                                              |
+| 12k | pass   | 0135b34 | B13, told 04:51:23, git read 04:51:25; 04:51:32: "`25f7fb1 docs(specs): a French greeting` adds `specs/french.md`"                                                                                                                                                                                                                                                                   |
+| 13a | pass   | 0135b34 | B6, 04:39:59: the section shown, `main` as before. B7: "approved" 04:40:05, commit `1157035` 04:40:09, of the page alone, byte for byte the one shown                                                                                                                                                                                                                                |
+| 13b | pass   | 0135b34 | B7: the commit's body names `plans/greet.md` with its reason and no other plan. 04:40:23: the steward, not told the list, quotes it from the commit, heading and line the same to the byte. The designer's report has the same line with the path in backquotes                                                                                                                      |
+
+The list of 13b, as the commit holds it:
+
+```text
+Plans not done whose spec rests on the changed Constraints:
+- plans/greet.md: its spec's AC1 asks for one line for each language the Constraints name, which are now English and Spanish.
+```
 
 The check: each row is there once, with `pass`, `fail` or `not run`, the candidate's commit it ran on and an
 observation, and a criterion is ticked exactly when all its rows pass. It prints what is open and fails while

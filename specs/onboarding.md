@@ -4,7 +4,7 @@
 
 # Guided start: from a repository to steered work
 
-**Status:** built, but for what AC10 to AC15 show, which is planned
+**Status:** built, but for what AC14 and AC15 show, which is planned
 
 Why each choice was made: [decision 0006](../docs/decisions/0006-onboarding-steward.md).
 
@@ -368,19 +368,19 @@ says "recorded run".
   without a section, with an empty one, and with an `(unconfirmed)` mark in one and in a target, with the verdict and exit status it has
   without the warning; an uncommitted change of the steering does not change that line.
 - [x] AC9: in a project without steering, `koryph approve`, `merge` and `push` of a plan succeed.
-- [ ] AC10: recorded run on a new repository: UC1 and UC2, ending with approved steering. The
+- [x] AC10: recorded run on a new repository: UC1 and UC2, ending with approved steering. The
   onboarder is stopped once before the approval, and the next one goes on from its edits.
-- [ ] AC11: recorded run on an existing public repository: UC1 and UC3. Each proposed statement cites
+- [x] AC11: recorded run on an existing public repository: UC1 and UC3. Each proposed statement cites
   a tracked file or the tracker command; no untracked file is read. A refresh with unchanged evidence writes nothing; one with changed
   evidence leaves the approval standing until the owner approves.
-- [ ] AC12: recorded run in Rex: with the steering unapproved the steward refuses a designer and a
+- [x] AC12: recorded run in Rex: with the steering unapproved the steward refuses a designer and a
   planner; once approved it starts each, and a supervisor for an approved plan. It starts no second
   supervisor for that plan, before its branch exists or after. The supervisor's report wakes it, and it
   reports the plan as unfinished from git and the rest as the supervisor's word. It refuses to write a
   spec and to read a diff, and commits nothing. A new steward session reports the same states.
   In a plain terminal, the steward prints the line that starts each role for the owner to run, and reads
   git again when the owner says a session ended.
-- [ ] AC13: recorded run: UC5, ending with the committed section and the designer's list of plans passed on unchanged.
+- [x] AC13: recorded run: UC5, ending with the committed section and the designer's list of plans passed on unchanged.
 - [ ] AC14: for each of Codex and Grok, the four roles of F6 start the stand-in in its interactive form
   with the role's model and sandbox, every other role as before. Recorded run for each: the onboarder asks, takes an answer, commits
   the approved page, and reads an existing repository in its one context within ON1, citing the command for what only the tracker
