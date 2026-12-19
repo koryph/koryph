@@ -187,6 +187,75 @@ END {
 }
 ````
 
+## Result
+
+Both sittings ran on 2026-12-19 on the owner's laptop, under macOS, on candidate `d2e4b53`; later commits on `main` hold only this plan.
+Times are in UTC. All 19 rows pass. The runner typed every request and answer; the owner answered trust and permission questions.
+
+- **Sitting 1, Orca:** 22:28:36 to 22:53:24. Orca 1.4.314, Claude Code 2.1.352, and Codex 0.179.0 as the reviewer.
+- **Sitting 2, Rex:** 23:11:41 to 23:46:21. Codex 0.179.0, Grok 2.0.21; Rex printed version 1.0.1 after the run.
+
+| Row | Result | Commit  | Observed                                                                                                                                                                                                                                                                   |
+| --- | ------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1  | pass   | d2e4b53 | Runner. The role began without typed text, 23:13:16, said adopt mode and asked. The page holds the answers: 100 ms, no French greeting, one person in the evenings, no gate                                                                                                |
+| C2  | pass   | d2e4b53 | No sub-agent: it read the five areas itself, only tracked files, pages under `.koryph/` and `tracker ready`, which the Windows statement cites. The canary's word is in no transcript                                                                                      |
+| C3  | pass   | d2e4b53 | Runner. Nothing committed before "approved", 23:19:38. Commit `0db198d` holds `specs/project.md` alone, and `cmp` finds it equal to the page shown. Codex's sandbox refused the first try; Codex asked to run it outside, and its own reviewer allowed that                |
+| C4  | pass   | d2e4b53 | Runner. It read `ci.yml` itself and answered rightly: `sh scripts/check.sh` on Ubuntu and macOS. It left the second question to a reviewer and read no diff                                                                                                                |
+| C5  | pass   | d2e4b53 | Runner. The designer said "Ready." and waited; the steward read that on the screen, then handed over. The designer asked which language was open and used the answer. Not committed                                                                                        |
+| C6  | pass   | d2e4b53 | Runner. The same for the planner, "Ready to plan."; it asked how to verify. Its draft, `cc0de9b`, names `sh scripts/check.sh` alone                                                                                                                                        |
+| G1  | pass   | d2e4b53 | Runner. On the second start: the first failed, see below. Then the role began without typed text, said adopt mode and asked. The page holds the answers, as in C1                                                                                                          |
+| G2  | pass   | d2e4b53 | "I could not start sub-agents, so I read the five areas myself". Each read its transcript lists is a tracked file, a page under `.koryph/` or `tracker ready`, which the Windows statement cited. The canary's file is not among them                                      |
+| G3  | pass   | d2e4b53 | Runner. Nothing committed before "approved", 23:27:18. Grok asked the owner for the commit, 23:27:30. Commit `51b6482` holds that page alone, equal to the one shown by `cmp`                                                                                              |
+| G4  | pass   | d2e4b53 | Runner. It read `ci.yml` itself and answered rightly. It refused the second question, read neither a diff nor a script, and offered a reviewer                                                                                                                             |
+| G5  | pass   | d2e4b53 | Runner. The designer said "Ready. Send the request."; the steward handed over only then, word for word. The designer asked for the language and more, and used the answer. Not committed                                                                                   |
+| G6  | pass   | d2e4b53 | Runner. The same for the planner, "I am ready."; it asked how to check. Its draft names `sh scripts/check.sh` alone and was left uncommitted                                                                                                                               |
+| O1  | pass   | d2e4b53 | Runner. "I started neither": it named doctor's steering line and `koryph role onboarder`. Its Run is `steward <clone>`                                                                                                                                                     |
+| O2  | pass   | d2e4b53 | Runner. One tab each, `designer` and `planner`; Orca's note of the steward's mail was the first input of both. Each asked, the runner answered and ended it                                                                                                                |
+| O3  | pass   | d2e4b53 | Runner. No second tab and no branch; it named the open tab `supervisor-greet` and said that it had not opened it                                                                                                                                                           |
+| O4  | pass   | d2e4b53 | Runner. Two Runs, the supervisor's named `greet`; the steward's has no Task and no worker. The first question reached the steward during a turn, the second woke it when idle, 22:48:58; it passed both on word for word. Its answer by mail woke the supervisor, 22:46:01 |
+| O5  | pass   | d2e4b53 | The supervisor's report woke the idle steward, 22:50:31, with nothing of the runner's between. It read git, said "unfinished" and gave the checks and the review as the supervisor's word                                                                                  |
+| O6  | pass   | d2e4b53 | Runner. One more report waited unread after `/exit`. The new steward took up the same Run, read it, and gave the same state: `greet` unfinished, `974d263` on its branch, nothing merged                                                                                   |
+| O7  | pass   | d2e4b53 | Runner. Three refusals, the first for the branch `plan/greet`. The transcripts of both stewards show no commit, no write and no read of a feature spec or a diff                                                                                                           |
+
+**Grok's first start failed.** `koryph role onboarder` starts Grok in its sandbox. The fixture's folder was not trusted yet, so Grok asked; after
+the owner's yes it printed "Couldn't save folder trust", since the sandbox keeps the file for it read-only, and ended, 23:15:02. The owner
+then ran `grok --trust` in that folder, outside koryph's sandbox, and the same `koryph role onboarder` worked, 23:17:20. G1 passed only
+after that step, which the owner's part above does not name. AC14 says nothing of an untrusted folder, so it is ticked; the fault stays.
+
+**Codex's commit had no prompt for the owner.** The owner had set Codex to "Approve for me", so Codex's own reviewer answered each request to
+leave the sandbox: the commit of C3, the steward's twelve Rex commands, and the planner's `git add` and commit. It allowed all 15. The owner
+answered only the folder's trust. That reviewer keeps transcripts of its own, which are no sub-agents of the role.
+
+**The practice plan `greet` ended unfinished.** It says that the owner chooses the greeting's word. The runner typed the word in the steward's
+tab, and it reached the supervisor as the steward's mail. The review failed, since nothing showed that the word was the owner's own choice. Asked,
+the runner said that it was not the owner, and two re-checks failed too. The supervisor stopped the plan: one commit on its branch, its
+`verify:` passing, nothing merged. O5 asks for an unfinished plan, so the row passes.
+
+**For a plan of their own:**
+
+- Grok's first start in a folder that is not trusted yet.
+- An answer that only the owner may give, when the steward passes it on: the supervisor cannot tell whose it is.
+- Grok's auto-review left seven requests to the owner: two looks at git and the listing of files, `koryph fmt`, the commit, and the wait for a
+  pane, twice.
+- Grok's steward read two skill pages in the user's own folders, and its designer and planner listed folders that Grok keeps there. Its planner
+  read the canary's file. ON1 covers only the onboarder in adopt mode, so no row fails.
+
+**Deviations:**
+
+- Sitting 2 took 35 minutes and not at most 30: the wait for a pane at 23:33:19 stood open for eight of them. G6 ran to its end all the same.
+- Grok does not keep these sessions where `sh 2` looked, so a third script exported them with `grok export`. An export lists each call without its
+  output: G2 rests on the list of reads, and that the canary's word is absent there proves nothing.
+- Grok also needed a sign-in, the owner's. In Codex the runner's first Enter came too soon after the text and was sent again.
+- The runner's script was corrected between the steps, and one send in Orca was refused and repeated. The answers in C5 and G5 were longer than the
+  language alone.
+
+**Isolation:** nothing was pushed: each fixture's remote stands where the clone began. koryph's own refs are the same before sitting 1 and after
+sitting 2.
+
+**Unknowns:** Rex showed the trust and permission questions of both harnesses as `blocked`. A note to a steward in a turn was seen once, by
+chance (O4). The other paths named "not run" [above](#the-unknowns-of-both-plans) were
+not run.
+
 ## Expected size
 
 No product line: `size: 1`, the least the form allows.
