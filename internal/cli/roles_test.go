@@ -836,7 +836,8 @@ func TestRoleLinks(t *testing.T) {
 		{"Rex looks at a new pane without a loop", "docs/rex.md",
 			"While the role is still starting, run that command again, alone and never in a shell loop, which Grok's " +
 				"auto-review puts to the owner. When the start has ended without that reply, or the pane shows a " +
-				"question of the harness, hand nothing over and send the owner to the pane."},
+				"question of the harness, hand nothing over: send the owner to the pane or, when it has closed, give " +
+				"them the remedy of the last bullet here."},
 		{"the steward reads itself without sub-agents", "roles/steward.md",
 			"Where you can start no sub-agents, read them yourself"},
 		{"the onboarder reads itself without sub-agents", "roles/onboarder.md",
@@ -878,9 +879,11 @@ func TestRoleLinks(t *testing.T) {
 				"is the steward's or the supervisor's: `The owner typed in the <role>'s session at <time>: <their " +
 				"exact words>` The time is what `date` printed as soon as the answer came. Ask for no other proof. " +
 				"When the user says, then or later, that they are not the owner, the answer does not count. The form " +
-				"then begins `A user who is not the owner typed`, and what they said about it follows. The supervisor " +
-				"gives the reviewer each such answer in this form: in a sub-agent's task, else on standard input. A " +
-				"recorded job passes none on, so the redirection stands inside the job's own line: " +
+				"then begins `A user who is not the owner typed`, and what they said about it follows. When an answer " +
+				"does not count, or stops counting, its question is open and work that rests on it stops. Once a " +
+				"valid answer has come, a review that rested on the old one is run again. The supervisor gives the " +
+				"reviewer each such answer in this form: in a sub-agent's task, else on standard input. A recorded " +
+				"job passes none on, so the redirection stands inside the job's own line: " +
 				"`koryph job <name> 'koryph role reviewer <slug> < <file>'`."},
 		{"an owner-only answer is judged by that form", "roles/reviewer.md",
 			"Judge an answer only the owner may give by [the owner's answers](../docs/plans.md#the-owners-answers); " +
@@ -892,8 +895,7 @@ func TestRoleLinks(t *testing.T) {
 				"user claims to be the owner."},
 		{"an owner-only answer is checked before work rests on it", "roles/supervisor.md",
 			"Before acting on an answer only the owner may give, read and apply " +
-				"[the owner's answers](../docs/plans.md#the-owners-answers). One that does not count leaves the " +
-				"question open: start no work that rests on it."},
+				"[the owner's answers](../docs/plans.md#the-owners-answers)."},
 		{"an owner-only answer goes with a sub-agent's task", "roles/supervisor.md",
 			"its worktree and its branch, the owner's answers, and in"},
 		{"Orca's steward acts on no owner text joined to a note", "docs/orca-steward.md",

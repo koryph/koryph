@@ -65,6 +65,9 @@ The time is what `date` printed as soon as the answer came. Ask for no other pro
 then or later, that they are not the owner, the answer does not count. The form then begins
 `A user who is not the owner typed`, and what they said about it follows.
 
+When an answer does not count, or stops counting, its question is open and work that rests on it stops.
+Once a valid answer has come, a review that rested on the old one is run again.
+
 The supervisor gives the reviewer each such answer in this form: in a sub-agent's task, else on standard
 input. A recorded job passes none on, so the redirection stands inside the job's own line:
 `koryph job <name> 'koryph role reviewer <slug> < <file>'`.

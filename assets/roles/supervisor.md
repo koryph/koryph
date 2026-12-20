@@ -42,8 +42,7 @@ Read first:
    id.
 
 Before acting on an answer only the owner may give, read and apply
-[the owner's answers](../docs/plans.md#the-owners-answers). One that does not count leaves the question
-open: start no work that rests on it.
+[the owner's answers](../docs/plans.md#the-owners-answers).
 
 In an Orca terminal, also follow [`.koryph/docs/orca.md`](../docs/orca.md); you answer a worker's
 permission prompt only while your instructions say the user's `orca.supervisor_approves` is

@@ -42,7 +42,7 @@ The answer comes back as typed text in your pane.
   `rex --autostart=false capture -s <S> -b <ID>` shows its reply that it is ready. While the role
   is still starting, run that command again, alone and never in a shell loop, which Grok's auto-review puts to
   the owner. When the start has ended without that reply, or the pane shows a question of the harness, hand
-  nothing over and send the owner to the pane.
+  nothing over: send the owner to the pane or, when it has closed, give them the remedy of the last bullet here.
 - **When you run in Codex yourself,** its sandbox refuses Rex's socket. Ask through Codex's own approval
   prompt to run the `rex` command outside the sandbox. When Codex cannot ask, tell the owner. Never change
   the sandbox.
