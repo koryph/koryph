@@ -4,7 +4,7 @@
 
 # Guided start: from a repository to steered work
 
-**Status:** built
+**Status:** built, but for what AC14 shows, which is planned
 
 Why each choice was made: [decision 0006](../docs/decisions/0006-onboarding-steward.md).
 
@@ -296,11 +296,12 @@ flowchart TB
   and the steward reports before the owner types.
   In Codex and Grok the instructions are the first prompt, so there the designer and the planner are
   told to wait for the request. The user's own approval policy decides what each harness asks. That a
-  role asks, commits and reaches its host there was seen on macOS, with Rex as the host (plan 0200's recorded run).
+  role asks, commits and reaches its host there: **Status:** planned, until AC14. A recorded run has shown it in
+  Codex; the user docs say so, and that none has passed in Grok.
 - **F7 Without sub-agents** (UC3, UC4; AC14). Where the harness gives a role none, the role reads
   itself, in its one context, what its sub-agents would have read: the areas of UC3 step 2, or the files
   of UC4 3c. That is a larger context, not a refusal. Codex and Grok have sub-agents
-  unless their user turns them off. A run without them, in both, was seen in the same recorded run.
+  unless their user turns them off. A run without them: **Status:** planned, until AC14.
 
 ### The steering
 
@@ -384,7 +385,7 @@ says "recorded run".
   In a plain terminal, the steward prints the line that starts each role for the owner to run, and reads
   git again when the owner says a session ended.
 - [x] AC13: recorded run: UC5, ending with the committed section and the designer's list of plans passed on unchanged.
-- [x] AC14: for each of Codex and Grok, the four roles of F6 start the stand-in in its interactive form
+- [ ] AC14: for each of Codex and Grok, the four roles of F6 start the stand-in in its interactive form
   with the role's model and sandbox, every other role as before. Recorded run for each: the onboarder asks, takes an answer, commits
   the approved page, and reads an existing repository in its one context within ON1, citing the command for what only the tracker
   shows; the steward takes a second request, reads the CI or the docs itself to answer a question, and
@@ -408,7 +409,8 @@ says "recorded run".
   - UC2 step 3 and AC5: a release that adds a baseline rule also needs that rule in the project's
     `.claude/settings.json`, which the upgrade's plan adds with the owner's word; until then doctor
     fails, naming it.
-  - UC9: doctor gains the warning of F10. UC10 and AC11: the interactive start of F6.
+  - UC9: doctor gains the warning of F10. UC10 and AC11: the interactive start of F6, its use in
+    Codex and Grok marked planned.
 - [go structure](go-structure.md), the package map: `doctor` also holds `koryph onboard`, which runs
   its checks.
 - [orca](orca.md):

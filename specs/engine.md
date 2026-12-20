@@ -250,7 +250,8 @@ acceptance criteria that check the use case.
     well the reviewer in Claude Code starts in its run-once form ([orca](orca.md) F13).
   - 2d. The onboarder, the steward, the designer and the planner start in their harness's
     interactive form, the first two with a first turn ([onboarding](onboarding.md) F6). That they
-    work so in Codex and Grok was seen in the recorded runs of [onboarding](onboarding.md) AC14.
+    work so in Codex and Grok: **Status:** planned, until the recorded runs of
+    [onboarding](onboarding.md) AC14.
 
 ### UC11 Delegate steps
 
