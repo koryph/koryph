@@ -836,8 +836,8 @@ func TestRoleLinks(t *testing.T) {
 		{"Rex looks at a new pane without a loop", "docs/rex.md",
 			"While the role is still starting, run that command again, alone and never in a shell loop, which Grok's " +
 				"auto-review puts to the owner. When the start has ended without that reply, or the pane shows a " +
-				"question of the harness, hand nothing over: send the owner to the pane or, when it has closed, give " +
-				"them the remedy of the last bullet here."},
+				"question of the harness, hand nothing over. Send the owner to the pane, or tell them that it closed; " +
+				"in Grok, add the remedy of the last bullet here, as a possible cause is a folder not yet trusted."},
 		{"the steward reads itself without sub-agents", "roles/steward.md",
 			"Where you can start no sub-agents, read them yourself"},
 		{"the onboarder reads itself without sub-agents", "roles/onboarder.md",
