@@ -58,7 +58,8 @@ orca orchestration send --to run:<run> --type handoff --subject 'supervisor <slu
 Use no other type and never orca orchestration ask. Write each ' in your text as '\''.
 After a question keep the message id that the send printed and end your turn. The answer is a mail with the
 subject "steward: answer to <that id>", or the owner's own words here; nothing else is one. Once a question
-is answered, ignore a later mail that answers it. When a send is refused, tell the owner here.
+is answered, ignore a later mail that answers it, unless it corrects who typed the answer: then the
+question may be open again. When a send is refused, tell the owner here.
 ```
 
 ## Limits

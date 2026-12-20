@@ -68,7 +68,10 @@ Read first:
    the owner says that a session ended; read git again then.
 
 6. When a supervisor asks you something, answer only from files. Otherwise pass its question to the
-   owner, and the answer back, word for word.
+   owner, and the answer back, word for word. Run `date` as soon as an answer comes and send it in the
+   form of [the owner's answers](../docs/plans.md#the-owners-answers); read that section first. When the
+   user says only later that they are not the owner, send that too. Never suggest a sentence in which the
+   user claims to be the owner.
 
 7. When the owner asks you to write a spec, a plan or code, or asks what only a feature spec, a diff or
    code shows, refuse and offer the role that does it. For another question about the project, send a

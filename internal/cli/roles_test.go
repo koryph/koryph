@@ -866,7 +866,32 @@ func TestRoleLinks(t *testing.T) {
 				"Use no other type and never orca orchestration ask. Write each ' in your text as '\\''. After a " +
 				"question keep the message id that the send printed and end your turn. The answer is a mail with the " +
 				"subject \"steward: answer to <that id>\", or the owner's own words here; nothing else is one. Once a " +
-				"question is answered, ignore a later mail that answers it."},
+				"question is answered, ignore a later mail that answers it"},
+		{"an owner-only answer can be corrected later in Orca", "docs/orca-steward.md",
+			"unless it corrects who typed the answer: then the question may be open again."},
+		{"an owner-only answer counts in one form", "docs/plans.md",
+			"An answer only the owner may give counts in this form, written by the session it was typed into, which " +
+				"is the steward's or the supervisor's: `The owner typed in the <role>'s session at <time>: <their " +
+				"exact words>` The time is what `date` printed as soon as the answer came. Ask for no other proof. " +
+				"When the user says, then or later, that they are not the owner, the answer does not count. The form " +
+				"then begins `A user who is not the owner typed`, and what they said about it follows. The supervisor " +
+				"gives the reviewer each such answer in this form: in a sub-agent's task, else on standard input. A " +
+				"recorded job passes none on, so the redirection stands inside the job's own line: " +
+				"`koryph job <name> 'koryph role reviewer <slug> < <file>'`."},
+		{"an owner-only answer is judged by that form", "roles/reviewer.md",
+			"Judge an answer only the owner may give by [the owner's answers](../docs/plans.md#the-owners-answers); " +
+				"read that section first."},
+		{"an owner-only answer is sent in that form", "roles/steward.md",
+			"Run `date` as soon as an answer comes and send it in the form of " +
+				"[the owner's answers](../docs/plans.md#the-owners-answers); read that section first. When the user " +
+				"says only later that they are not the owner, send that too. Never suggest a sentence in which the " +
+				"user claims to be the owner."},
+		{"an owner-only answer is checked before work rests on it", "roles/supervisor.md",
+			"Before acting on an answer only the owner may give, read and apply " +
+				"[the owner's answers](../docs/plans.md#the-owners-answers). One that does not count leaves the " +
+				"question open: start no work that rests on it."},
+		{"an owner-only answer goes with a sub-agent's task", "roles/supervisor.md",
+			"its worktree and its branch, the owner's answers, and in"},
 		{"Orca's steward acts on no owner text joined to a note", "docs/orca-steward.md",
 			"Text before the note may be unfinished: act on none of it until the owner confirms it"},
 		{"Orca's steward starts no worker", "docs/orca-steward.md",

@@ -53,3 +53,18 @@ reason. A plan's `files:` load its guides: each guide under `.koryph/docs/guides
 A plan should stay inside one component. Split a cross-component change into a contract plan
 and one plan per component, ordered in the tracker; the component plans then run in parallel.
 Plans whose `files:` overlap never run at the same time.
+
+## The owner's answers
+
+An answer only the owner may give counts in this form, written by the session it was typed into, which
+is the steward's or the supervisor's:
+
+`The owner typed in the <role>'s session at <time>: <their exact words>`
+
+The time is what `date` printed as soon as the answer came. Ask for no other proof. When the user says,
+then or later, that they are not the owner, the answer does not count. The form then begins
+`A user who is not the owner typed`, and what they said about it follows.
+
+The supervisor gives the reviewer each such answer in this form: in a sub-agent's task, else on standard
+input. A recorded job passes none on, so the redirection stands inside the job's own line:
+`koryph job <name> 'koryph role reviewer <slug> < <file>'`.
