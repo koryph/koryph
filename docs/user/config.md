@@ -256,6 +256,8 @@ expect:
   approval policy, `on-request`. With `never` it cannot ask, so these roles can neither commit nor reach Rex.
 - **Grok** applies its sandbox to the whole session and cannot lift it for one command. From its documentation
   we expect that it can commit in the clone, but not in a linked worktree, whose git directory lies outside.
+  Before the first such start in a folder, run `grok --trust` there once and leave it with `/exit`.
+  Otherwise Grok asks whether to trust the folder, cannot save your answer under this sandbox, and ends.
   Your own permission mode decides what it asks. Without a terminal it runs once.
 
 Where `workflow.direct_on_main` does not list `specs/*`, the onboarder commits nothing and gives the

@@ -44,6 +44,9 @@ The answer comes back as typed text in your pane.
 - **When you run in Codex yourself,** its sandbox refuses Rex's socket. Ask through Codex's own approval
   prompt to run the `rex` command outside the sandbox. When Codex cannot ask, tell the owner. Never change
   the sandbox.
+- **When Grok asks whether to trust the folder** at the start of a designer or a planner, it cannot save the
+  answer and ends; a pane whose program is the harness closes with it. Ask the owner to run `grok --trust` in
+  that folder once and to leave it with `/exit`, then start the role again.
 
 ## Limits
 

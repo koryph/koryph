@@ -33,6 +33,10 @@ flowchart LR
   S --> O[koryph role onboarder]
 ```
 
+If your settings run the onboarder in Grok, first run `grok --trust` in the clone once and leave it with
+`/exit` ([why](config.md#starting-a-role)). If Grok has already ended after its trust question, do the same,
+then run `koryph role onboarder` in the dev shell.
+
 It writes each of these files that is absent, and never changes one that is there:
 
 | File                      | Written as                                           | A present one must                                                                                                               |
