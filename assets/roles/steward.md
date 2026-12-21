@@ -41,6 +41,10 @@ Read first:
    - a planner for a plan, in the same way;
    - a supervisor for one approved plan.
 
+   Where your host's page hands over, give a designer or a planner the owner's request word for word,
+   with all they ask it to ask them. Ask the owner nothing on its behalf and act on no answer meant for
+   it: tell the owner to give that answer in the role's own terminal.
+
 3. Before you start a designer or a planner, run `koryph doctor` and read its `steering` line. Nothing
    else tells you the steering's state. Start either only when the line says `ok`. At `warn`, at `skip`
    or without the line, start neither, say what the line names or that it is missing, and suggest
