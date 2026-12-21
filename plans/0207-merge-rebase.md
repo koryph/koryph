@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 450
 files:
   - internal/workflow/merge.go
@@ -23,6 +23,7 @@ files:
   - assets/docs/rebase.md
   - assets/roles/steward.md
   - internal/cli/roles_test.go
+  - site/astro.config.mjs
   - docs/user/review.md
   - docs/user/install.md
   - docs/dev/security.md
@@ -370,7 +371,7 @@ No test of a race between merge and rebase: the re-checks narrow it, and what is
   planned for `review.md`'s `## Refinement`, is a page of its own, **`assets/docs/rebase.md`**, which no role's start
   takes in; the refusals that name `koryph rebase` point to it. Its text is the planned
   section and bullet, with links made relative to it. `workflow.md` step 6 still does not name the replay: a known
-  limit, stated in the page.
+  limit, stated in the page. The site lists the page in its Workflow section (`site/astro.config.mjs`), as it lists every installed page.
 
 - **`assets/AGENTS.md`,** the first hard rule: after `delegates that step.` add `` Rebase a plan's branch only with `koryph rebase`, where `merge` is delegated. ``
 
