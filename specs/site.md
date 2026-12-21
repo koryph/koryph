@@ -185,7 +185,7 @@ flowchart LR
   | ----------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
   | Using koryph            | the user index, install, review and merge, skills, running under Orca, verify a release                            | a project's owner                        |
   | Reference               | configuration, recorded jobs, compute hosts, troubleshooting                                                       | a project's owner                        |
-  | Workflow                | the agent rules, the development workflow, specs, plans, review, testing rules                                     | an agent, and an owner reading the rules |
+  | Workflow                | the agent rules, the development workflow, specs, plans, review, rebasing, testing rules                           | an agent, and an owner reading the rules |
   | Roles                   | steward, onboarder, designer, planner, supervisor, implementer, reviewer, auditor                                  | an agent in that role                    |
   | Cockpit hosts           | a plain terminal, Rex, supervising under Orca, the steward in Orca                                                 | an agent on that host                    |
   | Language and SDK guides | the guides' index (F20), Bash, Go, Rust, TypeScript, then Svelte with Svelte 4, Svelte 5, SvelteKit 2, SvelteKit 3 | an agent whose plan loads the guide      |

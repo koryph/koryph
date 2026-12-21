@@ -392,7 +392,8 @@ acceptance criteria that check the use case.
     conflicted file. The actor resolves each file, keeping both sides' intent, stages it, and runs
     `koryph rebase <slug>` again, which commits the resolution through the commit hooks with the
     commit's message and author and goes on; repeated until done.
-  - 1b. A file is still unmerged, or a change is not staged: refused, naming it. A state koryph did
+  - 1b. A file is still unmerged, a change is not staged, or the index differs from a resolution koryph
+    committed: refused, naming it, with the index and the files left as they are. A state koryph did
     not record when the rebase stopped, such as a commit made by hand, is refused, naming it, with
     `--abort` as the way out.
   - 1c. A resolution leaves its commit empty: the commit is dropped and a line on standard error
@@ -628,7 +629,13 @@ acceptance criteria that check the use case.
   - Otherwise `koryph rebase` rebases the branch in the worktree that holds it and keeps each
     commit, dropping only a commit that becomes empty. It commits a resolution through the commit
     hooks, with the stopped commit's message, author and trailers, and goes on only from a stop it
-    recorded itself.
+    recorded itself. Before the commit it records an attempt, a new id and the tree the index holds,
+    and git writes that id into HEAD's reflog entry for the commit. A run that ended before it recorded
+    the commit is continued by the next: while no resolution is recorded, it takes the commit at HEAD
+    for its own when HEAD's last reflog entry moved HEAD from the stop to it under that id, its one
+    parent is the stop and its tree the recorded one. A commit that fails with HEAD still at the stop
+    voids its attempt; without a reflog no commit is taken for koryph's. Before it continues from a
+    committed resolution, the index must equal that commit's tree.
   - Neither skips a commit guard, and neither signs anything. Neither locks: each checks the
     branch's tip again just before it changes a ref.
 
@@ -825,11 +832,14 @@ it.
   and, without the hooks, every run but `--abort`; it refuses a worktree with uncommitted changes;
   in owner mode a refused confirmation leaves every ref and worktree unchanged; with no worktree
   holding the branch it adds one at `<parent of the clone>/worktrees/<slug>` and says so. At a
-  conflicting commit it stops with status 3, naming the commit and the file; run again it refuses a
-  file unmerged or a change not staged, naming it, and a staged path outside `files:` is refused by
+  conflicting commit it stops with status 3, naming the commit and the file; run again it refuses a file
+  unmerged, a change not staged, or a change staged after a resolution koryph committed, naming it and
+  leaving it as it is, and a staged path outside `files:` is refused by
   the commit guard as on `plan/<slug>`; a staged resolution is committed with the commit's message,
   author and `Plan:` trailer and the rebase goes on to the next conflict; a resolution koryph committed
-  before a run was interrupted is continued and kept once; a commit made by hand during the rebase,
+  before a run was interrupted, also before it recorded the commit, is continued and kept once as made;
+  a commit made by hand during the rebase, also one matching an attempt koryph recorded or made under an
+  attempt the hooks refused,
   and a git failure that is no conflict, are refused naming the state, with `--abort` as the way
   out; a resolution that empties its commit drops it with a
   line on standard error; at the end each other commit is kept on top of the main branch and the

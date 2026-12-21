@@ -360,7 +360,7 @@ flowchart TB
   | Wait for a job    | `orca terminal wait --terminal <h> --for exit --timeout-ms <n> --json`                                                                                             | `exitCode` is always 0: read koryph's record                                                                                                                                                                       |
   | Stop              | `orca terminal close --terminal <h> --json`                                                                                                                        | `worker-stop` stops nothing here. Closing drops the transcript: read it first                                                                                                                                      |
   | Settle            | `orca orchestration task-update --id <task> --status <completed or failed> --result "<text>" --json`                                                               | Needed after a stop, an `escalation` and a worker that never reported                                                                                                                                              |
-  | Clean up          | `orca terminal close --worktree WT --all --json`; `git worktree remove <path>`                                                                                     | End every session and job in the worktree before the merge, which removes it when clean; remove a given-up plan's with git                                                                                         |
+  | Clean up          | `orca terminal close --worktree WT --all --json`; for a given-up plan, `git worktree remove <path>`                                                                | End every session and job in the worktree before the merge, which removes it when clean                                                                                                                            |
 
   The role line is `nix develop --command koryph role <role>`; the job line is
   `exec nix develop --command koryph job <name> <line>`, `<line>` the whole command line shell-quoted as one argument. `job_line` holds that job line, the quotes around `<line>` included.
@@ -592,7 +592,8 @@ harnesses on `PATH`, unless it says "recorded run".
 
 - A launch-guard plugin for Orca: its hook sees only Orca's own agent launches, which koryph
   never makes, and its handler cannot be Go.
-- A scheduler, queue, limit or daemon for sessions: the owner starts each supervisor.
+- A scheduler, queue, limit or daemon for sessions: the owner starts each supervisor, or the steward on the owner's
+  word.
 - A supervisor outside Orca with a mailbox terminal, and Orca's chat surface.
 - Writing Orca's store or files, setting what F21 does not name, a path while Orca is stopped,
   installing or updating Orca, and a koryph command that wraps one command of Orca's or git's.
