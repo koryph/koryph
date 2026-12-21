@@ -70,7 +70,7 @@ func dropBranch(r *git.Repo, o report.IO, c settings.Config, slug, tip string) e
 			return keep(wt+" no longer has "+branch+" checked out", "")
 		}
 		if _, err := r.Must("worktree", "remove", wt); err != nil {
-			return keep(report.Why(err), "fix what git reports, then ")
+			return keep("git could not remove "+wt+": "+report.Why(err), "fix what git reports, then ")
 		}
 		fmt.Fprintf(o.Out, "removed %s, the worktree of %s\n", wt, branch)
 	}

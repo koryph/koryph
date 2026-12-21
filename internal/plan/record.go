@@ -148,7 +148,7 @@ func MergedTip(r *git.Repo, slug string) (string, error) {
 	if id == "" {
 		return "", nil
 	}
-	if done, err := setsStatus(r, id, file, "done"); err != nil || !done {
+	if done, err := setsStatus(r, id, slug, "approved", "done"); err != nil || !done {
 		return "", err
 	}
 	// The plan's commits run back from the done commit along main, as RequireRecord walks them.
@@ -186,11 +186,13 @@ func MergedTip(r *git.Repo, slug string) (string, error) {
 	if signed, err := r.SignedBy(id, trusted); err != nil || !signed {
 		return "", err
 	}
-	branch, err := trailer("Branch")
-	if err != nil || !regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`).MatchString(branch) {
+	// Each value apart, an empty one too.
+	out, err := r.Must("log", "-1", "--format=%(trailers:key=Branch,valueonly,separator=%x00)", id)
+	values := strings.Split(strings.TrimSuffix(out, "\n"), "\x00")
+	if err != nil || len(values) != 1 || !regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`).MatchString(values[0]) {
 		return "", err
 	}
-	return branch, nil
+	return values[0], nil
 }
 
 var DoneRecord = regexp.MustCompile(`(?m)^(\S+) docs\(plans\): mark (.+) done$`)

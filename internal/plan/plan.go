@@ -188,7 +188,7 @@ func RequireApproved(r *git.Repo, slug string, p Plan, c settings.Config) error 
 	}
 	id, subject, _ := strings.Cut(strings.TrimSpace(last), " ")
 	// It changes the status line alone: an amended approval keeps the subject and may carry an edit.
-	statusOnly, err := setsStatus(r, id, file, "approved")
+	statusOnly, err := setsStatus(r, id, slug, "", "approved")
 	if err != nil {
 		return err
 	}
@@ -203,14 +203,26 @@ func RequireApproved(r *git.Repo, slug string, p Plan, c settings.Config) error 
 	return RequireSigned(r, "approve", slug, id, p.Files, c, false)
 }
 
-// setsStatus tells whether commit id changes file alone, and that by its status line alone, to status.
-func setsStatus(r *git.Repo, id, file, status string) (bool, error) {
+// setsStatus tells whether commit id changes plans/<slug>.md alone, and that by one line, which sets its front
+// matter's status from from, or from any other status when from is empty, to to.
+func setsStatus(r *git.Repo, id, slug, from, to string) (bool, error) {
+	file := "plans/" + slug + ".md"
 	numstat, err := r.Must("diff", "--numstat", "--no-renames", id+"^", id)
-	if err != nil {
+	if err != nil || numstat != "1\t1\t"+file+"\n" {
 		return false, err
 	}
-	diff, err := r.Must("diff", "-U0", id+"^", id)
-	return numstat == "1\t1\t"+file+"\n" && strings.Contains(diff, "\n+status: "+status+"\n"), err
+	var status [2]string
+	for i, rev := range []string{id + "^", id} {
+		text, err := r.Must("show", rev+":"+file)
+		if err != nil {
+			return false, err
+		}
+		// A front matter that does not parse sets no status.
+		if p, err := Parse(r, slug, text, false); err == nil {
+			status[i] = p.Status
+		}
+	}
+	return status[1] == to && status[0] != to && (from == "" || status[0] == from), nil
 }
 
 // RequireSigned refuses unless commit, plan slug's last change, is signed by a key that counts for
