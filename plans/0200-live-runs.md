@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/onboarding.md
-status: approved
+status: done
 size: 1
 files:
   - plans/0200-live-runs.md
