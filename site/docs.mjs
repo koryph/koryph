@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-// The documentation is read where it lives in the repository; each folder is a section of the site.
+// The documentation is read where it lives in the repository: a folder gives a page its address, and the menu in
+// astro.config.mjs gives it its section.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,8 @@ const repository = 'https://github.com/koryph/koryph/blob/main/';
 const sections = {
   'docs/user/': 'user',
   'docs/dev/': 'dev',
+  // Before assets/docs/: route takes the first key that matches.
+  'assets/docs/guides/': 'guides',
   'assets/docs/': 'workflow',
   'assets/roles/': 'workflow/roles',
   'assets/AGENTS.md': 'workflow/agents',
@@ -27,16 +30,19 @@ export function route(file) {
   return [sections[key], name].filter(Boolean).join('/');
 }
 
-// group is a sidebar group of the pages under the given folders and files, so a new page needs no
-// change to the site; a folder's index sorts first.
-export function group(label, ...keys) {
-  const files = keys.flatMap((key) =>
+// sidebar is the site's menu as groups gives it: each group's label, its pages' routes in reading order, a nested
+// group where one stands, and whether it starts closed. The build fails when a page the site holds is in no group.
+export function sidebar(groups) {
+  const listed = JSON.stringify(groups);
+  const files = Object.keys(sections).flatMap((key) =>
     key.endsWith('/') ? readdirSync(root + key, { recursive: true }).map((name) => key + name) : key,
   );
-  return { label, items: files.map(route).filter(Boolean).sort() };
+  const missing = [...new Set(files.map(route).filter(Boolean))].filter((page) => !listed.includes(`"${page}"`));
+  if (missing.length > 0) throw new Error(`in no group of the sidebar: ${missing.join(', ')}`);
+  return groups;
 }
 
-// The pages carry no front matter: the title is the first heading, and the slug is set so the link
+// The site reads no title from front matter: the title is the first heading, and the slug is set so the link
 // validator files each page's headings under its route.
 export const pages = glob({
   base: root,
