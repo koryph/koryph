@@ -62,7 +62,7 @@ flowchart TB
   J -->|"exit status and output in koryph's record"| S
   S --> V{"git and the plan's<br/>verify commands"}
   V -- fail --> R
-  V -- pass --> E["close the terminals, settle the Tasks, remove the worktree;<br/>koryph merge: owner or delegate"]
+  V -- pass --> E["close the terminals, end the jobs, settle the Tasks;<br/>koryph merge, which removes the worktree: owner or delegate"]
   O -.->|"types into a worker: the supervisor is not told"| R
 ```
 
@@ -129,8 +129,9 @@ flowchart TB
   5. The owner steers by typing into the supervisor's terminal, which starts its next turn
      (observed: within 2 s when idle).
   6. When the plan's review has passed or the plan is given up, the supervisor closes every
-     terminal it started, settles every Task, removes the worktree with git and reports. The
-     merge follows [engine](engine.md) UC6.
+     terminal it started, ends every job in the worktree and settles every Task. A given-up
+     plan's worktree it removes with git; a merged plan's, the merge removes
+     ([engine](engine.md) F27). Then it reports. The merge follows [engine](engine.md) UC6.
 - **Extensions:**
   - 1a. Observed with a Claude Code session Orca's own launch started. `koryph role` starts
     the harness past the shell function by which Orca adds its own plugin: observed in plan
@@ -359,7 +360,7 @@ flowchart TB
   | Wait for a job    | `orca terminal wait --terminal <h> --for exit --timeout-ms <n> --json`                                                                                             | `exitCode` is always 0: read koryph's record                                                                                                                                                                       |
   | Stop              | `orca terminal close --terminal <h> --json`                                                                                                                        | `worker-stop` stops nothing here. Closing drops the transcript: read it first                                                                                                                                      |
   | Settle            | `orca orchestration task-update --id <task> --status <completed or failed> --result "<text>" --json`                                                               | Needed after a stop, an `escalation` and a worker that never reported                                                                                                                                              |
-  | Clean up          | `orca terminal close --worktree WT --all --json`; `git worktree remove <path>`                                                                                     | Before the merge, or `koryph merge` keeps the branch                                                                                                                                                               |
+  | Clean up          | `orca terminal close --worktree WT --all --json`; `git worktree remove <path>`                                                                                     | End every session and job in the worktree before the merge, which removes it when clean; remove a given-up plan's with git                                                                                         |
 
   The role line is `nix develop --command koryph role <role>`; the job line is
   `exec nix develop --command koryph job <name> <line>`, `<line>` the whole command line shell-quoted as one argument. `job_line` holds that job line, the quotes around `<line>` included.

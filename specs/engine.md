@@ -132,13 +132,16 @@ acceptance criteria that check the use case.
 - **Actor:** owner, or a delegate where `autonomy.merge` is `delegate`.
 - **Goal:** the reviewed change is on the main branch with its record.
 - **Preconditions:** the plan is approved, its branch holds the change, and a review note is
-  written by a reviewer of at least the project's independence level (F13).
-- **Criteria:** AC14, AC17, AC22, AC23, AC24, AC29, AC30.
+  written by a reviewer of at least the project's independence level (F13); for 1k, only that the
+  plan is done and its branch is left over.
+- **Criteria:** AC14, AC17, AC22, AC23, AC24, AC29, AC30, AC32.
 - **Main flow:**
   1. `koryph merge <slug> <note>` prints the review card (UC5).
   2. In owner mode the owner confirms.
   3. The main branch fast-forwards to the change, and a signed commit marks the plan done
      and carries the review record (F8, F14).
+  4. The branch is deleted at the tip the merge read, and the worktree that has it checked out is
+     removed first when it has no changes (F27).
 - **Extensions:**
   - 1a. The product lines are over the plan's size: F16.
   - 1b. The product lines are over `refinement.size_cap` times the size: F17.
@@ -146,7 +149,9 @@ acceptance criteria that check the use case.
   - 1d. The review's independence is below the project's: refused (F13).
   - 1e. The note has a `Proposed, not built` part: F19.
   - 1f. The product total is over `refinement.ceiling`: F23.
-  - 1g. The plan already has `status: done`: refused, saying it is merged, whether its branch was deleted or is checked out.
+  - 1g. The plan already has `status: done`, and its branch was deleted or its done commit records
+    no `Branch:` that counts: refused, saying it is merged; with a branch left, the refusal names its
+    deletion as the owner's (F27).
   - 1h. The branch is behind the main branch and its rebase stops at a commit that conflicts, but the
     whole change merges cleanly with the main branch: it is replayed as one commit, once that passes
     the commit guards; the merge says so on standard error and goes on, verifying that commit (F26).
@@ -154,7 +159,17 @@ acceptance criteria that check the use case.
     (UC17). A rebase that fails without stopping at a conflict is refused in git's own words.
   - 1j. A rebase of the branch is in progress, or the branch moved since the merge read it: refused,
     checked again just before the main branch moves.
+  - 1k. The plan already has `status: done`, and its branch is still at the tip its done commit
+    records as `Branch:`: no note is needed, nothing is asked, and the branch is deleted as in 4,
+    nothing else done. What keeps it, as in 4a and 4b or a rebase in progress, is refused, saying
+    the plan is merged and why the branch is kept (F27).
   - 3a. The step fails or is interrupted: N9.
+  - 4a. The worktree that has the branch has uncommitted or untracked changes, is the clone's own
+    checkout, or git will not remove it, or a rebase of the branch is in progress: the worktree and
+    the branch are kept, and a line on standard output names the worktree and why; the merge has
+    landed and exits 0. `koryph merge <slug>` run again finishes once that is cleared (1k).
+  - 4b. The branch moved after the merge read it: the branch and its worktree are kept, and the line
+    says so; deleting it is the owner's.
 
 ### UC7 Push the main branch
 
@@ -617,6 +632,28 @@ acceptance criteria that check the use case.
   - Neither skips a commit guard, and neither signs anything. Neither locks: each checks the
     branch's tip again just before it changes a ref.
 
+### Merged branches
+
+- **F27 Merged branches** (UC6; AC29, AC32). The done commit records, as `Branch:`, the full id of
+  the commit the branch pointed at when the merge read it, before any rebase. The merge deletes the
+  branch only while it still points there and no rebase of it is in progress.
+  - A worktree that has the branch checked out is removed first, by `git worktree remove` and never
+    by force, when it has no uncommitted or untracked changes; files git ignores go with it, as git
+    removes them. The clone's own checkout, and a worktree that holds the directory the command runs
+    in, are never removed. Whatever keeps the worktree keeps the branch, and the line that says so
+    names the worktree and what keeps it.
+  - Run on a done plan, `koryph merge <slug>` needs no note and no key, asks nothing, signs nothing
+    and leaves the main branch as it is. It reads the newest commit on the main branch's first-parent
+    history that marked the plan done, changing its status line alone. That commit counts when the
+    merge's own rules at its `Base:` accept its signature, as `koryph push` checks it, and a key in
+    `trust/approvers` or `trust/delegates` on the main branch signed it. When it counts and records
+    one `Branch:`, and the branch still points there, the branch is deleted as above; otherwise the
+    run refuses, saying the plan is merged. With no `Branch:` that counts, the refusal names
+    deleting the branch as the owner's step.
+  - No lock: the rebase state, the worktree's checkout and the branch's tip are checked again just
+    before each change. A change by another session in the moment after is a known limit; the done
+    commit's `Branch:` keeps the tip.
+
 ## Non-functional requirements
 
 Beyond those of [project](project.md). Each is a target. It gates only where the Gate column
@@ -772,7 +809,7 @@ it.
   `koryph doctor` lists each addition and replacement and fails for an entry that names no
   tracked file or no installed page; a table on a plan's branch alone changes nothing.
 
-- [x] AC29: `koryph approve` refuses a plan whose `verify:` is absent, a single string or a list holding an entry that is not a string, with the main branch unchanged, and approves one whose entry holding `: ` is quoted; `koryph merge` of a plan with `status: done` is refused saying it is merged, with its branch deleted or checked out, while a slug with neither plan nor branch still gets the missing-branch refusal, as does a draft plan with no branch; and a `koryph push` whose fetch of `origin` fails shows git's output above its refusal.
+- [x] AC29: `koryph approve` refuses a plan whose `verify:` is absent, a single string or a list holding an entry that is not a string, with the main branch unchanged, and approves one whose entry holding `: ` is quoted; `koryph merge` of a plan with `status: done` is refused saying it is merged, with its branch deleted, or checked out where its done commit records no Branch:, while a slug with neither plan nor branch still gets the missing-branch refusal, as does a draft plan with no branch; and a `koryph push` whose fetch of `origin` fails shows git's output above its refusal.
 
 - [x] AC30: a merge of a branch behind the main branch, of three commits whose middle one conflicts
   when rebased while the whole change merges cleanly, says on standard error that it replays the
@@ -799,6 +836,17 @@ it.
   `git range-diff` command is printed; `--abort` puts the branch back at its tip. `koryph doctor`
   requires the baseline's four rules for `koryph rebase` and `make rebase` while `merge` is
   `owner`, and none of them while it is `delegate`; the baseline holds all four.
+
+- [ ] AC32: a merge whose branch is checked out in a worktree with no changes removes that worktree
+  and deletes the branch, and its done commit records the branch's tip before the rebase as
+  `Branch:`; with an untracked file in that worktree the merge lands with status 0, and the worktree
+  and the branch are kept, the line on standard output naming the worktree and the file; a branch
+  checked out in the clone's own checkout is kept, the line naming it. Run again on that done plan
+  once the worktree is clean, `koryph merge <slug>` without a note removes the worktree and deletes
+  the branch, the main branch unchanged; a leftover that moved from its recorded tip, or that is
+  being rebased, is refused with status 3 and kept; a done commit without `Branch:`, one unsigned,
+  and one signed by a delegate the merge did not allow, each keep the refusal that the plan is
+  merged, naming `git branch -D plan/<slug>` as the owner's.
 
 ## Out of scope
 
