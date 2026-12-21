@@ -37,7 +37,7 @@ harness and person.
 
 - **Claude Code:** the project's `.claude/settings.json` holds the baseline
   `.koryph/harness/claude/settings.json`, which `koryph doctor` checks. It denies
-  `koryph approve`, `merge`, `push`, `release` and `setup`, as commands and as the make include's
+  `koryph approve`, `merge`, `rebase`, `push`, `release` and `setup`, as commands and as the make include's
   targets, `koryph onboard`, also through `nix run` and `nix develop`, raw git pushes, merges, rebases,
   tags and config, hook bypasses, `pass-cli` and reading `~/.ssh` and `~/.config/koryph/`. Shell commands that name
   `~/.config/koryph/` are denied too. It also denies

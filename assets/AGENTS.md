@@ -32,8 +32,9 @@ Every session has one role and follows its page in [`.koryph/roles/`](roles/); e
 ## Hard rules
 
 - Approve, merge or push only with `koryph approve`, `koryph merge` and `koryph push`, and
-  only where `[autonomy]` in `koryph.toml` on `main` delegates that step. Never release,
-  rebase `main` or change git config. The owner does those.
+  only where `[autonomy]` in `koryph.toml` on `main` delegates that step. Rebase a plan's branch
+  only with `koryph rebase`, where `merge` is delegated. Never release, rebase `main` or change git
+  config. The owner does those.
 - Never bypass hooks (`--no-verify`, `core.hooksPath` changes, `-c` overrides).
 - Stay inside the plan's component. Reach other components only through their contracts,
   never their internals or their data.

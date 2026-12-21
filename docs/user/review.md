@@ -49,4 +49,28 @@ the branch checked out, and refuses on any other branch.
 
 ## Merging
 
-[Merge procedure](../../assets/docs/workflow.md#development-workflow), step 6.
+[Merge procedure](../../assets/docs/workflow.md#development-workflow), step 6. When the branch
+conflicts with `main`, `koryph merge` replays it as one commit when the whole change merges cleanly;
+otherwise `koryph rebase` (`koryph help rebase`) stops at each conflict for you to resolve.
+
+### Rebasing
+
+`koryph rebase <slug>` rebases `plan/<slug>` onto `main` in the worktree that has it checked out,
+keeping each commit. Whoever may merge may run it
+([autonomy](../../assets/docs/workflow.md#autonomy)); where the merge is the owner's, the run that
+starts a rebase asks for confirmation. It needs the hooks enabled and a clean worktree; when no
+worktree has the branch, koryph adds one at `<parent of the clone>/worktrees/<slug>` and says
+where.
+
+1. At a commit that conflicts it stops and is refused, naming the commit and each conflicted file.
+2. Resolve each file in that worktree so that both sides' intent survives: what the branch's commit
+   changes, as its plan states it, and what `main`'s commits changed. Never drop a side to make the
+   change apply, and change nothing else. Stage each file with `git add`; do not commit.
+3. Run `koryph rebase <slug>` again. It commits the resolution with the stopped commit's message and
+   author, through the commit hooks, and goes on. Repeat until it prints the new tip.
+
+`koryph rebase --abort <slug>` puts the branch back as it was. A resolution is new code: before the
+merge, run `verify:` again, and a reviewer reads each resolved commit against its old form with the
+`git range-diff` the rebase printed. A side whose intent the resolution lost, or a change beyond the
+conflict, is a gating finding. That review is no fix cycle: the reviewer writes a new note that
+names the files resolved, its `Fix cycles:` count unchanged.

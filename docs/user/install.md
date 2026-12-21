@@ -203,6 +203,7 @@ include .koryph/koryph.mk
 | ------------- | ---------------------------------------------- |
 | `approve`     | `koryph approve $(P)`                          |
 | `merge`       | `koryph merge "$(P)" "$(FILE)"`                |
+| `rebase`      | `koryph rebase $(A) $(P)`                      |
 | `push`        | `koryph push`                                  |
 | `review`      | `koryph review "$(P)" "$(FILE)"`               |
 | `diff`        | `koryph diff $(P)`                             |
