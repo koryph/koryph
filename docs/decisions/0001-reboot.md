@@ -43,4 +43,4 @@ matured; Orca (stablyai/orca) covers much of what koryph was building.
 
 ## Revisit when
 
-The spike rejects Orca, or a plan needs machinery this decision rules out.
+A plan needs machinery this decision rules out.

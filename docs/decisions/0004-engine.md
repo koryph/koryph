@@ -4,7 +4,7 @@
 
 # 0004: koryph is a Go engine that projects consume
 
-**Date:** 2026-12-03 · **Status:** accepted (owner, 2026-12-03); amended 2026-12-18: no Orca plugin is planned, and koryph starts each standalone role session itself. Supersedes most of
+**Date:** 2026-12-03 · **Status:** accepted (owner, 2026-12-03); amended 2026-12-18: no Orca plugin is planned, and koryph starts each standalone role session itself; amended 2026-12-21: the quality target was met at 1.1.0 (2026-12-19), as the owner answered on 2026-12-21, so other projects may adopt koryph. Supersedes most of
 [0003](0003-project-assets.md); behaviour is in the [engine spec](../../specs/engine.md).
 
 ## Context
@@ -66,9 +66,6 @@ direction below.
 
 ## Revisit when
 
-- A plan's Go lines pass 1.25 per shell line they replace. That is a warning, not a stop: the
-  reviewer is asked to show what could be shorter, the owner is told, and the port continues
-  when the length is what the behaviour needs. The size target and the scope rule stay the
-  limits on growth.
 - A harness cannot read rules from a generated directory.
-- koryph becomes public: add package-manager builds.
+- koryph becomes public: add package-manager builds. Outcome (2026-12-21): koryph is public and
+  taken through Nix only; package-manager builds stay a later goal, as the table above says.

@@ -46,11 +46,16 @@ table). The choices and what they replaced:
 
 - `workflow.mk` targets, hook arguments, `lib.sh`, the `koryph.toml` keys and the doctor check
   names are an interface. A breaking change needs upgrade notes.
-- Updating needs the CLI, which needs access to this repository while it is private.
+- Updating needs the CLI, which needs access to this repository while it is private. Outcome (2026-12-21): koryph is public ([0004](0004-engine.md)), so
+  updating needs no access.
 
 ## Revisit when
 
 - A project needs to change an installed file's content rather than configure it.
 - Upgrade notes are repeatedly applied wrongly: consider coded migrations for that step.
-- The CLI needs more than one dependency or passes about 1,500 lines.
-- koryph becomes public: add downloadable binaries.
+- The CLI needs more than one dependency or passes about 1,500 lines. Outcome (2026-12-21): it has two modules under
+  [0010](0010-dependencies-and-command-line.md), and 0004 holds its size to
+  [N3](../../specs/project.md#non-functional-requirements-for-all-of-koryph).
+- koryph becomes public: add downloadable binaries. Outcome (2026-12-21): koryph is public; a release
+  is a signed tag of source that a project builds through its flake, and no binary is published
+  ([0004](0004-engine.md)).
