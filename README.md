@@ -9,16 +9,15 @@ several projects at once, on their own subscriptions and their own machines.
 
 **Status:** built on `main` is the engine: one `koryph` binary with its guards, workflow steps and
 a [compute runner](assets/docs/compute.md). [Installation](docs/user/install.md) describes how a
-project takes the engine. `v0.1.0` is its first release; [plans/](plans/) show what comes next.
+project takes the engine. [plans/](plans/) show what comes next.
 
-Running jobs under the [Orca](https://github.com/stablyai/orca) orchestrator, which shows each
-session and signals the supervisor when a job's terminal exits: **Status:** planned
-([decision](docs/decisions/0002-orca.md), [spec](specs/orca.md)).
+Orca and Rex are optional cockpit hosts that show each session
+([decision](docs/decisions/0007-cockpit-hosts.md)); a supervisor under Orca: [user guide](docs/user/orca.md).
 
 ## Quick start
 
 ```sh
-nix develop   # the pinned toolchain and koryph built from this tree
+nix develop   # the pinned toolchain and koryph's last release
 make help     # list targets
 koryph
 ```
