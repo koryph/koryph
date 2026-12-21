@@ -220,14 +220,31 @@ func (b rebase) carryOn() error {
 		return report.Refuse("the rebase", "changed but not staged, so a commit would leave the change out: "+unstaged,
 			"git add each file, then koryph rebase "+b.slug+" again", "you")
 	}
-	if head == stopped["resolved"] {
-		return b.advance("-c", "core.editor=true", "rebase", "--continue")
-	}
-	_, code, err := r.Run("-C", wt, "diff", "--cached", "--quiet", "HEAD")
+	// git rebase --continue commits what is staged without the hooks, so after a committed resolution the index, as
+	// the tree it would commit, must be HEAD's. A tree id also covers a staged gitlink and both paths of a rename.
+	tree, err := r.Must("-C", wt, "write-tree")
 	if err != nil {
 		return err
 	}
-	if code == 0 {
+	committed, err := r.Must("-C", wt, "rev-parse", "HEAD^{tree}")
+	if err != nil {
+		return err
+	}
+	same := tree == committed
+	if head == stopped["resolved"] {
+		if !same {
+			staged, err := b.files("diff", "--cached", "--name-only", "-z", "--no-renames", "--ignore-submodules=none",
+				"HEAD")
+			if err != nil {
+				return err
+			}
+			return report.Refuse("the rebase", "staged after the resolution was committed, so git would commit it "+
+				"without the hooks: "+staged, "move the change out of the worktree, git restore --staged --worktree "+
+				"each file, then koryph rebase "+b.slug+" again", "you")
+		}
+		return b.advance("-c", "core.editor=true", "rebase", "--continue")
+	}
+	if same {
 		report.Progress(b.o.Err, b.o.Log, "rebase", fmt.Sprintf("commit %.12s is empty once resolved: dropped",
 			stopped["pick"]))
 		return b.advance("rebase", "--skip")

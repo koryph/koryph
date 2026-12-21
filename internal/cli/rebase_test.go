@@ -140,6 +140,18 @@ func TestRebase(t *testing.T) {
 	if err := os.WriteFile(record, []byte(string(stopped)+"resolved "+wt.id(t, "HEAD")+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	wt.stage("docs/user/r-b.md", "staged later\n")
+	head, index := wt.id(t, "HEAD"), wt.ok(t, "write-tree")
+	t.Run("a change staged after a recorded resolution is refused naming it and left as it was", func(t *testing.T) {
+		r.fails(t, `refused the rebase: staged after the resolution was committed, so git would commit it without the `+
+			`hooks: docs/user/r-b\.md\. Next: move the change out of the worktree, git restore --staged --worktree each `+
+			`file, then koryph rebase r again \(you\)`, refusal, "koryph", "rebase", "r")
+		if staged, _ := os.ReadFile(filepath.Join(place, "docs/user/r-b.md")); wt.id(t, "HEAD") != head ||
+			wt.ok(t, "write-tree") != index || string(staged) != "staged later\n" {
+			t.Errorf("HEAD %s, index %s, docs/user/r-b.md %q", wt.id(t, "HEAD"), wt.ok(t, "write-tree"), staged)
+		}
+	})
+	wt.git("restore", "--staged", "--worktree", "docs/user/r-b.md")
 	out, code = r.status("koryph", "rebase", "r")
 	t.Run("a resolution committed before an interruption is continued and kept once", func(t *testing.T) {
 		if subjects := r.ok(t, "log", "--reverse", "--format=%s", "main..plan/r"); code != 0 ||
