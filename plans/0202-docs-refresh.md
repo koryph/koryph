@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/project.md
-status: approved
+status: done
 size: 1
 files:
   - README.md
