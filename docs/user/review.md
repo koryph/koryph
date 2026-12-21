@@ -52,4 +52,4 @@ the branch checked out, and refuses on any other branch.
 [Merge procedure](../../assets/docs/workflow.md#development-workflow), step 6. When the branch
 conflicts with `main`, `koryph merge` replays it as one commit when the whole change merges cleanly;
 otherwise `koryph rebase` (`koryph help rebase`) stops at each conflict for you to resolve
-([rebasing](../../assets/docs/rebase.md)).
+([rebasing](../../assets/docs/rebase.md)). End every session and job in the plan's worktree before the merge: it removes a clean worktree that has the branch and deletes the branch. When it has to keep them it says why, and `koryph merge <slug>` run again, without a note, finishes once that is cleared. A plan merged before koryph recorded `Branch:` leaves its branch to you, once: `git branch -D plan/<slug>`.

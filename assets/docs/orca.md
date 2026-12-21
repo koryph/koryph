@@ -24,7 +24,7 @@ flowchart TB
   J -->|"exit status and output in koryph's record"| S
   S --> V{"git and the plan's<br/>verify commands"}
   V -- fail --> R
-  V -- pass --> E["close the terminals, settle the Tasks, remove the worktree"]
+  V -- pass --> E["close the terminals, end the jobs, settle the Tasks; the merge removes the worktree"]
 ```
 
 | Step              | Command                                                                                                                                                            | Pitfall                                                                                                                                                                                                            |
@@ -43,7 +43,7 @@ flowchart TB
 | Wait for a job    | `orca terminal wait --terminal <h> --for exit --timeout-ms <n> --json`                                                                                             | `exitCode` is always 0: read koryph's record                                                                                                                                                                       |
 | Stop              | `orca terminal close --terminal <h> --json`                                                                                                                        | `worker-stop` stops nothing here. Closing drops the transcript: read it first                                                                                                                                      |
 | Settle            | `orca orchestration task-update --id <task> --status <completed or failed> --result "<text>" --json`                                                               | Needed after a stop, an `escalation` and a worker that never reported                                                                                                                                              |
-| Clean up          | `orca terminal close --worktree WT --all --json`; `git worktree remove <path>`                                                                                     | Before the merge, or `koryph merge` keeps the branch                                                                                                                                                               |
+| Clean up          | `orca terminal close --worktree WT --all --json`; `git worktree remove <path>`                                                                                     | End every session and job in the worktree before the merge, which removes it when clean; remove a given-up plan's with git                                                                                         |
 
 `WT` is `path:<absolute path of the worktree>`. The role line is
 `nix develop --command koryph role <role>`; the job line is

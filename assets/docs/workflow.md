@@ -52,8 +52,8 @@ flowchart LR
    the confirmed commit (never a merge commit) and commits the plan `done`, signed, with the
    note and the `Product:`, `Tests:`, `Docs:`, `Size:`, `Total:` (the product total of the
    confirmed commit, by the settings on `main` when the merge starts), `Base:` (the parent of
-   the plan's first commit, or of the done commit when it has none) and `Independence:` trailers.
-   It deletes `plan/<slug>` unless a worktree has it checked out or it has moved since. The note
+   the plan's first commit, or of the done commit when it has none), `Independence:` and `Branch:` (its tip)
+   trailers. It deletes the branch at that tip, with a clean worktree that has it. The note
    and `OVERSIZE` hold what [refinement](review.md#refinement) requires.
 7. **Push.** `koryph push` lists the commits that would reach `origin/main` with their
    signatures, asks for confirmation when the push is the owner's, and pushes exactly the
@@ -62,7 +62,7 @@ flowchart LR
 Only the owner (and planning sessions the owner runs) commits `specs/`, `plans/` and `docs/`
 directly on `main`.
 
-An owner-mode merge or push, the push of `koryph onboard` and every release require confirmation. Answer `y` or `yes`, in upper or lower case, on a terminal or set
+An owner-mode push, or merge that moves `main`, the push of `koryph onboard` and every release require confirmation. Answer `y` or `yes`, in upper or lower case, on a terminal or set
 `CONFIRM` to a prefix of at least 12 characters of the plan tip being merged or the `main` commit
 being pushed or tagged.
 

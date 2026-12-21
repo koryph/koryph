@@ -8,7 +8,7 @@
 keeping each commit. Whoever may merge may run it ([autonomy](workflow.md#autonomy)); where the
 merge is the owner's, the run that starts a rebase asks for confirmation. It needs the hooks enabled
 and a clean worktree; when no worktree has the branch, koryph adds one at
-`<parent of the clone>/worktrees/<slug>` and says where.
+`<parent of the clone>/worktrees/<slug>` and says where. `koryph merge` removes that worktree, as any clean one that has the branch.
 
 1. At a commit that conflicts it stops and is refused, naming the commit and each conflicted file.
 2. Resolve each file in that worktree so that both sides' intent survives: what the branch's commit
