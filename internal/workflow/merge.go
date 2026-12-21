@@ -411,7 +411,10 @@ func replay(r *git.Repo, o report.IO, slug, who, wt, fork, base, tip string) (st
 	switch {
 	case code == 1 && len(lines) > 1:
 		return "", report.Refuse("the merge", "plan/"+slug+" conflicts with "+r.Main+" in "+
-			strings.Join(lines[1:], ", "), "koryph rebase "+slug+", then koryph merge "+slug+" <NOTE> again", who)
+			strings.Join(
+				lines[1:],
+				", ",
+			), "koryph rebase "+slug+", as .koryph/docs/rebase.md says, then koryph merge "+slug+" <NOTE> again", who)
 	case code != 0 || len(lines) == 0:
 		return "", report.Fail("git merge-tree failed with exit status %d", code)
 	}

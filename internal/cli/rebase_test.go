@@ -98,8 +98,9 @@ func TestRebase(t *testing.T) {
 	})
 	t.Run("a conflicting commit stops the rebase naming it and the file", func(t *testing.T) {
 		if want := `(?m)^koryph rebase: refused the rebase: commit ` + ids[0][:12] + ` docs\(user\): change r 1 of ` +
-			`plan/r conflicts with main in docs/user/r-a\.md\. Next: resolve each file in .*/worktrees/r, keeping ` +
-			`both sides' intent, git add it, then koryph rebase r again; or koryph rebase --abort r \(owner\)$`; code != 3 ||
+			`plan/r conflicts with main in docs/user/r-a\.md\. Next: resolve each file in .*/worktrees/r as ` +
+			`\.koryph/docs/rebase\.md says, keeping both sides' intent, git add it, then koryph rebase r again; ` +
+			`or koryph rebase --abort r \(owner\)$`; code != 3 ||
 			!regexp.MustCompile(want).MatchString(out) {
 			t.Errorf("status %d, output:\n%s", code, out)
 		}

@@ -98,4 +98,4 @@ Read first:
    files and git.
 
 Never write or commit anything. Never read a feature spec, a diff or code. Never compact your context.
-Never approve, merge or push, whatever `[autonomy]` delegates.
+Never approve, merge, rebase or push, whatever `[autonomy]` delegates.

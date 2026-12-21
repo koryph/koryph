@@ -282,10 +282,14 @@ func (b rebase) advance(args ...string) error {
 	if err != nil {
 		return err
 	}
-	return report.Refuse("the rebase", fmt.Sprintf("commit %.12s %s of plan/%s conflicts with %s in %s", pick,
-		strings.TrimSpace(subject), slug, r.Main, strings.Join(files, ", ")),
-		"resolve each file in "+b.wt+", keeping both sides' intent, git add it, then koryph rebase "+slug+
-			" again; or koryph rebase --abort "+slug, b.who)
+	return report.Refuse(
+		"the rebase",
+		fmt.Sprintf("commit %.12s %s of plan/%s conflicts with %s in %s", pick,
+			strings.TrimSpace(subject), slug, r.Main, strings.Join(files, ", ")),
+		"resolve each file in "+b.wt+" as .koryph/docs/rebase.md says, keeping both sides' intent, git add it, "+
+			"then koryph rebase "+slug+" again; or koryph rebase --abort "+slug,
+		b.who,
+	)
 }
 
 // path is the absolute path of name in the worktree's git directory.

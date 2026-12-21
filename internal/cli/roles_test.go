@@ -794,7 +794,7 @@ func TestRoleLinks(t *testing.T) {
 				"Orca terminal; if they correct you, read that host's page instead."},
 		{"the steward never writes, reads the work or decides", "roles/steward.md",
 			"Never write or commit anything. Never read a feature spec, a diff or code. Never compact your context. " +
-				"Never approve, merge or push, whatever `[autonomy]` delegates."},
+				"Never approve, merge, rebase or push, whatever `[autonomy]` delegates."},
 		{"the steward's milestones", "roles/steward.md",
 			"A milestone is a merged plan, a new day, or your context past half."},
 		{"the steward refuses design without approved steering", "roles/steward.md",

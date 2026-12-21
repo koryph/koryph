@@ -40,6 +40,7 @@ export default defineConfig({
             'workflow/specs',
             'workflow/plans',
             'workflow/review',
+            'workflow/rebase',
             'workflow/testing',
           ],
         },

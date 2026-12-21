@@ -386,8 +386,12 @@ func TestMerge(t *testing.T) {
 	r.onMain("docs/user/a.md", "five\n\nx\n\ny\n\nz\n")
 	main, tip = r.id(t, "main"), r.id(t, "plan/w")
 	t.Run("a branch whose whole change conflicts is refused naming the file and koryph rebase", func(t *testing.T) {
-		r.fails(t, `refused the merge: plan/w conflicts with main in docs/user/a\.md\. Next: koryph rebase w, then `+
-			`koryph merge w <NOTE> again \(owner\)`, refusal, merging("w", "CONFIRM=x")...)
+		r.fails(
+			t,
+			`refused the merge: plan/w conflicts with main in docs/user/a\.md\. Next: koryph rebase w, `+
+				`as \.koryph/docs/rebase\.md says, then koryph merge w <NOTE> again \(owner\)`,
+			refusal,
+			merging("w", "CONFIRM=x")...)
 		if r.id(t, "main") != main || r.id(t, "plan/w") != tip {
 			t.Errorf("main %s (was %s), plan/w %s (was %s)", r.id(t, "main"), main, r.id(t, "plan/w"), tip)
 		}
