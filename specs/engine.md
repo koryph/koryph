@@ -774,7 +774,7 @@ it.
 
 - [x] AC29: `koryph approve` refuses a plan whose `verify:` is absent, a single string or a list holding an entry that is not a string, with the main branch unchanged, and approves one whose entry holding `: ` is quoted; `koryph merge` of a plan with `status: done` is refused saying it is merged, with its branch deleted or checked out, while a slug with neither plan nor branch still gets the missing-branch refusal, as does a draft plan with no branch; and a `koryph push` whose fetch of `origin` fails shows git's output above its refusal.
 
-- [ ] AC30: a merge of a branch behind the main branch, of three commits whose middle one conflicts
+- [x] AC30: a merge of a branch behind the main branch, of three commits whose middle one conflicts
   when rebased while the whole change merges cleanly, says on standard error that it replays the
   change as one commit, runs `verify:` on that commit's tree, and leaves on the main branch that
   commit, with F26's subject, body and trailers, then the done commit; a second run with `CONFIRM`
@@ -784,7 +784,7 @@ it.
   refused naming the file and `koryph rebase`, with the main branch and the branch unchanged; a
   merge while the branch is being rebased is refused.
 
-- [ ] AC31: `koryph rebase` refuses an unapproved plan or a branch commit the merge would refuse,
+- [x] AC31: `koryph rebase` refuses an unapproved plan or a branch commit the merge would refuse,
   and, without the hooks, every run but `--abort`; it refuses a worktree with uncommitted changes;
   in owner mode a refused confirmation leaves every ref and worktree unchanged; with no worktree
   holding the branch it adds one at `<parent of the clone>/worktrees/<slug>` and says so. At a
