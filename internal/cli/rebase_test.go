@@ -115,13 +115,13 @@ func TestRebase(t *testing.T) {
 	})
 	wt.git("checkout", "--", "docs/user/r-a.md")
 	wt.stage("Makefile", "all:\n#\n")
-	t.Run("a staged path outside files: is refused by the commit guard", func(t *testing.T) {
+	t.Run("a staged path outside files is refused by the commit guard", func(t *testing.T) {
 		r.fails(t, "(?s)Makefile is outside plans/r.md files:.*the commit of the resolution did not succeed", refusal,
 			"koryph", "rebase", "r")
 	})
 	wt.git("checkout", "HEAD", "--", "Makefile")
 	out, code = r.status("koryph", "rebase", "r")
-	t.Run("a resolution is committed with the message, author and trailer of its commit and stops at the next conflict",
+	t.Run("a resolution is committed with the message author and trailer of its commit and stops at the next conflict",
 		func(t *testing.T) {
 			resolved, _, _ := strings.Cut(wt.ok(t, "rev-list", "--reverse", "main..HEAD"), "\n")
 			format := "--format=%an <%ae> %ad%n%B"
