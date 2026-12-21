@@ -203,7 +203,12 @@ func (b rebase) carryOn() error {
 	if err != nil {
 		return err
 	}
-	if head = strings.TrimSpace(head); head != stopped["stop"] && head != stopped["resolved"] {
+	// Once a resolution is recorded, HEAD must be it: a reset back to the stop would drop or redo it.
+	at := stopped["stop"]
+	if stopped["resolved"] != "" {
+		at = stopped["resolved"]
+	}
+	if head = strings.TrimSpace(head); head != at {
 		if mine, err := b.committed(head, stopped); err != nil {
 			return err
 		} else if !mine {

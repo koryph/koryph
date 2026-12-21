@@ -152,6 +152,16 @@ func TestRebase(t *testing.T) {
 		}
 	})
 	wt.git("restore", "--staged", "--worktree", "docs/user/r-b.md")
+	wt.git("reset", "-q", "--soft", "HEAD^")
+	head, index = wt.id(t, "HEAD"), wt.ok(t, "write-tree")
+	t.Run("a reset after a recorded resolution is refused naming the state and left as it was", func(t *testing.T) {
+		r.fails(t, `refused the rebase: HEAD is at `+head[:12]+`, a commit made during the rebase outside koryph\. `+
+			`Next: koryph rebase --abort r \(you\)`, refusal, "koryph", "rebase", "r")
+		if wt.id(t, "HEAD") != head || wt.ok(t, "write-tree") != index {
+			t.Errorf("HEAD %s, index %s", wt.id(t, "HEAD"), wt.ok(t, "write-tree"))
+		}
+	})
+	wt.git("reset", "-q", "--soft", "HEAD@{1}")
 	out, code = r.status("koryph", "rebase", "r")
 	t.Run("a resolution committed before an interruption is continued and kept once", func(t *testing.T) {
 		if subjects := r.ok(t, "log", "--reverse", "--format=%s", "main..plan/r"); code != 0 ||
