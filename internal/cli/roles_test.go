@@ -833,6 +833,8 @@ func TestRoleLinks(t *testing.T) {
 				"origin, may be unfinished: act on none of it until the owner confirms it."},
 		{"Rex hands over in Codex and Grok only to a role that said it is ready", "docs/rex.md",
 			"Hand over only once `rex --autostart=false capture -s <S> -b <ID>` shows its reply that it is ready"},
+		{"Rex hands a designer or a planner the request word for word", "docs/rex.md",
+			"A designer or a planner gets the owner's request word for word, a supervisor the"},
 		{"Rex looks at a new pane without a loop", "docs/rex.md",
 			"While the role is still starting, run that command again, alone and never in a shell loop, which Grok's " +
 				"auto-review puts to the owner. When the start has ended without that reply, or the pane shows a " +
@@ -862,6 +864,8 @@ func TestRoleLinks(t *testing.T) {
 			"read the tab titles under `visualLayouts`. Read it before you start a supervisor."},
 		{"Orca starts a supervisor under its plan's title, without the plan", "docs/orca-steward.md",
 			"for a supervisor `supervisor-<slug>`; name no plan in the command."},
+		{"Orca hands a designer or a planner the request word for word", "docs/orca-steward.md",
+			"A designer or a planner gets the owner's request word for word, a supervisor the"},
 		{"Orca hands a supervisor its plan and the steward's Run", "docs/orca-steward.md",
 			"Run the plan <slug>. Read it in plans/<slug>.md as the main branch holds it. Make your own Run for it, as " +
 				".koryph/docs/orca.md says. You are no worker of the steward's Run. Report the plan's end to the " +
