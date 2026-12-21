@@ -248,9 +248,9 @@ interactive form:
 
 In Codex and Grok this is the first prompt. Without a plan it tells the designer and the planner to say that
 they are ready and to wait for your request. `koryph brief` prints it without the first turn. koryph tests that
-this form starts. A recorded run on macOS showed the four at work in Codex
-([Result](../../plans/0200-live-runs.md#result)); Linux and a session whose context was compacted were not tried. No
-recorded run has passed in Grok yet, so prefer Claude Code for these four. What to expect:
+this form starts. Recorded runs on macOS showed the four at work in each
+([Result](../../plans/0200-live-runs.md#result)); in Grok the onboarder committed in the clone and the steward reached
+Rex. Linux and a session whose context was compacted were not tried. What to expect:
 
 - **Codex** keeps `.git` read-only and refuses local sockets in this sandbox, so a commit and the steward's
   commands to Rex need your approval. In the recorded run Codex asked for each, and its own reviewer allowed them,

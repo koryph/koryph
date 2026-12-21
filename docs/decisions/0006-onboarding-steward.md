@@ -68,8 +68,7 @@ flowchart LR
   say so.
 - The first release with the guided start claims it with Claude Code, in a plain terminal and in Rex.
   The recorded runs of [0200](../../plans/0200-live-runs.md#result), after that release, showed the
-  steward in Orca and the four interactive roles in Codex, on macOS. The interactive start in Grok exists; its
-  recorded run is planned, and no page promises that a role works there until it has passed.
+  steward in Orca, and the four interactive roles in Codex and in Grok, all on macOS.
 
 ## Checked against 0001
 
