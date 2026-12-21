@@ -60,10 +60,12 @@ func (r *repo) worktree(t *testing.T, slug string) string {
 	return wt
 }
 
-// stays checks that plan/slug is still at tip and wt still its worktree.
+// stays checks that plan/slug is still at tip and wt still its worktree, on the disk too.
 func (r *repo) stays(t *testing.T, slug, tip, wt string) {
-	if r.id(t, "plan/"+slug) != tip || !strings.Contains(r.ok(t, "worktree", "list"), wt+" ") {
-		t.Errorf("plan/%s at %s (was %s), worktrees:\n%s", slug, r.id(t, "plan/"+slug), tip, r.ok(t, "worktree", "list"))
+	if _, err := os.Stat(wt); err != nil || r.id(t, "plan/"+slug) != tip ||
+		!strings.Contains(r.ok(t, "worktree", "list"), wt+" ") {
+		t.Errorf("plan/%s at %s (was %s), %s (%v), worktrees:\n%s", slug, r.id(t, "plan/"+slug), tip, wt, err,
+			r.ok(t, "worktree", "list"))
 	}
 }
 
@@ -426,7 +428,8 @@ func TestMerge(t *testing.T) {
 		r.stays(t, "moved", tip, moved.dir)
 	})
 
-	// Done commits made by hand, the first signed but without Branch:, the second unsigned but otherwise whole.
+	// Done commits made by hand, the first signed but without Branch:, the second unsigned but otherwise whole; each
+	// with a valid Base:.
 	for _, row := range []struct{ slug, name string }{
 		{"old", "a done commit without Branch keeps the refusal and names the deletion for the owner"},
 		{"forged", "an unsigned done commit naming the tip deletes nothing"},
@@ -437,11 +440,11 @@ func TestMerge(t *testing.T) {
 		r.git("switch", "-q", "main")
 		wt, tip := r.worktree(t, row.slug), r.id(t, "plan/"+row.slug)
 		if row.slug == "old" {
-			r.markedDone(t, row.slug, "", "key")
+			r.markedDone(t, row.slug, "Base: "+r.id(t, "main"), "key")
 		} else {
 			r.markedDone(t, row.slug, "Base: "+r.id(t, "main")+"\nBranch: "+tip, "")
 		}
-		t.Run(row.name, func(t *testing.T) {
+		refused := func(t *testing.T) {
 			_, stderr, status := r.split(t, "koryph", "merge", row.slug)
 			if status != 3 || stderr != "koryph merge: refused work on plan/"+row.slug+": plans/"+row.slug+".md on main "+
 				"has status: done, so it is already merged. Next: its done commit records no Branch: koryph can trust, "+
@@ -450,6 +453,17 @@ func TestMerge(t *testing.T) {
 				t.Errorf("status %d:\n%s", status, stderr)
 			}
 			r.stays(t, row.slug, tip, wt)
+		}
+		t.Run(row.name, func(t *testing.T) {
+			refused(t)
+			if row.slug != "old" {
+				return
+			}
+			// A later signed commit with a done record's subject and a whole record, which sets a body line, not the
+			// front matter's status, to status: done.
+			r.onMain("plans/old.md", r.ok(t, "show", "main:plans/old.md")+"\nstatus: approved\n")
+			r.markedDone(t, row.slug, "Base: "+r.id(t, "main")+"\nBranch: "+tip, "key")
+			refused(t)
 		})
 	}
 
@@ -684,8 +698,10 @@ func TestMergeDelegate(t *testing.T) {
 					if err := os.Remove(filepath.Join(wt, "notes.txt")); err != nil {
 						t.Fatal(err)
 					}
-					if out, status := r.status("koryph", "merge", row.slug); status != 0 {
-						t.Errorf("status %d:\n%s", status, out)
+					main := r.id(t, "main")
+					if stdout, stderr, status := r.split(t, "koryph", "merge", row.slug); status != 0 ||
+						r.id(t, "main") != main {
+						t.Errorf("status %d, main %s (was %s):\n%s%s", status, r.id(t, "main"), main, stdout, stderr)
 					}
 					r.gone(t, row.slug, wt)
 				})
@@ -700,10 +716,10 @@ func TestMergeDelegate(t *testing.T) {
 			if row.setting == "owner" {
 				t.Run("a done commit signed by a delegate the merge did not allow deletes nothing", func(t *testing.T) {
 					r.markedDone(t, row.slug, "Base: "+main+"\nBranch: "+tip, "delegate")
-					out, status := r.status("koryph", "merge", row.slug)
-					if status != 3 || !strings.Contains(out, "Next: its done commit records no Branch: koryph can trust") ||
+					_, stderr, status := r.split(t, "koryph", "merge", row.slug)
+					if status != 3 || !strings.Contains(stderr, "Next: its done commit records no Branch: koryph can trust") ||
 						r.id(t, "plan/"+row.slug) != tip {
-						t.Errorf("status %d, plan/%s %s (was %s):\n%s", status, row.slug, r.id(t, "plan/"+row.slug), tip, out)
+						t.Errorf("status %d, plan/%s %s (was %s):\n%s", status, row.slug, r.id(t, "plan/"+row.slug), tip, stderr)
 					}
 				})
 			}
