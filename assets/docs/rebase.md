@@ -36,6 +36,3 @@ When `main` has moved and one commit of the branch conflicts while the whole cha
 `koryph merge` replays the change as one commit on `main`, once the commit guards pass it, and says
 so; that commit's body lists the branch's subjects and keeps their trailers. Only a conflict of the
 whole change is refused, naming its files and `koryph rebase`.
-
-Known limit: step 6 of [workflow](workflow.md#development-workflow) does not name this replay, to
-keep the supervisor's start within its budget; this page holds it.

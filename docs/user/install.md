@@ -163,8 +163,14 @@ named, locks it again and commits `flake.nix` and `flake.lock` alone; the plan m
 change. The next shell entry rewrites `.koryph/`, and `koryph doctor` shows the new version.
 
 A release may add rules to the Claude baseline. `koryph doctor` then fails for users with Claude,
-naming each rule the project's `.claude/settings.json` lacks. The upgrade's plan lists that file and
-adds them.
+naming each rule the project's `.claude/settings.json` lacks, but for the rules of a step
+`[autonomy]` delegates and those `koryph.toml` waives with a reason. The upgrade's plan lists that
+file and adds them.
+
+From 1.1.0, koryph 1.2.0 adds four for `koryph rebase`, entries of `permissions.deny`:
+`Bash(koryph rebase)`, `Bash(koryph rebase *)`, `Bash(make rebase)` and `Bash(make rebase *)`.
+Doctor requires them while `[autonomy]` leaves `merge` to the owner, and none of them where it
+delegates the merge, as `koryph rebase` follows the merge.
 
 In a release build, `koryph outdated` asks koryph's repository for its release tags and prints the
 running version, the newest release and whether a newer one exists.
