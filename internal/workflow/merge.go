@@ -60,15 +60,10 @@ func Merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, 
 		return err
 	}
 	base := r.MainID
-	out, code, err := r.Run("merge-base", base, orig)
+	fork, err := forkOf(r, "the merge", slug, orig)
 	if err != nil {
 		return err
 	}
-	if code != 0 {
-		return report.Refuse("the merge", "plan/"+slug+" shares no history with "+r.Main, "branch it from "+r.Main,
-			"owner")
-	}
-	fork := strings.TrimSpace(out)
 	p, err := plan.Approved(r, slug, c)
 	if err != nil {
 		return err
@@ -124,9 +119,9 @@ func Merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, 
 	if err := refuseRebasing(r, c, slug); err != nil {
 		return err
 	}
-	if now, _, err := r.Run("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}"); err != nil {
+	if now, err := tipNow(r, slug); err != nil {
 		return err
-	} else if strings.TrimSpace(now) != orig {
+	} else if now != orig {
 		return report.Refuse("the merge", "plan/"+slug+" moved after the merge read it, so nothing was done",
 			"koryph merge "+slug+" <NOTE> again", "owner")
 	}
@@ -153,12 +148,8 @@ func Merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, 
 // branchTip is the commit plan/<slug> points at. Without the branch a merged plan says so; any other plan, or none,
 // has no branch.
 func branchTip(r *git.Repo, slug string) (string, error) {
-	out, code, err := r.Run("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
-	if err != nil {
-		return "", err
-	}
-	if code == 0 {
-		return strings.TrimSpace(out), nil
+	if tip, err := tipNow(r, slug); err != nil || tip != "" {
+		return tip, err
 	}
 	// A merge deletes the branch.
 	text, planned, err := r.OnMain("plans/" + slug + ".md")
@@ -173,6 +164,24 @@ func branchTip(r *git.Repo, slug string) (string, error) {
 		}
 	}
 	return "", report.Refuse("the merge", "there is no branch plan/"+slug, "name an existing plan branch", "owner")
+}
+
+// tipNow is the commit plan/<slug> points at now; empty without the branch.
+func tipNow(r *git.Repo, slug string) (string, error) {
+	out, _, err := r.Run("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}")
+	return strings.TrimSpace(out), err
+}
+
+// forkOf is the commit plan/<slug>, at tip, forked from main at; what is refused when they share no history.
+func forkOf(r *git.Repo, what, slug, tip string) (string, error) {
+	out, code, err := r.Run("merge-base", r.MainID, tip)
+	if err != nil {
+		return "", err
+	}
+	if code != 0 {
+		return "", report.Refuse(what, "plan/"+slug+" shares no history with "+r.Main, "branch it from "+r.Main, "owner")
+	}
+	return strings.TrimSpace(out), nil
 }
 
 // checkNote refuses a note the merge cannot record: empty, holding a scissors line, or missing a line the counts the

@@ -18,13 +18,12 @@ import (
 	"github.com/koryph/koryph/internal/setup"
 )
 
-// rebase is one run of koryph rebase on plan/<slug> in the worktree wt: who resolves a conflict, the record of
-// where koryph saw git stop, and the branch's tip before the rebase.
+// rebase is one run of koryph rebase on plan/<slug> in the worktree wt: who resolves a conflict, and old, the
+// branch's tip before the rebase.
 type rebase struct {
-	r                     *git.Repo
-	o                     report.IO
-	slug, who, wt, record string
-	old                   string
+	r                  *git.Repo
+	o                  report.IO
+	slug, who, wt, old string
 }
 
 // Rebase rebases plan/<slug> onto main in the worktree that has it, keeping each commit, and stops at each conflict
@@ -71,12 +70,11 @@ func abortRebase(r *git.Repo, o report.IO, slug, wt string, rebasing bool) error
 	if _, err := r.Must("-C", wt, "rebase", "--abort"); err != nil {
 		return err
 	}
-	tip, err := r.Must("rev-parse", "--verify", "refs/heads/plan/"+slug+"^{commit}")
-	if err != nil {
-		return err
+	tip, err := tipNow(r, slug)
+	if err == nil {
+		fmt.Fprintf(o.Out, "plan/%s is back at %.12s\n", slug, tip)
 	}
-	fmt.Fprintf(o.Out, "plan/%s is back at %.12s\n", slug, tip)
-	return nil
+	return err
 }
 
 // start checks the branch as the merge does, asks the owner in owner mode, adds a worktree when none has the
@@ -91,15 +89,10 @@ func (b rebase) start(c settings.Config) error {
 	if err != nil {
 		return err
 	}
-	out, code, err := r.Run("merge-base", r.MainID, orig)
+	fork, err := forkOf(r, "the rebase", slug, orig)
 	if err != nil {
 		return err
 	}
-	if code != 0 {
-		return report.Refuse("the rebase", "plan/"+slug+" shares no history with "+r.Main, "branch it from "+r.Main,
-			"owner")
-	}
-	fork := strings.TrimSpace(out)
 	// A range the merge would refuse is never rewritten into one it would take.
 	if err := checkCommits(r, b.o, slug, p, fork+".."+orig); err != nil {
 		return err
@@ -123,9 +116,9 @@ func (b rebase) start(c settings.Config) error {
 			return err
 		}
 	}
-	if now, err := r.Must("rev-parse", "--verify", "refs/heads/plan/"+slug+"^{commit}"); err != nil {
+	if now, err := tipNow(r, slug); err != nil {
 		return err
-	} else if strings.TrimSpace(now) != orig {
+	} else if now != orig {
 		return report.Refuse("the rebase", "plan/"+slug+" moved after it was confirmed, so nothing was rebased",
 			"koryph rebase "+slug+" again", "you")
 	}
@@ -174,7 +167,6 @@ func (b rebase) carryOn() error {
 	if err != nil {
 		return err
 	}
-	b.record = record
 	stopped := map[string]string{}
 	if text, err := os.ReadFile(record); err == nil {
 		for _, line := range strings.Split(string(text), "\n") {
@@ -245,7 +237,7 @@ func (b rebase) carryOn() error {
 	if err != nil {
 		return err
 	}
-	if err := appendRecord(record, "resolved "+resolved); err != nil {
+	if err := appendRecord(record, "resolved "+strings.TrimSpace(resolved)); err != nil {
 		return err
 	}
 	return b.advance("-c", "core.editor=true", "rebase", "--continue")
@@ -264,7 +256,7 @@ func (b rebase) advance(args ...string) error {
 		return report.Fail("cannot remove koryph's record of the rebase: %v", err)
 	}
 	if failed == nil {
-		tip, err := r.Must("rev-parse", "--verify", "refs/heads/plan/"+slug+"^{commit}")
+		tip, err := tipNow(r, slug)
 		if err != nil {
 			return err
 		}
