@@ -137,13 +137,25 @@ func FrontMatter(text string) (string, bool) {
 	return strings.Join(lines[1:end+1], "\n"), true
 }
 
+// MergedWhy is why a plan with status: done is no longer worked on.
+func MergedWhy(r *git.Repo, slug string) string {
+	return fmt.Sprintf("plans/%s.md on %s has status: done, so it is already merged", slug, r.Main)
+}
+
 func RefuseMerged(r *git.Repo, slug string) error {
 	return report.Refuse(
 		"work on plan/"+slug,
-		fmt.Sprintf("plans/%s.md on %s has status: done, so it is already merged", slug, r.Main),
+		MergedWhy(r, slug),
 		"koryph push, if origin lacks it; further work takes a new plan",
 		"owner",
 	)
+}
+
+// RefuseMergedKept refuses plan slug, done, whose branch is left and whose done commit records no Branch: that counts.
+func RefuseMergedKept(r *git.Repo, slug string) error {
+	return report.Refuse("work on plan/"+slug, MergedWhy(r, slug), "its done commit records no Branch: koryph can trust, "+
+		"so the owner deletes plan/"+slug+" once: git branch -D plan/"+slug+"; koryph push, if origin lacks it; "+
+		"further work takes a new plan", "owner")
 }
 
 // Approved returns the plan for slug when it is approved and the approval is signed.
@@ -152,11 +164,16 @@ func Approved(r *git.Repo, slug string, c settings.Config) (Plan, error) {
 	if err != nil {
 		return p, err
 	}
+	return p, RequireApproved(r, slug, p, c)
+}
+
+// RequireApproved refuses p, plan slug as read from main, unless it is approved and the approval is signed.
+func RequireApproved(r *git.Repo, slug string, p Plan, c settings.Config) error {
 	if p.Status == "done" {
-		return p, RefuseMerged(r, slug)
+		return RefuseMerged(r, slug)
 	}
 	if p.Status != "approved" {
-		return p, report.Refuse(
+		return report.Refuse(
 			"work on plan/"+slug,
 			fmt.Sprintf("plans/%s.md on %s has status '%s', not 'approved'", slug, r.Main, p.Status),
 			"koryph approve "+slug,
@@ -167,28 +184,33 @@ func Approved(r *git.Repo, slug string, c settings.Config) (Plan, error) {
 	file := "plans/" + slug + ".md"
 	last, err := r.Must("log", "-1", "--first-parent", "--format=%H %s", r.MainID, "--", file)
 	if err != nil {
-		return p, err
+		return err
 	}
 	id, subject, _ := strings.Cut(strings.TrimSpace(last), " ")
 	// It changes the status line alone: an amended approval keeps the subject and may carry an edit.
-	numstat, err := r.Must("diff", "--numstat", "--no-renames", id+"^", id)
+	statusOnly, err := setsStatus(r, id, file, "approved")
 	if err != nil {
-		return p, err
+		return err
 	}
-	diff, err := r.Must("diff", "-U0", id+"^", id)
-	if err != nil {
-		return p, err
-	}
-	statusOnly := numstat == "1\t1\t"+file+"\n" && strings.Contains(diff, "\n+status: approved\n")
 	if subject != "docs(plans): approve "+slug || !statusOnly {
-		return p, report.Refuse(
+		return report.Refuse(
 			"work on plan/"+slug,
 			fmt.Sprintf("plans/%s.md was last changed by %.7s, which is not its approval", slug, id),
 			"set status: draft in plans/"+slug+".md and commit it, then koryph approve "+slug,
 			"owner",
 		)
 	}
-	return p, RequireSigned(r, "approve", slug, id, p.Files, c, false)
+	return RequireSigned(r, "approve", slug, id, p.Files, c, false)
+}
+
+// setsStatus tells whether commit id changes file alone, and that by its status line alone, to status.
+func setsStatus(r *git.Repo, id, file, status string) (bool, error) {
+	numstat, err := r.Must("diff", "--numstat", "--no-renames", id+"^", id)
+	if err != nil {
+		return false, err
+	}
+	diff, err := r.Must("diff", "-U0", id+"^", id)
+	return numstat == "1\t1\t"+file+"\n" && strings.Contains(diff, "\n+status: "+status+"\n"), err
 }
 
 // RequireSigned refuses unless commit, plan slug's last change, is signed by a key that counts for

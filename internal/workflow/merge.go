@@ -24,7 +24,8 @@ import (
 )
 
 // Merge fast-forwards main to plan/<slug>, rebased and verified when main has moved, once the plan, its commits and
-// the reviewer's note pass, and records the merge in a done commit signed with the signing key.
+// the reviewer's note pass, and records the merge in a done commit signed with the signing key. Run on a plan already
+// done, it deletes the branch its merge left (dropMerged).
 func Merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, note string) error {
 	c, err := settings.Load(r)
 	if err != nil {
@@ -35,6 +36,21 @@ func Merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, 
 	}
 	if err := r.RequireCleanMain("the merge"); err != nil {
 		return err
+	}
+	orig, err := tipNow(r, slug)
+	if err != nil {
+		return err
+	}
+	if orig == "" {
+		_, err := branchTip(r, slug)
+		return err
+	}
+	p, err := plan.Read(r, slug)
+	if err != nil {
+		return err
+	}
+	if p.Status == "done" {
+		return dropMerged(r, o, c, slug)
 	}
 	if note == "" {
 		return report.Refuse("the merge", "no note was given", "koryph merge "+slug+" <NOTE>, NOTE being the reviewer's note",
@@ -52,10 +68,6 @@ func Merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, 
 	if err != nil {
 		return err
 	}
-	orig, err := branchTip(r, slug)
-	if err != nil {
-		return err
-	}
 	if err := refuseRebasing(r, c, slug); err != nil {
 		return err
 	}
@@ -64,8 +76,7 @@ func Merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, 
 	if err != nil {
 		return err
 	}
-	p, err := plan.Approved(r, slug, c)
-	if err != nil {
+	if err := plan.RequireApproved(r, slug, p, c); err != nil {
 		return err
 	}
 	oversize = strings.TrimSpace(report.Printable(oversize, ""))
@@ -130,16 +141,21 @@ func Merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, 
 		return err
 	}
 	message := fmt.Sprintf("docs(plans): mark %s done\n\n%s\n\nProduct: %d\nTests: %d\nDocs: %d\n"+
-		"Size: %d\nTotal: %d\nBase: %s\nIndependence: %s\n", slug, read.claims, read.n.Product, read.n.Tests,
-		read.n.Docs, p.Target(), read.all, base, level)
+		"Size: %d\nTotal: %d\nBase: %s\nIndependence: %s\nBranch: %s\n", slug, read.claims, read.n.Product,
+		read.n.Tests, read.n.Docs, p.Target(), read.all, base, level, orig)
 	if oversize != "" {
 		message += "Oversize: " + oversize + "\n"
 	}
 	if err := commitStatus(r, o, "merge", slug, "done", message, key, base, p.Files, c, oversize != ""); err != nil {
 		return err
 	}
-	if err := dropBranch(r, o, slug, orig); err != nil {
-		return err
+	if err := dropBranch(r, o, c, slug, orig); err != nil {
+		var kept report.Refusal
+		line := err.Error()
+		if errors.As(err, &kept) {
+			line = kept.Why + ". Next: " + kept.Next
+		}
+		fmt.Fprintf(o.Out, "merged, but plan/%s is kept: %s\n", slug, line)
 	}
 	fmt.Fprintln(o.Out, "merged. Push when ready: koryph push")
 	return nil
@@ -209,26 +225,6 @@ func checkNote(c settings.Config, p plan.Plan, read reading, slug, note string) 
 		return report.Refuse("the merge", fmt.Sprintf("the note states %d fix cycles, over refinement.fix_cycles: %d, "+
 			"and no line of the note starts 'Past the cycles: ' with a reason", read.used, c.Refinement.FixCycles),
 			"have the reviewer add to the note a line 'Past the cycles: ' and why the plan needed them", "you")
-	}
-	return nil
-}
-
-// dropBranch deletes plan/<slug>, which main now holds as rebased copies, so git calls it unmerged. A branch checked
-// out, or moved from orig since it was read (commits nobody confirmed), stays.
-func dropBranch(r *git.Repo, o report.IO, slug, orig string) error {
-	ref := "refs/heads/plan/" + slug
-	worktree, err := r.Must("for-each-ref", "--format=%(worktreepath)", ref)
-	if err != nil {
-		return err
-	}
-	code := 1
-	if strings.TrimSpace(worktree) == "" {
-		if _, code, err = r.Run("update-ref", "-d", ref, orig); err != nil {
-			return err
-		}
-	}
-	if code != 0 {
-		fmt.Fprintf(o.Out, "plan/%s is checked out or has moved; remove it when done: git branch -D plan/%s\n", slug, slug)
 	}
 	return nil
 }

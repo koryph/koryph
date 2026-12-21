@@ -5,6 +5,7 @@ package plan
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -125,6 +126,71 @@ func requireDone(r *git.Repo, id, first, slug string, trailer func(key string) (
 		return err
 	}
 	return RequireSigned(&atBase, "merge", slug, id, p.Files, at, oversize != "")
+}
+
+// MergedTip is the Branch: of the newest commit on main's first-parent history that marked plans/<slug>.md done, when
+// it counts: it changes the status line alone, the merge's rules at its Base: accept its signature, as koryph push
+// checks it, a key in main's trust/approvers or trust/delegates signed it, and it records one full object id. Empty
+// when it does not count.
+func MergedTip(r *git.Repo, slug string) (string, error) {
+	file := "plans/" + slug + ".md"
+	log, err := r.Must("log", "--first-parent", "--format=%H %s", r.MainID, "--", file)
+	if err != nil {
+		return "", err
+	}
+	id := ""
+	for _, m := range DoneRecord.FindAllStringSubmatch(log, -1) {
+		if m[2] == slug {
+			id = m[1]
+			break
+		}
+	}
+	if id == "" {
+		return "", nil
+	}
+	if done, err := setsStatus(r, id, file, "done"); err != nil || !done {
+		return "", err
+	}
+	// The plan's commits run back from the done commit along main, as RequireRecord walks them.
+	first := id
+	before, err := r.Must("rev-list", "--first-parent", id+"^")
+	if err != nil {
+		return "", err
+	}
+	for _, commit := range strings.Fields(before) {
+		if of, err := Of(r, commit); err != nil {
+			return "", err
+		} else if of != slug {
+			break
+		}
+		first = commit
+	}
+	trailer := func(key string) (string, error) {
+		value, err := r.Must("log", "-1", "--format=%(trailers:key="+key+",valueonly)", id)
+		return strings.TrimSpace(value), err
+	}
+	var refusal report.Refusal
+	if err := requireDone(r, id, first, slug, trailer); errors.As(err, &refusal) {
+		return "", nil
+	} else if err != nil {
+		return "", err
+	}
+	var trusted string
+	for _, list := range []string{"trust/approvers", "trust/delegates"} {
+		text, _, err := r.OnMain(list)
+		if err != nil {
+			return "", err
+		}
+		trusted += text + "\n"
+	}
+	if signed, err := r.SignedBy(id, trusted); err != nil || !signed {
+		return "", err
+	}
+	branch, err := trailer("Branch")
+	if err != nil || !regexp.MustCompile(`^([0-9a-f]{40}|[0-9a-f]{64})$`).MatchString(branch) {
+		return "", err
+	}
+	return branch, nil
 }
 
 var DoneRecord = regexp.MustCompile(`(?m)^(\S+) docs\(plans\): mark (.+) done$`)

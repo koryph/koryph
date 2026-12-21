@@ -4,6 +4,8 @@
 package cli
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -45,6 +47,48 @@ func (r *repo) rebased(t *testing.T, slug string) string {
 	id := strings.TrimSpace(r.ok(t, "-C", wt, "rev-parse", "HEAD"))
 	r.git("worktree", "remove", "-f", wt)
 	return id
+}
+
+// worktree adds a worktree on plan/slug and returns its path as git gives it.
+func (r *repo) worktree(t *testing.T, slug string) string {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wt := filepath.Join(dir, "wt-"+slug)
+	r.git("worktree", "add", "-q", wt, "plan/"+slug)
+	return wt
+}
+
+// stays checks that plan/slug is still at tip and wt still its worktree.
+func (r *repo) stays(t *testing.T, slug, tip, wt string) {
+	if r.id(t, "plan/"+slug) != tip || !strings.Contains(r.ok(t, "worktree", "list"), wt+" ") {
+		t.Errorf("plan/%s at %s (was %s), worktrees:\n%s", slug, r.id(t, "plan/"+slug), tip, r.ok(t, "worktree", "list"))
+	}
+}
+
+// gone checks that plan/slug and its worktree wt are gone, from git and from the disk.
+func (r *repo) gone(t *testing.T, slug, wt string) {
+	r.fails(t, "", nil, "rev-parse", "-q", "--verify", "plan/"+slug)
+	if _, err := os.Stat(wt); !errors.Is(err, fs.ErrNotExist) || strings.Contains(r.ok(t, "worktree", "list"), wt+" ") {
+		t.Errorf("%s stays (%v):\n%s", wt, err, r.ok(t, "worktree", "list"))
+	}
+}
+
+// markedDone commits on main, past the guards, plans/slug.md set from approved to done by a commit with a done
+// record's subject and trailers, if any; signed with keys' key unless key is empty.
+func (r *repo) markedDone(t *testing.T, slug, trailers, key string) {
+	r.stage("plans/"+slug+".md", strings.Replace(r.ok(t, "show", "main:plans/"+slug+".md"), "\nstatus: approved\n",
+		"\nstatus: done\n", 1))
+	args := []string{"commit", "-q", "--no-verify", "-m", "docs(plans): mark " + slug + " done", "-m", "fine"}
+	if trailers != "" {
+		args = append(args, "-m", trailers)
+	}
+	if key != "" {
+		args = append([]string{"-c", "gpg.format=ssh", "-c", "user.signingkey=" + filepath.Join(keys, key)},
+			append(args, "-S")...)
+	}
+	r.git(args...)
 }
 
 func (r *repo) id(t *testing.T, rev string) string {
@@ -94,6 +138,7 @@ func TestMerge(t *testing.T) {
 		r.fails(t, "holds a scissors line", refusal, merging("c", "CONFIRM="+r.id(t, "plan/c"))...)
 	})
 	r.write("note.md", note)
+	cTip := r.id(t, "plan/c")
 	t.Run("make merge fast-forwards (CONFIRM may be longer than 12)", func(t *testing.T) {
 		r.ok(t, merging("c", "CONFIRM="+r.id(t, "plan/c")[:16])...)
 	})
@@ -102,7 +147,8 @@ func TestMerge(t *testing.T) {
 			"merges at the default floor and the record says session",
 		func(t *testing.T) {
 			want := "docs(plans): mark c done\n\nround 1: fine\n\tindented[2J\nFix cycles: 0\n\n" +
-				"Product: 0\nTests: 0\nDocs: 2\nSize: 1000\nTotal: 7\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n\n"
+				"Product: 0\nTests: 0\nDocs: 2\nSize: 1000\nTotal: 7\nBase: " + r.id(t, "main~3") + "\nIndependence: session\n" +
+				"Branch: " + cTip + "\n\n"
 			if out := r.ok(t, "log", "-1", "--format=%B", "main"); out != want {
 				t.Errorf("message:\n%q", out)
 			}
@@ -270,18 +316,19 @@ func TestMerge(t *testing.T) {
 
 	r.approved(t, "h", plain)
 	r.behind(t, "h")
-	r.git("worktree", "add", "-q", filepath.Join(t.TempDir(), "wt-h"), "plan/h")
-	tip, want = r.id(t, "plan/h"), r.rebased(t, "h")
-	out, _ = r.try(merging("h", "CONFIRM="+want[:12])...)
+	wt := r.worktree(t, "h")
+	want = r.rebased(t, "h")
+	stdout, _, status := r.split(t, merging("h", "CONFIRM="+want[:12])...)
 	t.Run("a checked-out plan branch does not stop the merge", func(t *testing.T) {
 		if r.id(t, "main~1") != want {
-			t.Errorf("not merged:\n%s", out)
+			t.Errorf("not merged:\n%s", stdout)
 		}
 	})
-	t.Run("it stays where it was, and the merge says how to remove it", func(t *testing.T) {
-		if r.id(t, "plan/h") != tip || !strings.Contains(out, "git branch -D plan/h") {
-			t.Errorf("plan/h at %s (was %s):\n%s", r.id(t, "plan/h"), tip, out)
+	t.Run("a clean worktree that has the branch is removed with the branch", func(t *testing.T) {
+		if status != 0 || !strings.Contains(stdout, "\nremoved "+wt+", the worktree of plan/h\n") {
+			t.Errorf("status %d:\n%s", status, stdout)
 		}
+		r.gone(t, "h", wt)
 	})
 	r.stage("plans/q.md", "---\nstatus: draft\nsize: 1\nfiles:\n  - docs/user/*\nverify: []\n---\n")
 	r.git("commit", "-q", "--no-verify", "-m", "docs(plans): add q")
@@ -307,6 +354,105 @@ func TestMerge(t *testing.T) {
 		}
 	})
 
+	r.approved(t, "keep", plain)
+	r.behind(t, "keep")
+	keep := r.worktree(t, "keep")
+	(&repo{t, keep}).write("notes.txt", "x\n")
+	kept, want := r.id(t, "plan/keep"), r.rebased(t, "keep")
+	stdout, _, status = r.split(t, merging("keep", "CONFIRM="+want[:12])...)
+	t.Run("a worktree with an untracked file keeps the branch and is named", func(t *testing.T) {
+		if status != 0 || r.id(t, "main~1") != want || !strings.Contains(stdout, "\nmerged, but plan/keep is kept: "+keep+
+			", which has plan/keep checked out, has changes in notes.txt. Next: move what is needed out of "+keep+
+			" and restore the rest, then koryph merge keep again\nmerged. Push when ready: koryph push\n") {
+			t.Errorf("status %d:\n%s", status, stdout)
+		}
+		r.stays(t, "keep", kept, keep)
+	})
+
+	r.approved(t, "rebasing", plain)
+	r.behind(t, "rebasing")
+	rebasing := r.worktree(t, "rebasing")
+	(&repo{t, rebasing}).write("notes.txt", "x\n")
+	r.ok(t, merging("rebasing", "CONFIRM="+r.rebased(t, "rebasing")[:12])...)
+	if err := os.Remove(filepath.Join(rebasing, "notes.txt")); err != nil {
+		t.Fatal(err)
+	}
+	r.onMain("docs/user/rebasing.md", "changed on main\n")
+	// koryph rebase refuses a done plan; reapplied, the branch's commit conflicts with main's change to its copy.
+	r.try("-C", rebasing, "rebase", "-q", "--reapply-cherry-picks", "main")
+	refs, worktrees := r.ok(t, "for-each-ref"), r.ok(t, "worktree", "list")
+	t.Run("a branch being rebased is kept with its worktree", func(t *testing.T) {
+		_, stderr, status := r.split(t, "koryph", "merge", "rebasing")
+		if status != 3 || stderr != "koryph merge: refused the merge: plans/rebasing.md on main has status: done, so it "+
+			"is already merged, but plan/rebasing is kept: plan/rebasing is being rebased in "+rebasing+". Next: koryph "+
+			"rebase --abort rebasing, then koryph merge rebasing again (owner)\n" ||
+			r.ok(t, "for-each-ref") != refs || r.ok(t, "worktree", "list") != worktrees {
+			t.Errorf("status %d:\n%s", status, stderr)
+		}
+	})
+	r.git("-C", rebasing, "rebase", "--abort")
+
+	if err := os.Remove(filepath.Join(keep, "notes.txt")); err != nil {
+		t.Fatal(err)
+	}
+	main = r.id(t, "main")
+	t.Run("merging a done plan again deletes its leftover branch at the recorded tip", func(t *testing.T) {
+		stdout, _, status := r.split(t, "koryph", "merge", "keep")
+		if status != 0 || stdout != "removed "+keep+", the worktree of plan/keep\ndeleted plan/keep, which its merge "+
+			"left at "+kept[:12]+"\n" || r.id(t, "main") != main {
+			t.Errorf("status %d, main %s (was %s):\n%s", status, r.id(t, "main"), main, stdout)
+		}
+		r.gone(t, "keep", keep)
+	})
+
+	r.approved(t, "moved", plain)
+	r.startBranch("moved")
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	moved := &repo{t, r.worktree(t, "moved")}
+	moved.write("notes.txt", "x\n")
+	kept = r.id(t, "plan/moved")
+	r.ok(t, merging("moved", "CONFIRM="+kept[:12])...)
+	moved.stage("notes.txt", "x\n")
+	moved.git("commit", "-q", "--no-verify", "-m", "docs(user): late")
+	t.Run("a leftover that moved from the recorded tip is kept", func(t *testing.T) {
+		tip := r.id(t, "plan/moved")
+		_, stderr, status := r.split(t, "koryph", "merge", "moved")
+		if status != 3 || stderr != "koryph merge: refused the merge: plans/moved.md on main has status: done, so it is "+
+			"already merged, but plan/moved is kept: plan/moved moved from "+kept[:12]+", where the merge left it. Next: "+
+			"the owner deletes it: git branch -D plan/moved (owner)\n" {
+			t.Errorf("status %d:\n%s", status, stderr)
+		}
+		r.stays(t, "moved", tip, moved.dir)
+	})
+
+	// Done commits made by hand, the first signed but without Branch:, the second unsigned but otherwise whole.
+	for _, row := range []struct{ slug, name string }{
+		{"old", "a done commit without Branch keeps the refusal and names the deletion for the owner"},
+		{"forged", "an unsigned done commit naming the tip deletes nothing"},
+	} {
+		r.approved(t, row.slug, plain)
+		r.startBranch(row.slug)
+		r.commit(t)
+		r.git("switch", "-q", "main")
+		wt, tip := r.worktree(t, row.slug), r.id(t, "plan/"+row.slug)
+		if row.slug == "old" {
+			r.markedDone(t, row.slug, "", "key")
+		} else {
+			r.markedDone(t, row.slug, "Base: "+r.id(t, "main")+"\nBranch: "+tip, "")
+		}
+		t.Run(row.name, func(t *testing.T) {
+			_, stderr, status := r.split(t, "koryph", "merge", row.slug)
+			if status != 3 || stderr != "koryph merge: refused work on plan/"+row.slug+": plans/"+row.slug+".md on main "+
+				"has status: done, so it is already merged. Next: its done commit records no Branch: koryph can trust, "+
+				"so the owner deletes plan/"+row.slug+" once: git branch -D plan/"+row.slug+"; koryph push, if origin "+
+				"lacks it; further work takes a new plan (owner)\n" {
+				t.Errorf("status %d:\n%s", status, stderr)
+			}
+			r.stays(t, row.slug, tip, wt)
+		})
+	}
+
 	// y is over its size, so the note gives a reason.
 	r.write("note.md", note+"Over target: one file of data\n")
 	// 2.28 x 25 is 56.99999999999999 in floats.
@@ -331,6 +477,28 @@ func TestMerge(t *testing.T) {
 	})
 	t.Run("make merge refuses during a stopped git am", func(t *testing.T) {
 		r.fails(t, "a git am is in progress", refusal, merging("z", "CONFIRM=x")...)
+	})
+
+	r = newRepo(t)
+	r.approved(t, "home", plain)
+	r.startBranch("home")
+	r.commit(t)
+	clone, err := filepath.EvalSymlinks(r.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	linked := &repo{t, filepath.Join(t.TempDir(), "linked")}
+	r.git("worktree", "add", "-q", linked.dir, "main")
+	linked.write("note.md", note)
+	stdout, _, status = linked.split(t, merging("home", "CONFIRM="+r.id(t, "plan/home")[:12])...)
+	t.Run("a branch checked out in the clone itself is kept naming it", func(t *testing.T) {
+		if status != 0 || r.ok(t, "log", "-1", "--format=%s", "main") != "docs(plans): mark home done\n" ||
+			!strings.Contains(stdout, "\nmerged, but plan/home is kept: plan/home is checked out in "+clone+
+				", the clone's own checkout. Next: switch "+clone+" to another branch or detach it (git -C "+clone+
+				" switch --detach), then koryph merge home again\n") {
+			t.Errorf("status %d:\n%s", status, stdout)
+		}
+		r.stays(t, "home", r.id(t, "main~1"), clone)
 	})
 
 	r = newRepo(t)
@@ -501,13 +669,25 @@ func TestMergeDelegate(t *testing.T) {
 				env = append(env, "CONFIRM="+r.rebased(t, row.slug)[:12])
 			}
 			if !row.refused {
+				// An untracked file in the branch's worktree keeps both through the merge.
+				wt, tip := r.worktree(t, row.slug), r.id(t, "plan/"+row.slug)
+				(&repo{t, wt}).write("notes.txt", "x\n")
 				r.ok(t, merging(row.slug, append(env, delegate)...)...)
 				t.Run("and the done commit carries the Delegated trailer", func(t *testing.T) {
 					want := "Product: 0\nTests: 0\nDocs: 1\nSize: 1000\nTotal: 10\nBase: " + r.id(t, "main~2") +
-						"\nIndependence: session\nDelegated: merge\n\n"
+						"\nIndependence: session\nBranch: " + tip + "\nDelegated: merge\n\n"
 					if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
 						t.Errorf("trailers:\n%s", out)
 					}
+				})
+				t.Run("the retry deletes a branch whose done commit the delegate signed", func(t *testing.T) {
+					if err := os.Remove(filepath.Join(wt, "notes.txt")); err != nil {
+						t.Fatal(err)
+					}
+					if out, status := r.status("koryph", "merge", row.slug); status != 0 {
+						t.Errorf("status %d:\n%s", status, out)
+					}
+					r.gone(t, row.slug, wt)
 				})
 				return
 			}
@@ -516,6 +696,16 @@ func TestMergeDelegate(t *testing.T) {
 			if r.id(t, "main") != main || r.id(t, "plan/"+row.slug) != tip ||
 				r.ok(t, "status", "--porcelain", "--untracked-files=no") != "" {
 				t.Errorf("main %s (was %s), plan/%s %s (was %s)", r.id(t, "main"), main, row.slug, r.id(t, "plan/"+row.slug), tip)
+			}
+			if row.setting == "owner" {
+				t.Run("a done commit signed by a delegate the merge did not allow deletes nothing", func(t *testing.T) {
+					r.markedDone(t, row.slug, "Base: "+main+"\nBranch: "+tip, "delegate")
+					out, status := r.status("koryph", "merge", row.slug)
+					if status != 3 || !strings.Contains(out, "Next: its done commit records no Branch: koryph can trust") ||
+						r.id(t, "plan/"+row.slug) != tip {
+						t.Errorf("status %d, plan/%s %s (was %s):\n%s", status, row.slug, r.id(t, "plan/"+row.slug), tip, out)
+					}
+				})
 			}
 		})
 	}
@@ -701,6 +891,7 @@ func TestMergeSize(t *testing.T) {
 	}
 	r.cleanNote()
 	branch("w", "2", 2)
+	wTip := r.id(t, "plan/w")
 	t.Run("the card counts test, doc and uncounted lines apart from the product lines", func(t *testing.T) {
 		shows(
 			t,
@@ -716,7 +907,7 @@ func TestMergeSize(t *testing.T) {
 		want := "Product: 2\nTests: 4\nDocs: 5\nSize: 2\nTotal: 16\nBase: " + r.id(
 			t,
 			"main~2",
-		) + "\nIndependence: session\n\n"
+		) + "\nIndependence: session\nBranch: " + wTip + "\n\n"
 		if out := r.ok(t, "log", "-1", "--format=%(trailers:only)", "main"); out != want {
 			t.Errorf("trailers:\n%s", out)
 		}

@@ -98,10 +98,12 @@ func commandTable() []command {
 		},
 		{
 			name:     "merge",
-			operands: []string{"PLAN NOTE"},
+			operands: []string{"PLAN [NOTE]"},
 			summary:  "merge a reviewed plan's branch into the main branch",
 			help: "PLAN is the plan's slug: its branch plan/PLAN is merged. NOTE is the reviewer's note, a " +
 				"Markdown file the done commit takes in. Operands past the second are ignored.\n" +
+				"On a plan already done, NOTE may be left out: it deletes the branch the merge had to leave, when " +
+				"the done commit's Branch: names its tip.\n" +
 				helpConfirm +
 				"OVERSIZE, a reason, lets an approver's key sign a merge over the plan's size; the done commit " +
 				"records it.\n" +
