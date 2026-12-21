@@ -19,7 +19,7 @@ verify:
 The deny rule `Bash(curl *|*sh*)` is meant to stop a downloaded script being piped into a shell.
 Claude Code splits a command at `|`, `&&`, `||`, `;` and newlines and checks each part against
 deny rules on its own, so no part of `curl … | sh` contains a `|`, and the rule likely never
-matches what it was written for ([permissions]). Follows [0018](0018-review-bindings.md), which
+matches what it was written for ([permissions]). Follows 0018, which
 also edits `.claude/settings.json`. The harness baseline in [0012](0012-governance-assets.md)
 starts from this file, so it inherits the fix.
 

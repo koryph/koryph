@@ -32,7 +32,7 @@ A review of `main` at `6846b9f` found koryph growing the way decision 0001 warns
 0003 to 0017 changed 4,309 lines against 2,490 expected, and 37 to 41% of the added lines came
 from review-fix rounds. This plan removes code that guards its own features or re-implements
 what git does, without weakening any guard. It comes before [0021](0021-trim-suite.md),
-[0018](0018-review-bindings.md) and the CLI plans.
+0018 and the CLI plans.
 
 ## Why koryph, not Orca
 

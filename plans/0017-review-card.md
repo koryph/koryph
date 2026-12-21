@@ -27,7 +27,7 @@ verify:
 The first half of the [review flow](../specs/review-flow.md): the review card, its terminal
 diff, the implementer's note, and a `make merge` that verifies after rebasing instead of
 stopping. Covers AC1 to AC6. Follows [0009](0009-doctor.md); the editor and Rex bindings are
-[0018](0018-review-bindings.md).
+0018\.
 
 ## Why koryph, not Orca
 
@@ -64,7 +64,7 @@ plans nor their approvals.
 
 5. **Review worktree.** `make review P=<slug> OPEN=worktree` creates a detached worktree of the
    branch tip under `$(git rev-parse --git-common-dir)/koryph-review/<slug>`, soft-reset to the
-   merge base with `main`, so its staged changes are exactly the change. `make review-done P=<slug>` removes it. Neither the branch nor `main` moves. [0018](0018-review-bindings.md)
+   merge base with `main`, so its staged changes are exactly the change. `make review-done P=<slug>` removes it. Neither the branch nor `main` moves. 0018
    opens this worktree in an editor.
 
 6. **One-step merge.** When the branch is behind `main`, `plan.sh merge` still rebases it in its
