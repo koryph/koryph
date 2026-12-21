@@ -5,13 +5,15 @@
 
 koryph_goal := $(.DEFAULT_GOAL)
 
-.PHONY: approve merge push review diff plan-status stats doctor outdated upgrade skill setup fmt lint remote \
+.PHONY: approve merge rebase push review diff plan-status stats doctor outdated upgrade skill setup fmt lint remote \
  hosts host release
 
 approve: ## Approve plans/P.md in a signed commit; the owner's unless [autonomy] delegates it (P=slug)
 	koryph approve $(P)
 merge: ## Merge plan/P; the owner's unless [autonomy] delegates it (P=slug FILE=note [CONFIRM=id] [OVERSIZE=<reason>])
 	koryph merge "$(P)" "$(FILE)"
+rebase: ## Rebase plan/P onto main in its worktree; the owner's unless [autonomy] delegates merge (P=slug [A=--abort])
+	koryph rebase $(A) $(P)
 push: ## Push main as a fast-forward; the owner's unless [autonomy] delegates it ([CONFIRM=main's id])
 	koryph push
 review: ## Show plan/P's review card (P=slug [FILE=note])

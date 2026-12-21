@@ -109,6 +109,17 @@ func commandTable() []command {
 			run: runMerge,
 		},
 		{
+			name:     "rebase",
+			operands: []string{"PLAN"},
+			summary:  "rebase a plan's branch onto the main branch in its worktree, stopping at each conflict",
+			help: "PLAN is the plan's slug: its branch plan/PLAN is rebased in the worktree that has it checked " +
+				"out, or in one koryph adds. Run it again once each conflicted file is resolved and staged.\n" +
+				helpConfirm + helpDebug +
+				"Exit status: 0; 2 for a usage error; 3 refused, also when the rebase stops at a conflict; 4 failed.\n",
+			flags: []option{{"--abort", "stop the rebase in progress, the branch back as it was"}},
+			run:   runRebase,
+		},
+		{
 			name:     "diff",
 			operands: []string{"[PLAN]"},
 			summary:  "show a plan's change against the main branch, side by side",

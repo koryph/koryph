@@ -495,6 +495,9 @@ func (d *doctor) claude() (string, error) {
 		for _, rule := range rules {
 			// A step delegated in [autonomy] may run its koryph command and make target, so their rules are not required.
 			cmd, step, _ := strings.Cut(strings.TrimSuffix(strings.TrimSuffix(rule, ")"), " *"), " ")
+			if step == "rebase" { // koryph rebase follows the merge
+				step = "merge"
+			}
 			mine := cmd == "Bash(koryph" || cmd == "Bash(make"
 			if slices.Contains(present, rule) ||
 				mine && d.c.Autonomy[step] == "delegate" {

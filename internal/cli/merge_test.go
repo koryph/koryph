@@ -53,6 +53,28 @@ func (r *repo) id(t *testing.T, rev string) string {
 
 const plain = "size: 1000\nfiles:\n  - docs/user/*\nverify: []\n"
 
+// replayable is plan/slug, approved with front, three commits behind main: the first adds docs/user/<slug>-b.md, the
+// second changes docs/user/a.md's first line from one to two, which conflicts with main's three, and the third changes
+// it back, adds <slug>-c.md and appends the paragraph added, when given, to a.md. The whole change merges cleanly.
+func (r *repo) replayable(t *testing.T, slug, front, added string) {
+	r.onMain("docs/user/a.md", "one\n\nx\n\ny\n\nz\n")
+	r.approved(t, slug, front)
+	r.git("switch", "-q", "-c", "plan/"+slug)
+	for _, change := range [][3]string{
+		{slug + "-b.md", "b\n", "docs(user): add b"},
+		{"a.md", "two\n\nx\n\ny\n\nz\n", "docs(user): say two"},
+		{slug + "-c.md", "c\n", "docs(user): say one again"},
+	} {
+		if change[0] == slug+"-c.md" {
+			r.stage("docs/user/a.md", "one\n\nx\n\ny\n\nz\n"+added)
+		}
+		r.stage("docs/user/"+change[0], change[1])
+		r.ok(t, "commit", "-q", "-m", change[2])
+	}
+	r.git("switch", "-q", "main")
+	r.onMain("docs/user/a.md", "three\n\nx\n\ny\n\nz\n")
+}
+
 func TestMerge(t *testing.T) {
 	r := newRepo(t)
 	note := "round 1: fine\n\tindented\x1b[2J\nFix cycles: 0\n"
@@ -310,6 +332,87 @@ func TestMerge(t *testing.T) {
 	})
 	t.Run("make merge refuses during a stopped git am", func(t *testing.T) {
 		r.fails(t, "a git am is in progress", refusal, merging("z", "CONFIRM=x")...)
+	})
+
+	r = newRepo(t)
+	r.write("note.md", note)
+	mark = t.TempDir()
+	r.replayable(t, "p", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - grep -qx three docs/user/a.md && "+
+		"test -f docs/user/p-b.md && test -f docs/user/p-c.md && touch \"$MARK/verified\"\n", "")
+	main, tip = r.id(t, "main"), r.id(t, "plan/p")
+	stop := r.id(t, "plan/p~1")
+	out, _ = r.try(merging("p", "MARK="+mark)...)
+	token := regexp.MustCompile(`CONFIRM=([0-9a-f]{12})`).FindStringSubmatch(out)
+	t.Run("a behind branch whose middle commit conflicts is replayed as one commit", func(t *testing.T) {
+		if _, err := os.Stat(filepath.Join(mark, "verified")); err != nil || token == nil || !strings.Contains(out,
+			"koryph merge: commit "+stop[:12]+" of plan/p conflicts with main, but the whole change merges cleanly: "+
+				"replaying it as one commit\n") {
+			t.Fatalf("not replayed and verified (%v):\n%s", err, out)
+		}
+	})
+	t.Run("main holds the one commit then the done commit", func(t *testing.T) {
+		if token == nil {
+			t.Fatal("the first run printed no CONFIRM")
+		}
+		r.ok(t, merging("p", "MARK="+mark, "CONFIRM="+token[1])...)
+		want := "docs(user): add b\n\nkoryph merge replayed plan/p onto main as one commit: its commit \"docs(user): " +
+			"say two\" conflicts with main, and the whole change does not.\n\nThe branch's commits, oldest first:\n" +
+			"- docs(user): add b\n- docs(user): say two\n- docs(user): say one again\n\nPlan: plans/p.md\n\n"
+		if got := r.ok(t, "log", "-1", "--format=%B", "main~1"); got != want || r.id(t, "main~2") != main ||
+			r.id(t, "main~1")[:12] != token[1] || r.ok(t, "log", "-1", "--format=%s", "main") != "docs(plans): mark p done\n" {
+			t.Errorf("main:\n%s\nthe one commit's message:\n%q", r.ok(t, "log", "-3", "--format=%h %s", "main"), got)
+		}
+		r.fails(t, "", nil, "rev-parse", "-q", "--verify", "plan/p")
+	})
+
+	r.onMain("koryph.toml", "[[tool]]\nname = \"both\"\nglob = \"docs/user/*.md\"\ncheck = [\"sh\", \"-c\", "+
+		"\"for f; do grep -qx three $f && grep -qx 'added on the branch' $f && exit 1; done; exit 0\", \"sh\"]\n"+
+		"commit = true\n")
+	r.replayable(t, "q", plain, "\nadded on the branch\n")
+	main, tip = r.id(t, "main"), r.id(t, "plan/q")
+	t.Run("a replay whose merged content fails a commit guard is refused", func(t *testing.T) {
+		r.fails(t, `refused the commit: staged files fail both\.`, refusal, merging("q", "CONFIRM=x")...)
+		if r.id(t, "main") != main || r.id(t, "plan/q") != tip || strings.Count(r.ok(t, "worktree", "list"), "\n") != 1 {
+			t.Errorf("main %s, plan/q %s, worktrees:\n%s", r.id(t, "main"), r.id(t, "plan/q"), r.ok(t, "worktree", "list"))
+		}
+	})
+	r.onMain("koryph.toml", "")
+
+	r.approved(t, "w", plain)
+	r.startBranch("w")
+	r.stage("docs/user/a.md", "four\n\nx\n\ny\n\nz\n")
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	r.onMain("docs/user/a.md", "five\n\nx\n\ny\n\nz\n")
+	main, tip = r.id(t, "main"), r.id(t, "plan/w")
+	t.Run("a branch whose whole change conflicts is refused naming the file and koryph rebase", func(t *testing.T) {
+		r.fails(t, `refused the merge: plan/w conflicts with main in docs/user/a\.md\. Next: koryph rebase w, then `+
+			`koryph merge w <NOTE> again \(owner\)`, refusal, merging("w", "CONFIRM=x")...)
+		if r.id(t, "main") != main || r.id(t, "plan/w") != tip {
+			t.Errorf("main %s (was %s), plan/w %s (was %s)", r.id(t, "main"), main, r.id(t, "plan/w"), tip)
+		}
+	})
+	held := filepath.Join(t.TempDir(), "held")
+	r.git("worktree", "add", "-q", held, "plan/w")
+	r.try("-C", held, "rebase", "-q", "main")
+	t.Run("a merge while the branch is being rebased is refused", func(t *testing.T) {
+		r.fails(t, `refused the merge: plan/w is being rebased in .*/held\. Next: koryph rebase w to finish it, or `+
+			`koryph rebase --abort w \(owner\)`, refusal, merging("w", "CONFIRM=x")...)
+	})
+	r.git("-C", held, "rebase", "--abort")
+
+	r.git("config", "--unset", "core.hooksPath")
+	r.git("koryph", "setup")
+	r.write(".git/hooks/pre-rebase", "#!/bin/sh\nexit 1\n")
+	if err := os.Chmod(filepath.Join(r.dir, ".git/hooks/pre-rebase"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Run("a rebase that fails without a conflict keeps the words of git", func(t *testing.T) {
+		out, _ := r.try(merging("w", "CONFIRM=x")...)
+		if !regexp.MustCompile(`refused the merge: git rebase failed with exit status 1: error: The pre-rebase hook `+
+			`refused to rebase\. Next: `).MatchString(out) || strings.Contains(out, "replaying") {
+			t.Errorf("output:\n%s", out)
+		}
 	})
 }
 

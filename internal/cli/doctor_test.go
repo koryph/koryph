@@ -426,6 +426,25 @@ func TestHarness(t *testing.T) {
 			)
 		},
 	)
+	rebase := []string{"Bash(koryph rebase)", "Bash(koryph rebase *)", "Bash(make rebase)", "Bash(make rebase *)"}
+	c.onMain("koryph.toml", "")
+	settings(base.Permissions.Ask, without(base.Permissions.Deny, rebase...))
+	t.Run("with merge owner doctor requires the four rebase rules", func(t *testing.T) {
+		var listed []string
+		for _, rule := range rebase {
+			listed = append(listed, "deny "+rule)
+		}
+		lacks(t, "ask 0, deny 4", listed...)
+	})
+	c.onMain("koryph.toml", "[autonomy]\nmerge = \"delegate\"\n")
+	t.Run("with merge delegated the rebase rules are not required", func(t *testing.T) {
+		for _, rule := range rebase {
+			if !slices.Contains(base.Permissions.Deny, rule) {
+				t.Fatalf("the baseline lacks %s", rule)
+			}
+		}
+		c.healthy(t, env...)
+	})
 }
 
 // The steering is read from main, and its line is the only one that changes with it.

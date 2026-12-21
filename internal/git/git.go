@@ -63,12 +63,15 @@ func Open(dir, signingKey string, d report.Diagnostics) *Repo {
 
 // run runs git in the checkout's top and returns its standard output, its exit status, and its failure: what kept
 // it from running, or git's own words where it exits with another status than 0.
-func (r *Repo) run(args ...string) (string, int, error) { return r.runWith(nil, args) }
+func (r *Repo) run(args ...string) (string, int, error) { return r.runWith(nil, nil, args) }
 
-// runWith is run with git's options config before args.
-func (r *Repo) runWith(config, args []string) (string, int, error) {
+// runWith is run with git's options config before args and the variables env added to its environment.
+func (r *Repo) runWith(config, env, args []string) (string, int, error) {
 	cmd := exec.Command("git", append(config, args...)...)
 	cmd.Dir = r.Top
+	if env != nil {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	out, err := r.Diagnostics.Output(cmd)
 	if err == nil {
 		return string(out), 0, nil
@@ -126,6 +129,12 @@ func (r *Repo) Must(args ...string) (string, error) {
 	return out, err
 }
 
+// RunEnv runs git as Must does, with the variables env, each KEY=value, added to its environment.
+func (r *Repo) RunEnv(env []string, args ...string) (string, error) {
+	out, _, err := r.runWith(nil, env, args)
+	return out, err
+}
+
 // LsRemote runs git ls-remote with args and returns its standard output. unreached is git's failure in its own words,
 // empty when the remote answered; err is the failure of git that cannot run.
 func (r *Repo) LsRemote(args ...string) (out, unreached string, err error) {
@@ -159,6 +168,26 @@ func (r *Repo) Branch() (string, error) {
 		return "(detached)", nil
 	}
 	return strings.TrimPrefix(strings.TrimSpace(ref), "refs/heads/"), err
+}
+
+// Rebasing is the branch a rebase in progress in the worktree at dir rebases, such as plan/<slug>; empty when none
+// is, or when it rebases a detached HEAD, as koryph merge's own rebase does.
+func (r *Repo) Rebasing(dir string) (string, error) {
+	file, err := r.Must("-C", dir, "rev-parse", "--path-format=absolute", "--git-path", "rebase-merge/head-name")
+	if err != nil {
+		return "", err
+	}
+	name, err := os.ReadFile(strings.TrimSpace(file))
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	} else if err != nil {
+		return "", report.Fail("cannot read the rebase's branch: %v", err)
+	}
+	branch, ok := strings.CutPrefix(strings.TrimSpace(string(name)), "refs/heads/")
+	if !ok {
+		return "", nil
+	}
+	return branch, nil
 }
 
 // IdentAuthor is the author git exports to the hook's environment, --author included.
@@ -279,7 +308,7 @@ func (r *Repo) withSigners(allowed string, args ...string) (string, int, error) 
 	if err != nil {
 		return "", 0, report.Fail("cannot write %s's approvers to a temporary file: %v", r.Main, err)
 	}
-	return r.runWith([]string{"-c", "gpg.ssh.allowedSignersFile=" + signers.Name()}, args)
+	return r.runWith([]string{"-c", "gpg.ssh.allowedSignersFile=" + signers.Name()}, nil, args)
 }
 
 // SecretScan runs gitleaks with its findings on the terminal.

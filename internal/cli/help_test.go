@@ -22,6 +22,7 @@ var helpEnvironment = map[string][]string{
 	"approve":    {"PLAN_SIGNING_KEY", "HOME"},
 	"review":     {"XDG_CONFIG_HOME", "HOME"},
 	"merge":      {"CONFIRM", "OVERSIZE", "PLAN_SIGNING_KEY", "XDG_CONFIG_HOME", "HOME"},
+	"rebase":     {"CONFIRM"},
 	"diff":       nil,
 	"status":     nil,
 	"push":       {"CONFIRM"},
@@ -158,6 +159,8 @@ func TestCompletion(t *testing.T) {
 		{[]string{"koryph", ""}, names, names},
 		{[]string{"koryph", "approve", ""}, plans, nil},
 		{[]string{"koryph", "merge", ""}, plans, nil},
+		{[]string{"koryph", "rebase", ""}, plans, nil},
+		{[]string{"koryph", "rebase", "--abort", ""}, plans, nil},
 		{[]string{"koryph", "review", ""}, plans, nil},
 		{[]string{"koryph", "diff", ""}, plans, nil},
 		{[]string{"koryph", "role", "implementer", ""}, plans, nil},
@@ -279,7 +282,13 @@ func TestOperands(t *testing.T) {
 	usage := func(lines ...string) string {
 		return `^usage: ` + regexp.QuoteMeta(strings.Join(lines, "\nusage: ")) + `\n$`
 	}
-	approve, diff := usage("koryph approve PLAN"), usage("koryph diff [PLAN]")
+	approve, diff, rebase := usage(
+		"koryph approve PLAN",
+	), usage(
+		"koryph diff [PLAN]",
+	), usage(
+		"koryph rebase [--abort] PLAN",
+	)
 	skill := usage("koryph skill fetch SOURCE PATH [REF]", "koryph skill fetch NAME", "koryph skill apply")
 	noRole := func(command, name string) string {
 		return `^koryph ` + command + `: refused to start a role: there is no role '` + name + `'; the roles are ` +
@@ -342,6 +351,12 @@ func TestOperands(t *testing.T) {
 		{args: []string{"merge", "u"}, code: 3, want: `no note was given`},
 		{args: []string{"merge", "u", ""}, code: 3, want: `no note was given`},
 		{args: []string{"merge", "u", "no.md", "x"}, code: 3, want: `/no\.md' is not a readable file`},
+		{args: []string{"rebase"}, code: 2, want: rebase},
+		{args: []string{"rebase", "a", "b"}, code: 2, want: rebase},
+		{args: []string{"rebase", "--abort"}, code: 2, want: rebase},
+		{args: []string{"rebase", "--bogus", "a"}, code: 2,
+			want: `^koryph rebase: --bogus is not a flag of rebase\. Next: koryph rebase -h\n$`},
+		{args: []string{"rebase", ""}, code: 3, want: `'' is not a plan name`},
 
 		{args: []string{"role"}, code: 3, want: noRole("role", "")},
 		{args: []string{"role", ""}, code: 3, want: noRole("role", "")},

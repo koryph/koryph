@@ -12,8 +12,9 @@ import (
 const completionShells = "bash or zsh"
 
 // The scripts: {{names}} becomes the table's command names, and {{plans}} the case patterns, <word>:<command>,
-// of the words that name a plan, <word> counting koryph as 0. A plan's slug is in the second column of koryph status,
-// plans/<slug>.md, before any note; outside a project it prints nothing on standard output: only names are offered.
+// of the words that name a plan, after a flag too, <word> counting koryph as 0. A plan's slug is in the second
+// column of koryph status, plans/<slug>.md, before any note; outside a project it prints nothing on standard output:
+// only names are offered.
 const (
 	bashCompletion = `# koryph's completion for bash: source <(koryph completion bash)
 _koryph_plans() {
@@ -77,6 +78,10 @@ func completionScript(shell string) (string, bool) {
 		names = append(names, c.name)
 		if at := c.planOperand(); at > 0 {
 			plans = append(plans, strconv.Itoa(at+1)+":"+c.name)
+			// A flag before the plan moves it one word on.
+			if len(c.flags) > 0 {
+				plans = append(plans, strconv.Itoa(at+2)+":"+c.name)
+			}
 		}
 	}
 	return strings.NewReplacer("{{names}}", strings.Join(names, " "), "{{plans}}", strings.Join(plans, "|")).

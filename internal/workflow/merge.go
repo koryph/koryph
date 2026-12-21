@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/hook"
 	"github.com/koryph/koryph/internal/job"
 	"github.com/koryph/koryph/internal/plan"
 	"github.com/koryph/koryph/internal/report"
@@ -55,6 +56,9 @@ func Merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, 
 	if err != nil {
 		return err
 	}
+	if err := refuseRebasing(r, c, slug); err != nil {
+		return err
+	}
 	base := r.MainID
 	out, code, err := r.Run("merge-base", base, orig)
 	if err != nil {
@@ -86,7 +90,7 @@ func Merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, 
 	// Verification ran against the branch's base; when main has moved it proves nothing about the
 	// combined code.
 	if fork != base {
-		if tip, err = rebaseAndVerify(r, o, assets, stamp, slug, p, base, orig); err != nil {
+		if tip, err = rebaseAndVerify(r, o, assets, stamp, slug, c, p, fork, base, orig); err != nil {
 			return err
 		}
 		if err := checkCommits(r, o, slug, p, base+".."+tip); err != nil {
@@ -115,6 +119,15 @@ func Merge(r *git.Repo, o report.IO, assets fs.FS, stamp, user, oversize, slug, 
 		return err
 	} else if strings.TrimSpace(now) != base {
 		return report.Refuse("the merge", r.Main+" moved after the card was printed, so nothing was done",
+			"koryph merge "+slug+" <NOTE> again", "owner")
+	}
+	if err := refuseRebasing(r, c, slug); err != nil {
+		return err
+	}
+	if now, _, err := r.Run("rev-parse", "--verify", "--quiet", "refs/heads/plan/"+slug+"^{commit}"); err != nil {
+		return err
+	} else if strings.TrimSpace(now) != orig {
+		return report.Refuse("the merge", "plan/"+slug+" moved after the merge read it, so nothing was done",
 			"koryph merge "+slug+" <NOTE> again", "owner")
 	}
 	// The confirmed commit, not whatever the branch points at by now.
@@ -270,15 +283,35 @@ func checkCommits(r *git.Repo, o report.IO, slug string, p plan.Plan, rng string
 	return nil
 }
 
-// rebaseAndVerify rebases tip onto base in a temporary worktree, runs the plan's verify: commands there, and returns
-// the rebased tip. The worktree is removed on every way out; a removal that fails joins the first failure.
+// refuseRebasing refuses while a rebase of plan/<slug> is in progress, whose end would move the branch.
+func refuseRebasing(r *git.Repo, c settings.Config, slug string) error {
+	wt, rebasing, err := planWorktree(r, slug)
+	if err != nil || !rebasing {
+		return err
+	}
+	return report.Refuse("the merge", "plan/"+slug+" is being rebased in "+wt,
+		"koryph rebase "+slug+" to finish it, or koryph rebase --abort "+slug, mergeWho(c))
+}
+
+// mergeWho is who merges, and so rebases: you where [autonomy] delegates the merge, else the owner.
+func mergeWho(c settings.Config) string {
+	if c.Autonomy["merge"] == "delegate" {
+		return "you"
+	}
+	return "owner"
+}
+
+// rebaseAndVerify makes tip, forked from main at fork, rebased onto base in a temporary worktree, runs the plan's
+// verify: commands there, and returns the rebased tip. The worktree is removed on every way out; a removal that
+// fails joins the first failure.
 func rebaseAndVerify(
 	r *git.Repo,
 	o report.IO,
 	assets fs.FS,
 	stamp, slug string,
+	c settings.Config,
 	p plan.Plan,
-	base, tip string,
+	fork, base, tip string,
 ) (rebased string, err error) {
 	if !p.Listed() {
 		return "", report.Refuse(
@@ -301,19 +334,7 @@ func rebaseAndVerify(
 		_, removal := r.Must("worktree", "remove", "--force", wt)
 		err = report.Undone(err, removal, "the temporary worktree "+wt)
 	}()
-	// Author dates make the rebased ids reproducible.
-	if _, code, err := r.Run("-C", wt, "rebase", "--quiet", "--committer-date-is-author-date", base); err != nil {
-		return "", err
-	} else if code != 0 {
-		return "", report.Refuse(
-			"the merge",
-			"plan/"+slug+" conflicts with "+r.Main,
-			"resolve it on the branch, then koryph merge "+slug+" <NOTE> again",
-			"owner",
-		)
-	}
-	// Read before any command runs: a commit a verify command makes is not what was verified.
-	head, err := r.Must("-C", wt, "rev-parse", "HEAD")
+	head, err := replay(r, o, slug, mergeWho(c), wt, fork, base, tip)
 	if err != nil {
 		return "", err
 	}
@@ -343,5 +364,102 @@ func rebaseAndVerify(
 			return "", report.Fail("cannot run verify command '%s': %v", command, err)
 		}
 	}
-	return strings.TrimSpace(head), nil
+	return head, nil
+}
+
+// replay makes in the temporary worktree wt, at tip, plan/<slug> rebased onto base commit by commit or, when a commit
+// conflicts but the whole change from fork merges cleanly, as one commit the commit guards pass; it returns the
+// commit made, read before any verify: command runs, since a commit one makes is not what was verified.
+func replay(r *git.Repo, o report.IO, slug, who, wt, fork, base, tip string) (string, error) {
+	// Author dates make the rebased ids reproducible.
+	_, failed := r.Must("-C", wt, "rebase", "--quiet", "--committer-date-is-author-date", base)
+	if failed == nil {
+		head, err := r.Must("-C", wt, "rev-parse", "HEAD")
+		return strings.TrimSpace(head), err
+	}
+	stop, _, err := conflict(r, wt)
+	if err != nil {
+		return "", err
+	}
+	if stop == "" {
+		return "", report.Refuse(
+			"the merge",
+			strings.TrimSuffix(report.Why(failed), "."),
+			"fix what git reports, then koryph merge "+slug+
+				" <NOTE> again",
+			who,
+		)
+	}
+	if _, err := r.Must("-C", wt, "rebase", "--abort"); err != nil {
+		return "", report.Undone(failed, err, "the temporary worktree "+wt)
+	}
+	// Exit status 0 is a clean merge and 1 a conflict, the tree's id first and the conflicted files after it.
+	out, code, err := r.Run("merge-tree", "--write-tree", "--name-only", "--no-messages", "--merge-base="+fork, base, tip)
+	if err != nil {
+		return "", err
+	}
+	lines := slices.DeleteFunc(strings.Split(out, "\n"), func(line string) bool { return line == "" })
+	switch {
+	case code == 1 && len(lines) > 1:
+		return "", report.Refuse("the merge", "plan/"+slug+" conflicts with "+r.Main+" in "+
+			strings.Join(lines[1:], ", "), "koryph rebase "+slug+", then koryph merge "+slug+" <NOTE> again", who)
+	case code != 0 || len(lines) == 0:
+		return "", report.Fail("git merge-tree failed with exit status %d", code)
+	}
+	report.Progress(o.Err, o.Log, "merge", fmt.Sprintf("commit %.12s of plan/%s conflicts with %s, but the whole "+
+		"change merges cleanly: replaying it as one commit", stop, slug, r.Main))
+	message, err := replayMessage(r, slug, stop, fork+".."+tip)
+	if err != nil {
+		return "", err
+	}
+	author, err := r.Must("log", "-1", "--date=raw", "--format=%an%x00%ae%x00%ad", tip)
+	if err != nil {
+		return "", err
+	}
+	ident := strings.Split(strings.TrimSuffix(author, "\n"), "\x00")
+	if _, err := r.Must("-C", wt, "checkout", "--quiet", "--detach", base); err != nil {
+		return "", err
+	}
+	if _, err := r.Must("-C", wt, "read-tree", "--reset", "-u", lines[0]); err != nil {
+		return "", err
+	}
+	if err := hook.CheckCommit(git.Open(wt, "", r.Diagnostics), o, slug, ident[1], message); err != nil {
+		return "", err
+	}
+	// The committer is the user, dated as the tip's author, so the same branch and main give the same id.
+	id, err := r.RunEnv([]string{"GIT_AUTHOR_NAME=" + ident[0], "GIT_AUTHOR_EMAIL=" + ident[1],
+		"GIT_AUTHOR_DATE=" + ident[2], "GIT_COMMITTER_DATE=" + ident[2]}, "commit-tree", lines[0], "-p", base, "-m", message)
+	if err != nil {
+		return "", err
+	}
+	id = strings.TrimSpace(id)
+	_, err = r.Must("-C", wt, "checkout", "--quiet", "--detach", id)
+	return id, err
+}
+
+// replayMessage is the message of the one commit replaying rng, plan/<slug>'s commits, whose commit stop conflicts:
+// the first commit's subject, why, every subject, and each distinct trailer line once, in the order it first appears.
+func replayMessage(r *git.Repo, slug, stop, rng string) (string, error) {
+	subjects, err := r.Must("log", "--reverse", "--format=%s", rng)
+	if err != nil {
+		return "", err
+	}
+	stopped, err := r.Must("log", "-1", "--format=%s", stop)
+	if err != nil {
+		return "", err
+	}
+	trailers, err := r.Must("log", "--reverse", "--format=%(trailers:only,unfold)", rng)
+	if err != nil {
+		return "", err
+	}
+	list := strings.Split(strings.TrimSuffix(subjects, "\n"), "\n")
+	var kept []string
+	for _, line := range strings.Split(trailers, "\n") {
+		if line != "" && !slices.Contains(kept, line) {
+			kept = append(kept, line)
+		}
+	}
+	return fmt.Sprintf("%s\n\nkoryph merge replayed plan/%s onto %s as one commit: its commit \"%s\" conflicts with %s, "+
+		"and the whole change does not.\n\nThe branch's commits, oldest first:\n- %s\n\n%s\n", list[0], slug, r.Main,
+		strings.TrimSpace(stopped), r.Main, strings.Join(list, "\n- "), strings.Join(kept, "\n")), nil
 }

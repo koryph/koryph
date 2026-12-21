@@ -21,6 +21,15 @@ import (
 
 // CommitMsg checks the subject and adds the trailers the branch's plan decides.
 func CommitMsg(r *git.Repo, file string) error {
+	b, err := commitBranch(r)
+	if err != nil {
+		return err
+	}
+	return commitMsg(r, file, b)
+}
+
+// commitMsg is the commit-msg hook's checks of the message in file, for a commit on branch b.
+func commitMsg(r *git.Repo, file, b string) error {
 	text, err := os.ReadFile(file)
 	if err != nil {
 		return report.Fail("cannot read the commit message: %v", err)
@@ -59,10 +68,6 @@ func CommitMsg(r *git.Repo, file string) error {
 			"shorten the subject",
 			"you",
 		)
-	}
-	b, err := r.Branch()
-	if err != nil {
-		return err
 	}
 	if slug, onPlan := strings.CutPrefix(b, "plan/"); onPlan {
 		return planTrailers(r, file, slug)

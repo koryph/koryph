@@ -194,6 +194,13 @@ func runMerge(in invocation) int {
 	})
 }
 
+func runRebase(in invocation) int {
+	if len(in.args) != 1 {
+		return usageError(in.o, in.c.usage())
+	}
+	return in.onRepo(func(r *git.Repo) error { return workflow.Rebase(r, in.o, in.args[0], in.flags["abort"]) })
+}
+
 func runDiff(in invocation) int {
 	if len(in.args) > 1 {
 		return usageError(in.o, in.c.usage())

@@ -4,6 +4,7 @@
 package hook
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -20,25 +21,66 @@ import (
 // author in main's trust lists, and the index free of secrets and formatted.
 func PreCommit(r *git.Repo, o report.IO, author func() (string, error)) func() error {
 	return func() error {
-		c, err := settings.Load(r)
+		b, err := commitBranch(r)
 		if err != nil {
 			return err
 		}
-		if err := checkScope(r, o, c); err != nil {
-			return err
-		}
-		a, err := author()
-		if err != nil {
-			return err
-		}
-		if err := plan.RequireAuthor(r, a); err != nil {
-			return err
-		}
-		if err := r.SecretScan(o, "--staged"); err != nil {
-			return err
-		}
-		return checkFormat(r, o, c)
+		return preCommit(r, o, b, author)
 	}
+}
+
+// CheckCommit refuses where the hooks would refuse a commit on plan/<slug> of the staged index, by author, with
+// message: koryph merge's replay of a branch as one commit, which no git commit makes.
+func CheckCommit(r *git.Repo, o report.IO, slug, author, message string) error {
+	b := "plan/" + slug
+	if err := preCommit(r, o, b, func() (string, error) { return author, nil }); err != nil {
+		return err
+	}
+	file, err := os.CreateTemp("", "koryph-message")
+	if err == nil {
+		defer os.Remove(file.Name())
+		_, err = file.WriteString(message)
+		err = errors.Join(err, file.Close())
+	}
+	if err != nil {
+		return report.Fail("cannot write the commit message to a temporary file: %v", err)
+	}
+	return commitMsg(r, file.Name(), b)
+}
+
+// preCommit is the pre-commit hook's checks of a commit on branch b.
+func preCommit(r *git.Repo, o report.IO, b string, author func() (string, error)) error {
+	c, err := settings.Load(r)
+	if err != nil {
+		return err
+	}
+	if err := checkScope(r, o, c, b); err != nil {
+		return err
+	}
+	a, err := author()
+	if err != nil {
+		return err
+	}
+	if err := plan.RequireAuthor(r, a); err != nil {
+		return err
+	}
+	if err := r.SecretScan(o, "--staged"); err != nil {
+		return err
+	}
+	return checkFormat(r, o, c)
+}
+
+// commitBranch is the branch a commit lands on: the checkout's, or, while koryph rebase stops on a detached HEAD,
+// the branch being rebased.
+func commitBranch(r *git.Repo) (string, error) {
+	b, err := r.Branch()
+	if err != nil || b != "(detached)" {
+		return b, err
+	}
+	if rebased, err := r.Rebasing(r.Top); err != nil || rebased != "" {
+		return rebased, err
+	}
+	return b, nil
 }
 
 // staged is the paths git diff --cached names with args, NUL-separated, or nil when it names none.
@@ -50,9 +92,9 @@ func staged(r *git.Repo, args ...string) ([]string, error) {
 	return strings.Split(strings.TrimSuffix(out, "\x00"), "\x00"), nil
 }
 
-// checkScope refuses a commit of a path under .koryph/, on a branch that is neither main nor an approved plan's, or of
-// a path out of the branch's scope.
-func checkScope(r *git.Repo, o report.IO, c settings.Config) error {
+// checkScope refuses a commit of a path under .koryph/, on a branch b that is neither main nor an approved plan's, or
+// of a path out of the branch's scope.
+func checkScope(r *git.Repo, o report.IO, c settings.Config, b string) error {
 	// koryph enter writes .koryph/; a commit may only delete what an earlier release had committed there.
 	generated, err := staged(r, "--diff-filter=d", "--", ".koryph/")
 	if err != nil {
@@ -66,10 +108,6 @@ func checkScope(r *git.Repo, o report.IO, c settings.Config) error {
 			"git restore --staged "+p,
 			"you",
 		)
-	}
-	b, err := r.Branch()
-	if err != nil {
-		return err
 	}
 	slug, onPlan := strings.CutPrefix(b, "plan/")
 	if onPlan {
