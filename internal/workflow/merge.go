@@ -381,7 +381,8 @@ func rebaseAndVerify(
 // commit made, read before any verify: command runs, since a commit one makes is not what was verified.
 func replay(r *git.Repo, o report.IO, slug, who, wt, fork, base, tip string) (string, error) {
 	// Author dates make the rebased ids reproducible.
-	_, failed := r.Must("-C", wt, "rebase", "--quiet", "--committer-date-is-author-date", base)
+	_, failed := r.Must("-C", wt, "rebase", "--quiet", "--committer-date-is-author-date",
+		"--reapply-cherry-picks", base)
 	if failed == nil {
 		head, err := r.Must("-C", wt, "rev-parse", "HEAD")
 		return strings.TrimSpace(head), err
@@ -435,7 +436,7 @@ func replay(r *git.Repo, o report.IO, slug, who, wt, fork, base, tip string) (st
 	if _, err := r.Must("-C", wt, "read-tree", "--reset", "-u", lines[0]); err != nil {
 		return "", err
 	}
-	if err := hook.CheckCommit(git.Open(wt, "", r.Diagnostics), o, slug, ident[1], message); err != nil {
+	if message, err = hook.CheckCommit(git.Open(wt, "", r.Diagnostics), o, slug, ident[1], message); err != nil {
 		return "", err
 	}
 	// The committer is the user, dated as the tip's author, so the same branch and main give the same id.

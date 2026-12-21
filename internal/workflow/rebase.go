@@ -122,6 +122,12 @@ func (b rebase) start(c settings.Config) error {
 		return report.Refuse("the rebase", "plan/"+slug+" moved after it was confirmed, so nothing was rebased",
 			"koryph rebase "+slug+" again", "you")
 	}
+	// The worktree may have switched branch while the owner was asked.
+	if checked, err := r.Must("-C", b.wt, "symbolic-ref", "--quiet", "HEAD"); err != nil ||
+		strings.TrimSpace(checked) != "refs/heads/plan/"+slug {
+		return report.Refuse("the rebase", b.wt+" no longer has plan/"+slug+" checked out, so nothing was rebased",
+			"koryph rebase "+slug+" again", "you")
+	}
 	b.old = orig
 	return b.advance("rebase", "--quiet", "--no-update-refs", "--reapply-cherry-picks", r.MainID)
 }
@@ -196,10 +202,7 @@ func (b rebase) carryOn() error {
 	if err != nil {
 		return err
 	}
-	switch head = strings.TrimSpace(head); {
-	case head == stopped["resolved"]:
-		return b.advance("-c", "core.editor=true", "rebase", "--continue")
-	case head != stopped["stop"]:
+	if head = strings.TrimSpace(head); head != stopped["stop"] && head != stopped["resolved"] {
 		return report.Refuse("the rebase", fmt.Sprintf("HEAD is at %.12s, a commit made during the rebase outside "+
 			"koryph", head), "koryph rebase --abort "+b.slug, "you")
 	}
@@ -216,6 +219,9 @@ func (b rebase) carryOn() error {
 	} else if unstaged != "" {
 		return report.Refuse("the rebase", "changed but not staged, so a commit would leave the change out: "+unstaged,
 			"git add each file, then koryph rebase "+b.slug+" again", "you")
+	}
+	if head == stopped["resolved"] {
+		return b.advance("-c", "core.editor=true", "rebase", "--continue")
 	}
 	_, code, err := r.Run("-C", wt, "diff", "--cached", "--quiet", "HEAD")
 	if err != nil {
@@ -326,7 +332,7 @@ func conflict(r *git.Repo, wt string) (string, []string, error) {
 	}
 	unmerged, err := r.Must("-C", wt, "diff", "--name-only", "--diff-filter=U", "-z")
 	files := strings.FieldsFunc(unmerged, func(r rune) bool { return r == 0 })
-	if err != nil || files == nil {
+	if err != nil || len(files) == 0 {
 		return "", nil, err
 	}
 	return strings.TrimSpace(pick), files, nil

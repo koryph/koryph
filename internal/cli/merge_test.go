@@ -41,7 +41,7 @@ func (r *repo) behind(t *testing.T, slug string) {
 func (r *repo) rebased(t *testing.T, slug string) string {
 	wt := filepath.Join(t.TempDir(), "wt")
 	r.git("worktree", "add", "-q", "--detach", wt, "plan/"+slug)
-	r.git("-C", wt, "rebase", "-q", "--committer-date-is-author-date", "main")
+	r.git("-C", wt, "rebase", "-q", "--committer-date-is-author-date", "--reapply-cherry-picks", "main")
 	id := strings.TrimSpace(r.ok(t, "-C", wt, "rev-parse", "HEAD"))
 	r.git("worktree", "remove", "-f", wt)
 	return id
@@ -55,22 +55,21 @@ const plain = "size: 1000\nfiles:\n  - docs/user/*\nverify: []\n"
 
 // replayable is plan/slug, approved with front, three commits behind main: the first adds docs/user/<slug>-b.md, the
 // second changes docs/user/a.md's first line from one to two, which conflicts with main's three, and the third changes
-// it back, adds <slug>-c.md and appends the paragraph added, when given, to a.md. The whole change merges cleanly.
+// it back, adds <slug>-c.md and appends the paragraph added, when given, to a.md. The whole change merges cleanly. The
+// first and third commits carry the same Co-Authored-By trailer, and the third has its own author and date.
 func (r *repo) replayable(t *testing.T, slug, front, added string) {
 	r.onMain("docs/user/a.md", "one\n\nx\n\ny\n\nz\n")
 	r.approved(t, slug, front)
 	r.git("switch", "-q", "-c", "plan/"+slug)
-	for _, change := range [][3]string{
-		{slug + "-b.md", "b\n", "docs(user): add b"},
-		{"a.md", "two\n\nx\n\ny\n\nz\n", "docs(user): say two"},
-		{slug + "-c.md", "c\n", "docs(user): say one again"},
-	} {
-		if change[0] == slug+"-c.md" {
-			r.stage("docs/user/a.md", "one\n\nx\n\ny\n\nz\n"+added)
-		}
-		r.stage("docs/user/"+change[0], change[1])
-		r.ok(t, "commit", "-q", "-m", change[2])
-	}
+	pat := "Co-Authored-By: Pat <pat@example.com>"
+	r.stage("docs/user/"+slug+"-b.md", "b\n")
+	r.ok(t, "commit", "-q", "-m", "docs(user): add b", "-m", pat)
+	r.stage("docs/user/a.md", "two\n\nx\n\ny\n\nz\n")
+	r.ok(t, "commit", "-q", "-m", "docs(user): say two")
+	r.stage("docs/user/a.md", "one\n\nx\n\ny\n\nz\n"+added)
+	r.stage("docs/user/"+slug+"-c.md", "c\n")
+	r.ok(t, "GIT_AUTHOR_NAME=Dev", "GIT_AUTHOR_EMAIL=dev@example.com", "GIT_AUTHOR_DATE=2026-02-02T00:00:00Z", "commit",
+		"-q", "-m", "docs(user): say one again", "-m", pat)
 	r.git("switch", "-q", "main")
 	r.onMain("docs/user/a.md", "three\n\nx\n\ny\n\nz\n")
 }
@@ -340,7 +339,7 @@ func TestMerge(t *testing.T) {
 	r.replayable(t, "p", "size: 1000\nfiles:\n  - docs/user/*\nverify:\n  - grep -qx three docs/user/a.md && "+
 		"test -f docs/user/p-b.md && test -f docs/user/p-c.md && touch \"$MARK/verified\"\n", "")
 	main, tip = r.id(t, "main"), r.id(t, "plan/p")
-	stop := r.id(t, "plan/p~1")
+	stop, author := r.id(t, "plan/p~1"), r.ok(t, "log", "-1", "--format=%an <%ae> %ad", "plan/p")
 	out, _ = r.try(merging("p", "MARK="+mark)...)
 	token := regexp.MustCompile(`CONFIRM=([0-9a-f]{12})`).FindStringSubmatch(out)
 	t.Run("a behind branch whose middle commit conflicts is replayed as one commit", func(t *testing.T) {
@@ -357,8 +356,10 @@ func TestMerge(t *testing.T) {
 		r.ok(t, merging("p", "MARK="+mark, "CONFIRM="+token[1])...)
 		want := "docs(user): add b\n\nkoryph merge replayed plan/p onto main as one commit: its commit \"docs(user): " +
 			"say two\" conflicts with main, and the whole change does not.\n\nThe branch's commits, oldest first:\n" +
-			"- docs(user): add b\n- docs(user): say two\n- docs(user): say one again\n\nPlan: plans/p.md\n\n"
+			"- docs(user): add b\n- docs(user): say two\n- docs(user): say one again\n\n" +
+			"Co-Authored-By: Pat <pat@example.com>\nPlan: plans/p.md\n\n"
 		if got := r.ok(t, "log", "-1", "--format=%B", "main~1"); got != want || r.id(t, "main~2") != main ||
+			r.ok(t, "log", "-1", "--format=%an <%ae> %ad", "main~1") != author ||
 			r.id(t, "main~1")[:12] != token[1] || r.ok(t, "log", "-1", "--format=%s", "main") != "docs(plans): mark p done\n" {
 			t.Errorf("main:\n%s\nthe one commit's message:\n%q", r.ok(t, "log", "-3", "--format=%h %s", "main"), got)
 		}
@@ -404,6 +405,19 @@ func TestMerge(t *testing.T) {
 			`koryph rebase --abort w \(owner\)`, refusal, merging("w", "CONFIRM=x")...)
 	})
 	r.git("-C", held, "rebase", "--abort")
+
+	// main takes the same change as the branch's commit, then reverts it.
+	r.approved(t, "v", plain)
+	r.startBranch("v")
+	r.commit(t)
+	r.git("switch", "-q", "main")
+	r.onMain("docs/user/v.md", "v\n")
+	r.git("rm", "-q", "docs/user/v.md")
+	r.git("commit", "-q", "--no-verify", "-m", "test: revert v")
+	t.Run("a commit whose copy main took and reverted is kept by the rebase", func(t *testing.T) {
+		r.ok(t, merging("v", "CONFIRM="+r.rebased(t, "v")[:12])...)
+		r.ok(t, "cat-file", "-e", "main:docs/user/v.md")
+	})
 
 	r.git("config", "--unset", "core.hooksPath")
 	r.git("koryph", "setup")

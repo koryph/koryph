@@ -207,4 +207,17 @@ func TestRebase(t *testing.T) {
 			t.Errorf("a record exists, or plan/g moved to %s", r.id(t, "plan/g"))
 		}
 	})
+	// The second commit adds g-b.md, which an untracked file in the worktree is in the way of.
+	os.Remove(filepath.Join(r.dir, ".git/hooks/pre-rebase"))
+	g := &repo{t, filepath.Join(filepath.Dir(r.dir), "worktrees", "g")}
+	r.status("CONFIRM="+ids[2][:12], "koryph", "rebase", "g")
+	g.stage("docs/user/g-a.md", "two and three\n")
+	g.write("docs/user/g-b.md", "in the way\n")
+	t.Run("a rebase that stops without a conflict path keeps the words of git and records nothing", func(t *testing.T) {
+		r.fails(t, `refused the rebase: git rebase failed with exit status 1: .*untracked working tree files would be `+
+			`overwritten.*Next: koryph rebase --abort g \(you\)`, refusal, "koryph", "rebase", "g")
+		if _, err := os.Stat(r.gitPath(t, g.dir, "rebase-merge/koryph-stop")); err == nil {
+			t.Errorf("a record exists")
+		}
+	})
 }

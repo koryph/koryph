@@ -30,11 +30,12 @@ func PreCommit(r *git.Repo, o report.IO, author func() (string, error)) func() e
 }
 
 // CheckCommit refuses where the hooks would refuse a commit on plan/<slug> of the staged index, by author, with
-// message: koryph merge's replay of a branch as one commit, which no git commit makes.
-func CheckCommit(r *git.Repo, o report.IO, slug, author, message string) error {
+// message: koryph merge's replay of a branch as one commit, which no git commit makes. It returns the message as the
+// commit-msg hook leaves it.
+func CheckCommit(r *git.Repo, o report.IO, slug, author, message string) (string, error) {
 	b := "plan/" + slug
 	if err := preCommit(r, o, b, func() (string, error) { return author, nil }); err != nil {
-		return err
+		return "", err
 	}
 	file, err := os.CreateTemp("", "koryph-message")
 	if err == nil {
@@ -43,9 +44,16 @@ func CheckCommit(r *git.Repo, o report.IO, slug, author, message string) error {
 		err = errors.Join(err, file.Close())
 	}
 	if err != nil {
-		return report.Fail("cannot write the commit message to a temporary file: %v", err)
+		return "", report.Fail("cannot write the commit message to a temporary file: %v", err)
 	}
-	return commitMsg(r, file.Name(), b)
+	if err := commitMsg(r, file.Name(), b); err != nil {
+		return "", err
+	}
+	checked, err := os.ReadFile(file.Name())
+	if err != nil {
+		return "", report.Fail("cannot read the commit message back: %v", err)
+	}
+	return string(checked), nil
 }
 
 // preCommit is the pre-commit hook's checks of a commit on branch b.
