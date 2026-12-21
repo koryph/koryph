@@ -4,6 +4,7 @@
 package workflow
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"os"
@@ -203,8 +204,17 @@ func (b rebase) carryOn() error {
 		return err
 	}
 	if head = strings.TrimSpace(head); head != stopped["stop"] && head != stopped["resolved"] {
-		return report.Refuse("the rebase", fmt.Sprintf("HEAD is at %.12s, a commit made during the rebase outside "+
-			"koryph", head), "koryph rebase --abort "+b.slug, "you")
+		if mine, err := b.committed(head, stopped); err != nil {
+			return err
+		} else if !mine {
+			return report.Refuse("the rebase", fmt.Sprintf("HEAD is at %.12s, a commit made during the rebase outside "+
+				"koryph", head), "koryph rebase --abort "+b.slug, "you")
+		}
+		// A run ended between koryph's commit of the resolution and its record of it.
+		if err := appendRecord(record, "resolved "+head); err != nil {
+			return err
+		}
+		stopped["resolved"] = head
 	}
 	unmerged, err := b.files("diff", "--name-only", "--diff-filter=U", "-z")
 	if err != nil {
@@ -249,10 +259,23 @@ func (b rebase) carryOn() error {
 			stopped["pick"]))
 		return b.advance("rebase", "--skip")
 	}
+	// The attempt's id, in HEAD's reflog entry, lets a later run know the commit as koryph's.
+	attempt := rand.Text()
+	if err := appendRecord(record, "committing "+attempt+" "+strings.TrimSpace(tree)); err != nil {
+		return err
+	}
 	// The hooks run: the commit is checked as on plan/<slug>, and keeps the message, trailers, author and date.
 	commit := exec.Command("git", "-C", wt, "commit", "--quiet", "-C", "REBASE_HEAD")
 	commit.Dir, commit.Stdout, commit.Stderr = r.Top, b.o.Out, b.o.Err
+	commit.Env = append(os.Environ(), "GIT_REFLOG_ACTION=koryph rebase "+attempt)
 	if err := b.o.Run(commit); err != nil {
+		if now, err := r.Must("-C", wt, "rev-parse", "HEAD"); err != nil {
+			return err
+		} else if strings.TrimSpace(now) == head {
+			if err := appendRecord(record, "committing none"); err != nil {
+				return err
+			}
+		}
 		return report.Refuse("the rebase", "the commit of the resolution did not succeed (output above)",
 			"fix what it reports, git add it, then koryph rebase "+b.slug+" again", "you")
 	}
@@ -264,6 +287,34 @@ func (b rebase) carryOn() error {
 		return err
 	}
 	return b.advance("-c", "core.editor=true", "rebase", "--continue")
+}
+
+// committed reports whether head is the commit of the attempt koryph recorded at its stop and did not record as
+// resolved: the worktree's last HEAD reflog entry moves HEAD from the stop to head under the attempt's id, head's one
+// parent is the stop and its tree the recorded one. Without that reflog nothing is.
+func (b rebase) committed(head string, stopped map[string]string) (bool, error) {
+	id, tree, ok := strings.Cut(stopped["committing"], " ")
+	if !ok || stopped["resolved"] != "" {
+		return false, nil
+	}
+	logs, err := b.path("logs/HEAD")
+	if err != nil {
+		return false, err
+	}
+	text, err := os.ReadFile(logs)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, report.Fail("cannot read the worktree's HEAD reflog: %v", err)
+	}
+	lines := strings.Split(strings.TrimSuffix(string(text), "\n"), "\n")
+	entry, action, _ := strings.Cut(lines[len(lines)-1], "\t")
+	if moved := strings.Fields(entry); len(moved) < 2 || moved[0] != stopped["stop"] || moved[1] != head ||
+		!strings.HasPrefix(action, "koryph rebase "+id+": ") {
+		return false, nil
+	}
+	shown, err := b.r.Must("-C", b.wt, "show", "--no-patch", "--format=%P %T", head)
+	return strings.TrimSpace(shown) == stopped["stop"]+" "+tree, err
 }
 
 // advance runs git with args in the worktree, a step that moves the rebase, and says where it ended: at a conflict,

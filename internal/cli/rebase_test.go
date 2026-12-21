@@ -180,12 +180,56 @@ func TestRebase(t *testing.T) {
 		}
 	})
 
+	ids = r.conflicting(t, "i")
+	r.status("CONFIRM="+ids[2][:12], "koryph", "rebase", "i")
+	in := &repo{t, filepath.Join(filepath.Dir(r.dir), "worktrees", "i")}
+	// attempt stages path's resolution and records an attempt under id, as koryph does before it commits.
+	attempt := func(path, id string) {
+		in.stage(path, "two and three\n")
+		f, err := os.OpenFile(r.gitPath(t, in.dir, "rebase-merge/koryph-stop"), os.O_APPEND|os.O_WRONLY, 0)
+		if err == nil {
+			_, err = fmt.Fprintf(f, "committing %s %s", id, in.ok(t, "write-tree"))
+			err = errors.Join(err, f.Close())
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	attempt("docs/user/i-a.md", "t1")
+	in.ok(t, "GIT_REFLOG_ACTION=koryph rebase t1", "commit", "-q", "-C", "REBASE_HEAD")
+	made := in.id(t, "HEAD")
+	out, code = r.status("koryph", "rebase", "i")
+	t.Run("a resolution koryph committed before it could record it is kept once as made", func(t *testing.T) {
+		first, _, _ := strings.Cut(in.ok(t, "rev-list", "--reverse", "main..HEAD"), "\n")
+		if subjects := in.ok(t, "log", "--format=%s", "main..HEAD"); code != 3 || in.id(t, "REBASE_HEAD") != ids[2] ||
+			first != made || strings.Count(subjects, "docs(user): change i 1\n") != 1 {
+			t.Errorf("status %d:\n%s\n%s", code, out, subjects)
+		}
+	})
+	attempt("docs/user/i-c.md", "t2")
+	in.ok(t, "commit", "-q", "-C", "REBASE_HEAD")
+	t.Run("a matching commit made by hand while an attempt is recorded is refused naming the state", func(t *testing.T) {
+		r.fails(t, `refused the rebase: HEAD is at `+in.id(t, "HEAD")[:12]+`, a commit made during the rebase outside `+
+			`koryph\. Next: koryph rebase --abort i \(you\)`, refusal, "koryph", "rebase", "i")
+	})
+	r.status("koryph", "rebase", "--abort", "i")
+
 	ids = r.conflicting(t, "h")
 	r.status("CONFIRM="+ids[2][:12], "koryph", "rebase", "h")
 	h := &repo{t, filepath.Join(filepath.Dir(r.dir), "worktrees", "h")}
 	h.stage("docs/user/h-a.md", "two and three\n")
-	h.ok(t, "commit", "-q", "-C", "REBASE_HEAD")
-	t.Run("a commit made outside koryph during the rebase is refused naming the state", func(t *testing.T) {
+	h.stage("Makefile", "all:\n#\n")
+	r.status("koryph", "rebase", "h")
+	stopped, _ = os.ReadFile(r.gitPath(t, h.dir, "rebase-merge/koryph-stop"))
+	id := "none"
+	if tried := regexp.MustCompile(`(?m)^committing (\S+) `).FindStringSubmatch(string(stopped)); tried != nil {
+		id = tried[1]
+	}
+	h.ok(t, "GIT_REFLOG_ACTION=koryph rebase "+id, "commit", "-q", "-n", "-C", "REBASE_HEAD")
+	t.Run("a refused commit attempt is voided and a commit under its id is refused", func(t *testing.T) {
+		if !strings.HasSuffix(string(stopped), "\ncommitting none\n") {
+			t.Errorf("record:\n%s", stopped)
+		}
 		r.fails(t, `refused the rebase: HEAD is at `+h.id(t, "HEAD")[:12]+`, a commit made during the rebase outside `+
 			`koryph\. Next: koryph rebase --abort h \(you\)`, refusal, "koryph", "rebase", "h")
 	})
