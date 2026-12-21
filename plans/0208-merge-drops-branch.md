@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: draft
+status: approved
 size: 170
 files:
   - internal/workflow/merge.go
