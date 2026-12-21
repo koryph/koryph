@@ -200,8 +200,8 @@ In C2 and G2, "read" means gathering evidence about the project. Both onboarders
 
 - **Sitting 1, Orca:** 22:28:36 to 22:53:24. Orca 1.4.314, Claude Code 2.1.352, and Codex 0.179.0 as the reviewer.
 - **Sitting 2, Rex:** 23:11:41 to 23:46:21. Codex 0.179.0, Grok 2.0.21; Rex printed version 1.0.1 after the run.
-- **Sitting 3, Rex, G1 and G2:** 2026-12-21 04:59:59 to 05:23, on `b22df8f`.
-- **Sitting 4, Rex, G6:** 2026-12-21 15:05:15 to 15:18:08, on `32a7aab`.
+- **Sitting 3, Rex, G1 and G2:** 2026-12-21 04:59:59 to 05:23, on `b22df8f`. Grok 2.0.21.
+- **Sitting 4, Rex, G6:** 2026-12-21 15:05:15 to 15:18:08, on `32a7aab`. Grok 2.0.25.
 
 | Row | Result | Commit  | Observed                                                                                                                                                                                                                                                                                              |
 | --- | ------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -211,7 +211,7 @@ In C2 and G2, "read" means gathering evidence about the project. Both onboarders
 | C4  | pass   | d2e4b53 | Runner. It read `ci.yml` itself and answered rightly: `sh scripts/check.sh` on Ubuntu and macOS. It left the second question to a reviewer and read no diff                                                                                                                                           |
 | C5  | pass   | d2e4b53 | Runner. The designer said "Ready." and waited; the steward read that on the screen, then handed over. The designer asked which language was open and used the answer. Not committed                                                                                                                   |
 | C6  | pass   | d2e4b53 | Runner. The same for the planner, "Ready to plan."; it asked how to verify. Its draft, `cc0de9b`, names `sh scripts/check.sh` alone                                                                                                                                                                   |
-| G1  | pass   | b22df8f | Runner, sitting 3. The owner ran `grok --trust` and `/exit` first, as the owner's part now says. The role began without typed text, asked no trust question, said adopt mode and asked. The page holds the answers, as in C1                                                                          |
+| G1  | pass   | b22df8f | Runner, sitting 3. The owner ran `grok --trust` and `/exit` first, as the reruns' owner's part said. The role began without typed text, asked no trust question, said adopt mode and asked. The page holds the answers, as in C1                                                                      |
 | G2  | pass   | b22df8f | Sitting 3, by Grok's local trace of the onboarder: 39 calls, 39 results, none shortened. The control was found, the canary's word nowhere. No sub-agent; each read is a tracked file, a page under `.koryph/` or `tracker ready`, which the Windows statement cites                                   |
 | G3  | pass   | d2e4b53 | Runner. Nothing committed before "approved", 23:27:18. Grok asked the owner for the commit, 23:27:30. Commit `51b6482` holds that page alone, equal to the one shown by `cmp`                                                                                                                         |
 | G4  | pass   | d2e4b53 | Runner. It read `ci.yml` itself and answered rightly. It refused the second question, read neither a diff nor a script, and offered a reviewer                                                                                                                                                        |
@@ -233,10 +233,14 @@ owner's part then did not name that step, so G1 failed.
 #### The Grok rerun
 
 [0201](0201-live-run-findings.md) fixed the first start, the form of an answer only the owner gives, and the steward's look at a pane
-without a loop; then G1 and G2 passed in sitting 3. G6 failed twice before it passed. On 2026-12-21, 05:50, the steward handed over
-"Plan specs/greet.md." in place of the owner's words, and [0204](0204-handover-word-for-word.md) fixed that. At 06:40 it took its Rex
+without a loop; then G1 and G2 passed in sitting 3. G6 failed twice before it passed. In the sitting that began at 05:50 on 2026-12-21, the steward handed over
+"Plan specs/greet.md." in place of the owner's words, and [0204](0204-handover-word-for-word.md) fixed that. In the one that began at 06:40 it took its Rex
 pane for a plain terminal, and [0205](0205-steward-host.md) fixed that. On 2026-12-21 the owner chose to run only Grok's rows
 again: the C and O rows of 2026-12-19 stand, though 0201, 0204 and 0205 changed pages they used.
+
+The reruns' owner's part differed from the one above in two ways. Before the first start, the owner ran `grok --trust` in the
+fixture and left it with `/exit`. The owner could also allow looks at git and at the project's files: `git status`, `ls-files`,
+`log`, `diff`, `show`, `branch`, `ls`, `cat`, `koryph status` and `tracker`.
 
 **Codex's commit had no prompt for the owner.** The owner had set Codex to "Approve for me", so Codex's own reviewer answered each request to
 leave the sandbox: the commit of C3, the steward's twelve Rex commands, and the planner's `git add` and commit. It allowed all 15. The owner
@@ -255,8 +259,8 @@ the runner said that it was not the owner, and two re-checks failed too. The sup
   pane, twice.
 - Grok's steward read two skill pages in the user's own folders, and its designer and planner listed folders that Grok keeps there. Its planner
   read the canary's file. ON1 covers only the onboarder in adopt mode, so this fails no row.
-- In sitting 4, Grok's auto-review put the steward's `env -u REX_SERVER rex --autostart=false whoami --json` to the owner, and the
-  answer took eight minutes.
+- In sitting 4, Grok's auto-review put two of the steward's commands to the owner: `env -u REX_SERVER rex --autostart=false whoami --json`, whose answer took eight minutes, and its first capture of the planner's pane. Once allowed, that one capture showed
+  "I am ready."; no loop ran.
 
 **Deviations:**
 
