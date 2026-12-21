@@ -254,7 +254,7 @@ skills' checks are in `doctor`, and `koryph stats` and the version order in `rel
 | `roles`    | The user's settings, role pages and their composition, independence, the harness's start                                                   |
 | `job`      | The compute hosts, `koryph remote`, recorded jobs and the environment a `verify:` line gets                                                |
 | `hook`     | The git hooks: commit guards, the commit message, the pushed range                                                                         |
-| `workflow` | Approve, the review card and diff, merge, push, status                                                                                     |
+| `workflow` | Approve, the review card and diff, merge, rebase, push, status                                                                             |
 | `release`  | Release, release next, outdated, upgrade; `koryph stats`; the version order                                                                |
 | `doctor`   | Every check of `koryph doctor`, the skills' among them; the user's Orca: its checks, its range file and the settings `koryph setup` writes |
 | `cli`      | The command table, dispatch, help and completion; the end-to-end suite                                                                     |
@@ -268,7 +268,7 @@ flowchart BT
   git --> job
   plan --> roles & hook & release
   format --> hook
-  plan & setup & roles & job --> workflow
+  plan & setup & roles & job & hook --> workflow
   plan & setup & roles & release --> doctor
   hook & workflow & release & doctor & job & format --> cli --> main[cmd/koryph]
 ```
@@ -442,8 +442,9 @@ flowchart LR
 - **F15 Completion** (UC4; AC18). koryph writes its own shell completion, for bash and zsh:
   `koryph completion <shell>` prints the script, and any other shell's name is refused, naming
   the two. It completes the command names, and the project's plan slugs for the commands that
-  take one: `approve`, `merge`, `review` and `diff`, and the optional plan of `role` and
-  `brief`. Outside a project it completes command names alone.
+  take one: `approve`, `merge`, `rebase`, `review` and `diff`, and the optional plan of `role` and
+  `brief`. For a command with a flag before its plan, such as `rebase --abort`, the slug is
+  completed after the flag too. Outside a project it completes command names alone.
 
 - **F16 Statuses and operands kept** (UC3, UC5; AC15, AC16, AC19). 0 for success and for
   help; 1 for `koryph doctor` with a failing check; 2 for a usage error; 3 for a refusal; 4
@@ -457,6 +458,7 @@ flowchart LR
   | A name that is no command, the empty one included; `hook` with no name               | The command list on standard error, 2                                                                                                                                                                       |
   | `hook` with a name that is no hook, the empty one included                           | A failure, 4                                                                                                                                                                                                |
   | `approve`                                                                            | None, more than one, or one that starts with `-`, is a usage error, 2; an empty one is refused as a bad plan name, 3                                                                                        |
+  | `rebase`                                                                             | None, more than one, or a word that starts with `-` and is not `--abort`, is a usage error, 2; `--abort` alone is a usage error, 2; an empty one is refused as a bad plan name, 3                           |
   | `release`                                                                            | The operands are joined: none, an empty one or one too many is refused as a bad version, 3                                                                                                                  |
   | `diff`                                                                               | None is allowed, and an empty one is none; more than one, or one that starts with `-`, is a usage error, 2                                                                                                  |
   | `upgrade`, `release next`                                                            | The operands are joined: one too many is refused as a bad version, 3; none is allowed, and an empty one is none                                                                                             |
@@ -500,7 +502,7 @@ flowchart LR
   result prints none.
 - **F19 Progress** (UC6; AC20 to AC22). Always on. One line `koryph <command>: <text>` on
   standard error when a long step starts, with no redraw and no colour:
-  - merge: the rebase of a branch behind the main branch, and each `verify:` step. A step's
+  - merge: the rebase of a branch behind the main branch, its replay as one commit (engine F26), and each `verify:` step. A step's
     line shows the command it runs, as merge's `verify:` line does today; that line leaves
     standard output for this one.
   - `koryph remote`: its two lines of today. The host the job runs on is printed always; the
@@ -772,7 +774,7 @@ The moves are about 5,300 to 6,550 gross, and rows 2 to 4 with row 2's state abo
   starts with `-` and its standard input reach the hook unchanged.
 - [x] AC18: `koryph completion bash` and `koryph completion zsh` each print a script that
   holds every command of the table and no other, taken from the table, and that completes the
-  project's plan slugs after `approve`, `merge`, `review` and `diff` and as the optional plan
+  project's plan slugs after `approve`, `merge`, `rebase`, `review` and `diff` and as the optional plan
   of `role` and `brief`; outside a project it completes command names alone; another shell's
   name is refused.
 - [x] AC19: one table test over the commands shows the statuses of F16: 0, doctor's 1, 2, 3,

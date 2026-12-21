@@ -133,7 +133,7 @@ acceptance criteria that check the use case.
 - **Goal:** the reviewed change is on the main branch with its record.
 - **Preconditions:** the plan is approved, its branch holds the change, and a review note is
   written by a reviewer of at least the project's independence level (F13).
-- **Criteria:** AC14, AC17, AC22, AC23, AC24, AC29.
+- **Criteria:** AC14, AC17, AC22, AC23, AC24, AC29, AC30.
 - **Main flow:**
   1. `koryph merge <slug> <note>` prints the review card (UC5).
   2. In owner mode the owner confirms.
@@ -147,6 +147,13 @@ acceptance criteria that check the use case.
   - 1e. The note has a `Proposed, not built` part: F19.
   - 1f. The product total is over `refinement.ceiling`: F23.
   - 1g. The plan already has `status: done`: refused, saying it is merged, whether its branch was deleted or is checked out.
+  - 1h. The branch is behind the main branch and its rebase stops at a commit that conflicts, but the
+    whole change merges cleanly with the main branch: it is replayed as one commit, once that passes
+    the commit guards; the merge says so on standard error and goes on, verifying that commit (F26).
+  - 1i. The whole change conflicts too: refused, naming the conflicted files and `koryph rebase`
+    (UC17). A rebase that fails without stopping at a conflict is refused in git's own words.
+  - 1j. A rebase of the branch is in progress, or the branch moved since the merge read it: refused,
+    checked again just before the main branch moves.
   - 3a. The step fails or is interrupted: N9.
 
 ### UC7 Push the main branch
@@ -354,6 +361,45 @@ acceptance criteria that check the use case.
 - **Extensions:**
   - 2a. A fix of the audit is reviewed: the review belongs to the audit.
 
+### UC17 Rebase a plan's branch
+
+- **Actor:** owner, or a delegate where `autonomy.merge` is `delegate`.
+- **Goal:** the plan's branch is on top of the main branch, each of its commits kept.
+- **Preconditions:** the plan is approved and not done, its branch's commits pass the merge's
+  commit checks, and the hooks are enabled in the clone.
+- **Criteria:** AC31.
+- **Main flow:**
+  1. `koryph rebase <slug>` rebases the branch onto the main branch in the worktree that has it,
+     commit by commit (F26).
+  2. It prints the branch's new tip and the command that shows each commit against its old form.
+- **Extensions:**
+  - 1a. A commit conflicts: the rebase stops there and is refused, naming the commit and each
+    conflicted file. The actor resolves each file, keeping both sides' intent, stages it, and runs
+    `koryph rebase <slug>` again, which commits the resolution through the commit hooks with the
+    commit's message and author and goes on; repeated until done.
+  - 1b. A file is still unmerged, or a change is not staged: refused, naming it. A state koryph did
+    not record when the rebase stopped, such as a commit made by hand, is refused, naming it, with
+    `--abort` as the way out.
+  - 1c. A resolution leaves its commit empty: the commit is dropped and a line on standard error
+    says so. git itself drops a commit only when it becomes empty on top of the main branch, not one
+    the main branch merely holds a copy of; no other commit is dropped.
+  - 1d. `koryph rebase --abort <slug>`: the branch is as before the rebase; it needs neither the
+    hooks nor a confirmation.
+  - 1e. No worktree has the branch checked out: koryph adds one at
+    `<parent of the clone>/worktrees/<slug>`, says where on standard error, and rebases there; a path
+    already there is refused.
+  - 1f. The worktree that has the branch has uncommitted changes: refused.
+  - 1g. The branch is on top of the main branch already: nothing changes.
+  - 1h. In owner mode the run that starts a rebase asks the owner to confirm, as a merge does
+    (F15), before any worktree is made; a refusal changes nothing. A run that continues or aborts
+    asks nothing.
+  - 1i. The branch moved after the confirmation: refused, nothing rebased.
+  - 1j. git fails without stopping at a conflict: refused in git's own words, with `--abort` as the
+    way out.
+  - 2a. Before the merge, the plan's `verify:` runs again and a reviewer reads each resolved commit
+    and writes a new note naming the resolved files; that review is no fix cycle
+    ([workflow](../assets/docs/workflow.md#rebasing)).
+
 ## Functional requirements
 
 ### Distribution
@@ -453,13 +499,13 @@ acceptance criteria that check the use case.
   `trust/approvers` always signs them; a key in `trust/delegates` only when the step is set
   to `delegate`, and the commit then says it was delegated.
 - **F15 Autonomy** (UC4, UC6, UC7, UC9, UC11, UC12; AC14, AC20). `[autonomy]` in `koryph.toml` on the main branch sets
-  `approve`, `merge` and `push` to `owner` (the default) or `delegate`. A plan whose `files:`
+  `approve`, `merge` and `push` to `owner` (the default) or `delegate`. `koryph rebase` follows `merge`'s mode. A plan whose `files:`
   could match a protected path takes an approver's key in either mode: `koryph.toml`,
   `.agents/skills` itself, `.agents/skills.lock`, `.claude/skills`, `.gitattributes`, `.agents/.gitattributes` and the
   paths under `trust/` and `.agents/skills/`. No
   protected path may change directly on the main branch, whatever `workflow.direct_on_main`
   lists. The harness baseline
-  denies an agent `koryph approve`, `merge` and `push` and the make include's targets for
+  denies an agent `koryph approve`, `merge`, `rebase` and `push` and the make include's targets for
   them; `koryph doctor` requires each rule while its step is `owner`. The baseline denies an agent
   `koryph onboard` too ([onboarding](onboarding.md) F1).
 
@@ -551,6 +597,25 @@ acceptance criteria that check the use case.
   - `koryph doctor` lists each addition and replacement, and fails for an entry that names no
     tracked file or no installed page; `koryph role` and `koryph brief` refuse while one does,
     or while a listed page cannot be read in the checkout.
+
+### Rebasing
+
+- **F26 Rebasing** (UC6, UC17; AC30, AC31). A branch behind the main branch is rebased commit by
+  commit, so each commit reaches the main branch.
+  - When that rebase stops at a commit that conflicts, but the branch's whole change merges cleanly
+    with the main branch, three-way from their merge base, `koryph merge` replays it as one commit
+    whose parent is the main branch's tip and whose tree is that merge's. Before the commit is
+    made, the commit guards check it as on `plan/<slug>`: scope, author, secrets, format and the
+    message. Its subject is the branch's first commit's; its body says why and lists the branch's
+    subjects, oldest first; it carries each distinct trailer line of the branch's commits once,
+    `Plan:` among them. Its author and dates are the tip's, so the same branch and main give the
+    same commit and an owner's `CONFIRM` holds.
+  - Otherwise `koryph rebase` rebases the branch in the worktree that holds it and keeps each
+    commit, dropping only a commit that becomes empty. It commits a resolution through the commit
+    hooks, with the stopped commit's message, author and trailers, and goes on only from a stop it
+    recorded itself.
+  - Neither skips a commit guard, and neither signs anything. Neither locks: each checks the
+    branch's tip again just before it changes a ref.
 
 ## Non-functional requirements
 
@@ -708,6 +773,32 @@ it.
   tracked file or no installed page; a table on a plan's branch alone changes nothing.
 
 - [x] AC29: `koryph approve` refuses a plan whose `verify:` is absent, a single string or a list holding an entry that is not a string, with the main branch unchanged, and approves one whose entry holding `: ` is quoted; `koryph merge` of a plan with `status: done` is refused saying it is merged, with its branch deleted or checked out, while a slug with neither plan nor branch still gets the missing-branch refusal, as does a draft plan with no branch; and a `koryph push` whose fetch of `origin` fails shows git's output above its refusal.
+
+- [ ] AC30: a merge of a branch behind the main branch, of three commits whose middle one conflicts
+  when rebased while the whole change merges cleanly, says on standard error that it replays the
+  change as one commit, runs `verify:` on that commit's tree, and leaves on the main branch that
+  commit, with F26's subject, body and trailers, then the done commit; a second run with `CONFIRM`
+  set to the id the first printed merges in owner mode. The same replay whose merged content fails a
+  commit guard, which none of the branch's commits fails, is refused. A rebase that fails without a
+  conflict is refused in git's words, with no replay. A branch whose whole change conflicts is
+  refused naming the file and `koryph rebase`, with the main branch and the branch unchanged; a
+  merge while the branch is being rebased is refused.
+
+- [ ] AC31: `koryph rebase` refuses an unapproved plan or a branch commit the merge would refuse,
+  and, without the hooks, every run but `--abort`; it refuses a worktree with uncommitted changes;
+  in owner mode a refused confirmation leaves every ref and worktree unchanged; with no worktree
+  holding the branch it adds one at `<parent of the clone>/worktrees/<slug>` and says so. At a
+  conflicting commit it stops with status 3, naming the commit and the file; run again it refuses a
+  file unmerged or a change not staged, naming it, and a staged path outside `files:` is refused by
+  the commit guard as on `plan/<slug>`; a staged resolution is committed with the commit's message,
+  author and `Plan:` trailer and the rebase goes on to the next conflict; a resolution koryph committed
+  before a run was interrupted is continued and kept once; a commit made by hand during the rebase,
+  and a git failure that is no conflict, are refused naming the state, with `--abort` as the way
+  out; a resolution that empties its commit drops it with a
+  line on standard error; at the end each other commit is kept on top of the main branch and the
+  `git range-diff` command is printed; `--abort` puts the branch back at its tip. `koryph doctor`
+  requires the baseline's four rules for `koryph rebase` and `make rebase` while `merge` is
+  `owner`, and none of them while it is `delegate`; the baseline holds all four.
 
 ## Out of scope
 
