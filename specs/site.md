@@ -376,14 +376,14 @@ The owner, in their own browser on the preview, in a window 1152 px wide or wide
 
 AC57 to AC61 are read in the built site and checked by the plan's `verify:` commands.
 
-- [ ] AC57: the menu of a built page holds F17's seven sections and their pages in F17's order,
+- [x] AC57: the menu of a built page holds F17's seven sections and their pages in F17's order,
   and no other page.
-- [ ] AC58: in the menu of the install page the first three sections are open and the last four
+- [x] AC58: in the menu of the install page the first three sections are open and the last four
   closed.
-- [ ] AC59: each guide and version page is built under `/guides/`, no page is built at a guide's
+- [x] AC59: each guide and version page is built under `/guides/`, no page is built at a guide's
   earlier address, and no built page, site file, spec or documentation page names one.
-- [ ] AC60: with a page added that the menu leaves out, the site's build fails and names it.
-- [ ] AC61: the built guides index links each guide and each version page and shows a pattern of
+- [x] AC60: with a page added that the menu leaves out, the site's build fails and names it.
+- [x] AC61: the built guides index links each guide and each version page and shows a pattern of
   each guide's `covers:`, and `assets/` holds no index page.
 
 ## Order of building
