@@ -837,7 +837,7 @@ it.
   requires the baseline's four rules for `koryph rebase` and `make rebase` while `merge` is
   `owner`, and none of them while it is `delegate`; the baseline holds all four.
 
-- [ ] AC32: a merge whose branch is checked out in a worktree with no changes removes that worktree
+- [x] AC32: a merge whose branch is checked out in a worktree with no changes removes that worktree
   and deletes the branch, and its done commit records the branch's tip before the rebase as
   `Branch:`; with an untracked file in that worktree the merge lands with status 0, and the worktree
   and the branch are kept, the line on standard output naming the worktree and the file; a branch
