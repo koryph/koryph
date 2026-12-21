@@ -398,7 +398,7 @@ acceptance criteria that check the use case.
     way out.
   - 2a. Before the merge, the plan's `verify:` runs again and a reviewer reads each resolved commit
     and writes a new note naming the resolved files; that review is no fix cycle
-    ([workflow](../assets/docs/workflow.md#rebasing)).
+    ([rebasing](../assets/docs/rebase.md)).
 
 ## Functional requirements
 

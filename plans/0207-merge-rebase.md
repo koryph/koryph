@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 450
 files:
   - internal/workflow/merge.go
@@ -20,10 +20,9 @@ files:
   - internal/cli/help_test.go
   - internal/cli/doctor_test.go
   - assets/AGENTS.md
-  - assets/docs/workflow.md
-  - assets/docs/review.md
-  - assets/roles/supervisor.md
+  - assets/docs/rebase.md
   - assets/roles/steward.md
+  - internal/cli/roles_test.go
   - docs/user/review.md
   - docs/user/install.md
   - docs/dev/security.md
@@ -364,65 +363,21 @@ No test of a race between merge and rebase: the re-checks narrow it, and what is
 
 ### The docs
 
-- **`assets/docs/workflow.md`,** step 6: `If \`main\` has moved, it rebases a detached copy in a temporary worktree,
-  writes \`.koryph/\` there as entry does, re-runs \`verify:\` there without the merge's own variables or make's, and
-  checks the rewritten commits again; a failing command or conflict stops it with \`main\` unchanged.\` becomes:
-
-  ```markdown
-  If `main` has moved, it rebases a detached copy in a temporary worktree, commit by commit. When a
-  commit conflicts but the branch's whole change merges cleanly with `main`, it replays the change
-  there as one commit on `main` instead, once the commit guards pass it, and says so; that commit's
-  body lists the branch's subjects and keeps their trailers. It writes `.koryph/` there as entry
-  does, re-runs `verify:` there without the merge's own variables or make's, and checks the rewritten
-  commits again; a failing command, or a conflict of the whole change, stops it with `main`
-  unchanged, and a conflict's refusal names [`koryph rebase`](#rebasing).
-  ```
-
-  A new section before `## Autonomy`:
-
-  ```markdown
-  ## Rebasing
-
-  `koryph rebase <slug>` rebases `plan/<slug>` onto `main` in the worktree that has it checked out,
-  keeping each commit. Whoever may merge may run it ([autonomy](#autonomy)); where the merge is the
-  owner's, the run that starts a rebase asks for confirmation. It needs the hooks enabled and a clean
-  worktree; when no worktree has the branch, koryph adds one at
-  `<parent of the clone>/worktrees/<slug>` and says where.
-
-  1. At a commit that conflicts it stops and is refused, naming the commit and each conflicted file.
-  2. Resolve each file in that worktree so that both sides' intent survives: what the branch's commit
-     changes, as its plan states it, and what `main`'s commits changed. Never drop a side to make the
-     change apply, and change nothing else. Stage each file with `git add`; do not commit.
-  3. Run `koryph rebase <slug>` again. It commits the resolution with the stopped commit's message and
-     author, through the commit hooks, and goes on. Repeat until it prints the new tip.
-
-  `koryph rebase --abort <slug>` puts the branch back as it was. A resolution is new code: before the
-  merge, run `verify:` again (step 4), and a reviewer reads the resolved commits with the
-  `git range-diff` the rebase printed and writes a new note naming the files resolved; that review is
-  no fix cycle ([review](review.md#refinement)).
-  ```
-
-  In `## Autonomy`, after the first paragraph: `` `koryph rebase` follows `merge`. `` In the confirmation paragraph,
-  `An owner-mode merge or push` becomes `An owner-mode merge, rebase or push`, and `of the plan tip being merged`
-  becomes `of the plan tip being merged or rebased`. In the guard rails' `Harness permissions` row, `Approve, merge, push` becomes `Approve, merge, rebase, push`.
-
-- **`assets/docs/review.md`,** `## Refinement`, a bullet after the fix-cycle bullet:
-
-  ```markdown
-  - After `koryph rebase` resolved a conflict, the review reads each resolved commit against its old
-    form with the `git range-diff` the rebase printed. A side whose intent the resolution lost, or a
-    change beyond the conflict, is a gating finding. It reviews the resolution, not the plan again,
-    and is no fix cycle: the reviewer writes a new note that names the files resolved, its
-    `Fix cycles:` count unchanged.
-  ```
+- **Amended 2026-12-21, after the implementation:** the supervisor's start, which takes in `assets/docs/workflow.md`,
+  `assets/docs/review.md` and `assets/roles/supervisor.md`, stands at 32,656 of the 32,768 bytes that
+  [language guides](../specs/language-guides.md) F18 allows, and the texts planned there came to about 2,570. So those
+  three pages stay as they are. The section planned below as `## Rebasing` of `workflow.md`, with the review rule
+  planned for `review.md`'s `## Refinement`, is a page of its own, **`assets/docs/rebase.md`**, which no role's start
+  takes in; the refusals that name `koryph rebase` point to it. Its text is the planned
+  section and bullet, with links made relative to it. `workflow.md` step 6 still does not name the replay: a known
+  limit, stated in the page.
 
 - **`assets/AGENTS.md`,** the first hard rule: after `delegates that step.` add `` Rebase a plan's branch only with `koryph rebase`, where `merge` is delegated. ``
 
-- **`assets/roles/supervisor.md`,** step 7 gains: `` When `koryph merge` refuses because the branch conflicts with main, run `koryph rebase <slug>` where the merge is delegated, else hand the owner that command; have the implementer resolve the files it names ([rebasing](../docs/workflow.md#rebasing)), then run step 2 again. ``
+- **`assets/roles/steward.md`:** `Never approve, merge or push` becomes `Never approve, merge, rebase or push`, and
+  `internal/cli/roles_test.go`'s check of that sentence follows.
 
-- **`assets/roles/steward.md`:** `Never approve, merge or push` becomes `Never approve, merge, rebase or push`.
-
-- **`docs/user/review.md`,** `## Merging`: after the link, `` When the branch conflicts with `main`, `koryph merge` replays it as one commit when the whole change merges cleanly; otherwise `koryph rebase` (`koryph help rebase`) stops at each conflict for you to resolve ([rebasing](../../assets/docs/workflow.md#rebasing)). ``
+- **`docs/user/review.md`,** `## Merging`: after the link, `` When the branch conflicts with `main`, `koryph merge` replays it as one commit when the whole change merges cleanly; otherwise `koryph rebase` (`koryph help rebase`) stops at each conflict for you to resolve ([rebasing](../../assets/docs/rebase.md)). ``
 
 - **`docs/user/install.md`,** the include's table, after `merge`: `` | `rebase` | `koryph rebase $(A) $(P)` | ``.
 
