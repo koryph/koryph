@@ -6,7 +6,7 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import mermaid from 'astro-mermaid';
 import starlightLinksValidator from 'starlight-links-validator';
-import { group, pagesPlugin } from './docs.mjs';
+import { pagesPlugin, sidebar } from './docs.mjs';
 
 export default defineConfig({
   site: 'https://koryph.build',
@@ -25,12 +25,64 @@ export default defineConfig({
       },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/koryph/koryph' }],
       markdown: { processedDirs: ['../docs', '../assets'] },
-      sidebar: [
-        group('User guides', 'docs/user/'),
-        group('Workflow', 'assets/AGENTS.md', 'assets/docs/'),
-        group('Roles', 'assets/roles/'),
-        group('Developer docs', 'docs/dev/'),
-      ],
+      // Reading order, by who reads a page and when (specs/site.md F1). A new page takes a line here.
+      sidebar: sidebar([
+        {
+          label: 'Using koryph',
+          items: ['user', 'user/install', 'user/review', 'user/skills', 'user/orca', 'user/verify'],
+        },
+        { label: 'Reference', items: ['user/config', 'user/jobs', 'workflow/compute', 'user/troubleshooting'] },
+        {
+          label: 'Workflow',
+          items: [
+            'workflow/agents',
+            'workflow/workflow',
+            'workflow/specs',
+            'workflow/plans',
+            'workflow/review',
+            'workflow/testing',
+          ],
+        },
+        {
+          label: 'Roles',
+          collapsed: true,
+          items: [
+            'steward',
+            'onboarder',
+            'designer',
+            'planner',
+            'supervisor',
+            'implementer',
+            'reviewer',
+            'auditor',
+          ].map((role) => 'workflow/roles/' + role),
+        },
+        {
+          label: 'Cockpit hosts',
+          collapsed: true,
+          items: ['workflow/terminal', 'workflow/rex', 'workflow/orca', 'workflow/orca-steward'],
+        },
+        {
+          label: 'Language and SDK guides',
+          collapsed: true,
+          items: [
+            { label: 'About the guides', link: '/guides/' },
+            'guides/bash',
+            'guides/go',
+            'guides/rust',
+            'guides/typescript',
+            {
+              label: 'Svelte',
+              items: ['', '/svelte-4', '/svelte-5', '/kit-2', '/kit-3'].map((page) => 'guides/svelte' + page),
+            },
+          ],
+        },
+        {
+          label: 'Maintaining koryph',
+          collapsed: true,
+          items: ['dev', 'dev/architecture', 'dev/context', 'dev/testing', 'dev/security'],
+        },
+      ]),
       plugins: [starlightLinksValidator()],
     }),
   ],
