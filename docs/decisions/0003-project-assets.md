@@ -47,7 +47,7 @@ table). The choices and what they replaced:
 - `workflow.mk` targets, hook arguments, `lib.sh`, the `koryph.toml` keys and the doctor check
   names are an interface. A breaking change needs upgrade notes.
 - Updating needs the CLI, which needs access to this repository while it is private. Outcome (2026-12-21): koryph is public ([0004](0004-engine.md)), so
-  updating needs no access.
+  updating needs no credentials.
 
 ## Revisit when
 
