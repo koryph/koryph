@@ -32,8 +32,8 @@ What every spec of koryph inherits. A spec names the parts it relies on and repe
 - GitHub is the only remote supported. Source: [releases](releases.md).
 - koryph is public under Apache-2.0, with its docs at `koryph.build`. Source:
   `LICENSE`, `site/public/CNAME`, [0004](../docs/decisions/0004-engine.md).
-- It runs and is tested on `aarch64-darwin` and `x86_64-linux`. It also builds for `aarch64-linux`,
-  where it is not tested yet. Windows is a later goal.
+- It runs and is tested on `aarch64-darwin` and `x86_64-linux`. Its flake also declares
+  `aarch64-linux`; building and testing there is a later goal. Windows is a later goal.
 - The market is solo developers and small teams who use Nix and run agents on their own machines.
 
 ## Team
@@ -92,13 +92,13 @@ What every spec of koryph inherits. A spec names the parts it relies on and repe
 
 Each is a target. It gates only where the Gate column says so.
 
-| Id  | Category        | Requirement                                                                                             | Observed by                                           | Gate |
-| --- | --------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---- |
-| N1  | Portability     | Runs and passes its tests on `aarch64-darwin` and `x86_64-linux`. **Status:** planned: `aarch64-linux`  | the `verify:` commands of a plan that name a platform | yes  |
-| N2  | Testability     | The tests need no terminal, no network and no host configuration, and every clock they read is injected | the review of each plan                               | yes  |
-| N3  | Maintainability | koryph's product code is expected within 13,000 lines; past it is a warning                             | `koryph doctor`, each merge record                    | no   |
-| N4  | Maintainability | No line of koryph's product or test code is wider than 120 characters                                   | `koryph lint`                                         | yes  |
-| N5  | Observability   | A refusal says what was refused, why, what to do next and who does it                                   | the review of each plan                               | no   |
+| Id  | Category        | Requirement                                                                                                                                              | Observed by                                           | Gate |
+| --- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---- |
+| N1  | Portability     | Runs and passes its tests on `aarch64-darwin` and `x86_64-linux`. **Status:** planned: building and testing on `aarch64-linux`, which the flake declares | the `verify:` commands of a plan that name a platform | yes  |
+| N2  | Testability     | The tests need no terminal, no network and no host configuration, and every clock they read is injected                                                  | the review of each plan                               | yes  |
+| N3  | Maintainability | koryph's product code is expected within 13,000 lines; past it is a warning                                                                              | `koryph doctor`, each merge record                    | no   |
+| N4  | Maintainability | No line of koryph's product or test code is wider than 120 characters                                                                                    | `koryph lint`                                         | yes  |
+| N5  | Observability   | A refusal says what was refused, why, what to do next and who does it                                                                                    | the review of each plan                               | no   |
 
 Availability, recovery time and point, storage and scale are not stated: koryph runs as a
 command in a clone and offers no service.
