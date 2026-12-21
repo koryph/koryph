@@ -1,0 +1,53 @@
+---
+// SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+// SPDX-License-Identifier: Apache-2.0
+import { getCollection } from 'astro:content';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+
+// The index is the site's own, made from each guide's front matter: a page under assets/docs/guides/ would be
+// installed and loaded as a guide.
+const pages = await getCollection('docs', ({ id }) => id.startsWith('guides/'));
+pages.sort((a, b) => a.id.localeCompare(b.id));
+const guides = pages.filter(({ id }) => id.split('/').length === 2);
+---
+
+<StarlightPage frontmatter={{ title: 'Language and SDK guides' }}>
+  <p>
+    A guide says how to write one language or SDK where its formatter and linters say nothing. koryph installs every
+    guide into a project under <code>.koryph/docs/guides/</code>. A plan's implementer and reviewer start with each
+    guide that <a href="/workflow/plans/">the plan's files</a> load: a guide whose patterns below match one of them.
+    A project turns a guide off, or replaces its page, in <a href="/user/config/">its configuration</a>.
+  </p>
+  <table>
+    <thead>
+      <tr><th>Guide</th><th>Loaded for</th><th>Version pages</th></tr>
+    </thead>
+    <tbody>
+      {
+        guides.map((guide) => (
+          <tr>
+            <td>
+              <a href={`/${guide.id}/`}>{guide.data.title}</a>
+            </td>
+            <td>
+              {guide.data.covers.map((pattern) => (
+                <>
+                  <code>{pattern}</code>{' '}
+                </>
+              ))}
+            </td>
+            <td>
+              {pages
+                .filter(({ id }) => id.startsWith(guide.id + '/'))
+                .map((page) => (
+                  <>
+                    <a href={`/${page.id}/`}>{page.data.title}</a>{' '}
+                  </>
+                ))}
+            </td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</StarlightPage>
