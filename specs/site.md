@@ -7,7 +7,9 @@
 Inherits: the Contributor and Maintainer actors and P1 of [project](project.md).
 
 Each statement in UC4, UC5, F8 to F16 and AC8 to AC56 is the
-owner's request or answer of 2026-12-07, or an existing contract it cites.
+owner's request or answer of 2026-12-07, or an existing contract it cites. UC1's second step, F17
+to F20 and AC57 to AC61 are the owner's request and answers of 2026-12-21, or a choice of the
+planner's that plan `0206-docs-sections` records.
 
 ## Problem
 
@@ -78,12 +80,11 @@ flowchart LR
 - **Actor:** visitor or contributor.
 - **Goal:** the reader finds what koryph is, how to install it, and each documentation page.
 - **Preconditions:** UC2.
-- **Criteria:** AC1 to AC4.
+- **Criteria:** AC1 to AC4, AC57 to AC61.
 - **Main flow:**
   1. The landing page says what koryph is and links to installing it, to the documentation
      and to the repository.
-  2. The documentation has three sections: for users, the workflow koryph enforces, and for
-     developers of koryph.
+  2. The documentation has seven sections, in the order of F17.
   3. Diagrams are drawn, links between pages lead to the page on the site, and the reader
      can search.
 - **Extensions:**
@@ -166,12 +167,41 @@ flowchart LR
 - **F1 Sections** (UC1; AC1, AC2). The site holds the user pages (`docs/user`), the workflow
   pages and role pages koryph ships into every project (`assets/`), and the developer pages
   (`docs/dev`). Decisions, specs and plans stay in the repository only.
+
 - **F2 One copy** (UC1, UC2; AC3). A documentation page is written once, where it is today,
   and the site renders it from there. No copy of a page is tracked.
+
 - **F3 Landing page** (UC1; AC1). The landing page is the site's own: what koryph is, the
   install quick start, and how its releases are verified.
+
 - **F4 Trust pages** (UC1; AC2). The verification page and the page on how koryph is built
   ([releases](releases.md) F9, F10) are user pages.
+
+- **F17 Arrangement** (UC1; AC57, AC58). The menu groups the pages by who reads a page and when,
+  not by the folder it is kept in, and lists each group in reading order. The first three groups
+  start open, the last four closed. The version pages of a guide stand under that guide.
+
+  | Section                 | Pages, in order                                                                                                    | Reader                                   |
+  | ----------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
+  | Using koryph            | the user index, install, review and merge, skills, running under Orca, verify a release                            | a project's owner                        |
+  | Reference               | configuration, recorded jobs, compute hosts, troubleshooting                                                       | a project's owner                        |
+  | Workflow                | the agent rules, the development workflow, specs, plans, review, testing rules                                     | an agent, and an owner reading the rules |
+  | Roles                   | steward, onboarder, designer, planner, supervisor, implementer, reviewer, auditor                                  | an agent in that role                    |
+  | Cockpit hosts           | a plain terminal, Rex, supervising under Orca, the steward in Orca                                                 | an agent on that host                    |
+  | Language and SDK guides | the guides' index (F20), Bash, Go, Rust, TypeScript, then Svelte with Svelte 4, Svelte 5, SvelteKit 2, SvelteKit 3 | an agent whose plan loads the guide      |
+  | Maintaining koryph      | the developer index, architecture, context, testing, secrets and permissions                                       | a maintainer of koryph                   |
+
+- **F18 Guide addresses** (UC1; AC59). A guide is served at `/guides/<name>/` and a version page
+  at `/guides/<name>/<file>/`. The addresses the guides had under the workflow's are not kept and
+  nothing forwards from them. No other page's address changes.
+
+- **F19 No page left out** (UC1; AC60). The build fails, naming the page, when a page the site
+  holds is in no section of the menu.
+
+- **F20 Guides index** (UC1; AC61). The guides' section opens with a page at `/guides/` that says
+  what a guide is and lists each guide with the file patterns that load it and its version pages.
+  The build makes the page from each guide's front matter; it is the site's own, so no project
+  receives it and nothing loads it as a guide.
 
 ### Build and publication
 
@@ -342,6 +372,20 @@ The owner, in their own browser on the preview, in a window 1152 px wide or wide
 - [x] AC55: on `workflow/specs`, Tab reaches the second diagram and Enter opens it.
 - [x] AC56: `+`, `-` and the arrow keys zoom and pan that diagram.
 
+### Arrangement: the sections plan
+
+AC57 to AC61 are read in the built site and checked by the plan's `verify:` commands.
+
+- [ ] AC57: the menu of a built page holds F17's seven sections and their pages in F17's order,
+  and no other page.
+- [ ] AC58: in the menu of the install page the first three sections are open and the last four
+  closed.
+- [ ] AC59: each guide and version page is built under `/guides/`, no page is built at a guide's
+  earlier address, and no built page, site file, spec or documentation page names one.
+- [ ] AC60: with a page added that the menu leaves out, the site's build fails and names it.
+- [ ] AC61: the built guides index links each guide and each version page and shows a pattern of
+  each guide's `covers:`, and `assets/` holds no index page.
+
 ## Order of building
 
 Two plans that land independently: each merges on its own criteria, neither needs the
@@ -370,6 +414,8 @@ test of them included: of the site's files `[refinement]` of `koryph.toml` leave
 
 - A blog, a changelog page and translated pages.
 - Rendering decisions, specs and plans.
+- Forwarding from an address a page no longer has.
+- Showing a guide's `covers:` on the guide's own page, and a command reference.
 - A set of pages for each past release: the site shows the main branch.
 - Scaling a diagram to the column: the owner ruled it out.
 - The menu's width, and the landing page's layout.
