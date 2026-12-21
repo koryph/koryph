@@ -39,8 +39,11 @@ harness and person.
   `.koryph/harness/claude/settings.json`, which `koryph doctor` checks. It denies
   `koryph approve`, `merge`, `push`, `release` and `setup`, as commands and as the make include's
   targets, `koryph onboard`, also through `nix run` and `nix develop`, raw git pushes, merges, rebases,
-  tags and config, hook bypasses, `pass-cli` and reading `~/.ssh` and `~/.config/koryph/`, and
-  asks before editing `AGENTS.md` or harness settings. A project may drop the rules of a step
+  tags and config, hook bypasses, `pass-cli` and reading `~/.ssh` and `~/.config/koryph/`. Shell commands that name
+  `~/.config/koryph/` are denied too. It also denies
+  `git reset --hard`, `npx`, `sudo`, a bare `sh`, `bash` or `zsh` and each with `-`, `-s`, `-e` or `-eu`, reading `.env` files, editing `.koryph/`,
+  `git update-ref` and signing or skipping hooks in `git commit`. It asks before editing
+  `AGENTS.md` or harness settings, and asks before `curl` and `wget`. A project may drop the rules of a step
   `[autonomy]` delegates, or waive a rule with a reason in `koryph.toml`.
 - **Roles:** `koryph role` sets each harness's read-only sandbox for the reviewer and auditor
   when it starts them ([starting a role](../user/config.md#starting-a-role)).

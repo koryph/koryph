@@ -104,6 +104,9 @@ or when a file there was changed, removed or added since it was written, and ref
 replacement if git tracks files there. It then ensures the clone's
 `info/exclude` contains `/.koryph/`. It writes no file for a harness
 ([starting a role](config.md#starting-a-role)).
+
+`koryph completion bash` or `koryph completion zsh` prints a completion script; load it with
+`source <(koryph completion zsh)`, in zsh after `compinit`.
 The command exits 0. A refusal is printed as a warning and ends entry. If entry reaches the final hook check and
 that check fails, it prints
 `koryph: the hooks are not enabled in this clone. Next: koryph setup (owner)`.
