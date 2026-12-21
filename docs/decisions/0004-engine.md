@@ -4,7 +4,7 @@
 
 # 0004: koryph is a Go engine that projects consume
 
-**Date:** 2026-12-03 · **Status:** accepted (owner, 2026-12-03); amended 2026-12-18: no Orca plugin is planned, and koryph starts each standalone role session itself; amended 2026-12-21: the quality target was met at 1.1.0 (2026-12-19), as the owner answered on 2026-12-21, so other projects may adopt koryph. Supersedes most of
+**Date:** 2026-12-03 · **Status:** accepted (owner, 2026-12-03); amended 2026-12-18: no Orca plugin is planned, and koryph starts each standalone role session itself; amended 2026-12-21: the quality target was met at 1.1.0 (2026-12-19), as the owner answered on 2026-12-21, so other projects may adopt koryph; amended 2026-12-21: the steward may start a supervisor on the owner's word. Supersedes most of
 [0003](0003-project-assets.md); behaviour is in the [engine spec](../../specs/engine.md).
 
 ## Context
@@ -61,8 +61,8 @@ direction below.
   starts each standalone role session with `koryph role`, under Orca too, where
   `orca orchestration worker-start` takes only an agent Orca knows or a terminal already open
   ([0002](0002-orca.md)); a role that is a harness's sub-agent is the supervisor's to start.
-  It schedules no harness session: the owner starts each supervisor
-  ([Orca spec](../../specs/orca.md#out-of-scope)).
+  It schedules no harness session: the owner starts each supervisor, or the steward on the owner's word
+  ([onboarding](../../specs/onboarding.md) F5).
 
 ## Revisit when
 
