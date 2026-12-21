@@ -377,7 +377,7 @@ func rebaseAndVerify(
 // commit made, read before any verify: command runs, since a commit one makes is not what was verified.
 func replay(r *git.Repo, o report.IO, slug, who, wt, fork, base, tip string) (string, error) {
 	// Author dates make the rebased ids reproducible.
-	_, failed := r.Must("-C", wt, "rebase", "--quiet", "--committer-date-is-author-date",
+	_, failed := r.Must("-C", wt, "rebase", "--quiet", "--no-update-refs", "--committer-date-is-author-date",
 		"--reapply-cherry-picks", base)
 	if failed == nil {
 		head, err := r.Must("-C", wt, "rev-parse", "HEAD")
