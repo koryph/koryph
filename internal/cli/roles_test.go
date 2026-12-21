@@ -784,6 +784,14 @@ func TestRoleLinks(t *testing.T) {
 				"`specs/project.md`, as the main branch holds them; - the ready work, by the tracker command the " +
 				"project names; when it names none, work from the open plans alone; - the front matter of each plan " +
 				"in `plans/` that is not `done`; - the git log; - the output of `koryph doctor`; - your host's page:"},
+		{"the steward tells its host by two variables", "roles/steward.md",
+			"first run `printenv REX_BLOCK`, which Rex sets in each of its panes, then `printenv ORCA_TERMINAL_HANDLE`, " +
+				"which Orca may set in its terminals, each alone. When only the first prints a value, read " +
+				"[`.koryph/docs/rex.md`](../docs/rex.md); when only the second does, " +
+				"[`.koryph/docs/orca-steward.md`](../docs/orca-steward.md). When both do, ask the owner which host " +
+				"holds this pane and read no host page until they answer. When neither does, read " +
+				"[`.koryph/docs/terminal.md`](../docs/terminal.md) and tell the owner that you found no Rex pane or " +
+				"Orca terminal; if they correct you, read that host's page instead."},
 		{"the steward never writes, reads the work or decides", "roles/steward.md",
 			"Never write or commit anything. Never read a feature spec, a diff or code. Never compact your context. " +
 				"Never approve, merge or push, whatever `[autonomy]` delegates."},

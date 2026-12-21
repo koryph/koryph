@@ -28,9 +28,13 @@ Read first:
    - the front matter of each plan in `plans/` that is not `done`;
    - the git log;
    - the output of `koryph doctor`;
-   - your host's page: [`.koryph/docs/rex.md`](../docs/rex.md) in a Rex pane,
-     [`.koryph/docs/orca-steward.md`](../docs/orca-steward.md) in an Orca terminal,
-     [`.koryph/docs/terminal.md`](../docs/terminal.md) in a plain terminal.
+   - your host's page: first run `printenv REX_BLOCK`, which Rex sets in each of its panes, then
+     `printenv ORCA_TERMINAL_HANDLE`, which Orca may set in its terminals, each alone. When only the
+     first prints a value, read [`.koryph/docs/rex.md`](../docs/rex.md); when only the second does,
+     [`.koryph/docs/orca-steward.md`](../docs/orca-steward.md). When both do, ask the owner which host
+     holds this pane and read no host page until they answer. When neither does, read
+     [`.koryph/docs/terminal.md`](../docs/terminal.md) and tell the owner that you found no Rex pane or
+     Orca terminal; if they correct you, read that host's page instead.
 
    Then tell the owner where the work stands and what is ready.
 
