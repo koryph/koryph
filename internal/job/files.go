@@ -24,7 +24,6 @@ const (
 	filesEnd = "koryph: end of files\n"
 )
 
-// files is where a job's directory goes: into fresh as it arrives, and from there to kept once it is whole.
 type files struct{ lock, fresh, kept string }
 
 func newFiles(r *git.Repo, target, host string) (files, error) {
@@ -61,8 +60,7 @@ func (f files) keep(flock func(fd, how int) error) error {
 
 var (
 	// errCut is an archive that ended early, as when the connection did.
-	errCut = errors.New("the archive is not whole")
-	// errOver is files that take more than the limit once unpacked.
+	errCut  = errors.New("the archive is not whole")
 	errOver = errors.New("the files are over the limit")
 )
 
@@ -88,8 +86,6 @@ func unpack(top string, from io.Reader, limit int64) error {
 	return err
 }
 
-// entries writes each entry of t under root, which refuses a name that leaves it, and stops before the files take more
-// than limit bytes. A link is left out.
 func entries(root *os.Root, t *tar.Reader, limit int64) error {
 	for {
 		h, err := t.Next()
@@ -99,14 +95,14 @@ func entries(root *os.Root, t *tar.Reader, limit int64) error {
 		if err != nil {
 			return err
 		}
-		// A file with holes, which macOS's tar sends without them, is larger here than on its way.
-		if limit -= h.Size; limit < 0 {
-			return errOver
-		}
 		switch h.Typeflag {
 		case tar.TypeDir:
 			err = root.MkdirAll(h.Name, 0o700)
 		case tar.TypeReg:
+			// A file with holes, which macOS's tar sends without them, is larger here than on its way.
+			if limit -= h.Size; limit < 0 {
+				return errOver
+			}
 			var f *os.File
 			if f, err = root.OpenFile(h.Name, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600); err == nil {
 				_, err = io.Copy(f, t)

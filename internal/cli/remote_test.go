@@ -145,6 +145,7 @@ func TestRemote(t *testing.T) {
 			{"out/sub", "SSH_FAIL=255", "ssh could not run it", 3},
 			{"out/sub", "SSH_FAIL=7", "exited 7 and its files", 4},
 			{"away", "SSH_RUN=1", "away is not a directory", 4},
+			{"away/missing", "SSH_RUN=1", "away/missing is not a directory", 4},
 			{"shut", "SSH_RUN=1", "shut is not a directory", 4},
 			{"Makefile", "SSH_RUN=1", "Makefile is not a directory", 4},
 		} {
@@ -153,6 +154,9 @@ func TestRemote(t *testing.T) {
 			}
 		}
 		holds(t, "last\n")
+		if _, err := os.Stat(filepath.Join(probe, "missing")); err == nil {
+			t.Error("a directory was made outside the clone")
+		}
 	})
 	t.Run("a job that leaves no such directory replaces them with none", func(t *testing.T) {
 		_, _, code := files(t, "out/sub", "SSH_RUN=1", "TRACE=")

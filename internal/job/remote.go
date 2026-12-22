@@ -44,17 +44,21 @@ echo "remote: make $target at $(git rev-parse --short HEAD)" >&2
 [ -n "$files" ] || { nix develop --command make -- "$target"; exit; }
 status=0
 nix develop --command make -- "$target" >&2 || status=$?
-# Made when absent, so a failure here is a directory that cannot be read, never an empty one.
-real=$(mkdir -p "./$files" && cd "./$files" && pwd -P) || real=
+# The directory, or what there is of its path: it is made, when absent, only where that lies in the clone.
+near=./$files
+until [ -e "$near" ] || [ -L "$near" ]; do near=${near%/*}; done
+real=$(cd "$near" && pwd -P) || real=
 top=$(pwd -P)
 case $real/ in
 "$top/.git/"*) real= ;;
 "$top/"?*) ;;
+"$top/") [ "$near" != "./$files" ] || real= ;;
 *) real= ;;
 esac
 [ -n "$real" ] || { echo "remote: $files is not a directory of the project that can be read" >&2; exit 1; }
+mkdir -p "./$files"
 # Blocks of one: nothing follows the archive but the line that ends it. macOS's tar would add ._ files.
-COPYFILE_DISABLE=1 tar -b 1 -cf - -C "$real" .
+COPYFILE_DISABLE=1 tar -b 1 -cf - -C "./$files" .
 echo 'koryph: end of files'
 exit "$status"
 `

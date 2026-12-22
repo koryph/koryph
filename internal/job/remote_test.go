@@ -115,19 +115,25 @@ func TestUnpackStaysUnderItsDirectory(t *testing.T) {
 	trailer := strings.Repeat("\x00", 1024) + filesEnd
 	file := entry(tar.Header{Name: "./file", Typeflag: tar.TypeReg}, "text")
 	link := entry(tar.Header{Name: "link", Typeflag: tar.TypeSymlink, Linkname: ".."}, "")
-	// As macOS's tar sends a file with a hole: a record of the hole and the size, which tar.Writer refuses to write,
-	// so it is made the record's type here, in the header's type byte and checksum.
-	hole := []byte(entry(tar.Header{Name: "hole", Typeflag: tar.TypeReg}, "22 GNU.sparse.major=0\n22 GNU.sparse.minor=1\n"+
-		"28 GNU.sparse.name=./sparse\n27 GNU.sparse.size=1048576\n26 GNU.sparse.numblocks=1\n22 GNU.sparse.map=0,0\n"))
-	hole[156] = tar.TypeXHeader
-	sum := 8 * int(' ')
-	for i, b := range hole[:512] {
-		if i < 148 || i >= 156 {
-			sum += int(b)
+	// forge puts field at byte at of an entry's header, for what tar.Writer refuses to write.
+	forge := func(entry string, at int, field string) string {
+		b := []byte(entry)
+		copy(b[at:], field)
+		copy(b[148:156], "        ")
+		sum := 0
+		for _, c := range b[:512] {
+			sum += int(c)
 		}
+		copy(b[148:], fmt.Sprintf("%06o\x00", sum))
+		return string(b)
 	}
-	copy(hole[148:], fmt.Sprintf("%06o\x00 ", sum))
-	sparse := string(hole) + entry(tar.Header{Name: "sparse", Typeflag: tar.TypeReg}, "")
+	// As macOS's tar sends a file with a hole: a record of the hole and the size before the file's own entry.
+	hole := entry(tar.Header{Name: "hole", Typeflag: tar.TypeReg}, "22 GNU.sparse.major=0\n22 GNU.sparse.minor=1\n"+
+		"28 GNU.sparse.name=./sparse\n27 GNU.sparse.size=1048576\n26 GNU.sparse.numblocks=1\n22 GNU.sparse.map=0,0\n")
+	sparse := forge(hole, 156, string(tar.TypeXHeader)) + entry(tar.Header{Name: "sparse", Typeflag: tar.TypeReg}, "")
+	// The size field holds -1<<30.
+	negative := forge(entry(tar.Header{Name: "dir/", Typeflag: tar.TypeDir}, ""), 124,
+		strings.Repeat("\xff", 8)+"\xc0\x00\x00\x00")
 	for _, c := range []struct{ name, archive, refused string }{
 		{"a file and a link: the link is left out", link + file + trailer, ""},
 		{"a name that leaves it", entry(tar.Header{Name: "../out", Typeflag: tar.TypeReg}, "text") + trailer, "escapes"},
@@ -135,7 +141,7 @@ func TestUnpackStaysUnderItsDirectory(t *testing.T) {
 		{"nothing at all", "", "not whole"},
 		{"more after its end", file + strings.Repeat("\x00", 512) + trailer, "not whole"},
 		{"a byte over the limit", file + trailer, "over"},
-		{"a file whose hole takes it over the limit", sparse + trailer, "over"},
+		{"a file whose hole takes it over the limit, after a negative size", negative + sparse + trailer, "over"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			tmp := t.TempDir()

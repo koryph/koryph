@@ -378,7 +378,7 @@ func TestOperands(t *testing.T) {
 
 		{args: []string{"remote"}, code: 3, want: `bad target name ''`},
 		{args: []string{"remote", ""}, code: 3, want: `bad target name ''`},
-		{args: []string{"remote", "all", "", "", "x"}, code: 0, want: `remote: job on box-x`},
+		{args: []string{"remote", "all", "", "", "", "x"}, code: 0, want: `remote: job on box-x`},
 
 		{args: []string{"host"}, code: 3, want: `the state must be on or off, not ''`},
 		{args: []string{"host", "", "on"}, code: 3, want: `the host name is empty`, after: poolIs(childPool)},
