@@ -16,7 +16,7 @@ Where they differ, the one listed first wins; the project's own page wins over a
 
 ## Version
 
-Written for Rust 1.99 and the 2024 edition. A project declares its oldest supported Rust as
+Written for Rust 1.100 and the 2024 edition. A project declares its oldest supported Rust as
 `rust-version` and its edition as `edition`, both in `Cargo.toml`: write only what those allow.
 By default clippy takes `rust-version` as the oldest Rust for the lints that consult it and holds
 back their suggestions that need a newer one, so this page repeats none of clippy's.
@@ -33,12 +33,14 @@ back their suggestions that need a newer one, so this page repeats none of clipp
 
 ## Errors
 
-| Pattern                                                                                                                                                            | Before                                                  | After                                                                                                    |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| A public function's error type implements `std::error::Error`, `Send` and `Sync`: an existing one that fits, or the crate's own                                    | `pub fn parse(s: &str) -> Result<Port, String>`         | `pub fn parse(s: &str) -> Result<Port, ParsePortError>`, with `impl Error for ParsePortError {}`         |
-| An error's `Display` is lowercase, with no closing punctuation, and usually short                                                                                  | `write!(f, "Invalid port number.")`                     | `write!(f, "invalid port number")`                                                                       |
-| A destructor never fails and avoids blocking: a close that can fail or block is a method, and if it is skipped `drop` still tears down, ignoring or logging errors | `fn drop(&mut self) { self.file.sync_all().unwrap(); }` | `fn close(self) -> io::Result<()>` that calls `sync_all`; `drop` still closes, unsynced, and never fails |
-| An argument is checked by its type where it can be                                                                                                                 | `pub fn listen(port: u32)` that casts with `as u16`     | `pub fn listen(port: u16)`                                                                               |
+| Pattern                                                                                                                                                                                       | Before                                                                | After                                                                                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| A public function's error type implements `std::error::Error`, `Send` and `Sync`: an existing one that fits, or the crate's own                                                               | `pub fn parse(s: &str) -> Result<Port, String>`                       | `pub fn parse(s: &str) -> Result<Port, ParsePortError>`, with `impl Error for ParsePortError {}`                                  |
+| An error's `Display` is lowercase, with no closing punctuation, and usually short                                                                                                             | `write!(f, "Invalid port number.")`                                   | `write!(f, "invalid port number")`                                                                                                |
+| A destructor never fails and avoids blocking: a close that can fail or block is a method, and if it is skipped `drop` still tears down, ignoring or logging errors                            | `fn drop(&mut self) { self.file.sync_all().unwrap(); }`               | `fn close(self) -> io::Result<()>` that calls `sync_all`; `drop` still closes, unsynced, and never fails                          |
+| A cleanup that one function owes when its scope ends, however it leaves it, is a `DropGuard`, dismissed on success if it is a rollback, not a type made only to implement `Drop` (Rust 1.100) | `struct RemoveTmp(PathBuf)` and its `impl Drop`, used in one function | `let tmp = DropGuard::new(path, \|p\| { let _ = fs::remove_file(p); });`, then `DropGuard::dismiss(tmp)` once the file is renamed |
+| Where a trait or a generic asks for an error type and no error can happen, it is `!`, not `Infallible` (Rust 1.100)                                                                           | `type Err = Infallible;`                                              | `type Err = !;`                                                                                                                   |
+| An argument is checked by its type where it can be                                                                                                                                            | `pub fn listen(port: u32)` that casts with `as u16`                   | `pub fn listen(port: u16)`                                                                                                        |
 
 ## Names
 
@@ -120,6 +122,7 @@ reviewer records a departure as a finding that does not gate ([verdict](../revie
 2. [The Rust Style Guide](https://doc.rust-lang.org/style-guide/), rustfmt's reference for the
    default style.
 3. [The Rust API Guidelines](https://rust-lang.github.io/api-guidelines/).
+4. [The standard library's documentation](https://doc.rust-lang.org/std/), for `!` and `DropGuard`.
 
 Linked, not loaded, being too long to load: Microsoft's
 [Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/).
