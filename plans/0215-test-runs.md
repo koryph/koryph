@@ -104,7 +104,8 @@ One commit for the code and its tests, one for the docs, one that ticks the spec
 5. **Docs:** `assets/docs/test-tiers.md`, as below, in the site's menu after `workflow/containers`; one link to it in
    `testing.md`, which every implementer and reviewer reads; the target's row in `docs/dev/testing.md`; one sentence on
    the flake's `lib` in `install.md`; edge E33 in `architecture.md`, as the amendments give it; and in `compute.md`'s
-   host rules:
+   host rules, with one sentence at The pool, "`auto` takes the first host in the file's order that is on, fits the platform and
+   has a free slot.":
 
    ```markdown
    - Services a test starts bind to loopback on the host, or run in a [test run](test-tiers.md)'s own network.
@@ -509,5 +510,5 @@ about 149 lines, the page 3.7 KB, other docs about 0.8 KB.
 
 ## Risks
 
-- **The first run on a pool host differs from the virtual machine,** for example through the distribution's own Podman
-  settings. `verify:` runs it there, and a host that cannot run it is turned off.
+- **A host's own Podman settings differ from the next one's.** On 2026-12-22, once prepared, all three `x86_64-linux`
+  hosts of the pool passed the prototype's `run-check` and sent its files back. `verify:` runs it again on one.
