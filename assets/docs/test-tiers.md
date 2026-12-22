@@ -20,24 +20,34 @@ files touch; no hook runs tests.
 `koryph.lib.testRun` gives both upper tiers their services, on a network of their own:
 
 ```nix
-packages.x86_64-linux.e2e = koryph.lib.testRun {
-  pkgs = nixpkgs.legacyPackages.x86_64-linux;
-  name = "e2e";
-  services.api = {
-    image = self.packages.x86_64-linux.api;
-    env.DATABASE_URL = "postgres://postgres@db/postgres";
-    ready = "curl -fsS http://api:8080/ready";
+packages.x86_64-linux.e2e =
+  let
+    pkgs = nixpkgs.legacyPackages.x86_64-linux;
+  in
+  koryph.lib.testRun {
+    inherit pkgs;
+    name = "e2e";
+    services.api = {
+      image = self.packages.x86_64-linux.api;
+      env.DATABASE_URL = "postgres://postgres@db/postgres";
+      ready = "curl -fsS http://api:8080/ready";
+    };
+    services.db = {
+      # From nix run nixpkgs#nix-prefetch-docker -- --image-name postgres --image-tag 18 --arch amd64 --os linux
+      image = pkgs.dockerTools.pullImage {
+        imageName = "postgres";
+        imageDigest = "sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579";
+        hash = "sha256-ju9/U7cwi+IkS4eoTerPEMzgVXGZu50QLcm3AKjMm4c=";
+        finalImageTag = "18";
+      };
+      env.POSTGRES_HOST_AUTH_METHOD = "trust";
+      ready = "pg_isready -h db";
+      trusted = true;
+    };
+    packages = [ pkgs.curl pkgs.postgresql ];
+    browsers = true;
+    command = "playwright test";
   };
-  services.db = {
-    image = pkgs.dockerTools.pullImage { … };   # pinned by digest and hash
-    env.POSTGRES_HOST_AUTH_METHOD = "trust";
-    ready = "pg_isready -h db";
-    trusted = true;
-  };
-  packages = [ pkgs.curl pkgs.postgresql ];
-  browsers = true;
-  command = "playwright test";
-};
 ```
 
 ```mermaid
@@ -49,15 +59,16 @@ flowchart LR
   C & R -->|not passed| L[services' logs in test-results/]
 ```
 
-- **Services** start together, so one that needs another waits for it. `ready` is a shell program run beside the tests,
-  since the project's own images hold no shell. Each runs with a read-only root and no
-  capabilities; `trusted = true` lifts that for an image that is not the project's own.
+- **Services** start one after another, by name, and none waits for another to be ready: one that needs another waits
+  for it itself. Nix fetches their images before the run. `ready` is a shell program run beside the tests, since the
+  project's own images hold no shell. Each runs with a read-only root and no capabilities; `trusted = true` lifts that
+  for an image that is not the project's own.
 - **The command** runs in the project's directory and reaches the services by name and nothing else. To keep its files,
   it writes them there.
 - **Browsers:** `browsers = true` adds Playwright's runner with Chromium, Firefox and WebKit from nixpkgs. Do not
   install Playwright from npm: its version must match the browsers'.
 
-On a compute host, `test-results` comes back whether the tests passed or not:
+On a compute host, name `test-results` to have it [come back](compute.md):
 
 ```sh
 koryph remote test-e2e auto x86_64-linux test-results   # the target: nix run .#e2e
@@ -73,7 +84,8 @@ koryph remote test-e2e auto x86_64-linux test-results   # the target: nix run .#
 
 ## Known limits
 
-- `kill -9` of a run, or the host going down, leaves its containers:
-  `podman ps --all --filter label=koryph.run` lists them.
-- Loaded images stay in the Podman storage of the job's user; `podman image prune --all` clears them.
+- `kill -9` of a run, or the host going down, can leave its containers, their volumes, its network and an image archive
+  in the temporary directory. `podman ps --all`, `podman network ls` and `podman volume ls` list what is left.
+- Loaded images stay in the Podman storage of the job's user. `podman image prune --all` clears every unused one, those
+  of other jobs too: the owner runs it while no job runs.
 - Stopping `koryph remote` does not stop the job on the host; the run ends there and cleans up.

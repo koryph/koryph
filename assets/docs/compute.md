@@ -73,9 +73,12 @@ build1       x86_64-linux    on     3
   provide `make` and the target's tools.
 - Services a test starts bind to loopback on the host, or run in a [test run](test-tiers.md)'s own network.
 - A host for test runs needs what rootless Podman cannot bring itself, set up once by the owner: `newuidmap` and
-  `newgidmap`, a range for the job's user in `/etc/subuid` and `/etc/subgid`, and `/etc/containers/policy.json`, which
-  says what images Podman may load. On Ubuntu 24.04 the packages `uidmap` and `golang-github-containers-common` bring
-  the commands and the policy, which accepts every image, unsigned ones and those from a registry included.
+  `newgidmap` (Ubuntu's `uidmap`), a range for the job's user in `/etc/subuid` and `/etc/subgid`, and a policy that lets
+  Podman load a local archive. Best is the job user's own, `$HOME/.config/containers/policy.json`, which Podman reads
+  instead of the host's. This one refuses all but archives:
+  `{"default":[{"type":"reject"}],"transports":{"docker-archive":{"":[{"type":"insecureAcceptAnything"}]}}}`.
+  Easier is Ubuntu 24.04's package `golang-github-containers-common`: its `/etc/containers/policy.json` lets every
+  account on the host use any image, unsigned and from any registry.
 
 ## Known limits
 
