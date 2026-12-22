@@ -818,8 +818,9 @@ func TestRoleLinks(t *testing.T) {
 		{"the steward starts no supervisor without the hooks", "roles/steward.md",
 			"the `hooks` line of `koryph doctor`, run now, does not say `ok`: tell the owner to run `koryph setup` first"},
 		{"the steward starts a planner for a plan changed or dropped", "roles/steward.md",
-			"Then start a planner with their words: it commits the edit on the main branch with `status: draft`, so " +
-				"that the plan is approved again, or the plan's deletion with the reason in the commit's message. A kept plan needs no record."},
+			"Then start a planner with their words: it commits the edit on the main branch with `status: draft`, " +
+				"so that the plan is approved again, or the plan's deletion with the reason in the commit's message. " +
+				"A kept plan needs no record."},
 		{"the owner decides what happens to an unfinished plan that changes", "roles/steward.md",
 			"Before one that is in work changes or is dropped, have them end its supervisor and close its pane or " +
 				"tab, which would block a new one. Where the branch `plan/<slug>` exists, name its commits " +
