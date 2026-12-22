@@ -18,12 +18,14 @@ esac
 named=$(git cat-file tag "refs/tags/$TAG" | sed -n '/^$/q;s/^tag //p')
 [ "$named" = "$TAG" ] || fail "the tag object at $TAG is signed as $named"
 commit=$(git rev-parse "refs/tags/$TAG^{commit}")
-[ "$GITHUB_EVENT_NAME" != push ] || [ "$commit" = "$GITHUB_SHA" ] || fail "$TAG is at $commit, not $GITHUB_SHA, which the push named"
+[ "$GITHUB_EVENT_NAME" != push ] || [ "$commit" = "$GITHUB_SHA" ] ||
+  fail "$TAG is at $commit, not $GITHUB_SHA, which the push named"
 git merge-base --is-ancestor "$commit" origin/main || fail "$commit is not on origin/main"
 [ "$(git show "$commit:VERSION")" = "${TAG#v}" ] || fail "VERSION at $commit is not ${TAG#v}"
 signers=$(mktemp)
 git show "$commit:trust/approvers" >"$signers"
-out=$(git -c gpg.ssh.allowedSignersFile="$signers" tag -v "$TAG" 2>&1) || fail "the signature does not verify against trust/approvers: $out"
+out=$(git -c gpg.ssh.allowedSignersFile="$signers" tag -v "$TAG" 2>&1) ||
+  fail "the signature does not verify against trust/approvers: $out"
 case $out in *'Good "git" signature for '*) ;; *) fail "the signature is not an SSH one: $out" ;; esac
 echo "object=$(git rev-parse "refs/tags/$TAG")" >>"$GITHUB_OUTPUT"
 echo "commit=$commit" >>"$GITHUB_OUTPUT"

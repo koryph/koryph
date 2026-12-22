@@ -43,7 +43,8 @@ jobs:
           ref: refs/tags/${{ env.TAG }}
       - id: tag
         # The check of this workflow's own commit, which an older tag may not hold.
-        run: git show "$GITHUB_SHA:.github/release-tag.sh" >"$RUNNER_TEMP/release-tag.sh" && sh "$RUNNER_TEMP/release-tag.sh"
+        run: git show "$GITHUB_SHA:.github/release-tag.sh" >"$RUNNER_TEMP/release-tag.sh" &&
+          sh "$RUNNER_TEMP/release-tag.sh"
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - id: notes
         name: The notes, from the commits since the last release
@@ -125,4 +126,5 @@ jobs:
           case $TAG in *-*) pre=--prerelease ;; esac
           printf '%s\n' "$NOTES" >"$RUNNER_TEMP/notes.md"
           # With files, gh makes a draft, uploads them and only then publishes.
-          gh release create "$TAG" --verify-tag "$pre" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" "$a" "$a.sigstore.json"
+          gh release create "$TAG" --verify-tag "$pre" --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" "$a" "$a.sigstore.json"
