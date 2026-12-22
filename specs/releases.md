@@ -43,9 +43,9 @@ flowchart LR
 - **Actor:** owner.
 - **Goal:** the release is published on the remote with its notes, its source archive and the
   archive's signature.
-- **Preconditions:** koryph's own repository, on GitHub, the only platform for now. Its ruleset
-  lets only repository admins create, move or delete a `v*` tag, and its releases are immutable
-  once published; the owner sets both.
+- **Preconditions:** koryph's own repository, on GitHub, the only platform for now. Its rulesets
+  let only repository admins update or delete `main` and create, move or delete a `v*` tag, and its
+  releases are immutable once published; the owner sets all of it.
 - **Criteria:** AC1, AC2, AC4, AC5, AC15.
 - **Main flow:**
   1. The owner runs `koryph release next`, with a version or without one, which shows the version
