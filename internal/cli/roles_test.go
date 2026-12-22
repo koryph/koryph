@@ -834,6 +834,15 @@ func TestRoleLinks(t *testing.T) {
 		{"Rex submits a text only once it is sent", "docs/rex.md",
 			"send -s <S> -b <ID> <<'TASK' && rex --autostart=false send-key -s <S> -b <ID> enter`, then the text and a " +
 				"line `TASK`."},
+		{"Rex ends a handed text by a line the text does not hold", "docs/rex.md",
+			"When the text itself holds a line `TASK`, put another word in both places."},
+		{"a supervisor in Rex ends its report by a line the report does not hold", "docs/rex.md",
+			"When a text of yours itself holds a line REPORT, put another word in both places."},
+		{"a supervisor in Rex runs its reviewer as a recorded job", "docs/rex.md",
+			"Run a reviewer that is not your sub-agent in the plan's worktree, never in a pane of its own, as koryph job " +
+				"review-<slug>-<n> 'koryph role reviewer <slug>', <n> being 1 for the first review and one more for each " +
+				"later one. Read its verdict in the job's record. When the owner has answered you, pass the answers to " +
+				"the reviewer inside that job line, as \"The owner's answers\" in .koryph/docs/plans.md says."},
 		{"Rex checks that a sent text started a turn", "docs/rex.md",
 			"The Enter follows only a send that worked, since alone it would submit what the owner left in the input. " +
 				"Text without it stays there: check that the turn started"},
