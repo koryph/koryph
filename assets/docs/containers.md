@@ -10,16 +10,20 @@ Read this when a plan builds, scans or releases an image. A project declares eac
 ## Declare an image
 
 ```nix
-packages.x86_64-linux.api = koryph.lib.image {
+outputs = { self, nixpkgs, koryph, ... }: let
   pkgs = nixpkgs.legacyPackages.x86_64-linux;
-  name = "api";
-  version = "1.4.0";
-  source = "https://example.org/project";
-  revision = self.rev or "dirty";
-  entrypoint = [ "${api}/bin/api" "--port" "8080" ];
-  maxMiB = 120;
-  volumes = [ "/data" ];
-  config.Env = [ "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt" ];
+  api = pkgs.callPackage ./api.nix { }; # the project's own package
+in {
+  packages.x86_64-linux.api = koryph.lib.image {
+    inherit pkgs;
+    name = "api"; version = "1.4.0";
+    source = "https://example.org/project";
+    revision = self.rev or "dirty";
+    entrypoint = [ "${api}/bin/api" "--port" "8080" ];
+    maxMiB = 120;
+    volumes = [ "/data" ];
+    config.Env = [ "SSL_CERT_FILE=${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt" ];
+  };
 };
 ```
 
@@ -27,11 +31,11 @@ packages.x86_64-linux.api = koryph.lib.image {
   unless given. `config` takes the other
   [OCI configuration](https://github.com/opencontainers/image-spec/blob/main/config.md) fields; what koryph sets wins.
 - `waive.shell` or `waive.root`, each a reason, lifts that refusal; root also takes `user = 0`. An entrypoint that
-  is a script needs a shell. Shells are found by name (`sh`, `bash`, `busybox` and such) in each package's `bin/`.
+  is a shell script needs a shell. Shells are found by name (`sh`, `bash`, `busybox` and such) in each package's `bin/`.
 - An image is built on Linux of its own platform, so build it with `koryph remote`
   ([compute hosts](compute.md)). `aarch64-linux` is declared the same way. **Status:** planned: proof there.
 - `nix build .#api` gives a script that streams the image: `./result | podman load`, or `docker load`.
-- Store paths are layers, so images built from one nixpkgs share them.
+- Each store path is a layer, up to the builder's limit, so images built from one nixpkgs share layers.
 
 ## Scan it
 
@@ -41,14 +45,10 @@ into the project's `.grype.yaml`, always with its reason; the reviewer reads eac
 
 ```yaml
 ignore:
-  - vulnerability: CVE-2019-1010022
-    package: { name: glibc }
-    reason: disputed by glibc's maintainers
+  - { vulnerability: CVE-2019-1010022, package: { name: glibc }, reason: disputed by glibc's maintainers }
 ```
 
-## What koryph does not check
-
-The reviewer does:
+## What the reviewer checks, not koryph
 
 - **Contents:** no package manager and no tool the service does not run; no secret in any layer: every path of
   the Nix store can be read, so never give a build one.
@@ -60,5 +60,5 @@ The reviewer does:
 
 ## Release it
 
-The owner's step: `skopeo copy` to the registry, then `cosign sign` on the digest it prints. A tag is a name, never an
-image's identity.
+The owner's step: `skopeo copy --digestfile FILE` to the registry, then `cosign sign` on the digest in `FILE`. A tag is
+a name, never an image's identity.
