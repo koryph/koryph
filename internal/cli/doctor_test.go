@@ -407,22 +407,30 @@ func TestHarness(t *testing.T) {
 			"Bash(koryph release *)",
 			"Bash(make release)",
 			"Bash(make release *)",
+			"Bash(koryph host)",
+			"Bash(koryph host *)",
+			"Bash(make host)",
+			"Bash(make host *)",
 			"Bash(make setup)",
 			"Bash(make setup *)",
 		),
 	)
 	t.Run(
-		"doctor fails a project whose settings lack the release and setup deny rules even with every step delegated",
+		"doctor fails a project whose settings lack the release, setup and host deny rules even with every step delegated",
 		func(t *testing.T) {
 			lacks(
 				t,
-				"ask 0, deny 6",
+				"ask 0, deny 10",
 				"deny Bash(make setup)",
 				"deny Bash(make setup *)",
 				"deny Bash(koryph release)",
 				"deny Bash(koryph release *)",
 				"deny Bash(make release)",
 				"deny Bash(make release *)",
+				"deny Bash(koryph host)",
+				"deny Bash(koryph host *)",
+				"deny Bash(make host)",
+				"deny Bash(make host *)",
 			)
 		},
 	)

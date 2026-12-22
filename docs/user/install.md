@@ -172,6 +172,9 @@ From 1.1.0, koryph 1.2.0 adds four for `koryph rebase`, entries of `permissions.
 Doctor requires them while `[autonomy]` leaves `merge` to the owner, and none of them where it
 delegates the merge, as `koryph rebase` follows the merge.
 
+It adds four more for the host pool, which is the owner's to change: `Bash(koryph host)`,
+`Bash(koryph host *)`, `Bash(make host)` and `Bash(make host *)`. Doctor requires them in every mode.
+
 In a release build, `koryph outdated` asks koryph's repository for its release tags and prints the
 running version, the newest release and whether a newer one exists.
 
