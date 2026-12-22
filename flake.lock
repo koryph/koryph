@@ -32,74 +32,10 @@
         "type": "github"
       }
     },
-    "nixpkgs_3": {
-      "locked": {
-        "lastModified": 1795911899,
-        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs_4": {
-      "locked": {
-        "lastModified": 1795911899,
-        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs_5": {
-      "locked": {
-        "lastModified": 1795911899,
-        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs_6": {
-      "locked": {
-        "lastModified": 1795911899,
-        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "nixos-unstable",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
     "release": {
       "inputs": {
         "nixpkgs": "nixpkgs_2",
-        "release": "release_2"
+        "release": []
       },
       "locked": {
         "lastModified": 1797659700,
@@ -112,85 +48,6 @@
       "original": {
         "owner": "koryph",
         "ref": "v1.1.0",
-        "repo": "koryph",
-        "type": "github"
-      }
-    },
-    "release_2": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_3",
-        "release": "release_3"
-      },
-      "locked": {
-        "lastModified": 1797616410,
-        "narHash": "sha256-fK75MnaFB6JYE6b5yFx9vgLqryi9+5yRSzzkpQ3P1zg=",
-        "owner": "koryph",
-        "repo": "koryph",
-        "rev": "ab8045c4f4654d78851f13804ac352cabfb6b896",
-        "type": "github"
-      },
-      "original": {
-        "owner": "koryph",
-        "ref": "v1.0.0",
-        "repo": "koryph",
-        "type": "github"
-      }
-    },
-    "release_3": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_4",
-        "release": "release_4"
-      },
-      "locked": {
-        "lastModified": 1796710853,
-        "narHash": "sha256-nQJg31VivRjyZPRN3cS4w2tdDmDGw5O0tQI1UFBGo+E=",
-        "owner": "koryph",
-        "repo": "koryph",
-        "rev": "50eb5fe6cd9c601a5a57e932c5358b2cfdb34f9e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "koryph",
-        "ref": "v0.3.0",
-        "repo": "koryph",
-        "type": "github"
-      }
-    },
-    "release_4": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_5",
-        "release": "release_5"
-      },
-      "locked": {
-        "lastModified": 1796659316,
-        "narHash": "sha256-o6+UgeG9ww4R3w8eCB0MxB+FFcFx1BdTP4ZVYbQH5qw=",
-        "owner": "koryph",
-        "repo": "koryph",
-        "rev": "1334f56584735bdf04fe9ae81125006be8698c2e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "koryph",
-        "ref": "v0.2.0",
-        "repo": "koryph",
-        "type": "github"
-      }
-    },
-    "release_5": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_6"
-      },
-      "locked": {
-        "lastModified": 1796437890,
-        "narHash": "sha256-yVkaV+/jQwTZxA7ERtZ7AGCIu5Qe4B62ogBQQ5ku+kk=",
-        "owner": "koryph",
-        "repo": "koryph",
-        "rev": "87c27c577f11ff8a0d760134a9c8097571690fa2",
-        "type": "github"
-      },
-      "original": {
-        "owner": "koryph",
-        "ref": "v0.1.0",
         "repo": "koryph",
         "type": "github"
       }
