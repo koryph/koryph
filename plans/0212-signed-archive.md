@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/releases.md
-status: approved
+status: done
 size: 160
 files:
   - .github/workflows/release.yml
