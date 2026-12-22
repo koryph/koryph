@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/project.md
-status: draft
+status: approved
 size: 2
 files:
   - koryph.toml
