@@ -90,7 +90,7 @@ None is proven until its plan merges; the plan ticks it.
   `busybox` in any package's `bin/`, or that is over its size is not built, and the refusal names the cause; a waiver
   with a reason lifts root and shell, and one without a reason is refused.
 - [x] AC4: an image's labels name its source, revision and version, and its user and volumes are those declared.
-- [ ] AC5: an image serves under rootless Podman with a read-only root (by [test tiers](test-tiers.md) AC1).
+- [x] AC5: an image serves under rootless Podman with a read-only root (by [test tiers](test-tiers.md) AC1).
 - [ ] AC6: the same image serves under Docker, checked once by hand before 1.2.0 is released.
 - [x] AC7: the scan writes both SBOMs, fails on a high finding, and passes once `.grype.yaml` accepts every high and
   critical one.

@@ -110,8 +110,8 @@ command in a clone and offers no service.
 
 ## Components
 
-| Component   | What it is                                                                                 | Spec                                                |
-| ----------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| Engine      | The `koryph` binary, built by the flake: the one deployment unit                           | [engine](engine.md)                                 |
-| Assets      | The rules, roles and docs the binary embeds and writes into `.koryph/`                     | [engine](engine.md)                                 |
-| Nix library | `koryph.lib`: builds a project's images and runs its upper test tiers. **Status:** planned | [containers](containers.md), [tiers](test-tiers.md) |
+| Component   | What it is                                                             | Spec                                                |
+| ----------- | ---------------------------------------------------------------------- | --------------------------------------------------- |
+| Engine      | The `koryph` binary, built by the flake: the one deployment unit       | [engine](engine.md)                                 |
+| Assets      | The rules, roles and docs the binary embeds and writes into `.koryph/` | [engine](engine.md)                                 |
+| Nix library | `koryph.lib`: builds a project's images and runs its upper test tiers  | [containers](containers.md), [tiers](test-tiers.md) |
