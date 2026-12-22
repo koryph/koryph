@@ -91,7 +91,8 @@ None is proven until its plan merges; the plan ticks it.
   with a reason lifts root and shell, and one without a reason is refused.
 - [x] AC4: an image's labels name its source, revision and version, and its user and volumes are those declared.
 - [x] AC5: an image serves under rootless Podman with a read-only root (by [test tiers](test-tiers.md) AC1).
-- [ ] AC6: the same image serves under Docker, checked once by hand before 1.2.0 is released.
+- [x] AC6: the same image serves under Docker, checked once by hand before 1.2.0 is released: on 2026-12-22, with
+  Docker 29.8.2.
 - [x] AC7: the scan writes both SBOMs, fails on a high finding, and passes once `.grype.yaml` accepts every high and
   critical one.
 
