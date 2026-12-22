@@ -82,12 +82,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          if out=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>&1); then
-            state=published
-            if [ "$out" = true ]; then state=draft; fi
-          else
-            case $out in *'release not found'*) state=none ;; *) printf '%s\n' "$out" && exit 1 ;; esac
-          fi
+          # The whole list, drafts included: gh release view can call a failed lookup "not found" (cli/cli#15101), while
+          # a failed page here ends the run.
+          drafts=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == env.TAG) | .draft')
+          case $drafts in *false*) state=published ;; *true*) state=draft ;; *) state=none ;; esac
           echo "$TAG: $state" && echo "state=$state" >>"$GITHUB_OUTPUT"
       - if: steps.state.outputs.state != 'published'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
