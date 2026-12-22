@@ -11,7 +11,7 @@ outside the repository, so tests run on every supported platform.
 
 ```mermaid
 flowchart LR
-  M[koryph remote<br/>TARGET HOST PLATFORM] --> S[free slot on a matching host<br/>wait only if all are busy]
+  M[koryph remote<br/>TARGET HOST PLATFORM DIR] --> S[free slot on a matching host<br/>wait only if all are busy]
   S -->|git bundle over ssh stdin| J[job script on host]
   S -->|local: bundle piped in| J
   J --> C[clone into ~/koryph-jobs<br/>nix develop --command make -- TARGET]
@@ -22,6 +22,7 @@ flowchart LR
 koryph remote test auto x86_64-linux   # any enabled host of that platform
 koryph remote lint build1              # one named host
 koryph remote lint                     # any enabled host
+koryph remote e2e auto any results     # and bring the directory results back
 koryph hosts                           # owner: show the pool
 koryph host local off                  # owner: take a host out of the pool
 ```
@@ -32,6 +33,12 @@ koryph host local off                  # owner: take a host out of the pool
 job's exit status and removes the directory. When `ssh` itself fails (its exit status 255, as for a
 host it cannot reach), `koryph remote` refuses, naming the host (exit status 3 like any refusal),
 and changes nothing in the clone it was run from. Uncommitted changes are never tested.
+
+`DIR`, a directory below the project's that the target writes, comes back whether the target passed or failed: its files
+are then in `koryph/remote/TARGET/HOST/` of the worktree's own git directory, where git tracks none and removing the
+worktree removes them. koryph prints the place. They replace the last such job's only once all have arrived; until then,
+and when more than 1 GiB or a cut connection stops them, the last ones stay and the command fails. All the target prints
+goes to standard error. Links are left out.
 
 Before a job goes to a host other than `local`, `koryph remote` scans the history it sends, `HEAD`
 and `main`, for secrets; a finding is refused and nothing is sent. A false positive the owner has
@@ -60,8 +67,8 @@ build1       x86_64-linux    on     3
 - Hosts run build and test jobs only: never a harness or a model call.
 - Hosts hold no keys and no credentials. Code arrives as a git bundle.
 - Each host needs a POSIX shell, `nix`, `git`, `mkdir`, `mktemp`, `cat` and `rm` before the dev
-  shell starts. SSH hosts also need `base64`. The dev shell must provide `make` and the target's
-  tools.
+  shell starts. SSH hosts also need `base64`; `DIR` needs `tar`, on `local` too. The dev shell must
+  provide `make` and the target's tools.
 - Services a test starts bind to loopback on the host.
 
 ## Known limits

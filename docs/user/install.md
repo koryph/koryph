@@ -208,27 +208,27 @@ A project that uses make may add one line to its `Makefile`:
 include .koryph/koryph.mk
 ```
 
-| Target        | Runs                                           |
-| ------------- | ---------------------------------------------- |
-| `approve`     | `koryph approve $(P)`                          |
-| `merge`       | `koryph merge "$(P)" "$(FILE)"`                |
-| `rebase`      | `koryph rebase $(A) $(P)`                      |
-| `push`        | `koryph push`                                  |
-| `review`      | `koryph review "$(P)" "$(FILE)"`               |
-| `diff`        | `koryph diff $(P)`                             |
-| `plan-status` | `koryph status`                                |
-| `stats`       | `koryph stats`                                 |
-| `doctor`      | `koryph doctor`                                |
-| `outdated`    | `koryph outdated`                              |
-| `upgrade`     | `koryph upgrade $(V)`                          |
-| `skill`       | `koryph skill $(A)`                            |
-| `setup`       | `koryph setup`                                 |
-| `fmt`         | `koryph fmt`                                   |
-| `lint`        | `koryph lint`                                  |
-| `remote`      | `koryph remote "$(T)" "$(HOST)" "$(PLATFORM)"` |
-| `hosts`       | `koryph hosts`                                 |
-| `host`        | `koryph host "$(HOST)" "$(STATE)"`             |
-| `release`     | `koryph release $(V)`                          |
+| Target        | Runs                                                    |
+| ------------- | ------------------------------------------------------- |
+| `approve`     | `koryph approve $(P)`                                   |
+| `merge`       | `koryph merge "$(P)" "$(FILE)"`                         |
+| `rebase`      | `koryph rebase $(A) $(P)`                               |
+| `push`        | `koryph push`                                           |
+| `review`      | `koryph review "$(P)" "$(FILE)"`                        |
+| `diff`        | `koryph diff $(P)`                                      |
+| `plan-status` | `koryph status`                                         |
+| `stats`       | `koryph stats`                                          |
+| `doctor`      | `koryph doctor`                                         |
+| `outdated`    | `koryph outdated`                                       |
+| `upgrade`     | `koryph upgrade $(V)`                                   |
+| `skill`       | `koryph skill $(A)`                                     |
+| `setup`       | `koryph setup`                                          |
+| `fmt`         | `koryph fmt`                                            |
+| `lint`        | `koryph lint`                                           |
+| `remote`      | `koryph remote "$(T)" "$(HOST)" "$(PLATFORM)" "$(DIR)"` |
+| `hosts`       | `koryph hosts`                                          |
+| `host`        | `koryph host "$(HOST)" "$(STATE)"`                      |
+| `release`     | `koryph release $(V)`                                   |
 
 make exports variables given on its command line, so `CONFIRM` and `OVERSIZE` reach koryph
 (`make merge P=<slug> FILE=<note> CONFIRM=<id>`). The include leaves the project's default goal
