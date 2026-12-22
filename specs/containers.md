@@ -84,15 +84,15 @@ flowchart LR
 
 None is proven until its plan merges; the plan ticks it.
 
-- [ ] AC1: archives generated twice from identical pinned inputs are byte for byte the same.
-- [ ] AC2: two images that share a dependency share its layer.
-- [ ] AC3: an image whose user is not a number above 0, that holds `sh`, `bash`, `dash`, `ash`, `zsh`, `ksh`, `fish` or
+- [x] AC1: archives generated twice from identical pinned inputs are byte for byte the same.
+- [x] AC2: two images that share a dependency share its layer.
+- [x] AC3: an image whose user is not a number above 0, that holds `sh`, `bash`, `dash`, `ash`, `zsh`, `ksh`, `fish` or
   `busybox` in any package's `bin/`, or that is over its size is not built, and the refusal names the cause; a waiver
   with a reason lifts root and shell, and one without a reason is refused.
-- [ ] AC4: an image's labels name its source, revision and version, and its user and volumes are those declared.
+- [x] AC4: an image's labels name its source, revision and version, and its user and volumes are those declared.
 - [ ] AC5: an image serves under rootless Podman with a read-only root (by [test tiers](test-tiers.md) AC1).
 - [ ] AC6: the same image serves under Docker, checked once by hand before 1.2.0 is released.
-- [ ] AC7: the scan writes both SBOMs, fails on a high finding, and passes once `.grype.yaml` accepts every high and
+- [x] AC7: the scan writes both SBOMs, fails on a high finding, and passes once `.grype.yaml` accepts every high and
   critical one.
 
 ## Out of scope
