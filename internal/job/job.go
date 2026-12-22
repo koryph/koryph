@@ -26,9 +26,12 @@ import (
 
 var jobName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
+// named reports whether s can name a job, a target or a host, each also the name of a directory.
+func named(s string) bool { return jobName.MatchString(s) && s != "." && s != ".." }
+
 // Run runs job name's command line, words joined, recording it, and returns its exit status.
 func Run(repo *git.Repo, o report.IO, name string, words []string) (int, error) {
-	if !jobName.MatchString(name) || name == "." || name == ".." {
+	if !named(name) {
 		return 0, report.Refuse(
 			"the job",
 			"bad job name '"+name+"'",

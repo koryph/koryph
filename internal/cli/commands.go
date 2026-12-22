@@ -220,15 +220,15 @@ func commandTable() []command {
 		},
 		{
 			name:     "remote",
-			operands: []string{"TARGET [HOST] [PLATFORM]"},
+			operands: []string{"TARGET [HOST] [PLATFORM] [DIR]"},
 			summary:  "run a make target on a host of the pool",
 			help: "TARGET is the make target. HOST is a host of the pool, or auto, the default, for any; " +
-				"PLATFORM is a platform, such as x86_64-linux, or any, the default. Operands past the third " +
-				"are ignored.\n" +
+				"PLATFORM is a platform, such as x86_64-linux, or any, the default. DIR is a directory to " +
+				"bring back. Operands past the fourth are ignored.\n" +
 				helpUserSettings +
 				helpSlots + helpDebug +
 				"Exit status: the target's on the host; 2 for a usage error; 3 refused, also for a host " +
-				"that cannot be reached; 4 failed.\n",
+				"that cannot be reached; 4 failed, also when DIR did not come back.\n",
 			run: runRemote,
 		},
 		{

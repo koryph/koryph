@@ -270,7 +270,7 @@ func runRole(in invocation) int {
 func runRemote(in invocation) int {
 	return in.withChild(func(r *git.Repo) (int, error) {
 		host, platform := cmp.Or(in.operand(1), "auto"), cmp.Or(in.operand(2), "any")
-		return job.Remote(r, in.o, in.user, syscall.Flock, in.operand(0), host, platform)
+		return job.Remote(r, in.o, in.user, syscall.Flock, in.operand(0), host, platform, in.operand(3))
 	})
 }
 

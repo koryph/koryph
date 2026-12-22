@@ -38,8 +38,8 @@ fmt:: ## Format project files with the built-in formatters and each [[tool]] wri
 	koryph fmt
 lint:: ## Run the built-in format checks, each [[tool]] check, the width check and the Markdown indexes under docs/
 	koryph lint
-remote: ## Run make T on the committed HEAD on a compute host (T=target [PLATFORM=p] [HOST=alias])
-	koryph remote "$(T)" "$(HOST)" "$(PLATFORM)"
+remote: ## Run make T on the committed HEAD on a compute host (T=target [PLATFORM=p] [HOST=alias] [DIR=path])
+	koryph remote "$(T)" "$(HOST)" "$(PLATFORM)" "$(DIR)"
 hosts: ## Show the compute host pool
 	koryph hosts
 host: ## Turn a pool host on or off (HOST=alias|local STATE=on|off)

@@ -21,8 +21,9 @@ const hostsPool = "# alias platform state slots\n" +
 	"box-b x86_64-linux on two\n"
 
 // sshStub records the host it was asked to reach in $PROBE/ssh-host, and exits $SSH_FAIL when that is set: after
-// reading the bundle for 7, a job's own status, and before it otherwise.
-const sshStub = "#!/bin/sh\necho \"$1\" >\"$PROBE/ssh-host\"\n[ \"$SSH_FAIL\" != 7 ] || cat >/dev/null\n" +
+// reading the bundle for 7, a job's own status, and before it otherwise. With $SSH_RUN set it runs the command here.
+const sshStub = "#!/bin/sh\necho \"$1\" >\"$PROBE/ssh-host\"\n[ -z \"$SSH_RUN\" ] || exec sh -c \"$2\"\n" +
+	"[ \"$SSH_FAIL\" != 7 ] || cat >/dev/null\n" +
 	"[ -z \"$SSH_FAIL\" ] || exit \"$SSH_FAIL\"\ncat >/dev/null\n"
 
 func TestRemote(t *testing.T) {
@@ -52,6 +53,8 @@ func TestRemote(t *testing.T) {
 		"Makefile",
 		"probe:\n\tgit rev-parse HEAD >$$PROBE/head; git status --porcelain >$$PROBE/status; pwd >$$PROBE/dir\n"+
 			"broken:\n\tpwd >$$PROBE/dir; exit 3\n"+
+			"files:\n\techo printed; mkdir -p out/sub shut; echo $$TRACE >out/sub/trace; ln -s \"$$PROBE\" away; "+
+			"chmod 0 shut; test -n \"$$TRACE\" || rm -r out; test \"$$TRACE\" != failed\n"+
 			"trunk:\n\tgit config koryph.main >$$PROBE/main; git rev-parse trunk >$$PROBE/trunk\n",
 	)
 	r.git("commit", "-q", "--no-verify", "-m", "test: probe targets") // setup only
@@ -107,6 +110,61 @@ func TestRemote(t *testing.T) {
 	t.Run("its job directory is removed on failure too", removed)
 	t.Run("a bad target name is refused", func(t *testing.T) {
 		r.fails(t, "bad target name", refusal, append(env, "koryph", "remote", "probe;true", "local")...)
+	})
+
+	linked := &repo{dir: filepath.Join(tmp, "linked")}
+	r.git("worktree", "add", "-q", "--detach", linked.dir)
+	kept := filepath.Join(r.dir, ".git/worktrees/linked/koryph/remote/files/box-x")
+	files := func(t *testing.T, dir string, set ...string) (out, errs string, code int) {
+		return linked.split(t, slices.Concat(env, set, []string{"koryph", "remote", "files", "box-x", "any", dir})...)
+	}
+	holds := func(t *testing.T, want string) {
+		if b, _ := os.ReadFile(filepath.Join(kept, "trace")); string(b) != want {
+			t.Errorf("the trace kept holds %q, not %q", b, want)
+		}
+		if left, _ := filepath.Glob(filepath.Join(kept, "../../../remote-*")); left != nil {
+			t.Errorf("%v is left", left)
+		}
+	}
+	t.Run("a directory comes back over ssh, pass or fail, and all else is on standard error", func(t *testing.T) {
+		for trace, status := range map[string]int{"passed": 0, "failed": 2} {
+			out, errs, code := files(t, "out//sub/", "SSH_RUN=1", "TRACE="+trace)
+			if out != "" || code != status || !strings.Contains(errs, "\nprinted\n") ||
+				!strings.Contains(errs, "/koryph/remote/files/box-x\n") {
+				t.Errorf("status %d, standard output %q, standard error:\n%s", code, out, errs)
+			}
+			holds(t, trace+"\n")
+		}
+	})
+	t.Run("files that do not come back leave the last ones", func(t *testing.T) {
+		files(t, "out/sub", "SSH_RUN=1", "TRACE=last")
+		for _, c := range []struct {
+			dir, set, says string
+			status         int
+		}{
+			{"out/sub", "SSH_FAIL=255", "ssh could not run it", 3},
+			{"out/sub", "SSH_FAIL=7", "exited 7 and its files", 4},
+			{"away", "SSH_RUN=1", "away is not a directory", 4},
+			{"shut", "SSH_RUN=1", "shut is not a directory", 4},
+			{"Makefile", "SSH_RUN=1", "Makefile is not a directory", 4},
+		} {
+			if _, errs, code := files(t, c.dir, c.set, "TRACE=new"); code != c.status || !strings.Contains(errs, c.says) {
+				t.Errorf("%s, %s: status %d\n%s", c.dir, c.set, code, errs)
+			}
+		}
+		holds(t, "last\n")
+	})
+	t.Run("a job that leaves no such directory replaces them with none", func(t *testing.T) {
+		_, _, code := files(t, "out/sub", "SSH_RUN=1", "TRACE=")
+		if left, err := os.ReadDir(kept); code != 0 || err != nil || len(left) != 0 {
+			t.Errorf("status %d, %v, %v", code, left, err)
+		}
+	})
+	t.Run("a directory outside the project, or the project, is refused", func(t *testing.T) {
+		for _, dir := range []string{"../out", "out/.."} {
+			r.fails(t, "bad directory '"+filepath.Clean(dir)+"'", refusal,
+				append(env, "koryph", "remote", "files", "local", "any", dir)...)
+		}
 	})
 
 	_ = os.Remove(filepath.Join(probe, "head"))

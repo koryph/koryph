@@ -4,6 +4,9 @@
 package job
 
 import (
+	"archive/tar"
+	"bytes"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -75,6 +78,7 @@ func TestSlotLock(t *testing.T) {
 		"probe",
 		"local",
 		"any",
+		"",
 	)
 	// A refusal or failure panicked out of the test before; it ends it as surely now.
 	if err != nil {
@@ -96,4 +100,62 @@ func TestSlotLock(t *testing.T) {
 			t.Errorf("head %q", read("head"))
 		}
 	})
+}
+
+func TestUnpackStaysUnderItsDirectory(t *testing.T) {
+	entry := func(h tar.Header, body string) string {
+		var b bytes.Buffer
+		w := tar.NewWriter(&b)
+		h.Mode, h.Size = 0o644, int64(len(body))
+		_ = w.WriteHeader(&h)
+		_, _ = w.Write([]byte(body))
+		_ = w.Flush()
+		return b.String()
+	}
+	trailer := strings.Repeat("\x00", 1024) + filesEnd
+	file := entry(tar.Header{Name: "./file", Typeflag: tar.TypeReg}, "text")
+	link := entry(tar.Header{Name: "link", Typeflag: tar.TypeSymlink, Linkname: ".."}, "")
+	// As macOS's tar sends a file with a hole: a record of the hole and the size, which tar.Writer refuses to write,
+	// so it is made the record's type here, in the header's type byte and checksum.
+	hole := []byte(entry(tar.Header{Name: "hole", Typeflag: tar.TypeReg}, "22 GNU.sparse.major=0\n22 GNU.sparse.minor=1\n"+
+		"28 GNU.sparse.name=./sparse\n27 GNU.sparse.size=1048576\n26 GNU.sparse.numblocks=1\n22 GNU.sparse.map=0,0\n"))
+	hole[156] = tar.TypeXHeader
+	sum := 8 * int(' ')
+	for i, b := range hole[:512] {
+		if i < 148 || i >= 156 {
+			sum += int(b)
+		}
+	}
+	copy(hole[148:], fmt.Sprintf("%06o\x00 ", sum))
+	sparse := string(hole) + entry(tar.Header{Name: "sparse", Typeflag: tar.TypeReg}, "")
+	for _, c := range []struct{ name, archive, refused string }{
+		{"a file and a link: the link is left out", link + file + trailer, ""},
+		{"a name that leaves it", entry(tar.Header{Name: "../out", Typeflag: tar.TypeReg}, "text") + trailer, "escapes"},
+		{"an archive cut between entries", file, "not whole"},
+		{"nothing at all", "", "not whole"},
+		{"more after its end", file + strings.Repeat("\x00", 512) + trailer, "not whole"},
+		{"a byte over the limit", file + trailer, "over"},
+		{"a file whose hole takes it over the limit", sparse + trailer, "over"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tmp := t.TempDir()
+			top := filepath.Join(tmp, "top")
+			_ = os.Mkdir(top, 0o700)
+			// Each archive but the one a byte over it is as long as the limit.
+			limit := int64(len(c.archive))
+			if c.archive == file+trailer {
+				limit--
+			}
+			err := unpack(top, strings.NewReader(c.archive), limit)
+			if (err == nil) != (c.refused == "") || err != nil && !strings.Contains(err.Error(), c.refused) {
+				t.Errorf("%v, not %q", err, c.refused)
+			}
+			if _, err := os.Lstat(filepath.Join(top, "link")); err == nil {
+				t.Error("the link was made")
+			}
+			if _, err := os.Stat(filepath.Join(tmp, "out")); err == nil {
+				t.Error("a file was written outside")
+			}
+		})
+	}
 }
