@@ -143,6 +143,7 @@ flowchart LR
   GA[GitHub Actions and Pages<br/>koryph's own repository]
   CH[compute hosts]
   N -->|E1 flake input, E2 koryph enter| K
+  N -->|E33 koryph.lib calls| K
   K -->|E3 writes| KD
   H --o|E4 reads by path| KD
   K -->|E5 hook scripts, E7 trailers,<br/>E14 commits| G
@@ -205,6 +206,7 @@ Each edge and the file that shows it:
 | E30 | owner → harness, koryph       | a person, not code: the owner types into the steward's pane or terminal; runs the owner-only commands. In Claude Code the baseline denies `approve`, `merge`, `rebase`, `push`, `setup`, `onboard`, `release`, `host` to agents; a project may drop the rules of a step `[autonomy]` delegates         | page: `assets/docs/rex.md` "Steer", `assets/docs/terminal.md`; code: `assets/harness/claude/settings.json`; page: `docs/dev/security.md`                 |
 | E31 | GitHub → Actions → Pages      | koryph's own repository only: a push to `main` runs `nix develop --command make site-build` and publishes `site/dist`                                                                                                                                                                                  | code: `.github/workflows/site.yml`                                                                                                                       |
 | E32 | GitHub → Actions → Releases   | koryph's own repository only: a pushed `v*` tag runs `.github/release-tag.sh`, then `git archive`, keyless `cosign sign-blob` and `gh release create --verify-tag`                                                                                                                                     | code: `.github/workflows/release.yml`; spec: `specs/releases.md` F12 to F14                                                                              |
+| E33 | project flake → `koryph.lib`  | `koryph.lib.image` and `koryph.lib.testRun`, called with the project's own pkgs                                                                                                                                                                                                                        | code: `nix/image.nix`, `nix/run.nix`; page: `assets/docs/containers.md`, `assets/docs/test-tiers.md`                                                     |
 
 ### A steward starts a planner in Rex
 

@@ -62,6 +62,7 @@ build1       x86_64-linux    on     3
 
 `local` is this workstation. Platforms are named in full (`x86_64-linux`, `aarch64-darwin`,
 `aarch64-linux`). The file is personal: koryph reads it and only `koryph host` writes it.
+`auto` takes the first host in the file's order that is on, fits the platform and has a free slot.
 
 ## Host rules
 
@@ -70,7 +71,11 @@ build1       x86_64-linux    on     3
 - Each host needs a POSIX shell, `nix`, `git`, `mkdir`, `mktemp`, `cat` and `rm` before the dev
   shell starts. SSH hosts also need `base64`; `DIR` needs `tar`, on `local` too. The dev shell must
   provide `make` and the target's tools.
-- Services a test starts bind to loopback on the host.
+- Services a test starts bind to loopback on the host, or run in a [test run](test-tiers.md)'s own network.
+- A host for test runs needs what rootless Podman cannot bring itself, set up once by the owner: `newuidmap` and
+  `newgidmap`, a range for the job's user in `/etc/subuid` and `/etc/subgid`, and `/etc/containers/policy.json`, which
+  says what images Podman may load. On Ubuntu 24.04 the packages `uidmap` and `golang-github-containers-common` bring
+  the commands and the policy, which accepts every image, unsigned ones and those from a registry included.
 
 ## Known limits
 

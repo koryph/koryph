@@ -43,6 +43,7 @@ export default defineConfig({
             'workflow/rebase',
             'workflow/testing',
             'workflow/containers',
+            'workflow/test-tiers',
           ],
         },
         {

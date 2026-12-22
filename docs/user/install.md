@@ -73,6 +73,9 @@ The sections below are what the command does, for who cannot run it.
 }
 ```
 
+The flake's `lib` also builds the project's [container images](../../assets/docs/containers.md) and runs its
+[integration and end-to-end tests](../../assets/docs/test-tiers.md).
+
 The package carries the tools its commands run: `git`, `gitleaks`, `ssh`, `delta` and the
 built-in formatters.
 
