@@ -251,3 +251,7 @@ It refuses unless `main` is checked out with no staged or unstaged change to tra
 `main`, verifies it by the [release signing rules](../../assets/docs/workflow.md#autonomy), shows
 the tag, asks for confirmation and pushes it; whatever stops it removes the tag here. Protect
 `main` and `v*` tags on the platform, so only the users it allows write them.
+
+Before the plan that sets `VERSION`, `koryph release next [<version>]` prints the next version and
+the notes, and changes nothing. In koryph's own repository the pushed tag starts the release
+workflow ([verify](verify.md#the-source-archive)).
