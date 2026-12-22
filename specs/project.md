@@ -47,8 +47,9 @@ What every spec of koryph inherits. A spec names the parts it relies on and repe
   Source: `koryph.toml`, `trust/delegates`.
 - A change is reviewed by a different harness than the one that made it. Source:
   `koryph.toml`.
-- Tests and lint run on the maintainer's machine and its pool hosts. The remote builds only the
-  site. Source: `.github/workflows/site.yml`, `Makefile`.
+- Tests and lint run on the maintainer's machine and its pool hosts. The remote builds the site and,
+  from a release's tag, the release's signed source archive. Source: `.github/workflows/site.yml`,
+  `.github/workflows/release.yml`, `Makefile`.
 
 ## Constraints
 

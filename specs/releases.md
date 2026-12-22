@@ -2,115 +2,97 @@
 
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# Releases: automated, provable, and easy to take
+# Releases: provable, and easy to take
 
 Inherits: the Owner, Contributor, Agent, Project, Remote and Maintainer actors, P1, P2 and N1
-to N5 of [project](project.md). It changes P3 there and UC2, UC8, F9 and F20 of
-[engine](engine.md); [what changes elsewhere](#what-changes-elsewhere) lists each.
+to N5 of [project](project.md). It changes UC2 and F9 of [engine](engine.md);
+[what changes elsewhere](#what-changes-elsewhere) lists each. UC1, UC2, UC3, F1 to F6, F12 to F14,
+AC1 to AC9 and AC15 as they stand are the owner's decisions of 2026-12-21: the release is signed on
+the tag's push, for koryph's own repository only, with the remote's tag ruleset and immutable
+releases on ([decision 0011](../docs/decisions/0011-release-signing.md)).
 
 ## Problem
 
-koryph is public. A release is cut by hand from the owner's machine, nothing lets a stranger
-check where a release came from, a project learns of a newer koryph only by looking, and moving
-to it is hand-editing two files. The same holds for every project koryph manages.
+koryph is public. A release is a tag the owner signs, and nothing published with it lets a
+stranger check a file they downloaded. A project learns of a newer koryph only by looking, and
+moving to it is hand-editing two files.
 
 ## Actors
 
 | Actor       | What they want from this feature                                                    |
 | ----------- | ----------------------------------------------------------------------------------- |
-| Owner       | To decide each release and its version, with the mechanics automated                |
+| Owner       | To decide each release and its version, with the publication automated              |
 | Contributor | To learn that a newer koryph exists and move the project to it in one step          |
 | Consumer    | Anyone taking a release: to check where it came from and who approved what is in it |
-| Maintainer  | To release koryph the way every project it manages is released                      |
 
 ```mermaid
 flowchart LR
-  O[owner starts the release<br/>on the remote] --> C[workflow calculates the version<br/>and notes; changes nothing]
-  C --> A{owner approves<br/>that version?}
-  A -- no --> X[nothing changed]
-  A -- yes --> R[release commit: VERSION, changelog<br/>tag, published release]
-  R --> P[source archive signed keylessly,<br/>in the public transparency log]
+  N[owner: koryph release next,<br/>a plan sets VERSION] --> T[koryph release version:<br/>the owner's signed tag]
+  T --> C[workflow checks the tag<br/>against trust/approvers]
+  C --> R[source archive signed keylessly,<br/>in the public transparency log]
+  R --> P[published release:<br/>notes, archive, bundle]
   P --> V[consumer verifies]
-  R --> K[koryph outdated: a newer release exists]
-  K --> U[koryph upgrade on a plan branch:<br/>flake input and lock rewritten]
+  P --> K[koryph outdated: a newer release exists]
+  K --> U[koryph upgrade on a plan's branch:<br/>flake input and lock rewritten]
 ```
 
 ## Use cases
 
-### UC1 Release from the remote, with the owner's approval
+### UC1 Publish a release of koryph from the owner's signed tag
 
 - **Actor:** owner.
-- **Goal:** a new version is tagged and published with its notes and its signed source archive.
-- **Preconditions:** the project has the release workflow (UC3); the remote is GitHub, the only
-  platform for now.
-- **Criteria:** AC1 to AC5.
+- **Goal:** the release is published on the remote with its notes, its source archive and the
+  archive's signature.
+- **Preconditions:** koryph's own repository, on GitHub, the only platform for now. Its ruleset
+  lets only repository admins create, move or delete a `v*` tag, and its releases are immutable
+  once published; the owner sets both.
+- **Criteria:** AC1, AC2, AC4, AC5, AC15.
 - **Main flow:**
-  1. The owner starts the release workflow on the remote, with a version or without one. A
-     version the owner gives may be any semantic version greater than the last release,
-     a pre-release such as `0.3.0-rc.1` included.
-  2. koryph calculates the version from the Conventional Commit subjects since the last
-     release tag, unless the owner gave one (F1). It shows the version and the release notes
-     and changes nothing.
-  3. The owner approves that version in the remote's protected environment.
-  4. The workflow commits `VERSION` and `CHANGELOG.md` to the main branch in one commit, tags
-     that commit `v<version>`, and publishes the release on the remote with the notes and the
-     source archive.
-  5. The workflow signs the archive, and the signature is published with the release (F3).
+  1. The owner runs `koryph release next`, with a version or without one, which shows the version
+     and the notes and changes nothing (F1). A plan sets `VERSION` to it, and is merged and pushed.
+  2. The owner runs `koryph release <version>`, which signs the tag `v<version>` and pushes it
+     ([engine](engine.md) UC8).
+  3. The tag starts the release workflow, which checks the tag (F12).
+  4. It makes the source archive from the tagged commit and signs it (F3).
+  5. It publishes the release with the notes (F13), the archive and the signature.
 - **Extensions:**
   - 1a. A version that is not a semantic version, is not greater than the last release or already
-    has a tag: refused before step 3, and nothing changes.
-  - 2a. No version given and no commit since the last release would change the version: the
-    workflow stops and says so.
-  - 2b. No version given and the project has no release tag: the workflow stops and asks
-    for a version.
-  - 3a. The owner rejects: nothing changes. To release another version, the owner starts
-    again and names it.
-  - 4a. The main branch moved after step 2: refused, and nothing is published.
-  - 4b. The remote refuses the commit or the tag: the workflow fails with nothing published.
-  - 4c. The workflow fails after the tag is on the remote: running it again for that version
-    finishes the release and repeats nothing already done.
-  - Someone other than the owner starts it: step 3 still waits for the owner.
+    has a tag: refused.
+  - 1b. No version given and no commit since the last release would change the version, or the
+    project has no release tag: it stops and asks for a version.
+  - 3a. The tag fails a check of F12: the workflow fails, and nothing is signed or published.
+  - 3b. The release is published already: the workflow says so, and signs and changes nothing
+    (F14).
+  - 5b. An earlier run left a draft: it is replaced, and the tag stays.
+  - 5c. The workflow fails: run again, it finishes and repeats nothing published.
+  - The owner runs the workflow by hand, from the main branch, with an existing tag: it does all
+    but step 5, and its certificate names the main branch and a run by hand.
 
 ### UC2 Check where a release came from
 
 - **Actor:** consumer.
-- **Goal:** the consumer knows the release was built by the project's release workflow from
-  the tagged commit, and that what is in it was approved by the owner.
+- **Goal:** the consumer knows the archive was made by koryph's release workflow from the commit
+  the owner's signed tag names.
 - **Preconditions:** UC1.
-- **Criteria:** AC6, AC7.
+- **Criteria:** AC6.
 - **Main flow:**
   1. The consumer follows the project's verification page.
-  2. One command checks the archive against its signature and the public transparency log:
-     the repository and the workflow that signed it. A second prints the commit the archive
-     was made from, which is the tagged one.
-  3. One command checks that each plan's approval and done commit up to the tag is signed by
-     a key in `trust/approvers`.
+  2. One command checks the archive against its bundle and the public transparency log: the
+     repository, the workflow, the tag, the commit its run was at, and that a tag's push started it.
+     The archive's commit id is the workflow's signed statement of the commit it was made from, which
+     the owner's signed tag must name.
+  3. Later: one command that checks each plan's approval and done commit up to the tag. Which key
+     counts depends on `[autonomy]` and the trust lists at each record's `Base:`, which only
+     koryph's push check applies ([engine](engine.md) F14).
 - **Extensions:**
-  - 2a. The archive was changed, or was built elsewhere: the check fails.
-  - 3a. A workflow commit is unsigned or signed by another key: the check names it.
+  - 2a. The archive was changed, or was signed elsewhere: the check fails.
 
-### UC3 Put the release workflow into a project
+### UC3 Later: an optional signing capability for a public project
 
-- **Actor:** owner.
-- **Goal:** the project can be released as in UC1.
-- **Preconditions:** [engine](engine.md) UC1.
-- **Criteria:** AC8, AC9.
-- **Main flow:**
-  1. On a plan's branch, the owner runs `koryph release init`.
-  2. koryph writes the one workflow file the remote needs. It holds no release logic: it
-     checks out the project, enters its dev shell and hands over to `koryph release next`,
-     which shows the version and the notes, and after the approval to
-     `koryph release publish`, which makes the release (F5).
-  3. koryph prints what only the owner can set on the remote: the protected environment and
-     its approver, and the rule that lets the workflow push the release commit.
-  4. The plan is merged like any change.
-- **Extensions:**
-  - 1a. On the main branch: refused; the file is tracked and goes through a plan.
-  - 2a. The file exists and is what koryph writes: nothing changes.
-  - 2b. The file exists and differs: koryph replaces it.
-  - A project without the file: nothing of this spec applies to it, and
-    `koryph release <version>` still releases it ([engine](engine.md) UC8). With the file,
-    that command is refused and names the workflow.
+A project that koryph manages and that is released publicly may later take the same release
+workflow from koryph, as an option; a private project never needs it. Until then nothing of this
+spec applies to another project, and `koryph release <version>` releases it
+([engine](engine.md) UC8). Criteria AC8 and AC9 wait for it.
 
 ### UC4 Learn that a newer koryph exists
 
@@ -160,33 +142,49 @@ flowchart LR
 
 ### Releasing
 
-- **F1 Owner's decision** (UC1; AC1, AC2, AC5). A release happens only after the owner
-  approved its version on the remote. The owner may name any version greater than the last
-  release, by semantic versioning's order, in which a pre-release comes before its release.
-  Otherwise koryph calculates it from the commit subjects since the last release that is
-  not a pre-release: a breaking change (`!` after the type, or a `BREAKING CHANGE:` footer) gives the next
-  major version, or the next minor one while the version is below 1.0.0; a `feat` gives the
-  next minor; a `fix` the next patch; other types give no release. The release is made the
-  same way for either.
-- **F2 Release commit** (UC1; AC3). The release commit changes `VERSION` and `CHANGELOG.md`
-  and nothing else. Those two files may change on the main branch without a plan, by the
-  release workflow alone.
-- **F3 Provenance** (UC1, UC2; AC4, AC6). The workflow makes the source archive from the tag
-  and signs it with Sigstore's cosign, keylessly, as the workflow's own identity. The
-  signature is published with the release and is in the public transparency log; the
-  archive carries the tagged commit's id. No signing key is stored on the remote.
-- **F4 What is signed by people** (UC2; AC7). A plan's approval and its done commit stay
-  signed by an approver's key, as today. Other commits are not signed: the signed done commit
-  covers each commit beneath it. Every commit an agent made names the agent in a trailer.
+- **F1 The owner's decision** (UC1; AC1, AC2, AC5). A release happens only when the owner's
+  signed tag reaches the remote ([engine](engine.md) F20). `koryph release next` gives the owner
+  its version: one the owner names may be any semantic version without build metadata that is
+  greater than the last release, by semantic versioning's order, in which a pre-release comes
+  before its release. Otherwise it calculates it
+  from the commit subjects since the last release that is not a pre-release: a breaking change
+  (`!` after the type, or a `BREAKING CHANGE:` footer) gives the next major version, or the next
+  minor one while the version is below 1.0.0; a `feat` gives the next minor; a `fix` the next
+  patch; other types give no release. It changes nothing.
+- **F2 Release commit.** Removed 2026-12-21: there is no release commit. `VERSION` changes by a
+  plan, and the notes are kept in no file (F13).
+- **F3 Provenance** (UC1, UC2; AC4, AC6). The release workflow makes the source archive from the
+  tagged commit with `git archive`, so the archive carries that commit's id, and signs it with
+  Sigstore's cosign, keylessly, as the workflow's own identity: the certificate names the
+  repository, the workflow file and the tag. The archive and its bundle are published with the
+  release, and the signature is in the public transparency log. No signing key is stored on the
+  remote.
+- **F4 What is signed by people** (UC2). The release tag is signed by an approver's key
+  ([engine](engine.md) F20); each plan's approval and done commit by a key that counts
+  ([engine](engine.md) F14). Other commits are not signed: the signed done commit covers each commit
+  beneath it. Every commit an agent made names the agent in a trailer.
+- **F12 The tag first** (UC1; AC15). Before anything is signed, the workflow requires: a run
+  started by the tag's push, at the tag's commit, or by hand from the main branch; an annotated tag
+  whose signed name is the tag's own; a signature that verifies against `trust/approvers` as the
+  tagged commit holds it; that commit in the main branch's history, with `VERSION` there equal to
+  the tag's version. That this `trust/approvers` passed koryph's approval rules rests on the main
+  branch's governance, not on the check: the main branch is pushed by `koryph push`, whose pre-push
+  guard requires each plan's commits to end in a done commit signed by a key that counts, and the
+  repository's one collaborator is its admin, the owner. Before publishing, the tag on the remote
+  must still be the object checked.
+- **F13 Notes** (UC1; AC4). The notes have one source: `koryph release next` at the tagged commit,
+  with the lowest Orca version of [orca](orca.md) F17 and links to the upgrade and verification
+  pages. No file holds them.
+- **F14 Safe to repeat** (UC1; AC15). The workflow never creates, moves or deletes a tag on the
+  remote, and never pushes. It asks first whether the release is published; if it is, it signs and
+  changes nothing, and an answer that is neither published, draft nor absent stops it. It replaces
+  an earlier run's draft, and attaches both files to a draft before the release is published. Run
+  by hand, it does all but publish.
 
 ### In a project
 
-- **F5 One tracked file** (UC3; AC8, AC9). The workflow file is the only file of this feature
-  a project tracks. The release steps and the signing come from the project's
-  pinned koryph and are not tracked. The signing tool is fetched where the workflow runs, not
-  into the dev shell.
-- **F6 Doctor** (UC3; AC9). Where the workflow file exists, `koryph doctor` reports one that
-  differs from what this koryph writes.
+- **F5 One tracked file.** Later, with UC3.
+- **F6 Doctor.** Later, with UC3.
 
 ### Taking a release
 
@@ -199,54 +197,45 @@ flowchart LR
 
 ### What a consumer reads
 
-- **F9 Verification page** (UC2; AC6, AC7). The project's site has a page giving the commands
-  of UC2 and what each proves.
+- **F9 Verification page** (UC2; AC6). The site has a page giving the commands of UC2 and what
+  each proves.
 - **F10 How koryph is built** (UC2). The site says that agents write the code, another
-  harness reviews it, and the owner approves each plan and signs each merge.
+  harness reviews it, a plan's approval and merge are signed by the owner's key or, where
+  `[autonomy]` delegates them, a delegate's, and the owner signs each release tag.
 - **F11 Verified on the remote** (UC2). The owner's signing key is registered with the
   remote, so the signed commits show as verified there. The owner does this.
 
 ## Non-functional requirements
 
-| Id  | Category      | Requirement                                                                       | Observed by            | Gate |
-| --- | ------------- | --------------------------------------------------------------------------------- | ---------------------- | ---- |
-| N1  | Security      | The remote holds no long-lived signing key for releases                           | the review of the plan | no   |
-| N2  | Security      | The binary holds no network client ([engine](engine.md) N6 stands)                | the release audit      | no   |
-| N3  | Reliability   | A release run again for the same version repeats nothing done and finishes        | to be measured: UC1 4c | no   |
-| N4  | Observability | A release's record is public: the release commit, the tag and the signature's log | the verification page  | no   |
+| Id  | Category      | Requirement                                                                      | Observed by            | Gate |
+| --- | ------------- | -------------------------------------------------------------------------------- | ---------------------- | ---- |
+| N1  | Security      | The remote holds no long-lived signing key for releases                          | the review of the plan | no   |
+| N2  | Security      | The binary holds no network client ([engine](engine.md) N6 stands)               | the release audit      | no   |
+| N3  | Reliability   | The release workflow run again for the same tag repeats nothing done             | AC15                   | no   |
+| N4  | Observability | A release's record is public: the tag, the release and the signature's log entry | the verification page  | no   |
 
 ## What changes elsewhere
 
-- [project](project.md) P3: a project tracks one file of koryph's, the release workflow, and
-  only when its owner ran UC3.
-- [engine](engine.md) UC8 and F20: a project with the release workflow is released by UC1;
-  the tag is made by the workflow after the owner's approval, not signed with the owner's
-  key. `koryph release <version>` stays for a project without it and is refused in one with it.
 - [engine](engine.md) F9: `koryph outdated` and `koryph upgrade` also run `git` against
   another machine, and `koryph upgrade` runs `nix`, which fetches the release.
 - [engine](engine.md) UC2: step 1 is done by `koryph upgrade`.
 
 ## Acceptance criteria
 
-- [ ] AC1: a release started without a version shows the calculated version and notes and
-  waits; rejected, it leaves the main branch, the tags and the releases as they were.
-- [ ] AC2: a release started with a version releases that version; one not greater than the
-  last release, or already tagged, is refused before the approval.
-- [ ] AC3: the release commit changes `VERSION` and `CHANGELOG.md` only, and the tag names
-  it.
-- [ ] AC4: a published release carries its notes, its source archive and the archive's
-  signature, whose certificate names the repository and the workflow; the archive names the
-  tagged commit.
-- [ ] AC5: with no commit since the last release that changes the version, a release started
-  without a version stops and says so.
-- [ ] AC6: the verification page's signature command passes on a published release and
-  fails on a changed archive.
-- [ ] AC7: the verification page's history command passes on the main branch and names an
-  unsigned or wrongly signed approval or done commit.
-- [ ] AC8: `koryph release init` on a plan's branch writes the workflow file, a second run
-  changes nothing, and on the main branch it is refused.
-- [ ] AC9: `koryph doctor` passes with the workflow file as written and with none, and
-  reports a changed one.
+- [ ] AC1: `koryph release next` without a version prints the calculated version and the notes and
+  changes nothing.
+- [ ] AC2: `koryph release next <version>` takes that version; one not greater than the last
+  release, or already tagged, is refused.
+- AC3: removed 2026-12-21, with F2.
+- [ ] AC4: a published release carries its notes, its source archive and the archive's bundle,
+  whose certificate names the repository, the workflow and the tag; the archive names the tagged
+  commit.
+- [ ] AC5: with no commit since the last release that changes the version, `koryph release next`
+  without a version stops and asks for one.
+- [ ] AC6: the verification page's archive command passes on a published release and fails on a
+  changed archive.
+- AC7: later, with UC2 step 3.
+- AC8 and AC9: later, with UC3.
 - [x] AC10: `koryph outdated` prints the running version, the newest release and whether a
   newer one exists; with the repository unreachable it is refused.
 - [x] AC11: `go list -deps` still shows no `net/http`.
@@ -255,13 +244,18 @@ flowchart LR
 - [x] AC13: `koryph upgrade <version>` takes that version; a version with no release, and a
   run on the main branch, are refused with no file changed.
 - [x] AC14: at the release already taken, `koryph upgrade` says so and changes nothing.
+- [ ] AC15: the tag check passes a tag the owner signed on the main branch and fails, writing
+  nothing for the signing job, on an unlisted key, an unsigned tag, a `VERSION` that differs, a
+  commit off the main branch, a tag signed under another name, a push that named another commit
+  and a run by hand from another ref; run again on a published release, the workflow signs and
+  changes nothing; run by hand, it publishes nothing.
 
 ## Out of scope
 
 - Remotes other than GitHub.
 - Built binaries in a release: it carries the source archive only.
 - Signing every commit, and signing with Sigstore outside a release.
-- semantic-release and other release tools: koryph calculates the version and makes the
-  release itself.
+- semantic-release and other release tools: koryph calculates the version itself.
 - Package-manager builds outside Nix.
 - Checking for a newer koryph without being asked.
+- A release workflow in another project, until UC3.
