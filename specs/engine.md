@@ -312,14 +312,20 @@ acceptance criteria that check the use case.
 - **Actor:** contributor or agent.
 - **Goal:** a plan's check runs on one of the user's own hosts, for a platform they name.
 - **Preconditions:** the user's settings name their hosts.
-- **Criteria:** AC9.
+- **Criteria:** AC9, AC33.
 - **Main flow:**
   1. `koryph remote` sends the committed work to a host and runs the named check there
      through its job script (F1).
   2. It returns the check's output and exit status.
+  3. Given a directory the check writes, it brings that directory's files back, whether the check passed or failed,
+     into the worktree's own git directory, where git tracks none and removing the worktree removes them.
 - **Extensions:**
   - 1a. The host cannot be reached: refused, and nothing in the clone changes.
   - 1b. The history that would be sent holds a possible secret: refused, and nothing is sent.
+  - 3a. The check wrote no such directory: the files of the last such run are replaced with none.
+  - 3b. The directory is not one of the project's, cannot be read, or a link leads it out: refused, and the files of
+    the last such run stay.
+  - 3c. The files do not all arrive: those of the last such run stay, and the command fails.
   - Nothing on a host is relied on between runs: a run works on a fresh host and leaves
     nothing a later run needs.
   - No harness, model call or secret goes to a host.
@@ -424,8 +430,10 @@ acceptance criteria that check the use case.
   written in Go. Git hooks are one-line calls to `koryph hook <name>`. `koryph help` prints every
   command, or one command's help, `koryph completion` a shell's completion script, and every
   command takes `-h` ([go structure](go-structure.md) F12 to F16). No shell or make logic
-  ships, but for the completion scripts and the job script `koryph remote` runs on a compute
-  host, which has no `koryph`. `koryph onboard` bootstraps a repository
+  ships, but for the completion scripts, the job script `koryph remote` runs on a compute
+  host, which has no `koryph`, and the shell inside the Nix functions of the flake's lib
+  ([containers](containers.md), [test tiers](test-tiers.md)), which run where a project's own
+  build and tests do. `koryph onboard` bootstraps a repository
   ([onboarding](onboarding.md) F1).
 - **F2 Distribution** (UC1, UC2; AC1, AC5). koryph is public. A project's flake takes it at a release
   tag (`github:koryph/koryph/<tag>`) and puts the package in its dev shell; `flake.lock`
@@ -859,6 +867,10 @@ it.
   being rebased, is refused with status 3 and kept; a done commit without `Branch:`, one unsigned,
   and one signed by a delegate the merge did not allow, each keep the refusal that the plan is
   merged, naming `git branch -D plan/<slug>` as the owner's.
+
+- [ ] AC33: `koryph remote` given a directory brings its files back from a host when the target fails and returns the
+  target's status; they replace the last such run's only once all have arrived; a directory outside the project, by its
+  name or through a link, is refused, and a name in the returned archive that leaves the destination is not written.
 
 ## Out of scope
 

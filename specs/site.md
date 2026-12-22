@@ -181,15 +181,15 @@ flowchart LR
   not by the folder it is kept in, and lists each group in reading order. The first three groups
   start open, the last four closed. The version pages of a guide stand under that guide.
 
-  | Section                 | Pages, in order                                                                                                    | Reader                                   |
-  | ----------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- |
-  | Using koryph            | the user index, install, review and merge, skills, running under Orca, verify a release                            | a project's owner                        |
-  | Reference               | configuration, recorded jobs, compute hosts, troubleshooting                                                       | a project's owner                        |
-  | Workflow                | the agent rules, the development workflow, specs, plans, review, rebasing, testing rules                           | an agent, and an owner reading the rules |
-  | Roles                   | steward, onboarder, designer, planner, supervisor, implementer, reviewer, auditor                                  | an agent in that role                    |
-  | Cockpit hosts           | a plain terminal, Rex, supervising under Orca, the steward in Orca                                                 | an agent on that host                    |
-  | Language and SDK guides | the guides' index (F20), Bash, Go, Rust, TypeScript, then Svelte with Svelte 4, Svelte 5, SvelteKit 2, SvelteKit 3 | an agent whose plan loads the guide      |
-  | Maintaining koryph      | the developer index, architecture, context, testing, secrets and permissions                                       | a maintainer of koryph                   |
+  | Section                 | Pages, in order                                                                                                        | Reader                                   |
+  | ----------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+  | Using koryph            | the user index, install, review and merge, skills, running under Orca, verify a release                                | a project's owner                        |
+  | Reference               | configuration, recorded jobs, compute hosts, troubleshooting                                                           | a project's owner                        |
+  | Workflow                | the agent rules, the development workflow, specs, plans, review, rebasing, testing rules, container images, test tiers | an agent, and an owner reading the rules |
+  | Roles                   | steward, onboarder, designer, planner, supervisor, implementer, reviewer, auditor                                      | an agent in that role                    |
+  | Cockpit hosts           | a plain terminal, Rex, supervising under Orca, the steward in Orca                                                     | an agent on that host                    |
+  | Language and SDK guides | the guides' index (F20), Bash, Go, Rust, TypeScript, then Svelte with Svelte 4, Svelte 5, SvelteKit 2, SvelteKit 3     | an agent whose plan loads the guide      |
+  | Maintaining koryph      | the developer index, architecture, context, testing, secrets and permissions                                           | a maintainer of koryph                   |
 
 - **F18 Guide addresses** (UC1; AC59). A guide is served at `/guides/<name>/` and a version page
   at `/guides/<name>/<file>/`. The addresses the guides had under the workflow's are not kept and
@@ -270,9 +270,9 @@ flowchart LR
 - [x] AC6: a broken link between pages fails the build.
 - [x] AC7: the preview target serves the site from a checkout.
 
-AC8 to AC56 are read in a built documentation page with a 16 px root font. No browser runs
-in koryph's tests ([test tiers](test-tiers.md) is planned), so each is checked by hand in the
-preview (UC3) and becomes a browser test when that tier exists.
+AC8 to AC56 are read in a built documentation page with a 16 px root font. Each is checked by
+hand in the preview (UC3). **Status:** planned: browser tests of the site
+([test tiers](test-tiers.md)).
 
 ### Layout: the layout plan
 

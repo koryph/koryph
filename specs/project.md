@@ -53,7 +53,8 @@ What every spec of koryph inherits. A spec names the parts it relies on and repe
 
 ## Constraints
 
-- All logic is Go in one static binary, built only by Nix. Source:
+- All logic is Go in one static binary, built only by Nix, but for the Nix functions of the
+  flake's lib, which build a project's images and run its upper test tiers. Source:
   [0004](../docs/decisions/0004-engine.md), `flake.nix`, [engine](engine.md).
 - Two Go modules are allowed; any other needs a decision record. The command line uses the
   standard library, and completion covers bash and zsh only. Source:
@@ -101,13 +102,16 @@ Each is a target. It gates only where the Gate column says so.
 | N4  | Maintainability | No line of koryph's product or test code is wider than 120 characters                                                                                    | `koryph lint`                                         | yes  |
 | N5  | Observability   | A refusal says what was refused, why, what to do next and who does it                                                                                    | the review of each plan                               | no   |
 
+N2 does not cover the checks of the flake's lib: each is a target of its own and needs a Linux
+host, one of them with rootless Podman.
+
 Availability, recovery time and point, storage and scale are not stated: koryph runs as a
 command in a clone and offers no service.
 
 ## Components
 
-| Component | What it is                                                             | Spec                                                |
-| --------- | ---------------------------------------------------------------------- | --------------------------------------------------- |
-| Engine    | The `koryph` binary, built by the flake: the one deployment unit       | [engine](engine.md)                                 |
-| Assets    | The rules, roles and docs the binary embeds and writes into `.koryph/` | [engine](engine.md)                                 |
-| Planned   | Containers and test tiers a project can take from koryph               | [containers](containers.md), [tiers](test-tiers.md) |
+| Component   | What it is                                                                                 | Spec                                                |
+| ----------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| Engine      | The `koryph` binary, built by the flake: the one deployment unit                           | [engine](engine.md)                                 |
+| Assets      | The rules, roles and docs the binary embeds and writes into `.koryph/`                     | [engine](engine.md)                                 |
+| Nix library | `koryph.lib`: builds a project's images and runs its upper test tiers. **Status:** planned | [containers](containers.md), [tiers](test-tiers.md) |

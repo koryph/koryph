@@ -4,62 +4,87 @@
 
 # Test tiers: unit, integration and end-to-end
 
+Inherits: the Owner, Agent and Project actors, P1 to P3 and N1 to N5 of [project](project.md).
+
 ## Problem
 
-Projects need integration and end-to-end tests, including tests that drive the user interface
-headlessly, without letting slow or flaky suites into every change. Each project would otherwise
-invent its own tiers, fixtures and browser setup. The owner chose (2026-12-02) one strategy,
-supplied by koryph, with Playwright for the user interface.
+Projects need tests against real dependencies, and tests that drive the interface in real browsers, without slow or
+flaky suites in every change. Each would otherwise invent its own tiers, fixtures and browser setup. The owner chose one
+strategy, supplied by koryph, with Playwright (2026-12-02) and rootless Podman (2026-12-21).
 
-## Behaviour
+## Actors
+
+| Actor | What they want from this feature                                                    |
+| ----- | ----------------------------------------------------------------------------------- |
+| Agent | To run a plan's tests against real services on a host, and to see why a test failed |
+| Owner | Hosts that keep nothing of a run, and one set-up step for each host                 |
 
 ```mermaid
 flowchart LR
-  P[plan verify:] -->|names the tiers<br/>its files touch| U[test-unit<br/>workstation, seconds]
-  P --> I[test-integration<br/>real dependencies<br/>in containers]
-  P --> E[test-e2e<br/>shipped images +<br/>headless Playwright]
-  I & E -->|make remote| H[compute hosts<br/>both platforms]
-  E --> A[on failure:<br/>trace, video,<br/>screenshots, logs]
+  P[plan's verify:] --> U[unit<br/>workstation]
+  P -->|koryph remote| R[test run on a host:<br/>services and tests on<br/>a network with no way out]
+  R -->|not passed| A[traces, videos and<br/>service logs come back]
+  R --> D[everything removed]
 ```
 
-| Tier        | Scope                                                                                  | Runs          | Target                  |
-| ----------- | -------------------------------------------------------------------------------------- | ------------- | ----------------------- |
-| unit        | one module, no network, disk or clock of its own                                       | workstation   | `make test-unit`        |
-| integration | one service with its real dependencies (database, queue) in containers                 | compute hosts | `make test-integration` |
-| end-to-end  | the whole system from the images that ship, driven through its user interface and APIs | compute hosts | `make test-e2e`         |
+## Use cases
 
-- **Selection.** Hooks never run tests. A plan's `verify:` names the tiers its files touch;
-  nothing selects them automatically.
-- **Determinism.** Every tier follows the testing rules: injected clocks, fixed seeds, no sleeps
-  on real time, each test creates and removes its own data, no order between tests. A flaky test
-  is a bug; retries, reruns and longer timeouts are not fixes.
-- **Integration.** Dependencies start from pinned images on a private network per test run and
-  are removed after it, pass or fail.
-- **End-to-end.** The suite starts the project's own images ([containers](containers.md)), then
-  drives the interface with Playwright: headless Chromium, Firefox and WebKit, pinned through the
-  dev shell (never downloaded at test time). Tests locate elements by role and label, wait on
-  conditions Playwright checks, never on time. A failing test keeps its trace, video, screenshots
-  and service logs as artifacts that `make remote` copies back.
-- **Platforms.** Integration and end-to-end tiers run on `x86_64-linux` and `aarch64-linux`
-  hosts.
+### UC1 Run integration or end-to-end tests
+
+- **Actor:** agent.
+- **Goal:** the tests ran against their services and nothing else, and the host keeps nothing of the run.
+- **Preconditions:** the project declares the run in its flake (F2); UC2 for the host; for end-to-end, the project's
+  [images](containers.md).
+- **Criteria:** AC1 to AC5.
+- **Main flow:**
+  1. The plan's `verify:` names the tier's target, and `koryph remote` runs it on a host.
+  2. The run starts the services on a network of their own and waits until each is ready.
+  3. It runs the project's test command there.
+  4. It removes the services, their volumes and the network, and returns the command's status.
+- **Extensions:**
+  - 2a. A service is not ready after 60 seconds of waiting for it: the run fails, naming it.
+  - 3a. A test reaches for anything but the services: it cannot connect.
+  - 3b. A test fails: the services' logs join the test's own files, which come back ([engine](engine.md) UC13).
+  - 3c. The run is interrupted or terminated: step 4 still happens. Not after `kill -9`.
+
+### UC2 Prepare a host
+
+- **Actor:** owner.
+- **Goal:** the job's user can run rootless Podman.
+- **Preconditions:** a compute host of the pool.
+- **Criteria:** AC1.
+- **Main flow:** the owner installs, once, what needs root ([compute hosts](../assets/docs/compute.md#host-rules)).
+- **Extensions:** the part is missing: the run fails in Podman's words.
+
+## Functional requirements
+
+- **F1 Tiers** (UC1). Unit, integration and end-to-end, as [the page](../assets/docs/test-tiers.md) defines them. The
+  project writes each target; koryph installs none, since a target that passes without tests proves nothing. A plan
+  names the tiers; hooks run none. The [testing rules](../assets/docs/testing.md) hold in each.
+- **F2 Test run** (UC1; AC1 to AC4). `koryph.lib.testRun` serves both upper tiers. Services are Nix images, so
+  each is pinned and none is fetched during the run. The project's own run with a read-only root and no capabilities.
+- **F3 Browsers** (UC1; AC2, AC4). Chromium, Firefox and WebKit, headless, with Playwright's runner, from the
+  project's nixpkgs; nothing is downloaded by a test.
+
+## Non-functional requirements
+
+| Id  | Category    | Requirement                                                                                           | Observed by      | Gate |
+| --- | ----------- | ----------------------------------------------------------------------------------------------------- | ---------------- | ---- |
+| N1  | Portability | Runs on `x86_64-linux`. **Status:** planned: proof on `aarch64-linux`, declared alike; no host has it | `make run-check` | no   |
 
 ## Acceptance criteria
 
-- [ ] AC1: each target exists in an installed project, runs only its tier, and passes with no
-  tests defined.
-- [ ] AC2: a test that sleeps on real time or reaches an undeclared network host fails.
-- [ ] AC3: integration dependencies are gone after a run, whether it passed, failed or was
-  interrupted.
-- [ ] AC4: the end-to-end tier runs with no network access beyond its own services: browsers and
-  drivers come from the dev shell.
-- [ ] AC5: a failing end-to-end test leaves its trace, video and logs on the workstation after
-  `make remote`.
-- [ ] AC6: an example end-to-end test drives a page headlessly in all three browsers on both
-  platforms.
+None is proven until its plan merges; the plan ticks it.
+
+- [ ] AC1: a test run on a host with rootless Podman starts an image of `koryph.lib.image`, reaches it by name and
+  returns the command's status.
+- [ ] AC2: one test finds a heading and presses a button by role in all three browsers.
+- [ ] AC3: no container, volume or network of a run is left after it passes, fails or is terminated.
+- [ ] AC4: in each browser, a page outside the run does not load, though a container on an ordinary network reaches it.
+- [ ] AC5: a failing browser test's trace and video, and the service's log, are on the workstation after
+  `koryph remote`.
 
 ## Out of scope
 
-- Performance and load testing.
-- Visual regression baselines.
-- Mobile and native desktop interfaces.
-- Test reporting dashboards.
+- Performance and load tests, visual baselines, mobile and desktop interfaces, report dashboards.
+- A tool that finds sleeps on real time: the reviewer does.
