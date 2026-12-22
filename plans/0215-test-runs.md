@@ -60,7 +60,8 @@ containers from images pinned by koryph's lock, passes on each through `koryph r
 ## Decided before this plan
 
 - **By the owner, 2026-12-21,** relayed by the coordinating session: rootless Podman, set up once per host by the owner;
-  60 seconds for each service to become ready; `aarch64-linux` marked planned; Docker proven by one check by hand.
+  60 seconds for each service to become ready; `aarch64-linux` marked planned; Docker proven by one check by hand;
+  the isolation test's outside page is never on an address the internet can reach.
 - **By the coordinating session, open to the owner's change:** one function for both tiers; readiness is a command run
   beside the tests, since the project's images hold no shell for a health check to use; Podman comes from nixpkgs, so a
   host needs only what must be root's.
@@ -75,7 +76,9 @@ On 2026-12-21, on an x86_64 Ubuntu 24.04 host of the pool:
 - There too, a run whose service's `ready` command hung ended after 60 seconds, naming the service.
 - There too, the image's user could write to its volume with a read-only root and no capabilities.
 - There too, with an unrelated container running all the while, a container on an ordinary network reached the check's
-  page on the host and one on an `--internal` network did not. A copy of the run without `--internal` failed.
+  outside page and one on an `--internal` network did not. A copy of the run without `--internal` failed. The page is
+  served inside the network namespace Podman keeps for its networks: the machine itself could not reach it. A container
+  on a second network would prove nothing, since Podman keeps ordinary networks apart too.
 - Podman without any `policy.json` refused to import an image, and Nix's Podman brings none: hence the host's.
 - `browsers = true` sets a font (Chromium drew no text without one) and Mesa's software EGL driver (WebKit would not
   start).
@@ -335,19 +338,22 @@ pkgs.writeShellApplication {
     rm -rf tmp
     mkdir tmp
 
-    # What a run must not reach: a page on the host, at the address every ordinary network of Podman has for it. That
-    # address leads to no loopback listener, so for this check the page is served on all of the host's addresses.
+    # What a run must not reach: a page inside the network namespace Podman keeps for its networks, which each
+    # ordinary network reaches. Nothing listens on the host.
+    namespace=(podman unshare --rootless-netns)
+    ip=$("''${namespace[@]}" ${pkgs.lib.getExe' pkgs.iproute2 "ip"} -4 -json route get 192.0.2.1 |
+      jq -er '.[0].prefsrc')
     port=$((20000 + RANDOM % 20000))
-    ${server} page --port "$port" >/dev/null &
-    trap 'jobs -p | xargs -r kill; rm -rf tmp' EXIT
-    echo "http://169.254.1.2:$port/" >tmp/outside
+    trap 'set +e; xargs -r kill <tmp/pid; jobs -p | xargs -r kill; rm -rf tmp' EXIT
+    "''${namespace[@]}" ${server} "$PWD/page" --addr "$ip" --port "$port" --pidfile "$PWD/tmp/pid" >/dev/null &
+    echo "http://$ip:$port/" >tmp/outside
 
     status=0
     ${run "passes" "OUTSIDE=$(cat tmp/outside) playwright test"} 2>tmp/log || status=$?
     ended "$status" 0
     podman run --rm --pull=never --network podman --volume /nix/store:/nix/store:ro \
       --entrypoint ${pkgs.lib.getExe pkgs.curl} web:1 -fsS "$(cat tmp/outside)" |
-      grep 'It runs' || fail "no network reaches the host"
+      grep 'It runs' || fail "no network reaches the page outside"
 
     status=0
     ${run "fails" "FAIL=1 playwright test"} 2>tmp/log || status=$?
@@ -495,13 +501,11 @@ A `trusted` service such as a database, a service that never gets ready, a clean
 ## Expected size
 
 `size: 140`, measured on the prototype: `Makefile` 5, `flake.nix` 6, `nix/run.nix` 128, `site/astro.config.mjs` 1. Tests
-about 146 lines, the page 3.7 KB, other docs about 0.8 KB.
+about 149 lines, the page 3.7 KB, other docs about 0.8 KB.
 
 ## Known limits
 
 - The browsers are about 2.4 GB in a host's Nix store, once per nixpkgs.
-- While `run-check` runs, its page, one fixed HTML file, is served on all of the host's addresses, at a random port:
-  an exception to `compute.md`'s loopback rule, since Podman's address for the host leads to no loopback listener.
 
 ## Risks
 
