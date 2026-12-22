@@ -15,7 +15,6 @@
   # Paths the service writes; the rest of its file system is read-only.
   volumes ? [ ],
   config ? { },
-  # The rules this image does not keep, each with its reason: { shell = "the entrypoint is a script"; }
   waive ? { },
 }:
 let
@@ -29,6 +28,7 @@ let
     && builtins.isString waive.${rule}
     && lib.trim waive.${rule} != "";
   refused = why: next: "koryph image: refused ${name}: ${why}. Next: ${next} (you)";
+  file = lib.strings.sanitizeDerivationName name;
   full = config // {
     Entrypoint = map toString entrypoint;
     User = "${toString user}:${toString user}";
@@ -59,7 +59,7 @@ let
     fi
   '';
   scan = pkgs.writeShellApplication {
-    name = "${name}-scan";
+    name = "${file}-scan";
     runtimeInputs = [
       pkgs.sbomnix
       pkgs.grype
@@ -67,8 +67,8 @@ let
     text = ''
       out=''${1:-sbom}
       mkdir -p "$out"
-      sbomnix ${root} --cdx "$out/${name}.cdx.json" --spdx "$out/${name}.spdx.json" --csv /dev/null
-      grype "sbom:$out/${name}.cdx.json" --fail-on high
+      sbomnix ${root} --cdx "$out/${file}.cdx.json" --spdx "$out/${file}.spdx.json" --csv /dev/null
+      grype "sbom:$out/${file}.cdx.json" --fail-on high
     '';
   };
 in
