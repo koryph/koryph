@@ -1,0 +1,128 @@
+# SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
+# SPDX-License-Identifier: Apache-2.0
+#
+# Publishes the GitHub release of a tag v<version> the owner signed and pushed: its notes, its source archive and the
+# archive's keyless Sigstore bundle (specs/releases.md UC1). The tag is checked before anything is signed. Nothing here
+# creates, moves or deletes a tag on the remote, or pushes. Run by hand from main with an existing tag, it does
+# everything but publish.
+
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing release tag to try; nothing is published
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
+      object: ${{ steps.tag.outputs.object }}
+      notes: ${{ steps.notes.outputs.notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history and main, for the ancestry check and the notes.
+          fetch-depth: 0
+          ref: refs/tags/${{ env.TAG }}
+      - id: tag
+        # The check of this workflow's own commit, which an older tag may not hold.
+        run: git show "$GITHUB_SHA:.github/release-tag.sh" >"$RUNNER_TEMP/release-tag.sh" && sh "$RUNNER_TEMP/release-tag.sh"
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - id: notes
+        name: The notes, from the commits since the last release
+        run: |
+          set -eu
+          # koryph release next counts from the last release merged into HEAD, which would be this tag: the
+          # throwaway clone forgets its local copy.
+          git tag -d "$TAG" >/dev/null
+          next=$(nix develop --command koryph release next "${TAG#v}" </dev/null)
+          orca=$(sed -n 's/^minimum = "\(.*\)"$/\1/p' internal/doctor/orca-versions.toml)
+          {
+            echo 'notes<<KORYPH_NOTES'
+            printf '%s\n' "$next" | sed 1d
+            printf '\n### Taking it\n\n'
+            printf -- '- Orca, if you use it: %s or later.\n' "$orca"
+            printf -- '- Upgrading: https://koryph.build/user/install/#update\n'
+            printf -- '- Verifying: https://koryph.build/user/verify/\n'
+            echo KORYPH_NOTES
+          } >>"$GITHUB_OUTPUT"
+
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    # Every step of this job, the pinned actions included, can use this token and mint this workflow's identity.
+    permissions:
+      contents: write # the release
+      id-token: write # Sigstore's certificate
+    env:
+      COMMIT: ${{ needs.check.outputs.commit }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - id: state
+        name: Published already, an earlier run's draft, or none
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if out=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>&1); then
+            state=published
+            if [ "$out" = true ]; then state=draft; fi
+          else
+            case $out in *'release not found'*) state=none ;; *) printf '%s\n' "$out" && exit 1 ;; esac
+          fi
+          echo "$TAG: $state" && echo "state=$state" >>"$GITHUB_OUTPUT"
+      - if: steps.state.outputs.state != 'published'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.check.outputs.commit }}
+      - if: steps.state.outputs.state != 'published'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7 # 3.1.6 or later, as docs/user/verify.md asks
+      - if: steps.state.outputs.state != 'published'
+        name: The archive, signed and checked as the verification page checks it
+        run: |
+          set -eu
+          a=koryph-${TAG#v}.tar.gz
+          git archive --format=tar.gz --prefix="koryph-${TAG#v}/" -o "$a" "$COMMIT"
+          test "$(gzip -dc "$a" | git get-tar-commit-id)" = "$COMMIT"
+          cosign sign-blob --yes --bundle "$a.sigstore.json" "$a"
+          cosign verify-blob "$a" --bundle "$a.sigstore.json" \
+            --certificate-identity "https://github.com/$GH_REPO/.github/workflows/release.yml@$GITHUB_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-github-workflow-sha "$GITHUB_SHA" --certificate-github-workflow-trigger "$GITHUB_EVENT_NAME"
+      - if: github.event_name == 'push' && steps.state.outputs.state != 'published'
+        name: Published, with both files, from the tag as checked
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ needs.check.outputs.notes }}
+          OBJECT: ${{ needs.check.outputs.object }}
+          STATE: ${{ steps.state.outputs.state }}
+        run: |
+          set -eu
+          a=koryph-${TAG#v}.tar.gz
+          if [ "$STATE" = draft ]; then gh release delete "$TAG" --yes; fi # the remote tag stays
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$OBJECT"
+          pre=--latest
+          case $TAG in *-*) pre=--prerelease ;; esac
+          printf '%s\n' "$NOTES" >"$RUNNER_TEMP/notes.md"
+          # With files, gh makes a draft, uploads them and only then publishes.
+          gh release create "$TAG" --verify-tag "$pre" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" "$a" "$a.sigstore.json"
