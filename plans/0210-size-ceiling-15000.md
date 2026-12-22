@@ -2,12 +2,13 @@
 issue: none
 spec: specs/project.md
 status: draft
-size: 1
+size: 2
 files:
   - koryph.toml
   - specs/project.md
 verify:
   - grep -Fxq 'ceiling = 15000' koryph.toml
+  - grep -Fxq 'tests = ["*_test.go", "nix/tests/*"]' koryph.toml
   - grep -Fq 'within 15,000 lines' specs/project.md
   - make lint
 ---
@@ -25,12 +26,13 @@ need. It warns and refuses nothing ([engine](../specs/engine.md) F23).
 
 ## Steps
 
-1. **`koryph.toml`:** `ceiling = 15000` under `[refinement]`.
+1. **`koryph.toml`:** `ceiling = 15000` under `[refinement]`, and `tests = ["*_test.go", "nix/tests/*"]`,
+   so the checks of the coming Nix functions count as tests, not as product.
 2. **`specs/project.md`, N3:** product code is expected within 15,000 lines.
 
 ## Expected size
 
-One product line, in `koryph.toml`.
+Two product lines, in `koryph.toml`.
 
 ## Risks
 
