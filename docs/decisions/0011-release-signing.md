@@ -15,12 +15,12 @@ approval on the remote, installed into every project by `koryph release init`.
 
 ## Decided by the owner
 
-| Choice                                                                                    | Instead of                                                | Why                                                                                                                                     |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| The owner signs and pushes the tag with `koryph release`; a workflow publishes from it    | a workflow that calculates, tags and commits the release  | The owner's key stays the one decision; the workflow writes no ref, so it holds no power over `main` or the tags                        |
-| The workflow signs the source archive keylessly with Sigstore's cosign, in the public log | a signing key stored on the remote; no archive signature  | No long-lived key to keep or leak; anyone can check the archive without koryph                                                          |
-| koryph's own repository only; an optional capability for public projects later            | a workflow file `koryph release init` writes in a project | A private project has no stranger to prove anything to, and a tracked file of koryph's would break [project](../../specs/project.md) P3 |
-| Tags protected by a ruleset and releases immutable, set by the owner                      | the workflow's checks alone                               | The workflow checks the tag; only the remote can stop a tag or a published release being changed after                                  |
+| Choice                                                                                    | Instead of                                                | Why                                                                                                                                       |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| The owner signs and pushes the tag with `koryph release`; a workflow publishes from it    | a workflow that calculates, tags and commits the release  | The owner's key stays the one decision; the workflow writes no ref                                                                        |
+| The workflow signs the source archive keylessly with Sigstore's cosign, in the public log | a signing key stored on the remote; no archive signature  | No long-lived key to keep or leak; anyone can check the archive without koryph                                                            |
+| koryph's own repository only; an optional capability for public projects later            | a workflow file `koryph release init` writes in a project | A private project has no stranger to prove anything to, and a tracked file of koryph's would break [project](../../specs/project.md) P3   |
+| `main` and the tags protected by rulesets, releases immutable, set by the owner           | the workflow's checks alone                               | The token that publishes a release may also write refs; only the remote can stop `main`, a tag or a published release being changed by it |
 
 ## Consequences
 
