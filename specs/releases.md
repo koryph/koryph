@@ -227,12 +227,12 @@ spec applies to another project, and `koryph release <version>` releases it
 - [ ] AC2: `koryph release next <version>` takes that version; one not greater than the last
   release, or already tagged, is refused.
 - AC3: removed 2026-12-21, with F2.
-- [ ] AC4: a published release carries its notes, its source archive and the archive's bundle,
+- [x] AC4: a published release carries its notes, its source archive and the archive's bundle,
   whose certificate names the repository, the workflow and the tag; the archive names the tagged
   commit.
 - [ ] AC5: with no commit since the last release that changes the version, `koryph release next`
   without a version stops and asks for one.
-- [ ] AC6: the verification page's archive command passes on a published release and fails on a
+- [x] AC6: the verification page's archive command passes on a published release and fails on a
   changed archive.
 - AC7: later, with UC2 step 3.
 - AC8 and AC9: later, with UC3.
@@ -244,7 +244,7 @@ spec applies to another project, and `koryph release <version>` releases it
 - [x] AC13: `koryph upgrade <version>` takes that version; a version with no release, and a
   run on the main branch, are refused with no file changed.
 - [x] AC14: at the release already taken, `koryph upgrade` says so and changes nothing.
-- [ ] AC15: the tag check passes a tag the owner signed on the main branch and fails, writing
+- [x] AC15: the tag check passes a tag the owner signed on the main branch and fails, writing
   nothing for the signing job, on an unlisted key, an unsigned tag, a `VERSION` that differs, a
   commit off the main branch, a tag signed under another name, a push that named another commit
   and a run by hand from another ref; run again on a published release, the workflow signs and
