@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/engine.md
-status: approved
+status: draft
 size: 204
 files:
   - internal/job/files.go
@@ -11,6 +11,7 @@ files:
   - internal/cli/command.go
   - internal/cli/commands.go
   - internal/cli/remote_test.go
+  - internal/cli/help_test.go
   - assets/koryph.mk
   - assets/docs/compute.md
   - docs/user/install.md
@@ -100,6 +101,8 @@ One commit for the code and its tests, one for the docs, one that ticks AC33.
    - a directory outside the project, or the project, is refused;
    - `TestUnpackStaysUnderItsDirectory`: an archive that is `limit` bytes long, one a byte over, one naming `../out`,
      one with a link, one cut short, one with more after its end, and none at all.
+   - `TestOperands` holds that an operand past the last is ignored: its `remote` row gains one empty operand, as the
+     fourth is now `DIR`.
 
 9. **Spec:** tick AC33.
 
