@@ -79,8 +79,7 @@ None is proven until its plan merges; the plan ticks it.
 - [x] AC1: a test run on a host with rootless Podman starts an image of `koryph.lib.image`, reaches it by name and
   returns the command's status.
 - [x] AC2: one test finds a heading and presses a button by role in all three browsers.
-- [ ] AC3: no container, volume or network of a run is left after it passes, fails or is terminated.
-  Missing: the volume is checked only after a terminated run.
+- [x] AC3: no container, volume or network of a run is left after it passes, fails or is terminated.
 - [x] AC4: in each browser, a page outside the run does not load, though a container on an ordinary network reaches it.
 - [x] AC5: a failing browser test's trace and video, and the service's log, are on the workstation after
   `koryph remote`.
