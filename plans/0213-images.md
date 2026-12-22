@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/containers.md
-status: draft
+status: approved
 size: 111
 files:
   - nix/image.nix
