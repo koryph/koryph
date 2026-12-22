@@ -58,22 +58,24 @@ with the `rev` of koryph's input in your project's `flake.lock`, and its `hash` 
 From 1.2.0, each release publishes `koryph-<version>.tar.gz`, made by `git archive` from the tagged commit, and
 `koryph-<version>.tar.gz.sigstore.json`, its Sigstore bundle, signed keylessly by koryph's release workflow
 ([releases](../../specs/releases.md) F3). With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/)
-3.1.6 or later (earlier versions have known verification bypasses), and `<version>` without its `v`:
+3.1.6 or later (earlier versions have known verification bypasses), `<version>` without its `v`, and `<commit>` the
+signed `object` line's id from [the tag](#the-tag), once that check has passed:
 
 ```sh
 v=<version>
-curl -fLO "https://github.com/koryph/koryph/releases/download/v$v/koryph-$v.tar.gz"
-curl -fLO "https://github.com/koryph/koryph/releases/download/v$v/koryph-$v.tar.gz.sigstore.json"
-commit=$(gzip -dc "koryph-$v.tar.gz" | git get-tar-commit-id)
-cosign verify-blob "koryph-$v.tar.gz" --bundle "koryph-$v.tar.gz.sigstore.json" \
-  --certificate-identity "https://github.com/koryph/koryph/.github/workflows/release.yml@refs/tags/v$v" \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-github-workflow-sha "$commit" --certificate-github-workflow-trigger push
-echo "$commit"
+commit=<commit>
+a=koryph-$v.tar.gz
+curl -fLO "https://github.com/koryph/koryph/releases/download/v$v/$a" &&
+  curl -fLO "https://github.com/koryph/koryph/releases/download/v$v/$a.sigstore.json" &&
+  test "$(gzip -dc "$a" | git get-tar-commit-id)" = "$commit" &&
+  cosign verify-blob "$a" --bundle "$a.sigstore.json" \
+    --certificate-identity "https://github.com/koryph/koryph/.github/workflows/release.yml@refs/tags/v$v" \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    --certificate-github-workflow-sha "$commit" --certificate-github-workflow-trigger push
 ```
 
-The check passes when both downloads succeed, cosign prints `Verified OK`, and the printed commit equals the
-signed `object` line of [the tag](#the-tag). Anything else is a failure. The archive is then what koryph's release
+The check passes when the commands exit 0 and cosign prints `Verified OK`: both files were downloaded, and the
+commit id in the archive is the signed tag's. Anything else is a failure. The archive is then what koryph's release
 workflow signed, in a run that the push of the tag `v<version>` started at that commit; the commit id in the
 archive is the workflow's signed statement, and the owner's signed tag names the same commit. It proves where the
 archive came from, not that its code is right.
