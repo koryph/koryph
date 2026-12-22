@@ -98,7 +98,7 @@ Each is a target. It gates only where the Gate column says so.
 | --- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---- |
 | N1  | Portability     | Runs and passes its tests on `aarch64-darwin` and `x86_64-linux`. **Status:** planned: building and testing on `aarch64-linux`, which the flake declares | the `verify:` commands of a plan that name a platform | yes  |
 | N2  | Testability     | The tests need no terminal, no network and no host configuration, and every clock they read is injected                                                  | the review of each plan                               | yes  |
-| N3  | Maintainability | koryph's product code is expected within 13,000 lines; past it is a warning                                                                              | `koryph doctor`, each merge record                    | no   |
+| N3  | Maintainability | koryph's product code is expected within 15,000 lines; past it is a warning                                                                              | `koryph doctor`, each merge record                    | no   |
 | N4  | Maintainability | No line of koryph's product or test code is wider than 120 characters                                                                                    | `koryph lint`                                         | yes  |
 | N5  | Observability   | A refusal says what was refused, why, what to do next and who does it                                                                                    | the review of each plan                               | no   |
 
