@@ -32,7 +32,8 @@ koryph host local off                  # owner: take a host out of the pool
 `~/koryph-jobs`, runs `nix develop --command make -- <target>`, streams the output, returns the
 job's exit status and removes the directory. When `ssh` itself fails (its exit status 255, as for a
 host it cannot reach), `koryph remote` refuses, naming the host (exit status 3 like any refusal),
-and changes nothing in the clone it was run from. Uncommitted changes are never tested.
+and changes nothing in the clone it was run from; when the files of `DIR`, below, had already failed to unpack, as over
+the limit, it fails instead (exit status 4). Uncommitted changes are never tested.
 
 `DIR`, a directory below the project's that the target writes, comes back whether the target passed or failed: its files
 are then in `koryph/remote/TARGET/HOST/` of the worktree's own git directory, where git tracks none and removing the
@@ -81,3 +82,4 @@ build1       x86_64-linux    on     3
 - A slot count with a leading zero (`02`) is refused.
 - A job on a host reached over `ssh` that itself exits 255 is refused as an `ssh` failure,
   because 255 is also `ssh`'s own exit status.
+- Ctrl-C can leave files that had arrived in `koryph/remote-*` beside `koryph/remote/`, until the worktree is removed.
