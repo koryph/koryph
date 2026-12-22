@@ -815,6 +815,12 @@ func TestRoleLinks(t *testing.T) {
 		{"the steward starts no overlapping plan", "roles/steward.md",
 			"its `files:` overlap those of an unfinished plan, whoever started it; - your host's page allows no more " +
 				"supervisors at once."},
+		{"the steward starts no supervisor without the hooks", "roles/steward.md",
+			"the `hooks` line of `koryph doctor`, run now, does not say `ok`: tell the owner to run `koryph setup` first"},
+		{"the steward starts a planner for a plan changed or dropped", "roles/steward.md",
+			"Before one that is in work changes or is dropped, have them end its supervisor. Then start a planner with " +
+				"their words: it commits the edit on the main branch with `status: draft`, so that the plan is approved " +
+				"again, or the plan's deletion with the reason in the commit's message. A kept plan needs no record."},
 		{"the steward quotes the plans a steering change affects", "roles/steward.md",
 			"read the list of affected plans in the message body of its commit. Quote the list to the owner word for " +
 				"word, every line as it stands, before anything you add. Where it ended without such a commit, say so; " +

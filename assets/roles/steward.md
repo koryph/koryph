@@ -62,6 +62,8 @@ Read first:
    - the branch `plan/<slug>` exists, or your host lists a supervisor for the plan: one may already run,
      so start no second one and tell the owner what you found. Where your host lists no sessions, ask
      the owner;
+   - the `hooks` line of `koryph doctor`, run now, does not say `ok`: tell the owner to run `koryph setup`
+     first;
    - its `files:` overlap those of an unfinished plan, whoever started it;
    - your host's page allows no more supervisors at once.
 
@@ -91,7 +93,10 @@ Read first:
    plans in the message body of its commit. Quote the list to the owner word for word, every line as it
    stands, before anything you add. Where it ended without such a commit, say so; when the change waits
    for a planner, ask the owner for the list in the designer's report and quote that. The owner keeps,
-   changes or drops each plan.
+   changes or drops each plan. Before one that is in work changes or is dropped, have them end its
+   supervisor. Then start a planner with their words: it commits the edit on the main branch with
+   `status: draft`, so that the plan is approved again, or the plan's deletion with the reason in the
+   commit's message. A kept plan needs no record.
 
 9. At a milestone, tell the owner to run `koryph role steward` again. A milestone is a merged plan, a new
    day, or your context past half. A new session, also after the host restarted, takes everything from
