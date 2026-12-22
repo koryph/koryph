@@ -259,6 +259,8 @@ Rex. Linux and a session whose context was compacted were not tried. What to exp
 - **Grok** applies its sandbox to the whole session and cannot lift it for one command. In the recorded run
   it committed in the clone. From its documentation we expect that it cannot commit in a linked worktree, whose
   git directory lies outside.
+  Its auto-review may put even read-only `git` and Rex commands to you, and the role waits until you answer:
+  watch its pane.
   Before the first such start in a folder, run `grok --trust` there once and leave it with `/exit`.
   Otherwise Grok asks whether to trust the folder, cannot save your answer under this sandbox, and ends.
   Your own permission mode decides what it asks. Without a terminal it runs once.
