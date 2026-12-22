@@ -868,7 +868,7 @@ it.
   and one signed by a delegate the merge did not allow, each keep the refusal that the plan is
   merged, naming `git branch -D plan/<slug>` as the owner's.
 
-- [ ] AC33: `koryph remote` given a directory brings its files back from a host when the target fails and returns the
+- [x] AC33: `koryph remote` given a directory brings its files back from a host when the target fails and returns the
   target's status; they replace the last such run's only once all have arrived; a directory outside the project, by its
   name or through a link, is refused, and a name in the returned archive that leaves the destination is not written.
 
