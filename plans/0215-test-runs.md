@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/test-tiers.md
-status: draft
+status: approved
 size: 140
 files:
   - nix/run.nix
