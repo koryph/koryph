@@ -17,9 +17,11 @@ project's own page wins over all of them.
 
 ## Version
 
-Written for TypeScript 7.0. A project declares its TypeScript version in `package.json`'s
-`devDependencies`. In `tsconfig.json`, `target` and `lib` differ: `target` sets the JavaScript tsc
-emits (code for ES2019 may still use `?.`); `lib` only types built-in APIs the runtime must have.
+Written for TypeScript 7.1. A project declares its TypeScript version in `package.json`'s
+`devDependencies`: under `@typescript/native` where that alias stands beside `typescript`, which is
+then 6.0 for tools that need its API. In `tsconfig.json`, `target` and `lib` differ: `target` sets
+the JavaScript tsc emits (code for ES2019 may still use `?.`); `lib` only types built-in APIs the
+runtime must have.
 
 ## Packages
 
@@ -92,9 +94,12 @@ solution-style `tsconfig.json`, with empty `files` and its projects under `refer
 command nothing to check, so such a project puts a type-check command of its own that writes no
 file in `check` instead, and not `tsc -b`, which writes its output.
 ESLint runs the project's configuration, which extends ESLint's and typescript-eslint's recommended
-rules; typescript-eslint reads TypeScript 6.0's API, which 7.0 does not ship, so the project
-installs 6.0 beside 7.0 as the TypeScript team's 7.0 announcement shows. ESLint's write exits 1
-while an error it cannot fix remains. Prettier writes last, so its format stands; a project that
+rules; typescript-eslint's classic backend reads TypeScript 6.0's API, which 7.1's own does not
+replace, so the project installs 6.0 beside 7.1 under the aliases the 7.0 announcement shows. On
+that backend, a rule that needs types refuses a `tsconfig.json` whose `target` or `lib` is `es2026`.
+Import attributes on an ambient module and `import source`, both new in 7.1, wait until the
+project's ESLint and Prettier parse them. ESLint's write exits 1 while an error it cannot fix
+remains. Prettier writes last, so its format stands; a project that
 formats with another tool puts that tool's entry in Prettier's place. For `.tsx`, `.mts` or `.cts`
 files, copy the ESLint and Prettier entries with that glob under names of their own. Run the writes
 on the paths the plan covers, `koryph fmt <paths>`, never on the whole project.
@@ -126,7 +131,8 @@ reviewer records a departure as a finding that does not gate ([verdict](../revie
 
 1. The [TypeScript handbook](https://www.typescriptlang.org/docs/handbook/), its
    [Do's and Don'ts](https://www.typescriptlang.org/docs/handbook/declaration-files/do-s-and-don-ts.html)
-   and the [TypeScript 7.0 announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/).
+   and the announcements of [7.0](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
+   and [7.1](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/).
 2. [Google's TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html).
 
 Named only, run as a tool and never copied: typescript-eslint's
