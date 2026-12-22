@@ -42,6 +42,7 @@ export default defineConfig({
             'workflow/review',
             'workflow/rebase',
             'workflow/testing',
+            'workflow/containers',
           ],
         },
         {
