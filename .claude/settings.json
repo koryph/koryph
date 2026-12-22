@@ -123,6 +123,8 @@
       "Bash(nix develop * koryph onboard*)",
       "Bash(koryph release)",
       "Bash(koryph release *)",
+      "Bash(koryph host)",
+      "Bash(koryph host *)",
       "Bash(*.config/koryph/*)"
     ]
   }
