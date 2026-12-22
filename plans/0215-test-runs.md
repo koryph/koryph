@@ -101,7 +101,7 @@ One commit for the code and its tests, one for the docs, one that ticks the spec
 
 4. **`Makefile`:** `run-check`, which runs that check. It is not in `nix build`'s sandbox, which has no Podman.
 
-5. **Docs:** `assets/docs/test-tiers.md`, as below, in the site's menu after `workflow/testing`; one link to it in
+5. **Docs:** `assets/docs/test-tiers.md`, as below, in the site's menu after `workflow/containers`; one link to it in
    `testing.md`, which every implementer and reviewer reads; the target's row in `docs/dev/testing.md`; one sentence on
    the flake's `lib` in `install.md`; edge E33 in `architecture.md`, as the amendments give it; and in `compute.md`'s
    host rules:

@@ -241,8 +241,8 @@ flowchart TB
   - 3a. The owner does not approve: nothing is committed.
   - 4a. There is no such commit: the steward says so. When the change waits for a planner, it asks the owner
     for the list in the designer's report and quotes that.
-  - 4b. The plan is in work: the owner ends its supervisor. The steward names the commits and uncommitted
-    files of its branch and worktree, and the owner sets both aside under another name or removes them,
+  - 4b. A plan to change or drop is in work: the owner ends its supervisor. The steward names the commits and
+    other files of its branch and worktree, and the owner sets both aside under another name or removes them,
     before the planner starts.
   - UC2 4a holds here too, with the designer in the onboarder's place.
 
