@@ -94,7 +94,17 @@ Read first:
    stands, before anything you add. Where it ended without such a commit, say so; when the change waits
    for a planner, ask the owner for the list in the designer's report and quote that. The owner keeps,
    changes or drops each plan. Before one that is in work changes or is dropped, have them end its
-   supervisor. Then start a planner with their words: it commits the edit on the main branch with
+   supervisor and close its pane or tab, which would block a new one. Where the branch `plan/<slug>`
+   exists, name its commits (`git log --oneline <main>..plan/<slug>`) and what its worktree holds beside
+   them (`git status --short --ignored` there), and ask whether to set the work aside or remove it. Give
+   the owner the command, filled in, and go on only when it succeeded:
+
+   - aside, under a name no branch or folder has:
+     `git worktree move <path> <path>-aside && git branch -m plan/<slug> aside/<slug>`;
+   - removed for good, all that `git status` showed with it:
+     `git worktree remove --force <path> && git branch -D plan/<slug>`.
+
+   Then start a planner with their words: it commits the edit on the main branch with
    `status: draft`, so that the plan is approved again, or the plan's deletion with the reason in the
    commit's message. A kept plan needs no record.
 
