@@ -71,6 +71,16 @@
         ];
       });
 
+      # What a project calls with its own pkgs: assets/docs/containers.md.
+      lib.image = import ./nix/image.nix;
+
+      checks = nixpkgs.lib.genAttrs [ "aarch64-linux" "x86_64-linux" ] (system: {
+        image = import ./nix/tests/image.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (self.lib) image;
+        };
+      });
+
       devShells = perSystem (
         system:
         let
