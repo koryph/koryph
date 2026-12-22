@@ -213,6 +213,7 @@ flowchart TB
     allows no more supervisors at once: it does not start it.
   - 3g. A supervisor asks the steward: it answers only from files, else it passes the question to the
     owner and the answer back, word for word.
+  - 3h. The clone's hooks are not enabled: it starts no supervisor and tells the owner to run `koryph setup`.
   - 4a. Nothing wakes the steward, as in a plain terminal: the owner says a session ended and it
     reads git again.
   - 5a. Its host restarted, or it is a new session: it carries over nothing but files and git, and
@@ -234,7 +235,8 @@ flowchart TB
      lists the open plans whose specs rest on a changed section, each with the reason, or says that none
      does, and the report holds the same list.
   4. The steward reads that list in the commit message and quotes it word for word; the owner keeps,
-     changes or drops each plan.
+     changes or drops each plan. For a change or a drop it starts a planner, which commits the edit
+     as a draft to approve again, or the deletion with its reason; a kept plan leaves no record.
 - **Extensions:**
   - 3a. The owner does not approve: nothing is committed.
   - 4a. There is no such commit: the steward says so. When the change waits for a planner, it asks the owner

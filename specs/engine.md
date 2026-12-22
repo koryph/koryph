@@ -452,8 +452,8 @@ acceptance criteria that check the use case.
   command that uses the include finds it. `koryph onboard` has no target, since it runs before the
   include exists.
 - **F7 Self-hosting** (UC15; AC10). koryph's own repository takes its last release as a
-  flake input. Its own `Makefile` has only the build targets the engine does not provide,
-  beside the make include.
+  flake input, and its lock holds no release before that one. Its own
+  `Makefile` has only the build targets the engine does not provide, beside the make include.
 
 ### Guards and the workflow
 
@@ -523,7 +523,8 @@ acceptance criteria that check the use case.
   lists. The harness baseline
   denies an agent `koryph approve`, `merge`, `rebase` and `push` and the make include's targets for
   them; `koryph doctor` requires each rule while its step is `owner`. The baseline denies an agent
-  `koryph onboard` too ([onboarding](onboarding.md) F1).
+  `koryph onboard` too ([onboarding](onboarding.md) F1), and `koryph host` with its make
+  target, whatever `[autonomy]` delegates: the host pool is the owner's.
 
 ### Size, refinement and scope
 
@@ -713,7 +714,8 @@ says so.
   `koryph remote` runs on a compute host, the only make file shipped is the optional include
   of one-line `koryph` calls, and the record states the product code's total.
 
-- [x] AC10: koryph's repository runs on its own last release through its flake input.
+- [x] AC10: koryph's repository runs on its own last release through its flake input, and its
+  `flake.lock` holds no other release of koryph.
 
 - [x] AC11: for each role and each harness in the user's settings, `koryph role <role> [<plan>]` starts that harness: a stand-in for it receives the shared rules, each page the
   role reads first and the role's page, each once, and with a plan the task of UC10 1e;
@@ -761,7 +763,7 @@ says so.
 - [x] AC20: a project whose `Makefile` includes `.koryph/koryph.mk` runs each workflow step
   and `koryph stats` as a make target and extends `fmt` and `lint` with its own steps; a project that does not
   include it has none of the targets and every `koryph` command still works; the harness
-  baseline denies an agent the include's `approve`, `merge`, `push`, `release` and `setup`
+  baseline denies an agent the include's `approve`, `merge`, `push`, `release`, `setup` and `host`
   targets as it denies the commands. `koryph onboard` has no target.
 
 - [x] AC21: a file under `.koryph/` that was edited, deleted or added by hand makes
@@ -863,4 +865,4 @@ it.
 - Package-manager builds outside Nix.
 - Running jobs under Orca, which has its own spec; queueing or scheduling harness sessions.
 - Containers and test tiers ([containers](containers.md), [test tiers](test-tiers.md)).
-- Windows.
+- Windows, a later goal ([project](project.md)).
