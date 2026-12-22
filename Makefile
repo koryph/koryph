@@ -3,7 +3,7 @@
 #
 # The workflow targets come from .koryph/koryph.mk, which koryph enter writes.
 
-.PHONY: help test image-check package site-build site
+.PHONY: help test image-check run-check package site-build site
 
 help: ## List the targets
 	@awk -F ':.*## ' '/^[a-z-]+:.*## /{printf "%-12s %s\n", $$1, $$2}' Makefile .koryph/koryph.mk
@@ -11,10 +11,13 @@ help: ## List the targets
 test: ## Go tests
 	go test -timeout 30m ./...
 
-image-check: SYSTEM = $(shell nix eval --raw --impure --expr builtins.currentSystem)
+image-check run-check: SYSTEM = $(shell nix eval --raw --impure --expr builtins.currentSystem)
 image-check: ## Check koryph.lib.image, on Linux only; the second build fails if it differs from the first
 	nix build --no-link -L .#checks.$(SYSTEM).image
 	nix build --no-link --rebuild .#checks.$(SYSTEM).image
+
+run-check: ## Check koryph.lib.testRun, on Linux with rootless Podman only
+	nix run -L .#checks.$(SYSTEM).run
 
 package: ## Build the koryph binary
 	nix build .#koryph

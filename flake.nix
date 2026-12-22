@@ -71,13 +71,18 @@
         ];
       });
 
-      # What a project calls with its own pkgs: assets/docs/containers.md.
+      # What a project calls with its own pkgs: assets/docs/containers.md and test-tiers.md.
       lib.image = import ./nix/image.nix;
+      lib.testRun = import ./nix/run.nix;
 
       checks = nixpkgs.lib.genAttrs [ "aarch64-linux" "x86_64-linux" ] (system: {
         image = import ./nix/tests/image.nix {
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (self.lib) image;
+        };
+        run = import ./nix/tests/run.nix {
+          pkgs = nixpkgs.legacyPackages.${system};
+          inherit (self.lib) image testRun;
         };
       });
 
