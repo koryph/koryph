@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me)
 // SPDX-License-Identifier: Apache-2.0
 
-// Package job runs recorded jobs and koryph remote on the compute hosts, and gives a verify: line its
-// environment.
+// Package job runs recorded jobs, koryph remote on the compute hosts and the actions that use credentials, and gives
+// a verify: line its environment.
 package job
 
 import (
@@ -13,7 +13,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,12 +21,11 @@ import (
 
 	"github.com/koryph/koryph/internal/git"
 	"github.com/koryph/koryph/internal/report"
+	"github.com/koryph/koryph/internal/settings"
 )
 
-var jobName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
-
-// named reports whether s can name a job, a target or a host, each also the name of a directory.
-func named(s string) bool { return jobName.MatchString(s) && s != "." && s != ".." }
+// named reports whether s can name a job, a target or a host.
+func named(s string) bool { return settings.Named(s) }
 
 // Run runs job name's command line, words joined, recording it, and returns its exit status.
 func Run(repo *git.Repo, o report.IO, name string, words []string) (int, error) {
@@ -104,17 +102,7 @@ func Run(repo *git.Repo, o report.IO, name string, words []string) (int, error) 
 	cmd.Env, cmd.Stdout, cmd.Stderr = append(VerifyEnv(), "KORYPH_DEBUG="), w, w
 	// In a group of its own, the line gets the terminal's signals only through koryph job.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
-	// Handled rather than ignored, which the line would inherit: a terminal that is gone fails a
-	// write instead of killing koryph job.
-	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
-	done := o.Child(report.Job(repo.Dir, name))
-	if err := cmd.Start(); err != nil {
-		done(err)
-		return 0, report.Fail("cannot run job %s: %v", name, err)
-	}
-	w.Close()
+	signals := catch()
 	buf, shown := make([]byte, 64<<10), true
 	var lost error // the first failed write of the output, after which the file takes no more
 	keep := func(b []byte) {
@@ -137,21 +125,10 @@ func Run(repo *git.Repo, o report.IO, name string, words []string) (int, error) 
 			}
 		}
 	}()
-	ended := make(chan *os.ProcessState)
-	go func() {
-		state, _ := cmd.Process.Wait()
-		ended <- state
-	}()
-	var stop os.Signal
-	var state *os.ProcessState
-wait:
-	for {
-		select {
-		case stop = <-signals:
-			_ = syscall.Kill(-cmd.Process.Pid, stop.(syscall.Signal))
-		case state = <-ended:
-			break wait
-		}
+	code, stopped, err := run(o, report.Job(repo.Dir, name), cmd, signals)
+	w.Close()
+	if err != nil {
+		return 0, report.Fail("cannot run job %s: %v", name, err)
 	}
 	// All the shell wrote is in the pipe now, but a process it left may hold the pipe open and
 	// keep writing: take what is queued, at most a default pipe's 64 KiB, and stop.
@@ -170,33 +147,77 @@ wait:
 		}
 		return true
 	})
-	var waited error
-	if !state.Success() {
-		waited = &exec.ExitError{ProcessState: state}
-	}
-	done(waited)
 	// A signal that came before the status is written stops the job too.
 	select {
-	case stop = <-signals:
+	case stop := <-signals:
+		return 128 + int(stop.(syscall.Signal)), nil
 	default:
 	}
-	exit := state.Sys().(syscall.WaitStatus)
-	if stop != nil {
-		return 128 + int(stop.(syscall.Signal)), nil
-	}
-	if exit.Signaled() {
-		return 128 + int(exit.Signal()), nil
+	if stopped {
+		return code, nil
 	}
 	// A status says the rest of the record was written, so with output lost there is none.
 	if err := cmp.Or(lost, out.Close()); err != nil {
 		return 0, unwritten(err)
 	}
 	status := filepath.Join(dir, "status")
-	if err := os.WriteFile(status, []byte(strconv.Itoa(exit.ExitStatus())+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(status, []byte(strconv.Itoa(code)+"\n"), 0o644); err != nil {
 		_ = os.Remove(status)
 		return 0, unwritten(err)
 	}
-	return exit.ExitStatus(), nil
+	return code, nil
+}
+
+// catch gives the signals that stop a job or an action, which koryph passes on to the child that runs.
+func catch() chan os.Signal {
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+	// Handled rather than ignored, which a child would inherit: a terminal that is gone fails a write instead of
+	// killing koryph.
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
+	return signals
+}
+
+// run starts cmd, which leads a process group of its own, passes that group each of signals and waits for cmd. It
+// returns cmd's exit status or, when a signal stopped it, 128 plus the signal's number. what is cmd's record.
+func run(
+	o report.IO,
+	what report.Command,
+	cmd *exec.Cmd,
+	signals <-chan os.Signal,
+) (code int, stopped bool, err error) {
+	done := o.Child(what)
+	if err := cmd.Start(); err != nil {
+		done(err)
+		return 0, false, err
+	}
+	ended := make(chan *os.ProcessState)
+	go func() {
+		state, _ := cmd.Process.Wait()
+		ended <- state
+	}()
+	var stop os.Signal
+	var state *os.ProcessState
+	for state == nil {
+		select {
+		case stop = <-signals:
+			_ = syscall.Kill(-cmd.Process.Pid, stop.(syscall.Signal))
+		case state = <-ended:
+		}
+	}
+	var waited error
+	if !state.Success() {
+		waited = &exec.ExitError{ProcessState: state}
+	}
+	done(waited)
+	exit := state.Sys().(syscall.WaitStatus)
+	switch {
+	case stop != nil:
+		return 128 + int(stop.(syscall.Signal)), true, nil
+	case exit.Signaled():
+		return 128 + int(exit.Signal()), true, nil
+	}
+	return exit.ExitStatus(), false, nil
 }
 
 // List prints each recorded job: its name, its commit and its state.

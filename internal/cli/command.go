@@ -12,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/user"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -31,11 +32,14 @@ import (
 
 // Build is what main gives every command: the embedded files, the version and a piece of the filtered source's
 // store-path hash, koryph's repository address, the running version in a build from a commit, empty in a
-// development build, the text koryph version prints, and the clock every duration koryph records is read from.
+// development build, the text koryph version prints, the clock every duration koryph records is read from, the
+// directories of the tools koryph's commands run, as PATH holds them, and the lookup of the user's system record.
 type Build struct {
 	Assets                              fs.FS
 	Stamp, Repository, Release, Version string
 	Now                                 func() time.Time
+	Tools                               string
+	User                                func() (*user.User, error)
 }
 
 // Command runs koryph with args, the words after its own name, writing to stdout and stderr, and returns its exit
@@ -279,6 +283,27 @@ func runJob(in invocation) int {
 		return in.onRepo(func(r *git.Repo) error { return job.List(r, in.o) })
 	}
 	return in.withChild(func(r *git.Repo) (int, error) { return job.Run(r, in.o, in.args[0], in.args[1:]) })
+}
+
+// runUse replaces koryph's environment before git first runs, so that git and every later child get nothing of the
+// caller's. The environment goes before the lookup too, which could otherwise fall back on it.
+func runUse(in invocation) int {
+	caller := os.Environ()
+	os.Clearenv()
+	u, err := in.b.User()
+	if err != nil {
+		return report.Exit(in.o, in.c.name, report.Fail("cannot read this user's system record: %v", err))
+	}
+	path := "/nix/var/nix/profiles/default/bin:" + u.HomeDir + "/.nix-profile/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+	if in.b.Tools != "" {
+		path = in.b.Tools + ":" + path
+	}
+	for name, value := range map[string]string{
+		"HOME": u.HomeDir, "USER": u.Username, "LOGNAME": u.Username, "PATH": path, "TERM": "dumb", "LANG": "C.UTF-8",
+	} {
+		os.Setenv(name, value)
+	}
+	return in.withChild(func(r *git.Repo) (int, error) { return job.Use(r, in.o, u.HomeDir, caller, in.args) })
 }
 
 func runHosts(in invocation) int {

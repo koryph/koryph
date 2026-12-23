@@ -8,8 +8,10 @@ import (
 	"cmp"
 	"fmt"
 	"os"
+	"os/user"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,11 +36,23 @@ func main() {
 		Repository: repository,
 		Version:    versionText(),
 		Now:        time.Now,
+		Tools:      tools,
+		User:       systemRecord,
 	}
 	if commit != "" {
 		b.Release = version
 	}
 	os.Exit(cli.Command(os.Args[1:], b, os.Stdout, os.Stderr))
+}
+
+// systemRecord is the system's record of the user koryph runs as, an error without one.
+func systemRecord() (*user.User, error) {
+	// In a build without cgo os/user makes up a missing record from USER and HOME.
+	if name, set := os.LookupEnv("USER"); set {
+		os.Unsetenv("USER")
+		defer os.Setenv("USER", name)
+	}
+	return user.LookupId(strconv.Itoa(os.Getuid()))
 }
 
 // versionText is what koryph version prints: the version, then a line for each fact the build holds.

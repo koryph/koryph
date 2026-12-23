@@ -244,6 +244,18 @@ func commandTable() []command {
 			run: runJob,
 		},
 		{
+			name:     "use",
+			operands: []string{"ACTION"},
+			summary:  "run an action of the project with its credentials",
+			help: "ACTION is an action koryph.toml defines on origin's main branch as last fetched; it runs from that " +
+				"commit and takes no arguments. The user's own credentials.toml, in .config/koryph in the home directory " +
+				"the system records, allows it and leads to its credentials. Nothing of the caller's environment or " +
+				"standard input reaches it, and its output is hidden unless that file shows it.\n" + helpDebug +
+				"Exit status: the action's own; 128 plus the signal's number when a signal stops it; " +
+				"2 for a usage error; 3 refused; 4 failed.\n",
+			run: runUse,
+		},
+		{
 			name:    "hosts",
 			summary: "print the host pool",
 			help:    "Operands are ignored.\n" + helpUserSettings + helpDebug + helpStatuses,

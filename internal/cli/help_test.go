@@ -36,6 +36,7 @@ var helpEnvironment = map[string][]string{
 	"brief":      {"XDG_CONFIG_HOME", "HOME"},
 	"remote":     {"XDG_CONFIG_HOME", "XDG_CACHE_HOME", "HOME"},
 	"job":        nil,
+	"use":        nil,
 	"hosts":      {"XDG_CONFIG_HOME", "HOME"},
 	"host":       {"XDG_CONFIG_HOME", "XDG_CACHE_HOME", "HOME"},
 	"release":    {"CONFIRM", "PLAN_SIGNING_KEY", "HOME"},
@@ -401,6 +402,10 @@ func TestOperands(t *testing.T) {
 		}},
 		{args: []string{"job"}, code: 0, want: `^t [0-9a-f]+ exit 0\n$`},
 		{args: []string{"job", ""}, code: 3, want: `bad job name ''`},
+
+		{args: []string{"use"}, code: 3, want: `this clone knows no branch main of origin`},
+		{args: []string{"use", "a", "x"}, code: 3, want: `it takes no arguments`},
+		{args: []string{"use", "--bogus"}, code: 2, want: usage("koryph use ACTION")},
 
 		{args: []string{"fmt", "", "nosuch", "u.md"}, code: 0, want: `^$`, in: branch, after: func(t *testing.T) {
 			if text := branch.read("u.md"); text != "- item\n" {

@@ -7,11 +7,15 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
+
+	"github.com/koryph/koryph/assets"
 )
 
 // Every refusal says what to do next and who does it.
@@ -22,6 +26,12 @@ var refusal = regexp.MustCompile(`(?m)^koryph [a-z-]+: refused [^:]+: .+\. Next:
 var keys, hooks, releases string
 
 func TestMain(m *testing.M) {
+	// A test that runs its own binary as koryph gives it the user's home directory and the tools' directories.
+	if home := os.Getenv("TEST_KORYPH_HOME"); home != "" {
+		b := Build{Assets: assets.FS, Now: time.Now, Tools: os.Getenv("TEST_KORYPH_TOOLS"),
+			User: func() (*user.User, error) { return &user.User{Username: "tester", HomeDir: home}, nil }}
+		os.Exit(Command(os.Args[1:], b, os.Stdout, os.Stderr))
+	}
 	tmp, err := os.MkdirTemp("", "koryph-engine")
 	if err == nil {
 		err = setupSuite(tmp)
