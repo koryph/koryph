@@ -4,7 +4,9 @@ spec: specs/credentials.md
 status: draft
 size: 420
 files:
-  - internal/use/*
+  - cmd/koryph/main.go
+  - internal/job/use.go
+  - internal/job/job.go
   - internal/settings/settings.go
   - internal/settings/settings_test.go
   - internal/plan/plan.go
@@ -19,16 +21,18 @@ files:
   - internal/cli/doctor_test.go
   - internal/cli/approve_test.go
   - internal/cli/merge_test.go
+  - internal/cli/precommit_test.go
   - internal/cli/push_test.go
   - docs/user/config.md
-  - docs/user/commands.md
   - docs/dev/architecture.md
+  - specs/go-structure.md
+  - specs/engine.md
   - specs/credentials.md
 skills: []
 verify:
   - make lint
-  - go test -count=1 -p 2 ./internal/settings ./internal/use ./internal/plan
-  - go test -count=1 -run 'Use|Protected|Doctor|Approve|Merge|Push|Help|Budget|Shape' ./internal/cli
+  - go test -count=1 -p 2 ./internal/settings ./internal/job ./internal/plan ./internal/doctor
+  - go test -count=1 ./internal/cli
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -55,11 +59,11 @@ credentials = ["CLOUD_TOKEN"]
 
 ```toml
 [vault.proton]
-run = ["/Users/me/.nix-profile/bin/pass-cli", "run", "--"]   # masks what it prints
+run = ["/Users/me/.nix-profile/bin/pass-cli", "run", "--"]   # must mask both output streams to be listed in show
 
 [vault.bao]
 read = ["/usr/local/bin/bao", "kv", "get", "-mount=secret", "-field=value"]   # the reference is added as the last word
-keep = ["BAO_ADDR"]   # variables of the caller's that the tool needs
+keep = ["BAO_ADDR"]   # variables of the caller's that the vault's tool needs; the command does not get them
 
 [project."/Users/me/src/example/.git"]
 vault = "proton"
@@ -71,49 +75,76 @@ credentials = { CLOUD_TOKEN = "pass://koryph/cloud/token" }
 ## Steps
 
 1. **Settings.** `Config` gains `Action map[string]Action`. Refused: a name `koryph job` would refuse; no command; no
-   credentials; a credential's name that is not `^[A-Z][A-Z0-9_]*$`, or one of `PATH`, `HOME`, `TMPDIR`; a file that is
-   not a clean relative path; a word 0 of `command` that holds a `/` and is not in `files`.
+   credentials; a credential's name that is not `^[A-Z][A-Z0-9_]*$`, or one koryph sets itself (`PATH`, `HOME`, `USER`,
+   `LOGNAME`, `LANG`, `TERM`, `TMP`, `TEMP`, `TMPDIR`, `TEMPDIR`, or any starting with `KORYPH_`); a file that is not a
+   clean path inside the project (`filepath.IsLocal`); a word 0 of `command` that holds a `/` and is not in `files`.
+
 2. **Protected paths.** `ReachesProtected` and `DirectOnMain` become methods of `Config`. With an action, `flake.nix`,
-   `flake.lock` and every action's `files` join the fixed list. The callers already hold the settings each must judge by:
-   approval and merge main's, a push those at the done commit's `Base:`.
-3. **`internal/use`.** `Run` refuses, in this order and before anything starts: arguments; no `origin/<main>`; an unknown
-   action, naming those there are; no `credentials.toml`; no entry for this clone's common git directory; an action not in
-   `allow`; a missing reference; a vault without exactly one of `run` and `read`; a tool that is no absolute path of an
-   executable. Then:
-   - it clones the commit of `origin/<main>` into a new directory of mode 0700 and makes the action's private directory
-     beside the clone, named to the command as `KORYPH_RUN_DIR` and `TMPDIR`;
-   - it runs, in the clone, `nix develop --command` followed by the vault's tool and the action's command. `nix` is taken
-     from its standard places, as the host's job script does. The dev shell is so complete before the tool starts;
-   - the environment holds only `HOME`, `USER` and `LOGNAME` from the system's user record, a standard `PATH`, `TERM=dumb`,
-     `LANG`, the variables `keep` names, and one variable for each credential holding its reference;
-   - standard input is empty, and the process has a session of its own, so no tool can ask at the terminal;
-   - for `read`, a constant `sh` script reads each value into its variable, ends the action if one read fails, and `exec`s
-     the command. For both kinds the variables of `keep` are taken from the command;
-   - output is dropped, with one line saying so, unless `show` lists the action and the vault has `run`;
-   - SIGINT, SIGTERM and SIGHUP go to the whole process group, and the directory is removed whichever way it ends;
-   - the exit status is the action's. koryph's own line names the action and the commit.
-4. **The settings directory** for `use` and its doctor check comes from the system's user record, not from `HOME` or
-   `XDG_CONFIG_HOME`. The record is a field of `cli.Build`, as the clock is, so that tests can give their own.
-5. **`koryph doctor`.** For each action of the main branch: a file that is not there; for this clone's entry a missing
-   reference and a missing tool. An action the user has not allowed is no finding. It starts no vault tool.
-6. **Docs.** `[action]` and `credentials.toml` in `config.md`; `koryph use` in `commands.md`; the package and its edge to
-   the vault's tool in `architecture.md`. The spec's AC1 to AC10 are ticked by the tests below.
+   `flake.lock` and every action's `files` join the fixed list.
+
+   - A done record is judged by the settings at its `Base:`, as now. A commit without a plan is judged at push by those
+     at its **parent**, no longer by today's: a later plan can neither lift nor add protection for it. Engine UC7 1a
+     gains that sentence.
+   - An approval a delegate signed before a file became protected no longer counts, as for `koryph.toml` today: the
+     merge is refused until an approver runs `koryph approve` again and then `koryph merge`.
+
+3. **A clean start.** Before it opens the repository, `koryph use` replaces its own environment, so that git and every
+   later child get the same: `HOME`, `USER` and `LOGNAME` from the system's user record, looked up by user id, which fails
+   without a record and never reads the environment; `PATH` of koryph's own tools' directories, Nix's two standard ones and
+   the system's; `TERM=dumb`; `LANG=C.UTF-8`. The values `keep` may name are held aside. `cli.Build` gains the tools'
+   directories and the user lookup, set in `main` and by the tests. The user's settings directory is `.config/koryph` in
+   that home, whatever `XDG_CONFIG_HOME` says.
+
+4. **`internal/job/use.go`.** `Use` resolves `refs/remotes/origin/<main>^{commit}` once and reads `koryph.toml` at that id.
+   It refuses, before anything starts: arguments; no such ref; an unknown action, naming those there are; a file of the
+   action that is not in that commit; no `credentials.toml`; no entry for this clone's common git directory; an action not
+   in `allow`; a missing or empty reference; a vault without exactly one of `run` and `read`; a tool that is no absolute
+   path of an executable; a name in `keep` that is one of the action's credentials or one koryph sets. Then, with signals
+   already caught:
+
+   1. it makes a directory of mode 0700, with a clone in it whose only branch is the main branch at that commit, and the
+      action's private directory;
+   2. it runs `nix develop --no-update-lock-file --command` in the clone to write the dev shell's environment to a file.
+      No reference and no kept variable is there yet;
+   3. it starts the vault's tool in the clone with that environment, `KORYPH_RUN_DIR` and the four variables for temporary
+      files naming the private directory, a reference under each credential's name, and the kept variables;
+   4. for `run`, the action's command follows the tool's words, behind `env -u NAME` for each kept variable. For `read`, a
+      constant `sh` script gets the tool's words and the command as arguments. For each credential it runs the tool with
+      the reference and keeps what it prints in a shell variable, which it exports with the shell's own `export`; it stops
+      if a read fails; it unsets the kept variables and `exec`s the command. No value is a word of any command line;
+   5. standard input is `/dev/null`, and the child leads a session of its own, so no tool can ask at the terminal.
+      Standard output and error are koryph's own when `show` lists the action and the vault has `run`; else both are
+      `/dev/null` itself, never a pipe through koryph, and one line says that the output is hidden;
+   6. a signal goes to the child's process group. koryph waits for the child, then removes the directory, and exits with
+      the child's status. Its own line names the action and the commit.
+
+   `job.go`'s starting, signalling and status of a child are taken out into one function that both use.
+
+5. **`koryph doctor`.** For this clone, each action of the pushed main branch the user allows is reported as configured, or
+   with what is missing, by the same checks as `Use`. One not allowed is named as such and is no finding. No vault tool
+   starts.
+
+6. **Docs.** `[action]` and `credentials.toml` in `config.md`, with what `show` asks the user to be sure of; the help of
+   `koryph use`; `job`'s row in the package map, its edge to `doctor` and the edge to the vault's tool in
+   `architecture.md`. The spec's AC1 to AC10 are ticked by the tests below.
 
 ## Tests
 
-The vault's tools are scripts the tests write; `nix` is the stand-in the test helpers already use, or one like it.
+The vault's tools are scripts the tests write, `nix` the stand-in the remote test has, given through `cli.Build`.
 
-| Test                 | Shows                                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------ |
-| settings, table      | each refusal of step 1, a reference in place of a name among them (AC4)                                |
-| protected, table     | a helper, `flake.nix` and `flake.lock` with and without an action (AC2)                                |
-| approve, merge, push | one case each on the existing fixtures: refused with a delegate's key (AC2)                            |
-| use, main's version  | the caller's branch, unpushed main and environment hold others; origin's runs (AC1, AC7)               |
-| use, both kinds      | the command gets the value; koryph's arguments, environment, output and files never hold it (AC5, AC6) |
-| use, refusals, table | each refusal of step 3 leaves the tools' own record of starts empty (AC3, AC8)                         |
-| use, output          | dropped, shown, and dropped for `read` with `show` (AC9)                                               |
-| use, ends            | passes, fails, SIGTERM: status passed on and no directory left (AC10)                                  |
-| doctor               | the three findings, and no tool started (AC4)                                                          |
+| Test                 | Shows                                                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| settings, table      | each refusal of step 1, a reference in place of a name and `../` among them (AC4)                                                                                                                |
+| approve and merge    | a glob that matches an action's file; an approval by a delegate from before the file was named (AC2)                                                                                             |
+| commit guard         | a direct change of an action's file with `direct_on_main = ["*"]` (AC2)                                                                                                                          |
+| push                 | a direct change is refused by its parent's settings after a later plan removed the action, and passes when the action came later (AC2)                                                           |
+| use, main's version  | the caller's branch, unpushed main, `PATH` with another git and nix, `GIT_DIR`, standard input, `HOME`, `XDG_CONFIG_HOME` and a stray reference: none reaches the tool or the command (AC1, AC7) |
+| use, both kinds      | the command, passing and failing, gets the value; koryph's arguments, environment, output and files do not (AC5, AC6)                                                                            |
+| use, two clones      | the same names lead to each clone's own reference; a worktree has its clone's (AC3)                                                                                                              |
+| use, refusals, table | each refusal of step 4 leaves no start of the tool recorded (AC3, AC8)                                                                                                                           |
+| use, output          | both streams hidden, shown, and hidden for `read` though `show` lists it (AC9)                                                                                                                   |
+| use, ends            | passes, fails, and SIGTERM while the dev shell is prepared and while the command runs: the status, and no directory left (AC10)                                                                  |
+| doctor               | configured, each thing missing, not allowed, and no tool started (AC4)                                                                                                                           |
 
 ## Known limits
 
@@ -133,6 +164,5 @@ refusals and the doctor check were not in that guess. The product total stays ab
 
 ## Risks
 
-- `nix develop` hands down a variable the dev shell sets. An action's file or the flake can so replace what the caller
-  could not; both are protected.
-- Before the merge, one run by the owner with the real `pass-cli` checks that it masks and passes the exit status on.
+- `pass-cli` may not work in a session of its own, or not mask there. Once this is built the owner tries one action with
+  it. The spec asks for that check before the release; it is wanted sooner because 0222 builds on it.
