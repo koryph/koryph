@@ -76,7 +76,8 @@ credentials = { CLOUD_TOKEN = "pass://koryph/cloud/token" }
 
 1. **Settings.** `Config` gains `Action map[string]Action`. Refused: a name `koryph job` would refuse; no command; no
    credentials; a credential's name that is not `^[A-Z][A-Z0-9_]*$`, or one koryph sets itself (`PATH`, `HOME`, `USER`,
-   `LOGNAME`, `LANG`, `TERM`, `TMP`, `TEMP`, `TMPDIR`, `TEMPDIR`, or any starting with `KORYPH_`); a file that is not a
+   `LOGNAME`, `LANG`, `TERM`, `TMP`, `TEMP`, `TMPDIR`, `TEMPDIR`, or any starting with `KORYPH_`), or one a shell or the loader keeps for itself (`UID`, `EUID`,
+   `PPID`, `GROUPS`, `IFS`, `ENV`, `PWD`, `OLDPWD`, `SHELLOPTS`, or any starting with `BASH`, `LD_`, `DYLD_` or `NIX_`); a file that is not a
    clean path inside the project (`filepath.IsLocal`); a word 0 of `command` that holds a `/` and is not in `files`.
 
 2. **Protected paths.** `ReachesProtected` and `DirectOnMain` become methods of `Config`. With an action, `flake.nix`,
@@ -86,7 +87,8 @@ credentials = { CLOUD_TOKEN = "pass://koryph/cloud/token" }
      at its **parent**, no longer by today's: a later plan can neither lift nor add protection for it. Engine UC7 1a
      gains that sentence.
    - An approval a delegate signed before a file became protected no longer counts, as for `koryph.toml` today: the
-     merge is refused until an approver runs `koryph approve` again and then `koryph merge`.
+     merge is refused until the plan's
+     status is set back to `draft` in a commit and an approver runs `koryph approve` and then `koryph merge`.
 
 3. **A clean start.** Before it opens the repository, `koryph use` replaces its own environment, so that git and every
    later child get the same: `HOME`, `USER` and `LOGNAME` from the system's user record, looked up by user id, which fails
@@ -115,12 +117,13 @@ credentials = { CLOUD_TOKEN = "pass://koryph/cloud/token" }
    5. standard input is `/dev/null`, and the child leads a session of its own, so no tool can ask at the terminal.
       Standard output and error are koryph's own when `show` lists the action and the vault has `run`; else both are
       `/dev/null` itself, never a pipe through koryph, and one line says that the output is hidden;
-   6. a signal goes to the child's process group. koryph waits for the child, then removes the directory, and exits with
-      the child's status. Its own line names the action and the commit.
+   6. a signal goes to the process group of the child that runs, and no further step starts, also when it comes between
+      two. koryph waits for the child, then removes the directory, and exits with the child's status. Its own line names the action and the commit.
 
    `job.go`'s starting, signalling and status of a child are taken out into one function that both use.
 
-5. **`koryph doctor`.** For this clone, each action of the pushed main branch the user allows is reported as configured, or
+5. **`koryph doctor`.** Every action of the pushed main branch, allowed or not, is checked for files that are missing
+   there. For this clone, with the settings directory of step 3, each action of the pushed main branch the user allows is reported as configured, or
    with what is missing, by the same checks as `Use`. One not allowed is named as such and is no finding. No vault tool
    starts.
 
@@ -130,21 +133,23 @@ credentials = { CLOUD_TOKEN = "pass://koryph/cloud/token" }
 
 ## Tests
 
-The vault's tools are scripts the tests write, `nix` the stand-in the remote test has, given through `cli.Build`.
+The vault's tools are scripts the tests write. `nix` is a stand-in like the remote test's that also takes
+`--no-update-lock-file`, its directory given through `cli.Build`. As `koryph use` replaces its environment and catches
+signals, the tests run it in a process of its own.
 
-| Test                 | Shows                                                                                                                                                                                            |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| settings, table      | each refusal of step 1, a reference in place of a name and `../` among them (AC4)                                                                                                                |
-| approve and merge    | a glob that matches an action's file; an approval by a delegate from before the file was named (AC2)                                                                                             |
-| commit guard         | a direct change of an action's file with `direct_on_main = ["*"]` (AC2)                                                                                                                          |
-| push                 | a direct change is refused by its parent's settings after a later plan removed the action, and passes when the action came later (AC2)                                                           |
-| use, main's version  | the caller's branch, unpushed main, `PATH` with another git and nix, `GIT_DIR`, standard input, `HOME`, `XDG_CONFIG_HOME` and a stray reference: none reaches the tool or the command (AC1, AC7) |
-| use, both kinds      | the command, passing and failing, gets the value; koryph's arguments, environment, output and files do not (AC5, AC6)                                                                            |
-| use, two clones      | the same names lead to each clone's own reference; a worktree has its clone's (AC3)                                                                                                              |
-| use, refusals, table | each refusal of step 4 leaves no start of the tool recorded (AC3, AC8)                                                                                                                           |
-| use, output          | both streams hidden, shown, and hidden for `read` though `show` lists it (AC9)                                                                                                                   |
-| use, ends            | passes, fails, and SIGTERM while the dev shell is prepared and while the command runs: the status, and no directory left (AC10)                                                                  |
-| doctor               | configured, each thing missing, not allowed, and no tool started (AC4)                                                                                                                           |
+| Test                 | Shows                                                                                                                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| settings, table      | each refusal of step 1, a reference in place of a name, `../` and `UID` among them (AC4)                                                                                                                                                                |
+| approve and merge    | a glob that matches an action's file; an approval by a delegate from before the file was named (AC2)                                                                                                                                                    |
+| commit guard         | a direct change of an action's file with `direct_on_main = ["*"]` (AC2)                                                                                                                                                                                 |
+| push                 | a direct change is refused by its parent's settings after a later plan removed the action, and passes when the action came later; a done record a delegate signed is refused by the settings at its `Base:` after a later plan removed the action (AC2) |
+| use, main's version  | the caller's branch, unpushed main, `PATH` with another git and nix, `GIT_DIR`, standard input, `HOME`, `XDG_CONFIG_HOME` and a stray reference: none reaches the tool or the command (AC1, AC7)                                                        |
+| use, both kinds      | the command, passing and failing, gets the value; koryph's arguments, environment, output and files do not (AC5, AC6)                                                                                                                                   |
+| use, two clones      | the same names lead to each clone's own reference; a worktree has its clone's (AC3)                                                                                                                                                                     |
+| use, refusals, table | each refusal of step 4 leaves no start of the tool recorded (AC3, AC8)                                                                                                                                                                                  |
+| use, output          | both streams hidden, shown, and hidden for `read` though `show` lists it (AC9)                                                                                                                                                                          |
+| use, ends            | passes, fails, and SIGTERM while the dev shell is prepared and while the command runs: the status, and no directory left (AC10)                                                                                                                         |
+| doctor               | configured, each thing missing, a file missing of an action not allowed, and no tool started (AC4)                                                                                                                                                      |
 
 ## Known limits
 
