@@ -325,7 +325,8 @@ func actionFault(name string, a Action) string {
 			return "has the file '" + file + "', which is no clean path inside the project"
 		}
 	}
-	if word := a.Command[0]; strings.Contains(word, "/") && !slices.Contains(a.Files, filepath.Clean(word)) {
+	// Only a leading ./ is taken off: past a link, bin/../run.sh is another file than run.sh.
+	if word := a.Command[0]; strings.Contains(word, "/") && !slices.Contains(a.Files, strings.TrimPrefix(word, "./")) {
 		return "runs " + word + ", which its files do not list"
 	}
 	return ""

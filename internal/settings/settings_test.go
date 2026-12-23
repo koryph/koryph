@@ -89,6 +89,8 @@ func TestAction(t *testing.T) {
 		{"a file path that is not clean", "a", command + "files = [\"bin//run\"]\n" + names, "'bin//run', which is no clean"},
 		{"a script its files lack", "a", "command = [\"bin/run\"]\n" + files + names,
 			"runs bin/run, which its files do not list"},
+		{"a script by way of a directory", "a", "command = [\"bin/../run.sh\"]\n" + files + names,
+			"runs bin/../run.sh, which its files do not list"},
 	}
 	for _, name := range strings.Fields("SHLVL RANDOM SRANDOM SECONDS EPOCHSECONDS EPOCHREALTIME LINENO HISTCMD OPTIND " +
 		"OPTERR PS1 PS2 COMP_WORDBREAKS") {
