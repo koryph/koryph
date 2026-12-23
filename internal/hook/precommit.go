@@ -131,7 +131,7 @@ func checkScope(r *git.Repo, o report.IO, c settings.Config, b string) error {
 	}
 	switch {
 	case b == r.Main:
-		return checkMain(r, o, paths, c.Workflow.DirectOnMain)
+		return checkMain(r, o, paths, c)
 	case onPlan:
 		p, err := plan.Approved(r, slug, c)
 		if err != nil {
@@ -178,10 +178,10 @@ func checkFormat(r *git.Repo, o report.IO, c settings.Config) error {
 	)
 }
 
-func checkMain(r *git.Repo, o report.IO, paths, direct []string) error {
+func checkMain(r *git.Repo, o report.IO, paths []string, c settings.Config) error {
 	bad := false
 	for _, p := range paths {
-		if !settings.DirectOnMain(p, direct) {
+		if !c.DirectOnMain(p) {
 			fmt.Fprintf(o.Err, "%s cannot be committed directly on %s\n", p, r.Main)
 			bad = true
 		}
@@ -189,7 +189,7 @@ func checkMain(r *git.Repo, o report.IO, paths, direct []string) error {
 	if !bad {
 		return nil
 	}
-	allowed := strings.Join(direct, " ")
+	allowed := strings.Join(c.Workflow.DirectOnMain, " ")
 	if allowed == "" {
 		allowed = "nothing"
 	}

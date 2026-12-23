@@ -403,6 +403,60 @@ func TestPushDelegate(t *testing.T) {
 	}
 }
 
+// TestPushActions: a commit is judged at push by the actions of its parent, or of its Base:, not by today's.
+func TestPushActions(t *testing.T) {
+	direct, delegated := "[workflow]\ndirect_on_main = [\"*\"]\n", "[autonomy]\nmerge = \"delegate\"\n"
+	for _, row := range []struct {
+		name          string
+		before, after string // koryph.toml before the change, and as a later plan leaves it
+		delegate      bool   // the change is a plan's, its done record a delegate's; else a direct commit
+		refused       bool
+	}{
+		{"a direct change of an action's file is refused after a later plan removed the action",
+			direct + deploying, direct, false, true},
+		{"a direct change passes when the action came later", direct, direct + deploying, false, false},
+		{"a delegate's done record is refused after a later plan removed the action",
+			delegated + deploying, delegated, true, true},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			r := newRepo(t)
+			r.remote(t, "origin")
+			r.git("config", "--unset", "core.hooksPath")
+			r.git("koryph", "setup")
+			r.cleanNote()
+			r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
+			r.onMain("koryph.toml", row.before)
+			r.approved(t, "lib", "size: 1000\nfiles:\n  - scripts/*\nverify: []\n")
+			r.git("push", "-q", "--no-verify", "origin", "main")
+			why := " changes files outside"
+			if row.delegate {
+				base := r.id(t, "main")
+				r.git("switch", "-q", "-c", "plan/lib")
+				r.stage("scripts/lib.sh", "x\n")
+				r.commit(t)
+				r.git("switch", "-q", "main")
+				r.git("merge", "-q", "--ff-only", "plan/lib")
+				r.markedDone(t, "lib", "Base: "+base, "delegate")
+				why = ", which is not signed"
+			} else {
+				r.onMain("scripts/lib.sh", "x\n")
+			}
+			changed := r.id(t, "main")[:7]
+			r.approved(t, "later", "size: 1000\nfiles:\n  - koryph.toml\nverify: []\n")
+			r.git("switch", "-q", "-c", "plan/later")
+			r.stage("koryph.toml", row.after)
+			r.commit(t)
+			r.git("switch", "-q", "main")
+			r.ok(t, merging("later", "CONFIRM="+r.id(t, "plan/later")[:12])...)
+			if row.refused {
+				r.fails(t, changed+"[0-9a-f]*"+why, refusal, r.pushing(t)...)
+			} else {
+				r.ok(t, r.pushing(t)...)
+			}
+		})
+	}
+}
+
 func TestConfirmAnswer(t *testing.T) {
 	// A refusal's line and status, as report.Exit maps them; nil when the answer is taken.
 	type stop struct {

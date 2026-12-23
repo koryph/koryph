@@ -32,8 +32,7 @@ func Of(r *git.Repo, commit string) (string, error) {
 // leaves: outside direct_on_main, a plan's commits carry its Plan trailer and are followed
 // directly by its done commit, signed by a key that counts for the merge step.
 func RequireRecord(r *git.Repo, from, to string) error {
-	c, err := settings.Load(r)
-	if err != nil {
+	if _, err := settings.Load(r); err != nil {
 		return err
 	}
 	commits, err := r.Must("rev-list", "--reverse", from+".."+to)
@@ -75,7 +74,19 @@ walk:
 		case open != "":
 			break walk
 		default:
-			if slices.ContainsFunc(paths, func(p string) bool { return !settings.DirectOnMain(p, c.Workflow.DirectOnMain) }) {
+			// By the policy the commit was made under, so a later plan neither lifts nor adds protection for it. A
+			// commit without a parent has none, and fails here.
+			parent, err := r.Must("rev-parse", id+"^")
+			if err != nil {
+				return err
+			}
+			atParent := *r
+			atParent.MainID = strings.TrimSpace(parent)
+			c, _, err := settings.Policy(&atParent)
+			if err != nil {
+				return err
+			}
+			if slices.ContainsFunc(paths, func(p string) bool { return !c.DirectOnMain(p) }) {
 				return report.Refuse("the push", fmt.Sprintf("commit %.12s changes files outside workflow.direct_on_main "+
 					"without a Plan trailer, and a change to those files reaches %s only through a merged plan", id, r.Main),
 					"drop it from "+r.Main+" and bring the change through a plan", "owner")

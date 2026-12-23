@@ -19,6 +19,10 @@ func (r *repo) tiers(text string) {
 	r.write("../config/koryph/tiers.toml", text)
 }
 
+// deploying is koryph.toml's action deploy, which names two scripts.
+const deploying = "[action.deploy]\ncommand = [\"scripts/deploy.sh\"]\n" +
+	"files = [\"scripts/deploy.sh\", \"scripts/lib.sh\"]\ncredentials = [\"TOKEN\"]\n"
+
 // cleanNote writes the ordinary review note: no finding, no fix cycle.
 func (r *repo) cleanNote() {
 	r.write("note.md", "fine\nFix cycles: 0\n")

@@ -9,7 +9,9 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -75,7 +77,13 @@ type Config struct {
 	Guides struct {
 		Off []string
 	}
+	// The commands koryph use runs with credentials, by name.
+	Action map[string]Action
 }
+
+// Action is an entry of [action]: its command, every file of the project that command runs or reads as code, and the
+// names of the credentials it is given, each that of an environment variable.
+type Action struct{ Command, Files, Credentials []string }
 
 type Skip struct{ Check, Reason string }
 
@@ -264,6 +272,11 @@ func validate(repo *git.Repo, c Config) error {
 			return configRefuse(repo, fmt.Sprintf("the skill.sources entry %d on %s %s", i+1, repo.Main, why))
 		}
 	}
+	for _, name := range slices.Sorted(maps.Keys(c.Action)) {
+		if why := actionFault(name, c.Action[name]); why != "" {
+			return configRefuse(repo, fmt.Sprintf("the action %q on %s %s", name, repo.Main, why))
+		}
+	}
 	// The float ranges are negated so NaN, which TOML allows, is refused too.
 	for _, bad := range []struct {
 		key, rng string
@@ -281,6 +294,50 @@ func validate(repo *git.Repo, c Config) error {
 		return configRefuse(repo, "lint.width on "+repo.Main+" must be above 0")
 	}
 	return nil
+}
+
+var jobName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+// Named reports whether s can name an action, a job, a target or a host, each also the name of a directory.
+func Named(s string) bool { return jobName.MatchString(s) && s != "." && s != ".." }
+
+// actionFault is why the action name cannot be a, or "" when it can.
+func actionFault(name string, a Action) string {
+	switch {
+	case !Named(name):
+		return "needs a name of letters, digits, _ . - (not . or ..)"
+	case len(a.Command) == 0 || a.Command[0] == "":
+		return "needs a command"
+	case len(a.Credentials) == 0:
+		return "needs credentials; a command without them is no action"
+	}
+	for i, credential := range a.Credentials {
+		// The value is not printed: it may be a credential put here by mistake.
+		if !regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`).MatchString(credential) {
+			return fmt.Sprintf("has a credential, number %d, that is no name of capitals, digits and _", i+1)
+		}
+		if SetByKoryph(credential) || shellsOwn.MatchString(credential) {
+			return "has the credential " + credential + ", a variable koryph, a shell or the loader sets"
+		}
+	}
+	for _, file := range a.Files {
+		if !filepath.IsLocal(file) || filepath.Clean(file) != file {
+			return "has the file '" + file + "', which is no clean path inside the project"
+		}
+	}
+	if word := a.Command[0]; strings.Contains(word, "/") && !slices.Contains(a.Files, word) {
+		return "runs " + word + ", which its files do not list"
+	}
+	return ""
+}
+
+// shellsOwn matches the variables a shell or the loader keeps for itself.
+var shellsOwn = regexp.MustCompile(`^(UID|EUID|PPID|GROUPS|IFS|ENV|PWD|OLDPWD|SHELLOPTS|(BASH|LD_|DYLD_|NIX_).*)$`)
+
+// SetByKoryph reports whether koryph use itself sets the variable name for an action's command.
+func SetByKoryph(name string) bool {
+	return strings.HasPrefix(name, "KORYPH_") || slices.Contains([]string{"PATH", "HOME", "USER", "LOGNAME", "LANG",
+		"TERM", "TMP", "TEMP", "TMPDIR", "TEMPDIR"}, name)
 }
 
 // sourceFault is why address is not one git repository's exact address, or "" when it is: an absolute https, ssh
@@ -339,14 +396,15 @@ func Matches(path string, globs []string) bool {
 }
 
 // DirectOnMain reports whether path may change on main without a plan; a protected path never may.
-func DirectOnMain(path string, direct []string) bool {
-	return !ReachesProtected(path) && Matches(path, direct)
+func (c Config) DirectOnMain(path string) bool {
+	return !c.ReachesProtected(path) && Matches(path, c.Workflow.DirectOnMain)
 }
 
 // protected are the paths only a plan an approver's key signs may change: the policy, the trust
 // lists, the skills and the two attribute files that can change how git shows a skill's files. A
 // path ending in / is a directory. The skills directory's own entry is listed too: a submodule
-// entry or a file in its place is no path under it.
+// entry or a file in its place is no path under it. While the project has an action, its files and the flake of its
+// dev shell join them.
 var protected = []string{
 	"koryph.toml", "trust/", SkillsDir, ".agents/skills", ".agents/skills.lock", SkillsLink, ".gitattributes",
 	".agents/.gitattributes",
@@ -354,11 +412,18 @@ var protected = []string{
 
 // ReachesProtected reports whether glob, by the rules of Matches, can match a protected path: a
 // file when the glob matches it, a directory when some path under it could match the glob.
-func ReachesProtected(glob string) bool {
+func (c Config) ReachesProtected(glob string) bool {
+	paths := protected
+	if len(c.Action) > 0 {
+		paths = append(slices.Clone(paths), "flake.nix", "flake.lock")
+	}
+	for _, a := range c.Action {
+		paths = append(paths, a.Files...)
+	}
 	before, _, star := strings.Cut(glob, "*")
 	// Runes, as ? takes one: a cut inside a character would not compile as a pattern.
 	head := []rune(before)
-	return slices.ContainsFunc(protected, func(p string) bool {
+	return slices.ContainsFunc(paths, func(p string) bool {
 		if !strings.HasSuffix(p, "/") {
 			return Matches(p, []string{glob})
 		}

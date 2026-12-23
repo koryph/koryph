@@ -417,6 +417,16 @@ func TestConfig(t *testing.T) {
 	t.Run("another path direct_on_main matches still changes directly", func(t *testing.T) { r.commit(t) })
 
 	r = newRepo(t)
+	r.onMain("koryph.toml", "[workflow]\ndirect_on_main = [\"*\"]\n"+deploying)
+	for _, p := range []string{"scripts/lib.sh", "flake.nix", "flake.lock"} {
+		r.stage(p, "x\n")
+		t.Run(p+" takes a plan in a project with an action", func(t *testing.T) {
+			r.refused(t, p+" cannot be committed directly", refusal)
+		})
+		r.git("reset", "-q", "--hard")
+	}
+
+	r = newRepo(t)
 	r.onMain("koryph.toml", "[workflow]\ndirect_on_main = []\n")
 	r.stage("docs/user/e.md", "e\n")
 	t.Run("an empty direct_on_main on main lets nothing change directly", func(t *testing.T) {

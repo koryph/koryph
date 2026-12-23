@@ -5,7 +5,12 @@ package settings
 
 import (
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/BurntSushi/toml"
+	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/report"
 )
 
 func TestProtected(t *testing.T) {
@@ -50,14 +55,56 @@ func TestProtected(t *testing.T) {
 	} {
 		t.Run(row.glob, func(t *testing.T) {
 			protected = saved
-			if got := ReachesProtected(row.glob); got != row.listed {
+			if got := (Config{}).ReachesProtected(row.glob); got != row.listed {
 				t.Errorf("%s reaches the protected list: %v", row.glob, got)
 			}
 			for _, p := range all {
 				protected = []string{p}
-				if got := ReachesProtected(row.glob); got != slices.Contains(row.reaches, p) {
+				if got := (Config{}).ReachesProtected(row.glob); got != slices.Contains(row.reaches, p) {
 					t.Errorf("%s reaches %s: %v", row.glob, p, got)
 				}
+			}
+		})
+	}
+}
+
+// TestAction holds each refusal of an [action] entry, by its words.
+func TestAction(t *testing.T) {
+	const command, files, names = "command = [\"run.sh\"]\n", "files = [\"run.sh\"]\n", "credentials = [\"TOKEN\"]\n"
+	named := func(name string) string { return command + files + "credentials = [\"" + name + "\"]\n" }
+	for _, row := range []struct{ name, action, body, why string }{
+		{"a whole entry", "a", "command = [\"bin/run\", \"x\"]\nfiles = [\"bin/run\"]\n" + names, ""},
+		{"a name that is a path", "../a", command + files + names, "needs a name"},
+		{"no command", "a", files + names, "needs a command"},
+		{"an empty command", "a", "command = [\"\"]\n" + names, "needs a command"},
+		{"no credentials", "a", command + files, "needs credentials"},
+		{"a reference in place of a name", "a", named("vault://place/token"), "number 1, that is no name"},
+		{"a lower-case name", "a", named("token"), "number 1, that is no name"},
+		{"a variable koryph sets", "a", named("TMPDIR"), "the credential TMPDIR, a variable koryph"},
+		{"a variable of koryph's", "a", named("KORYPH_X"), "the credential KORYPH_X, a variable koryph"},
+		{"a variable a shell keeps", "a", named("UID"), "the credential UID, a variable koryph"},
+		{"a variable the loader reads", "a", named("LD_PRELOAD"), "the credential LD_PRELOAD, a variable koryph"},
+		{"a file outside the project", "a", command + "files = [\"../run.sh\"]\n" + names, "'../run.sh', which is no clean"},
+		{"a file path that is not clean", "a", command + "files = [\"bin//run\"]\n" + names, "'bin//run', which is no clean"},
+		{"a script its files lack", "a", "command = [\"bin/run\"]\n" + files + names,
+			"runs bin/run, which its files do not list"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			r := &git.Repo{Main: "main"}
+			c, _, err := decode(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := toml.Decode("[action.\""+row.action+"\"]\n"+row.body, &c); err != nil {
+				t.Fatal(err)
+			}
+			err = validate(r, c)
+			if row.why == "" {
+				if err != nil {
+					t.Error(err)
+				}
+			} else if _, refused := err.(report.Refusal); !refused || !strings.Contains(err.Error(), row.why) {
+				t.Errorf("%v, not a refusal with %q", err, row.why)
 			}
 		})
 	}

@@ -219,4 +219,11 @@ func TestDelegate(t *testing.T) {
 	t.Run("a delegate cannot approve a plan whose files reach trust/", func(t *testing.T) {
 		r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", "p")...)
 	})
+	r.onMain("koryph.toml", "[autonomy]\napprove = \"delegate\"\n"+deploying)
+	for slug, glob := range map[string]string{"script": "scripts/l*", "flake": "flake.nix", "lock": "flake.l*"} {
+		r.plan(slug, "draft", false, glob)
+		t.Run("nor, in a project with an action, one whose files could match "+glob, func(t *testing.T) {
+			r.fails(t, "not signed by a key in trust/approvers", refusal, approveAs("delegate", slug)...)
+		})
+	}
 }

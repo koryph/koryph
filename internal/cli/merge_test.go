@@ -727,6 +727,27 @@ func TestMergeDelegate(t *testing.T) {
 	}
 }
 
+// TestMergeAction: a delegate's approval stops counting once an action names a file of its plan.
+func TestMergeAction(t *testing.T) {
+	r := newRepo(t)
+	r.cleanNote()
+	r.stage("trust/delegates", signer(t, "bot@example.com", "delegate"))
+	autonomy := "[autonomy]\napprove = \"delegate\"\n"
+	r.onMain("koryph.toml", autonomy)
+	r.plan("p", "draft", false, "scripts/*")
+	r.ok(t, approveAs("delegate", "p")...)
+	r.git("switch", "-q", "-c", "plan/p")
+	r.stage("scripts/lib.sh", "# changed\n")
+	r.ok(t, "commit", "-q", "-m", "feat: change lib")
+	r.git("switch", "-q", "main")
+	r.onMain("koryph.toml", autonomy+deploying)
+	main := r.id(t, "main")
+	r.fails(t, "not signed by a key in trust/approvers", refusal, merging("p", "CONFIRM="+r.rebased(t, "p")[:12])...)
+	if r.id(t, "main") != main {
+		t.Errorf("main moved to %s", r.id(t, "main"))
+	}
+}
+
 func TestMergeSkills(t *testing.T) {
 	// delegated is a repository whose merges need no confirming. Which keys may sign for the skills'
 	// paths is TestProtected's (the globs) and TestDelegate's and TestMergeDelegate's (the steps).

@@ -243,7 +243,7 @@ func RequireSigned(r *git.Repo, step, slug, commit string, files []string, c set
 	if err != nil {
 		return err
 	}
-	if ok && c.Autonomy[step] == "delegate" && !oversize && !slices.ContainsFunc(files, settings.ReachesProtected) {
+	if ok && c.Autonomy[step] == "delegate" && !oversize && !slices.ContainsFunc(files, c.ReachesProtected) {
 		approvers += "\n" + delegates
 	}
 	if signed, err := r.SignedBy(commit, approvers); err != nil {
