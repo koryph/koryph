@@ -233,7 +233,7 @@ func runLint(in invocation) int {
 }
 
 func runDoctor(in invocation) int {
-	return doctor.Run(git.Open(in.dir, in.key, in.o.Diagnostics), in.o, in.b.Assets, in.b.Stamp, in.user)
+	return doctor.Run(git.Open(in.dir, in.key, in.o.Diagnostics), in.o, in.b.Assets, in.b.Stamp, in.user, in.b.User)
 }
 
 func runSetup(in invocation) int {

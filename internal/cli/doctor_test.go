@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -545,6 +546,31 @@ func TestSkillAllow(t *testing.T) {
 			t.Errorf("doctor:\n%s", out)
 		}
 	})
+}
+
+// TestDoctorActions: the pushed main branch's actions, each configured, not allowed or with what it lacks; no vault's
+// tool starts.
+func TestDoctorActions(t *testing.T) {
+	a := newActor(t)
+	mine := a.entry(a.repo, "runner", "ref")
+	for _, row := range []struct{ name, projects, line string }{
+		{"configured", mine, "ok    action:pass: configured"},
+		{"a file missing", mine, "FAIL  action:unlisted: .*scripts/none.sh is no regular file"},
+		{"not allowed", "", "skip  action:pass: the user does not allow it in this clone"},
+		{"not allowed, a file missing", "", "FAIL  action:unlisted: .*scripts/none.sh is no regular file"},
+		{"a reference missing", a.entry(a.repo, "runner", ""), "FAIL  action:pass: .* has no reference for TOKEN"},
+		{"a tool missing", fmt.Sprintf("[vault.absent]\nrun = [%q]\n", a.tool("absent")) + a.entry(a.repo, "absent", "ref"),
+			"FAIL  action:pass: .* is no absolute path of an executable"},
+	} {
+		t.Run(row.name, func(t *testing.T) {
+			a.vaults(row.projects)
+			out, _ := a.try(a.koryph("doctor")...)
+			shows(t, out, "^"+row.line)
+		})
+	}
+	if a.got("tool") != "" {
+		t.Errorf("a vault's tool started:\n%s", a.got("tool"))
+	}
 }
 
 func TestDoctorSize(t *testing.T) {

@@ -12,14 +12,17 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/koryph/koryph/internal/git"
+	"github.com/koryph/koryph/internal/job"
 	"github.com/koryph/koryph/internal/plan"
 	"github.com/koryph/koryph/internal/report"
 	"github.com/koryph/koryph/internal/roles"
@@ -70,8 +73,9 @@ type doctor struct {
 	userErr error
 }
 
-// Run prints one status line per check of the installation, then the verdict, and returns the exit status.
-func Run(r *git.Repo, o report.IO, assets fs.FS, stamp, user string) int {
+// Run prints one status line per check of the installation, then the verdict, and returns the exit status. user is the
+// user's settings directory and record looks their system record up.
+func Run(r *git.Repo, o report.IO, assets fs.FS, stamp, user string, record func() (*user.User, error)) int {
 	d := &doctor{r: r, o: o, assets: assets, stamp: stamp}
 	// Loaded before the checks so [[doctor.skip]] covers each.
 	d.c, d.loadErr = ksettings.Load(r)
@@ -94,6 +98,7 @@ func Run(r *git.Repo, o report.IO, assets fs.FS, stamp, user string) int {
 		{"harnesses", d.harnesses},
 	}
 	checks = append(checks, d.instructions()...)
+	checks = append(checks, actions(r, record)...)
 	if slices.Contains(d.u.Harnesses, "claude") {
 		checks = append(checks, check{"harness:claude", d.claude})
 	}
@@ -453,6 +458,30 @@ func (d *doctor) instructions() []check {
 	}
 	if src.Wrong != nil {
 		checks = append(checks, check{"instructions", func() (string, error) { return "", src.Require(d.r) }})
+	}
+	return checks
+}
+
+// actions are the checks of the pushed main branch's actions: each one's files, and for one the user allows in this
+// clone, whose home record gives, all it needs to run.
+func actions(r *git.Repo, record func() (*user.User, error)) []check {
+	at, defined, err := job.Pushed(r)
+	if err != nil {
+		return []check{{"actions", func() (string, error) { return "", err }}}
+	}
+	var checks []check
+	for _, name := range slices.Sorted(maps.Keys(defined)) {
+		checks = append(checks, check{"action:" + name, func() (string, error) {
+			u, err := record()
+			if err != nil {
+				return "", err
+			}
+			allowed, err := job.Configured(at, u.HomeDir, name, defined[name])
+			if err == nil && !allowed {
+				return "", skipped("the user does not allow it in this clone")
+			}
+			return "configured", err
+		}})
 	}
 	return checks
 }
