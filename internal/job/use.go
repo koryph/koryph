@@ -291,6 +291,8 @@ func perform(
 	if err != nil {
 		return 0, report.Fail("cannot start the action %s: %v", name, err)
 	}
+	// What the command left running may still hold a credential, and the directory goes next.
+	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 	return code, nil
 }
 

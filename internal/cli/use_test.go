@@ -11,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // actor is a project with actions on origin's main branch and a user whose vaults' tools are stand-ins. Each stand-in
@@ -51,6 +52,7 @@ grep -r "$TOKEN" .. >PROBE/files
 echo "printed $TOKEN"
 echo "complained $TOKEN" >&2
 [ "$1" != wait ] || { echo >PROBE/started; cat PROBE/never; }
+[ "$1" != leave ] || { exec 3>PROBE/started; cat PROBE/never & exit 0; }
 exit "$1"
 `
 )
@@ -65,6 +67,10 @@ files = ["scripts/use.sh"]
 credentials = ["TOKEN"]
 [action.wait]
 command = ["scripts/use.sh", "wait"]
+files = ["scripts/use.sh"]
+credentials = ["TOKEN"]
+[action.leave]
+command = ["scripts/use.sh", "leave"]
 files = ["scripts/use.sh"]
 credentials = ["TOKEN"]
 [action.unlisted]
@@ -120,8 +126,13 @@ func (a actor) tool(name string) string { return filepath.Join(filepath.Dir(a.ho
 // entry is the user's entry for clone r, whose TOKEN is ref in vault.
 func (a actor) entry(r *repo, vault, ref string) string {
 	common := strings.TrimSpace(r.ok(a.t, "rev-parse", "--path-format=absolute", "--git-common-dir"))
-	return fmt.Sprintf("[project.%q]\nvault = %q\nallow = [\"pass\", \"fail\", \"wait\", \"unlisted\", \"folder\"]\n"+
-		"show = []\ncredentials = { TOKEN = %q }\n", common, vault, ref)
+	return fmt.Sprintf(
+		"[project.%q]\nvault = %q\nallow = [\"pass\", \"fail\", \"wait\", \"leave\", \"unlisted\", \"folder\"]\n"+
+			"show = []\ncredentials = { TOKEN = %q }\n",
+		common,
+		vault,
+		ref,
+	)
 }
 
 // koryph is the words that run this test binary as koryph, for repo's functions.
@@ -277,7 +288,7 @@ func TestUseRefusals(t *testing.T) {
 		why            string
 	}{
 		{"arguments", mine, []string{"pass", "x"}, "it takes no arguments"},
-		{"an unknown action", mine, []string{"nosuch"}, "its actions: fail, folder, pass, unlisted, wait"},
+		{"an unknown action", mine, []string{"nosuch"}, "its actions: fail, folder, leave, pass, unlisted, wait"},
 		{"a file that is not on main", mine, []string{"unlisted"}, "scripts/none.sh is no regular file"},
 		{"a directory as a file", mine, []string{"folder"}, "scripts is no regular file"},
 		{"no entry for the clone", "", []string{"pass"}, "has no entry for this clone"},
@@ -357,4 +368,21 @@ func TestUseSignal(t *testing.T) {
 			a.gone(t, during)
 		})
 	}
+}
+
+// TestUseLeft: a process the command leaves in the background is ended. It holds the FIFO started open to write, so
+// reading that to its end waits for the process's own.
+func TestUseLeft(t *testing.T) {
+	a := newActor(t)
+	ended := make(chan string, 1)
+	go func() { ended <- a.got("started") }()
+	a.ok(t, a.koryph("use", "leave")...)
+	select {
+	case <-ended:
+	case <-time.After(time.Minute): // only a failing run waits for it
+		t.Error("the process is left")
+		// A writer that comes and goes ends its cat.
+		(&repo{t, a.probe}).write("never", "")
+	}
+	a.gone(t, "command")
 }

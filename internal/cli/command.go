@@ -294,7 +294,8 @@ func runUse(in invocation) int {
 	if err != nil {
 		return report.Exit(in.o, in.c.name, report.Fail("cannot read this user's system record: %v", err))
 	}
-	path := "/nix/var/nix/profiles/default/bin:" + u.HomeDir + "/.nix-profile/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+	path := "/nix/var/nix/profiles/default/bin:" + u.HomeDir + "/.nix-profile/bin:/run/current-system/sw/bin:" +
+		"/usr/bin:/bin:/usr/sbin:/sbin"
 	if in.b.Tools != "" {
 		path = in.b.Tools + ":" + path
 	}
