@@ -35,7 +35,7 @@ FROM_SHELL=yes exec "$@"
 	runStub = `#!/bin/sh
 { echo "args: $*"; env; cat; } >>PROBE/tool
 shift
-TOKEN=value-of-$TOKEN exec "$@"
+TOKEN=value-of-$TOKEN SECOND=value-of-$SECOND exec "$@"
 `
 	readStub = `#!/bin/sh
 { echo "args: $*"; env; cat; } >>PROBE/tool
@@ -60,11 +60,11 @@ exit "$1"
 const useActions = `[action.pass]
 command = ["scripts/use.sh", "0"]
 files = ["scripts/use.sh", "scripts/lib.sh"]
-credentials = ["TOKEN", "TOKEN"]
+credentials = ["TOKEN", "SECOND", "TOKEN"]
 [action.fail]
 command = ["scripts/use.sh", "7"]
 files = ["scripts/use.sh"]
-credentials = ["TOKEN"]
+credentials = ["TOKEN", "SECOND"]
 [action.wait]
 command = ["scripts/use.sh", "wait"]
 files = ["scripts/use.sh"]
@@ -123,15 +123,16 @@ func (a actor) vaults(projects string) {
 
 func (a actor) tool(name string) string { return filepath.Join(filepath.Dir(a.home), "stub", name) }
 
-// entry is the user's entry for clone r, whose TOKEN is ref in vault.
+// entry is the user's entry for clone r, whose TOKEN is ref in vault and whose SECOND is ref-2.
 func (a actor) entry(r *repo, vault, ref string) string {
 	common := strings.TrimSpace(r.ok(a.t, "rev-parse", "--path-format=absolute", "--git-common-dir"))
 	return fmt.Sprintf(
 		"[project.%q]\nvault = %q\nallow = [\"pass\", \"fail\", \"wait\", \"leave\", \"unlisted\", \"folder\"]\n"+
-			"show = []\ncredentials = { TOKEN = %q }\n",
+			"show = []\ncredentials = { TOKEN = %q, SECOND = %q }\n",
 		common,
 		vault,
 		ref,
+		ref+"-2",
 	)
 }
 
@@ -203,41 +204,51 @@ func TestUsePushed(t *testing.T) {
 	}
 }
 
-// TestUseValue: through either kind of tool the command gets its value, whether it passes or fails, and koryph's own
+// TestUseValue: through either kind of tool the command gets its values, whether it passes or fails, and koryph's own
 // process, output and files do not. TOKEN is listed twice in pass and read once.
 func TestUseValue(t *testing.T) {
 	a := newActor(t)
-	for vault, asked := range map[string]string{
-		"runner": "args: run env -u VAULT_ADDR scripts/use.sh",
-		"reader": "args: get ref\n",
+	// Of this run alone: the arguments searched are those of every process.
+	ref := fmt.Sprintf("ref%d", os.Getpid())
+	value := "value-of-" + ref
+	for vault, asked := range map[string][]string{
+		"runner": {"args: run env -u VAULT_ADDR scripts/use.sh"},
+		"reader": {"args: get " + ref + "-2\n", "args: get " + ref + "\n"},
 	} {
-		a.vaults(a.entry(a.repo, vault, "ref"))
+		a.vaults(a.entry(a.repo, vault, ref))
 		for action, status := range map[string]int{"pass": 0, "fail": 7} {
 			t.Run(vault+", "+action, func(t *testing.T) {
 				_ = os.Remove(filepath.Join(a.probe, "tool"))
 				out, errs, code := a.split(t, append([]string{"KORYPH_DEBUG=1"}, a.koryph("use", action)...)...)
-				if code != status || strings.Contains(out+errs, "value-of-") {
+				if code != status || strings.Contains(out+errs, value) {
 					t.Errorf("status %d, output:\n%s%s", code, out, errs)
 				}
 				command, tool := a.got("command"), a.got("tool")
-				if !strings.Contains(command, "\nTOKEN=value-of-ref\n") || strings.Contains(command, "VAULT_ADDR") ||
+				if !strings.Contains(command, "\nTOKEN="+value+"\n") ||
+					!strings.Contains(command, "\nSECOND="+value+"-2\n") || strings.Contains(command, "VAULT_ADDR") ||
 					strings.Contains(command, "KORYPH_NAME") {
 					t.Errorf("the command got:\n%s", command)
 				}
-				if strings.Count(tool, "args: ") != 1 || !strings.Contains(tool, asked) ||
-					!strings.Contains(tool, "\nTOKEN=ref\n") || !strings.Contains(tool, "\nVAULT_ADDR=kept\n") {
+				for _, line := range asked {
+					if !strings.Contains(tool, line) {
+						t.Errorf("the tool was not given %q", line)
+					}
+				}
+				if strings.Count(tool, "args: ") != len(asked) ||
+					!strings.Contains(tool, "\nTOKEN="+ref+"\n") || !strings.Contains(tool, "\nVAULT_ADDR=kept\n") {
 					t.Errorf("the tool got:\n%s", tool)
 				}
 				if nix := a.got("nix"); strings.Contains(nix, "TOKEN=") || strings.Contains(nix, "\nVAULT_ADDR=") {
 					t.Errorf("the dev shell was prepared with:\n%s", nix)
 				}
-				if seen := a.got("koryph"); !strings.Contains(seen, "TEST_KORYPH_HOME=") || strings.Contains(seen, "value-of-") {
-					t.Errorf("koryph's process and every argument:\n%s", seen)
+				if seen := a.got("koryph"); !strings.Contains(seen, "TEST_KORYPH_HOME=") || strings.Contains(seen, value) {
+					// It holds the caller's whole environment, so it is not printed.
+					t.Error("koryph's environment or an argument holds a value, or the environment was not read")
 				}
 				if a.got("files") != "" {
 					t.Errorf("a file of the run holds the value:\n%s", a.got("files"))
 				}
-				if left, _ := a.try("/usr/bin/grep", "-r", "value-of-", a.dir, a.home); left != "" {
+				if left, _ := a.try("/usr/bin/grep", "-r", value, a.dir, a.home); left != "" {
 					t.Errorf("a file holds the value:\n%s", left)
 				}
 				a.gone(t, "command")
@@ -263,11 +274,13 @@ func TestUseClones(t *testing.T) {
 	a.git("worktree", "add", "-q", "--detach", w.dir)
 	a.vaults(a.entry(a.repo, "runner", "ref-a") + a.entry(b, "reader", "ref-b"))
 	for ref, r := range map[string]*repo{"ref-a": a.repo, "ref-b": b} {
+		_ = os.Remove(filepath.Join(a.probe, "command"))
 		r.ok(t, a.koryph("use", "pass")...)
 		if got := a.got("command"); !strings.Contains(got, "\nTOKEN=value-of-"+ref+"\n") {
 			t.Errorf("the clone of %s got:\n%s", ref, got)
 		}
 	}
+	_ = os.Remove(filepath.Join(a.probe, "command"))
 	w.ok(t, a.koryph("use", "pass")...)
 	if got := a.got("command"); !strings.Contains(got, "\nTOKEN=value-of-ref-a\n") {
 		t.Errorf("the worktree got:\n%s", got)
