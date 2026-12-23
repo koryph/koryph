@@ -34,8 +34,8 @@ links to the docs in a plan after Kinetavo adopts koryph, an exception to the
 [specs](../assets/docs/specs.md#status) rule for this spec. F16's table is corrected to what
 the commands do today for the arities of `approve` and `diff`, and gains `skill`, added after
 the spike: a correction of fact, not a change of behaviour. N1 is restated, its figure being
-already passed. The spike's notes are in
-`../research_notes/Go code review spike/`, beside the repository.
+already passed. The spike's notes are
+not public; what this spec takes from them is stated here.
 
 This spec's subject is how the code is organised, so it names package groups and the
 declarations two groups share. Where any other function goes is each plan's.

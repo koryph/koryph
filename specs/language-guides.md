@@ -23,10 +23,9 @@ versions of a language, or of a package a guide covers, at once, across projects
 repository, from version pages per major loaded by the version a file's nearest declaring file
 names) or of 2026-12-17 (on a declaring file that cannot be used, and the order of version pages)
 or of 2026-12-18 (on which version ranges are read), or a finding of the research a decision rests
-on. That research is beside the repository:
-the spike's reading of published guidance, in
-`../research_notes/Go code review spike/idiom_guidance.md`, and the report on instruction length,
-in `../reports/Agent instruction length tradeoffs.md`, called the length report below.
+on. That research is not public;
+what this spec takes from it is stated here: the spike's reading of published guidance, and a report on
+instruction length, called the length report below.
 
 The decision of 2026-12-16: guides support several versions of a language or SDK (a package a
 shipped guide covers) at once, across projects and within one repository whose parts are on
