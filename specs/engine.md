@@ -183,7 +183,8 @@ acceptance criteria that check the use case.
 - **Extensions:**
   - 1a. A commit in the range touches a file outside `workflow.direct_on_main` and is not
     followed by the signed done commit of the plan its `Plan:` trailer names: refused. That
-    closes `git cherry-pick` and `git revert`.
+    closes `git cherry-pick` and `git revert`. The commit is judged by the settings at its parent, so a later plan
+    neither lifts nor adds protection for it.
   - 1b. A done commit in the range is signed by no approver or allowed delegate of the main
     branch at its `Base:`, where its merge checked it: refused. A key or a delegated step removed
     later leaves the records before it eligible; the owner resets the main branch before pushing
@@ -474,7 +475,8 @@ acceptance criteria that check the use case.
 - **F9 Network** (UC7, UC8, UC13; AC7). Only `koryph push`, `koryph release`,
   `koryph remote`, `koryph outdated`, `koryph upgrade`, `koryph stats`, `koryph skill fetch` and
   `koryph onboard` run `git` or `ssh` against another machine (N6); `koryph upgrade` and
-  `koryph onboard` also run `nix`, which fetches the release.
+  `koryph onboard` also run `nix`, which fetches the release, and `koryph use` runs it for the action's
+  dev shell.
 
 ### Roles and harnesses
 
@@ -526,7 +528,8 @@ acceptance criteria that check the use case.
   `approve`, `merge` and `push` to `owner` (the default) or `delegate`. `koryph rebase` follows `merge`'s mode. A plan whose `files:`
   could match a protected path takes an approver's key in either mode: `koryph.toml`,
   `.agents/skills` itself, `.agents/skills.lock`, `.claude/skills`, `.gitattributes`, `.agents/.gitattributes` and the
-  paths under `trust/` and `.agents/skills/`. No
+  paths under `trust/` and `.agents/skills/`; in a project with an action, the files its actions name, `flake.nix` and
+  `flake.lock` too ([credentials](credentials.md) F4). No
   protected path may change directly on the main branch, whatever `workflow.direct_on_main`
   lists. The harness baseline
   denies an agent `koryph approve`, `merge`, `rebase` and `push` and the make include's targets for

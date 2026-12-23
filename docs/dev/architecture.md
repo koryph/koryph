@@ -48,12 +48,11 @@ holds.
 ```mermaid
 flowchart BT
   report --> git --> settings
-  settings --> plan & setup & format & release
-  git --> job
+  settings --> plan & setup & format & release & job
   plan --> roles & hook & release
   format --> hook
   plan & setup & roles & job & hook --> workflow
-  plan & setup & roles & release --> doctor
+  plan & setup & roles & release & job --> doctor
   hook & workflow & release & doctor & job & format & roles & setup --> cli --> main[cmd/koryph]
 ```
 
@@ -120,7 +119,7 @@ The exceptions: `koryph doctor` exits 1 when a check fails; `koryph enter` exits
 `koryph role` and `koryph onboard`, once the harness starts, exit with its status, since koryph becomes it;
 `koryph diff` with delta's; `koryph remote` with the target's status on the host, or 3 when ssh exits 255, as
 for a host it cannot reach; `koryph job` with the line's own, or 128 plus the signal's number, and a job a signal
-stops leaves no status in its record.
+stops leaves no status in its record; `koryph use` with the action's own, or 128 plus the signal's number.
 
 ```mermaid
 flowchart LR
@@ -138,6 +137,7 @@ flowchart LR
     Q[Orca app<br/>terminals, Runs, mail]
     T[tracker command]
     S[[signing key]]
+    V[vault's tool]
   end
   GH[GitHub<br/>origin, release tags]
   GA[GitHub Actions and Pages<br/>koryph's own repository]
@@ -159,6 +159,7 @@ flowchart LR
   K -->|E16 exec, argv, environment<br/>E17 orca line| H
   K -->|E18 status, output| J
   K -->|E19 git bundle, ssh or local| CH
+  K -->|E34 references, a command| V
   K -->|E20 status, store copy<br/>E21 settings calls| Q
   H -.->|E22 orca CLI, E26 handoff mail| Q
   Q -.->|E23 typed wake, E24 mail<br/>E25 exitCode 0| H
@@ -188,7 +189,7 @@ Each edge and the file that shows it:
 | E12 | koryph → GitHub               | `koryph release`: a signed tag `v<version>`, then `git push origin refs/tags/<tag>`                                                                                                                                                                                                                    | code: `internal/release/release.go`                                                                                                                      |
 | E13 | GitHub → koryph               | `koryph outdated`: release tags from `git ls-remote`; `koryph stats`: main against the local remote-tracking ref of `origin`, as last fetched                                                                                                                                                          | code: `internal/release/outdated.go`; `internal/release/stats.go`                                                                                        |
 | E14 | koryph → Nix, git, GitHub     | `koryph upgrade`: `nix flake lock`, then a `build(deps)` commit; `koryph onboard`: writes absent files, commits, pushes once the owner confirms, then `nix develop --command koryph setup`, `doctor`, `role onboarder`                                                                                 | code: `internal/release/upgrade.go`; `internal/doctor/onboard.go`                                                                                        |
-| E15 | user settings → koryph        | `$XDG_CONFIG_HOME/koryph`, else `~/.config/koryph`: the harness and model per role, `[orca]` keys; the host pool is its `hosts` file                                                                                                                                                                   | code: `internal/cli/command.go`; `internal/roles/roles.go` `Settings`; `internal/job/remote.go` `Places`                                                 |
+| E15 | user settings → koryph        | `$XDG_CONFIG_HOME/koryph`, else `~/.config/koryph`: the harness and model per role, `[orca]` keys; the host pool is its `hosts` file; `credentials.toml`, always in `~/.config/koryph`                                                                                                                 | code: `internal/cli/command.go`; `internal/roles/roles.go` `Settings`; `internal/job/remote.go` `Places`                                                 |
 | E16 | koryph → harness              | `koryph role` becomes (exec) `claude --agents <JSON> --agent koryph-<role>` \[`--settings` sandbox\] \[`--print`\] [prompt], `codex [exec] --sandbox ...` or `grok --sandbox ... [--single]`; environment inherited                                                                                    | code: `internal/roles/roles.go` `argv`, `start`                                                                                                          |
 | E17 | koryph → harness              | with `orca.enabled`, a line in the supervisor's instructions giving `orca.supervisor_approves`                                                                                                                                                                                                         | code: `internal/roles/roles.go`                                                                                                                          |
 | E18 | koryph → job record           | `koryph job`: the line in its own process group, without `CONFIRM`, `OVERSIZE` and make's variables; commit, status and output under git's common directory, `koryph/jobs`                                                                                                                             | code: `internal/job/job.go`                                                                                                                              |
@@ -207,6 +208,7 @@ Each edge and the file that shows it:
 | E31 | GitHub → Actions → Pages      | koryph's own repository only: a push to `main` runs `nix develop --command make site-build` and publishes `site/dist`                                                                                                                                                                                  | code: `.github/workflows/site.yml`                                                                                                                       |
 | E32 | GitHub → Actions → Releases   | koryph's own repository only: a pushed `v*` tag runs `.github/release-tag.sh`, then `git archive`, keyless `cosign sign-blob` and `gh release create --verify-tag`                                                                                                                                     | code: `.github/workflows/release.yml`; spec: `specs/releases.md` F12 to F14                                                                              |
 | E33 | project flake → `koryph.lib`  | `koryph.lib.image` and `koryph.lib.testRun`, called with the project's own pkgs                                                                                                                                                                                                                        | code: `nix/image.nix`, `nix/run.nix`; page: `assets/docs/containers.md`, `assets/docs/test-tiers.md`                                                     |
+| E34 | koryph → vault's tool         | `koryph use`: the tool the user's `credentials.toml` names, in a private copy of origin's main branch and its dev shell; references in its environment, the action's command behind it, output to `/dev/null` unless shown. The tool gives the command the values, koryph none                         | code: `internal/job/use.go`                                                                                                                              |
 
 ### A steward starts a planner in Rex
 

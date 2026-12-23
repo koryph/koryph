@@ -252,7 +252,7 @@ skills' checks are in `doctor`, and `koryph stats` and the version order in `rel
 | `setup`    | The hooks' installation, dev-shell entry, the generated files and their drift                                                              |
 | `format`   | The built-in formatters, the `[[tool]]` runs, lint and the width check                                                                     |
 | `roles`    | The user's settings, role pages and their composition, independence, the harness's start                                                   |
-| `job`      | The compute hosts, `koryph remote`, recorded jobs and the environment a `verify:` line gets                                                |
+| `job`      | The compute hosts, `koryph remote`, recorded jobs, the actions of `koryph use` and the environment a `verify:` line gets                   |
 | `hook`     | The git hooks: commit guards, the commit message, the pushed range                                                                         |
 | `workflow` | Approve, the review card and diff, merge, rebase, push, status                                                                             |
 | `release`  | Release, release next, outdated, upgrade; `koryph stats`; the version order                                                                |
@@ -264,12 +264,11 @@ skills' checks are in `doctor`, and `koryph stats` and the version order in `rel
 ```mermaid
 flowchart BT
   report --> git --> settings
-  settings --> plan & setup & format & release
-  git --> job
+  settings --> plan & setup & format & release & job
   plan --> roles & hook & release
   format --> hook
   plan & setup & roles & job & hook --> workflow
-  plan & setup & roles & release --> doctor
+  plan & setup & roles & release & job --> doctor
   hook & workflow & release & doctor & job & format --> cli --> main[cmd/koryph]
 ```
 
@@ -448,7 +447,7 @@ flowchart LR
 
 - **F16 Statuses and operands kept** (UC3, UC5; AC15, AC16, AC19). 0 for success and for
   help; 1 for `koryph doctor` with a failing check; 2 for a usage error; 3 for a refusal; 4
-  for a failure; the child's own status for `diff`, `remote` and `job`, with `remote`'s
+  for a failure; the child's own status for `diff`, `remote`, `job` and `use`, with `remote`'s
   unreachable host a refusal; `enter` always 0. Each command treats a missing, an empty and
   an extra operand as it does today, and each row is tested:
 
@@ -469,6 +468,7 @@ flowchart LR
   | `remote`                                                                             | A missing or empty target is refused, 3; an empty host or platform means any; operands past the third are ignored                                                                                           |
   | `host`                                                                               | An empty or blank name, or a missing or empty state, is refused, 3, and the pool is unchanged; so is a name the pool does not list, 3; operands past the second are ignored                                 |
   | `job`                                                                                | None lists the records; an empty name is refused as a bad name, 3; a name with no line is refused, 3; a name with an empty line, `koryph job t ""`, runs an empty shell command and ends with its status, 0 |
+  | `use`                                                                                | None, an empty name or one the project does not have is refused as an unknown action, 3; more than one is refused, 3                                                                                        |
   | `fmt`                                                                                | Every operand is a file; one that is no regular file, an empty one included, is skipped                                                                                                                     |
   | `status`, `stats`, `push`, `lint`, `doctor`, `outdated`, `enter`, `hosts`, `version` | Operands are ignored; `stats` takes one flag, `--json`                                                                                                                                                      |
 

@@ -6,7 +6,7 @@
 
 Inherits: the Owner, Agent, Contributor and Project actors, P1 to P3 and N1 to N5 of [project](project.md).
 
-**Status:** planned.
+**Status:** built, but for UC4 and F5, which are planned; AC11 is open.
 
 ## Problem
 
@@ -138,24 +138,24 @@ flowchart LR
 
 With stand-ins for the vaults' tools, unless one says otherwise.
 
-- [ ] AC1: an action runs with the pushed main branch's definition, files and tools while the caller's branch, its unpushed
+- [x] AC1: an action runs with the pushed main branch's definition, files and tools while the caller's branch, its unpushed
   main and its environment each hold others.
-- [ ] AC2: without an approver's key, a plan whose `files:` could match a file an action names, `flake.nix` or `flake.lock`
+- [x] AC2: without an approver's key, a plan whose `files:` could match a file an action names, `flake.nix` or `flake.lock`
   is refused at approval; one approved before the file was named is refused at merge; a change of such a file directly on
   the main branch is refused, and so is its push.
-- [ ] AC3: two projects with the same action and credential names each use their own reference; a worktree uses its clone's;
+- [x] AC3: two projects with the same action and credential names each use their own reference; a worktree uses its clone's;
   a project not in the user's file is refused.
-- [ ] AC4: `koryph doctor` names a missing reference, file and tool, and starts no vault tool; a reference in `koryph.toml`
+- [x] AC4: `koryph doctor` names a missing reference, file and tool, and starts no vault tool; a reference in `koryph.toml`
   is refused.
-- [ ] AC5: for both kinds of vault tool, and whether the command passes or fails, it receives its value, which is in no
+- [x] AC5: for both kinds of vault tool, and whether the command passes or fails, it receives its value, which is in no
   argument, environment, message or file of koryph's own process.
-- [ ] AC6: the same action runs through a tool that runs commands and through one that prints values.
-- [ ] AC7: a reference in the caller's environment, their input and another settings location reach neither the vault's tool
+- [x] AC6: the same action runs through a tool that runs commands and through one that prints values.
+- [x] AC7: a reference in the caller's environment, their input and another settings location reach neither the vault's tool
   nor the command.
-- [ ] AC8: an unknown action, one not allowed and one given arguments are refused, and nothing runs.
-- [ ] AC9: output and errors are dropped by default, shown where allowed for a tool that masks, and always dropped for a tool
+- [x] AC8: an unknown action, one not allowed and one given arguments are refused, and nothing runs.
+- [x] AC9: output and errors are dropped by default, shown where allowed for a tool that masks, and always dropped for a tool
   that prints values.
-- [ ] AC10: no copy and no private directory is left after an action passes, fails or is ended by a signal it can handle.
+- [x] AC10: no copy and no private directory is left after an action passes, fails or is ended by a signal it can handle.
 - [ ] AC11: against stand-in services, the page's examples give the new host's name, push the image and leave no login,
   deploy the chosen commit to its fixed destination, and log in to a database through a tunnel.
 

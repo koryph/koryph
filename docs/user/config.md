@@ -25,7 +25,7 @@ still reads the key, and keep it first on `PATH` for the git hooks as well as fo
 
 | Key                                                   | Default                                                        | Effect                                                                                                                                                                                                                                                                                                                                   |
 | ----------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `workflow.direct_on_main`                             | `["specs/*", "plans/*", "docs/*"]`                             | Globs that may be committed directly on `main`; `*` matches across directories; never `koryph.toml`, `.agents/skills` itself, `.agents/skills.lock`, `.claude/skills`, `.gitattributes`, `.agents/.gitattributes` or a path under `trust/` or `.agents/skills/`                                                                          |
+| `workflow.direct_on_main`                             | `["specs/*", "plans/*", "docs/*"]`                             | Globs that may be committed directly on `main`; `*` matches across directories; never `koryph.toml`, `.agents/skills` itself, `.agents/skills.lock`, `.claude/skills`, `.gitattributes`, `.agents/.gitattributes` or a path under `trust/` or `.agents/skills/`, nor what an [action](#actions-with-credentials) protects                |
 | `commit.types`                                        | `feat fix docs style refactor perf test build ci chore revert` | Allowed Conventional Commits types (lowercase words)                                                                                                                                                                                                                                                                                     |
 | `commit.scopes`                                       | `[]`                                                           | Allowed scopes; empty allows any. A scope stays optional. A list that is not empty must hold `plans`, `deps` and `skills`, which koryph's own commits, listed below, use                                                                                                                                                                 |
 | `commit.subject_max`                                  | `72`                                                           | Longest subject, in characters                                                                                                                                                                                                                                                                                                           |
@@ -41,6 +41,7 @@ still reads the key, and keep it first on `PATH` for the git hooks as well as fo
 | `[[harness.waive]]` `harness`, `rule`, `reason`       | none                                                           | A rule of the `claude` baseline, or its setting `disableSkillShellExecution`, that the project does not apply; without a reason it is a finding                                                                                                                                                                                          |
 | `[[skill.allow]]` `name`, `may`, `reason`             | none                                                           | A skill and what it may hold beyond instructions and references: one or more of `scripts`, `allowed-tools`, `hooks` and `shell` in `may` ([skills](skills.md#exceptions-and-the-shell-waiver)). An entry without `name`, with an empty or missing `may` or another value in it stops the command; without a reason `koryph doctor` warns |
 | `skill.sources`                                       | `[]`                                                           | The git repositories skills are fetched from ([skills](skills.md#fetching-a-skill)), each matched as written: an absolute `https`, `ssh` or `file` URL, with a host for `https` and `ssh` and a repository path, without a password, a query, a fragment, white space or a leading `-`, listed once. Any other entry stops the command   |
+| `[action.<name>]` `command`, `files`, `credentials`   | none                                                           | A command `koryph use` runs with credentials; see [actions](#actions-with-credentials)                                                                                                                                                                                                                                                   |
 | `[instructions]` `all`, `<role>`, `replace`           | none                                                           | Project pages a role is composed from; see [project instructions](#project-instructions)                                                                                                                                                                                                                                                 |
 | `[guides]` `off`                                      | `[]`                                                           | Installed guides no plan's files load, and with each its version pages; a name that is no installed guide fails doctor's `guides` check                                                                                                                                                                                                  |
 
@@ -90,6 +91,46 @@ merge = "delegate"
 The [Rust guide's checks](../../assets/docs/guides/rust.md#checks) are a working example of
 `[[tool]]` entries; a tool that follows a file to others, as `rustfmt` follows `mod`, cannot set
 `commit = true`, since the scratch copy holds the staged files alone.
+
+### Actions with credentials
+
+An action is a command agents may run with credentials that neither they nor koryph see. The project
+names it and its credentials, never where they are:
+
+```toml
+[action.create-host]
+command = ["scripts/create-host.sh", "small"]
+files = ["scripts/create-host.sh", "scripts/lib.sh"]
+credentials = ["CLOUD_TOKEN"]
+```
+
+| Key           | Effect                                                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `command`     | Required list: an executable and its arguments, run without a shell. One given by a path must be in `files`                                                                           |
+| `files`       | Every file of the project the command runs or reads as code, its helpers and what the flake imports included: exact paths of regular files. koryph does not find one that is left out |
+| `credentials` | Required list of environment variables, in capitals, digits and `_`. Refused: a variable koryph, a shell or the loader sets, such as `PATH`, `UID` or `LD_PRELOAD`                    |
+
+While the project has an action, its `files`, `flake.nix` and `flake.lock` change only through a plan
+an approver's key signs, like `koryph.toml`. If a delegate approved a plan before an action named one of its
+files, set the plan back to `status: draft` in a commit; an approver then runs `koryph approve` and
+`koryph merge`.
+
+Each user connects their own vault, by clone, in [`credentials.toml`](#credentialstoml). `koryph use create-host` then
+runs the action:
+
+```mermaid
+flowchart LR
+  O[origin's main branch<br/>as last fetched] --> C[a private copy<br/>and its dev shell]
+  C --> V[the vault's tool,<br/>given references]
+  V -->|values| A[the command]
+  A --> S[its exit status,<br/>and the copy removed]
+```
+
+- Nothing of the caller's reaches the action: not their branch, environment, `PATH`, standard input or arguments.
+  A dev shell whose entry needs a variable of theirs does not work here.
+- `KORYPH_RUN_DIR` names a private directory, which temporary files use too. koryph removes it with the
+  copy, unless koryph is killed with `kill -9`.
+- The command sees the real home directory, so point a tool that writes a login at `KORYPH_RUN_DIR`.
 
 ### Project instructions
 
@@ -191,6 +232,43 @@ while the two differ. `configure`, on when absent, takes effect with `enabled` o
 `koryph setup` move Orca's agent permission default and its `claude`, `codex` and `grok`
 overrides off full access through the running Orca
 ([setup](install.md#setup-owner-once-per-clone)).
+
+### `credentials.toml`
+
+`~/.config/koryph/credentials.toml`, in the home directory the system records for the user whatever `XDG_CONFIG_HOME`
+says, holds how their vaults' tools are run and what each clone's [actions](#actions-with-credentials) may use. It holds
+references, never a value.
+
+```toml
+[vault.proton]
+run = ["/Users/me/.nix-profile/bin/pass-cli", "run", "--"]
+
+[vault.bao]
+read = ["/usr/local/bin/bao", "kv", "get", "-mount=secret", "-field=value"]
+keep = ["BAO_ADDR"]
+
+[project."/Users/me/src/example/.git"]
+vault = "proton"
+allow = ["create-host"]
+show = ["create-host"]
+credentials = { CLOUD_TOKEN = "pass://koryph/cloud/token" }
+```
+
+| Key                                         | Effect                                                                                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[vault.<name>]` `run`                      | A tool that replaces the references in its environment with values and runs the command that follows its words                              |
+| `[vault.<name>]` `read`                     | A tool that prints the value of the reference koryph adds as its last word. A vault has one of `run` and `read`, an absolute path           |
+| `[vault.<name>]` `keep`                     | Variables of the caller's the tool needs, such as its server's address; the command does not get them                                       |
+| `[project."<git directory>"]` `vault`       | The clone's vault. The key is its common git directory (`git rev-parse --path-format=absolute --git-common-dir`), the same in each worktree |
+| `[project."<git directory>"]` `allow`       | The actions that may run; any other is refused                                                                                              |
+| `[project."<git directory>"]` `show`        | The actions whose output is shown; all other output is dropped, errors included, and so is an action's through `read`                       |
+| `[project."<git directory>"]` `credentials` | The reference for each credential's name                                                                                                    |
+
+Before listing an action in `show`, be sure that the vault's tool masks values in both standard output and standard
+error, and that the command never prints one encoded or changed, which masking misses.
+
+`koryph doctor` prints a line for each action of `origin`'s main branch: `configured`, not allowed in this clone, or what
+is missing. It asks no vault, so it cannot tell whether a reference leads anywhere.
 
 ## Starting a role
 
