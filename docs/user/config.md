@@ -128,8 +128,9 @@ flowchart LR
 
 - Nothing of the caller's reaches the action: not their branch, environment, `PATH`, standard input or arguments.
   A dev shell whose entry needs a variable of theirs does not work here.
-- `KORYPH_RUN_DIR` names a private directory, which temporary files use too. koryph removes it with the
-  copy, unless koryph is killed with `kill -9`.
+- `KORYPH_RUN_DIR` names a private directory, which temporary files use too. When the command ends, koryph ends
+  what it left running in its process group and removes the directory with the copy, unless koryph is killed with
+  `kill -9`.
 - The command sees the real home directory, so point a tool that writes a login at `KORYPH_RUN_DIR`.
 
 ### Project instructions
