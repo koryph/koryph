@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/credentials.md
-status: approved
+status: draft
 size: 420
 files:
   - cmd/koryph/main.go
@@ -23,6 +23,8 @@ files:
   - internal/cli/merge_test.go
   - internal/cli/precommit_test.go
   - internal/cli/push_test.go
+  - internal/cli/setup_test.go
+  - assets/docs/workflow.md
   - docs/user/config.md
   - docs/dev/architecture.md
   - specs/go-structure.md
@@ -92,8 +94,8 @@ credentials = { CLOUD_TOKEN = "pass://koryph/cloud/token" }
 
 3. **A clean start.** Before it opens the repository, `koryph use` replaces its own environment, so that git and every
    later child get the same: `HOME`, `USER` and `LOGNAME` from the system's user record, looked up by user id, which fails
-   without a record and never reads the environment; `PATH` of koryph's own tools' directories, Nix's two standard ones and
-   the system's; `TERM=dumb`; `LANG=C.UTF-8`. The values `keep` may name are held aside. `cli.Build` gains the tools'
+   without a record and never reads the environment; `PATH` of koryph's own tools' directories, Nix's standard ones, NixOS's
+   `/run/current-system/sw/bin` among them, and the system's; `TERM=dumb`; `LANG=C.UTF-8`. The values `keep` may name are held aside. `cli.Build` gains the tools'
    directories and the user lookup, set in `main` and by the tests. The user's settings directory is `.config/koryph` in
    that home, whatever `XDG_CONFIG_HOME` says.
 
@@ -118,7 +120,8 @@ credentials = { CLOUD_TOKEN = "pass://koryph/cloud/token" }
       Standard output and error are koryph's own when `show` lists the action and the vault has `run`; else both are
       `/dev/null` itself, never a pipe through koryph, and one line says that the output is hidden;
    6. a signal goes to the process group of the child that runs, and no further step starts, also when it comes between
-      two. koryph waits for the child, then removes the directory, and exits with the child's status. Its own line names the action and the commit.
+      two. koryph waits for the child, ends what is left of its process group,
+      which may still hold a credential, then removes the directory, and exits with the child's status. Its own line names the action and the commit.
 
    `job.go`'s starting, signalling and status of a child are taken out into one function that both use.
 
@@ -127,8 +130,7 @@ credentials = { CLOUD_TOKEN = "pass://koryph/cloud/token" }
    with what is missing, by the same checks as `Use`. One not allowed is named as such and is no finding. No vault tool
    starts.
 
-6. **Docs.** `[action]` and `credentials.toml` in `config.md`, with what `show` asks the user to be sure of; the help of
-   `koryph use`; `job`'s row in the package map, its edge to `doctor` and the edge to the vault's tool in
+6. **Docs.** An action's files among the protected paths in `workflow.md`; `[action]` and `credentials.toml` in `config.md`, with what `show` asks the user to be sure of; the help of `koryph use`, which, as `koryph job`, has no make target; `job`'s row in the package map, its edge to `doctor` and the edge to the vault's tool in
    `architecture.md`. The spec's AC1 to AC10 are ticked by the tests below.
 
 ## Tests
@@ -148,7 +150,7 @@ signals, the tests run it in a process of its own.
 | use, two clones      | the same names lead to each clone's own reference; a worktree has its clone's (AC3)                                                                                                                                                                     |
 | use, refusals, table | each refusal of step 4 leaves no start of the tool recorded (AC3, AC8)                                                                                                                                                                                  |
 | use, output          | both streams hidden, shown, and hidden for `read` though `show` lists it (AC9)                                                                                                                                                                          |
-| use, ends            | passes, fails, and SIGTERM while the dev shell is prepared and while the command runs: the status, and no directory left (AC10)                                                                                                                         |
+| use, ends            | passes, fails, and SIGTERM while the dev shell is prepared and while the command runs: the status, no directory left, and no process the command left behind (AC10)                                                                                     |
 | doctor               | configured, each thing missing, a file missing of an action not allowed, and no tool started (AC4)                                                                                                                                                      |
 
 ## Known limits
