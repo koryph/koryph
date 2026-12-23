@@ -72,7 +72,7 @@ func TestProtected(t *testing.T) {
 func TestAction(t *testing.T) {
 	const command, files, names = "command = [\"run.sh\"]\n", "files = [\"run.sh\"]\n", "credentials = [\"TOKEN\"]\n"
 	named := func(name string) string { return command + files + "credentials = [\"" + name + "\"]\n" }
-	for _, row := range []struct{ name, action, body, why string }{
+	rows := []struct{ name, action, body, why string }{
 		{"a whole entry", "a", "command = [\"bin/run\", \"x\"]\nfiles = [\"bin/run\"]\n" + names, ""},
 		{"a name that is a path", "../a", command + files + names, "needs a name"},
 		{"no command", "a", files + names, "needs a command"},
@@ -88,7 +88,13 @@ func TestAction(t *testing.T) {
 		{"a file path that is not clean", "a", command + "files = [\"bin//run\"]\n" + names, "'bin//run', which is no clean"},
 		{"a script its files lack", "a", "command = [\"bin/run\"]\n" + files + names,
 			"runs bin/run, which its files do not list"},
-	} {
+	}
+	for _, name := range strings.Fields("SHLVL RANDOM SRANDOM SECONDS EPOCHSECONDS EPOCHREALTIME LINENO HISTCMD OPTIND " +
+		"OPTERR PS1 PS2 COMP_WORDBREAKS") {
+		rows = append(rows, struct{ name, action, body, why string }{
+			"a variable sh changes, " + name, "a", named(name), "the credential " + name + ", a variable koryph"})
+	}
+	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
 			r := &git.Repo{Main: "main"}
 			c, _, err := decode(r)

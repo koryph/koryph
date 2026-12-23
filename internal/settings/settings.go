@@ -331,8 +331,9 @@ func actionFault(name string, a Action) string {
 	return ""
 }
 
-// shellsOwn matches the variables a shell or the loader keeps for itself.
-var shellsOwn = regexp.MustCompile(`^(UID|EUID|PPID|GROUPS|IFS|ENV|PWD|OLDPWD|SHELLOPTS|(BASH|LD_|DYLD_|NIX_).*)$`)
+// shellsOwn matches the variables a shell or the loader keeps for itself, or in which sh cannot hold any value.
+var shellsOwn = regexp.MustCompile(`^(UID|EUID|PPID|GROUPS|IFS|ENV|PWD|OLDPWD|SHELLOPTS|SHLVL|S?RANDOM|SECONDS|` +
+	`EPOCHSECONDS|EPOCHREALTIME|LINENO|HISTCMD|OPTIND|OPTERR|PS[12]|COMP_WORDBREAKS|(BASH|LD_|DYLD_|NIX_).*)$`)
 
 // SetByKoryph reports whether koryph use itself sets the variable name for an action's command.
 func SetByKoryph(name string) bool {
