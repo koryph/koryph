@@ -390,6 +390,9 @@ func TestUseLeft(t *testing.T) {
 	ended := make(chan string, 1)
 	go func() { ended <- a.got("started") }()
 	a.ok(t, a.koryph("use", "leave")...)
+	if t.Failed() {
+		return
+	}
 	select {
 	case <-ended:
 	case <-time.After(time.Minute): // only a failing run waits for it

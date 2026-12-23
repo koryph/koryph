@@ -74,6 +74,7 @@ func TestAction(t *testing.T) {
 	named := func(name string) string { return command + files + "credentials = [\"" + name + "\"]\n" }
 	rows := []struct{ name, action, body, why string }{
 		{"a whole entry", "a", "command = [\"bin/run\", \"x\"]\nfiles = [\"bin/run\"]\n" + names, ""},
+		{"a script in the project's top", "a", "command = [\"./run.sh\"]\n" + files + names, ""},
 		{"a name that is a path", "../a", command + files + names, "needs a name"},
 		{"no command", "a", files + names, "needs a command"},
 		{"an empty command", "a", "command = [\"\"]\n" + names, "needs a command"},
