@@ -25,7 +25,8 @@ import (
 
 // readScript becomes an action's command, each credential's variable holding its value in place of its reference. It
 // gets the credentials' names, the kept variables' names, the number of the vault tool's words, those words and the
-// command. No value is a word of a command line, and its own variables cannot be the dev shell's.
+// command. The shell drops the newlines a value ends in, which is meant: a tool's print adds one.
+// No value is a word of a command line, and its own variables cannot be the dev shell's.
 const readScript = `set -eu
 KORYPH_NAMES=$1 KORYPH_KEPT=$2 KORYPH_WORDS=$3
 shift 3
@@ -50,8 +51,8 @@ shift "$KORYPH_WORDS"
 exec "$@"
 `
 
-// credentials is the user's half of every action, their credentials.toml.
-type credentials struct {
+// Credentials is the user's half of every action, their credentials.toml.
+type Credentials struct {
 	file  string
 	Vault map[string]vault
 	// By the clone's common git directory, which its worktrees share.
@@ -74,10 +75,10 @@ type grant struct {
 	shown      bool
 }
 
-// readCredentials reads the credentials.toml of the user whose home directory is home, wherever XDG_CONFIG_HOME leads;
+// ReadCredentials reads the credentials.toml of the user whose home directory is home, wherever XDG_CONFIG_HOME leads;
 // without the file no action is allowed.
-func readCredentials(home string) (credentials, error) {
-	c := credentials{file: filepath.Join(home, ".config/koryph/credentials.toml")}
+func ReadCredentials(home string) (Credentials, error) {
+	c := Credentials{file: filepath.Join(home, ".config/koryph/credentials.toml")}
 	_, err := toml.DecodeFile(c.file, &c)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		// The parser's words can quote the file.
@@ -89,7 +90,7 @@ func readCredentials(home string) (credentials, error) {
 
 // grant is what the file gives action a, called name, in the clone whose common git directory is common, or the refusal
 // that says what is missing.
-func (c credentials) grant(common, name string, a settings.Action) (grant, error) {
+func (c Credentials) grant(common, name string, a settings.Action) (grant, error) {
 	refuse := func(why string) (grant, error) {
 		return grant{}, report.Refuse("the action '"+name+"'", why, "correct "+c.file, "owner")
 	}
@@ -135,8 +136,8 @@ func Pushed(r *git.Repo) (*git.Repo, map[string]settings.Action, error) {
 	return &at, c.Action, err
 }
 
-// requireFiles refuses action a, called name, unless each file it names is a regular file of the pushed main branch.
-func requireFiles(at *git.Repo, name string, a settings.Action) error {
+// RequireFiles refuses action a, called name, unless each file it names is a regular file of the pushed main branch.
+func RequireFiles(at *git.Repo, name string, a settings.Action) error {
 	for _, file := range a.Files {
 		entry, err := at.Must("ls-tree", at.MainID, "--", file)
 		if err != nil {
@@ -151,17 +152,13 @@ func requireFiles(at *git.Repo, name string, a settings.Action) error {
 	return nil
 }
 
-// Configured reports whether the user whose home directory is home allows action a, called name, in this clone.
-// Its error says what the action lacks, by the checks Use makes; it starts no vault tool.
-func Configured(at *git.Repo, home, name string, a settings.Action) (allowed bool, err error) {
-	if err := requireFiles(at, name, a); err != nil {
-		return false, err
+// Configured reports whether c allows action a, called name, in the clone whose common git directory is common. Its
+// error says what c lacks for it, by the checks Use makes; it starts no vault tool.
+func (c Credentials) Configured(common, name string, a settings.Action) (allowed bool, err error) {
+	if !slices.Contains(c.Project[common].Allow, name) {
+		return false, nil
 	}
-	c, err := readCredentials(home)
-	if err != nil || !slices.Contains(c.Project[at.Common].Allow, name) {
-		return false, err
-	}
-	_, err = c.grant(at.Common, name, a)
+	_, err = c.grant(common, name, a)
 	return true, err
 }
 
@@ -192,10 +189,10 @@ func Use(r *git.Repo, o report.IO, home string, caller, words []string) (int, er
 			"you",
 		)
 	}
-	if err := requireFiles(at, name, action); err != nil {
+	if err := RequireFiles(at, name, action); err != nil {
 		return 0, err
 	}
-	c, err := readCredentials(home)
+	c, err := ReadCredentials(home)
 	if err != nil {
 		return 0, err
 	}
@@ -238,8 +235,8 @@ func perform(
 	}
 	report.Progress(o.Err, o.Log, "use", fmt.Sprintf("%s at %.12s, origin's %s%s", name, at.MainID, at.Main, hidden))
 
-	// step runs cmd in the clone, in a session of its own, so that nothing can ask at the terminal, unless a signal
-	// came before it.
+	// step runs cmd in the clone, unless a signal came before it, and ends what cmd leaves running, which may still
+	// hold a credential. In a session of its own nothing can ask at the terminal.
 	step := func(what report.Command, cmd *exec.Cmd) (int, bool, error) {
 		select {
 		case stop := <-signals:
@@ -247,7 +244,15 @@ func perform(
 		default:
 		}
 		cmd.Dir, cmd.SysProcAttr = clone, &syscall.SysProcAttr{Setsid: true}
-		return run(o, what, cmd, signals)
+		done := o.Child(what)
+		if err := cmd.Start(); err != nil {
+			done(err)
+			return 0, false, err
+		}
+		code, stopped, waited := wait(cmd, signals)
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		done(waited)
+		return code, stopped, nil
 	}
 	env := filepath.Join(dir, "env")
 	for _, words := range [][]string{
@@ -291,8 +296,6 @@ func perform(
 	if err != nil {
 		return 0, report.Fail("cannot start the action %s: %v", name, err)
 	}
-	// What the command left running may still hold a credential, and the directory goes next.
-	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 	return code, nil
 }
 

@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/koryph/koryph/internal/git"
 	"github.com/koryph/koryph/internal/job"
@@ -469,14 +470,24 @@ func actions(r *git.Repo, record func() (*user.User, error)) []check {
 	if err != nil {
 		return []check{{"actions", func() (string, error) { return "", err }}}
 	}
+	credentials := sync.OnceValues(func() (job.Credentials, error) {
+		u, err := record()
+		if err != nil {
+			return job.Credentials{}, err
+		}
+		return job.ReadCredentials(u.HomeDir)
+	})
 	var checks []check
 	for _, name := range slices.Sorted(maps.Keys(defined)) {
 		checks = append(checks, check{"action:" + name, func() (string, error) {
-			u, err := record()
+			if err := job.RequireFiles(at, name, defined[name]); err != nil {
+				return "", err
+			}
+			c, err := credentials()
 			if err != nil {
 				return "", err
 			}
-			allowed, err := job.Configured(at, u.HomeDir, name, defined[name])
+			allowed, err := c.Configured(r.Common, name, defined[name])
 			if err == nil && !allowed {
 				return "", skipped("the user does not allow it in this clone")
 			}

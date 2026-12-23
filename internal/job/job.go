@@ -103,6 +103,12 @@ func Run(repo *git.Repo, o report.IO, name string, words []string) (int, error) 
 	// In a group of its own, the line gets the terminal's signals only through koryph job.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	signals := catch()
+	done := o.Child(report.Job(repo.Dir, name))
+	if err := cmd.Start(); err != nil {
+		done(err)
+		return 0, report.Fail("cannot run job %s: %v", name, err)
+	}
+	w.Close()
 	buf, shown := make([]byte, 64<<10), true
 	var lost error // the first failed write of the output, after which the file takes no more
 	keep := func(b []byte) {
@@ -125,11 +131,7 @@ func Run(repo *git.Repo, o report.IO, name string, words []string) (int, error) 
 			}
 		}
 	}()
-	code, stopped, err := run(o, report.Job(repo.Dir, name), cmd, signals)
-	w.Close()
-	if err != nil {
-		return 0, report.Fail("cannot run job %s: %v", name, err)
-	}
+	code, stopped, waited := wait(cmd, signals)
 	// All the shell wrote is in the pipe now, but a process it left may hold the pipe open and
 	// keep writing: take what is queued, at most a default pipe's 64 KiB, and stop.
 	_ = r.SetReadDeadline(time.Now())
@@ -147,6 +149,7 @@ func Run(repo *git.Repo, o report.IO, name string, words []string) (int, error) 
 		}
 		return true
 	})
+	done(waited)
 	// A signal that came before the status is written stops the job too.
 	select {
 	case stop := <-signals:
@@ -178,19 +181,9 @@ func catch() chan os.Signal {
 	return signals
 }
 
-// run starts cmd, which leads a process group of its own, passes that group each of signals and waits for cmd. It
-// returns cmd's exit status or, when a signal stopped it, 128 plus the signal's number. what is cmd's record.
-func run(
-	o report.IO,
-	what report.Command,
-	cmd *exec.Cmd,
-	signals <-chan os.Signal,
-) (code int, stopped bool, err error) {
-	done := o.Child(what)
-	if err := cmd.Start(); err != nil {
-		done(err)
-		return 0, false, err
-	}
+// wait passes signals on to the process group cmd leads and waits for cmd, already started. It returns cmd's exit status
+// or, when a signal stopped it, 128 plus the signal's number, and the error of a cmd that did not succeed.
+func wait(cmd *exec.Cmd, signals <-chan os.Signal) (code int, stopped bool, err error) {
 	ended := make(chan *os.ProcessState)
 	go func() {
 		state, _ := cmd.Process.Wait()
@@ -205,19 +198,17 @@ func run(
 		case state = <-ended:
 		}
 	}
-	var waited error
 	if !state.Success() {
-		waited = &exec.ExitError{ProcessState: state}
+		err = &exec.ExitError{ProcessState: state}
 	}
-	done(waited)
 	exit := state.Sys().(syscall.WaitStatus)
 	switch {
 	case stop != nil:
-		return 128 + int(stop.(syscall.Signal)), true, nil
+		return 128 + int(stop.(syscall.Signal)), true, err
 	case exit.Signaled():
-		return 128 + int(exit.Signal()), true, nil
+		return 128 + int(exit.Signal()), true, err
 	}
-	return exit.ExitStatus(), false, nil
+	return exit.ExitStatus(), false, err
 }
 
 // List prints each recorded job: its name, its commit and its state.

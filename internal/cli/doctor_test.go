@@ -552,6 +552,8 @@ func TestSkillAllow(t *testing.T) {
 // tool starts.
 func TestDoctorActions(t *testing.T) {
 	a := newActor(t)
+	// Main here has none of the pushed actions.
+	a.onMain("koryph.toml", strings.ReplaceAll(useActions, "[action.", "[action.unpushed-"))
 	mine := a.entry(a.repo, "runner", "ref")
 	for _, row := range []struct{ name, projects, line string }{
 		{"configured", mine, "ok    action:pass: configured"},

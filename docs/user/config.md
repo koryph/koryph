@@ -255,15 +255,15 @@ show = ["create-host"]
 credentials = { CLOUD_TOKEN = "pass://koryph/cloud/token" }
 ```
 
-| Key                                         | Effect                                                                                                                                      |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[vault.<name>]` `run`                      | A tool that replaces the references in its environment with values and runs the command that follows its words                              |
-| `[vault.<name>]` `read`                     | A tool that prints the value of the reference koryph adds as its last word. A vault has one of `run` and `read`, an absolute path           |
-| `[vault.<name>]` `keep`                     | Variables of the caller's the tool needs, such as its server's address; the command does not get them                                       |
-| `[project."<git directory>"]` `vault`       | The clone's vault. The key is its common git directory (`git rev-parse --path-format=absolute --git-common-dir`), the same in each worktree |
-| `[project."<git directory>"]` `allow`       | The actions that may run; any other is refused                                                                                              |
-| `[project."<git directory>"]` `show`        | The actions whose output is shown; all other output is dropped, errors included, and so is an action's through `read`                       |
-| `[project."<git directory>"]` `credentials` | The reference for each credential's name                                                                                                    |
+| Key                                         | Effect                                                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `[vault.<name>]` `run`                      | A tool that replaces the references in its environment with values and runs the command that follows its words                                                     |
+| `[vault.<name>]` `read`                     | A tool that prints the value of the reference koryph adds as its last word, without the newlines it ends in. A vault has one of `run` and `read`, an absolute path |
+| `[vault.<name>]` `keep`                     | Variables of the caller's the tool needs, such as its server's address; the command does not get them                                                              |
+| `[project."<git directory>"]` `vault`       | The clone's vault. The key is its common git directory (`git rev-parse --path-format=absolute --git-common-dir`), the same in each worktree                        |
+| `[project."<git directory>"]` `allow`       | The actions that may run; any other is refused                                                                                                                     |
+| `[project."<git directory>"]` `show`        | The actions whose output is shown; all other output is dropped, errors included, and so is an action's through `read`                                              |
+| `[project."<git directory>"]` `credentials` | The reference for each credential's name                                                                                                                           |
 
 Before listing an action in `show`, be sure that the vault's tool masks values in both standard output and standard
 error, and that the command never prints one encoded or changed, which masking misses.
