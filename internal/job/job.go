@@ -181,8 +181,8 @@ func catch() chan os.Signal {
 	return signals
 }
 
-// wait passes signals on to the process group cmd leads and waits for cmd, already started. It returns cmd's exit status
-// or, when a signal stopped it, 128 plus the signal's number, and the error of a cmd that did not succeed.
+// wait passes signals on to the process group cmd leads and waits for cmd, already started. It returns cmd's exit
+// status or, when a signal stopped it, 128 plus the signal's number, and the error of a cmd that did not succeed.
 func wait(cmd *exec.Cmd, signals <-chan os.Signal) (code int, stopped bool, err error) {
 	ended := make(chan *os.ProcessState)
 	go func() {
