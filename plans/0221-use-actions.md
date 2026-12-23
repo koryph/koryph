@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/credentials.md
-status: draft
+status: approved
 size: 420
 files:
   - cmd/koryph/main.go
