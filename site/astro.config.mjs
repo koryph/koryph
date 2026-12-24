@@ -31,10 +31,8 @@ export default defineConfig({
           label: 'Using koryph',
           items: ['user', 'user/install', 'user/review', 'user/skills', 'user/orca', 'user/verify'],
         },
-        {
-          label: 'Reference',
-          items: ['user/config', 'user/jobs', 'workflow/compute', 'workflow/credentials', 'user/troubleshooting'],
-        },
+        { label: 'Reference', items: ['user/config', 'user/jobs', 'workflow/compute', 'workflow/credentials',
+          'user/troubleshooting'] },
         {
           label: 'Workflow',
           items: [
