@@ -39,7 +39,7 @@ UC4, F5, AC11. No product code.
    - Connecting a vault: a table with the `credentials.toml` line and the form of a reference for Proton Pass, 1Password,
      AWS Secrets Manager and OpenBao; then the limit the vault itself must set: read access to one vault, with an end date.
    - The four examples of UC4, each a complete script in an `sh` block:
-     - Host: `tofu apply`, its token from the environment. An output of the configuration names the host, and seeing it
+     - Host: `tofu apply`, its token from the environment. A non-sensitive output of the configuration names the host, and seeing it
        takes `show` and a vault with `run`.
      - Image: `skopeo login` by standard input and `skopeo copy`, both with `--authfile` in `$KORYPH_RUN_DIR`. The
        image is the project's own build, so the copy takes `--insecure-policy`; without it skopeo wants a policy file.
