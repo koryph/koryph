@@ -1,18 +1,20 @@
 ---
 issue: none
 spec: specs/credentials.md
-status: approved
-size: 1
+status: draft
+size: 8
 files:
   - VERSION
   - assets/docs/credentials.md
   - docs/user/install.md
+  - internal/job/use.go
+  - internal/cli/use_test.go
 skills: []
 verify:
   - make lint
   - make site-build
   - v=$(cat VERSION) && test "$v" = 1.3.0 && grep -Fqx "koryph $v" docs/user/install.md
-  - go test -count=1 -run 'TestUseExamples|TestBudget|TestRole|TestVersion|TestRelease|TestNoSkillShipped' ./internal/cli
+  - go test -count=1 -run 'TestUse|TestBudget|TestRole|TestVersion|TestRelease|TestNoSkillShipped' ./internal/cli
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -35,6 +37,12 @@ limited access. Spec: credentials F5, and its known limit that only the vault bo
      and the page says so.
      One line names 1Password's service accounts for the same purpose.
 2. **`VERSION`** is 1.3.0, and so is the example of a development build in `docs/user/install.md`.
+3. **`internal/job/use.go`**, found by the release audit: with a `read` vault, the tool runs with the action's credential
+   names in its environment, first as references, then as the values read so far. AWS's tool then takes
+   `AWS_ACCESS_KEY_ID` for its own sign-in and fails. `readScript` takes every such name out of the environment before
+   the first read and exports them all after the last. `TestUseValue` checks that the reader sees none of them.
+4. **`docs/user/install.md`**, "Update": from 1.3.0 the shared rules send agents to `koryph use` for every credential, so
+   an owner whose agents were given another way defines an action first.
 
 ## Sources
 
@@ -43,7 +51,7 @@ Proton Pass CLI's pages on personal access tokens, login and configuration, and 
 
 ## Expected size
 
-One product line, in `VERSION`.
+One product line in `VERSION`, about seven in `internal/job/use.go`.
 
 ## Risks
 
