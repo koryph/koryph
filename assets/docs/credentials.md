@@ -37,6 +37,22 @@ in [config](https://koryph.build/user/config/).
 Agents run as you, so the vault sets the limit: sign its tool in with read access to one vault that holds only these
 credentials, and an end date. Deny the tool to agents in their harness's settings too.
 
+### Limited access
+
+**Proton Pass:** a personal access token with the `viewer` role reads one vault until its end date. The user makes it:
+
+```text
+pass-cli pat create --name agents --expiration 3m
+pass-cli pat access grant --personal-access-token-name agents --vault-name <vault> --role viewer
+```
+
+The token is shown once. Keep it in the system's keychain, never in a file of the project. A sign-in with it lasts two
+hours. To renew it unattended, let `run` name a script of your own, outside the project, that signs in again when needed,
+with a `PROTON_PASS_SESSION_DIR` of its own so that your own sign-in stays apart, and then runs
+`pass-cli run -- "$@"`. koryph's own project has not tried such a script yet.
+
+**1Password:** a service account with `read_items` on one vault and an expiry does the same.
+
 ## Examples
 
 Each script is an action's `command`, and its tools come from the project's dev shell.
