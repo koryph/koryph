@@ -6,7 +6,7 @@
 
 Inherits: the Owner, Agent, Contributor and Project actors, P1 to P3 and N1 to N5 of [project](project.md).
 
-**Status:** built, but for UC4 and F5, which are planned; AC11 is open.
+**Status:** built.
 
 ## Problem
 
@@ -156,7 +156,7 @@ With stand-ins for the vaults' tools, unless one says otherwise.
 - [x] AC9: output and errors are dropped by default, shown where allowed for a tool that masks, and always dropped for a tool
   that prints values.
 - [x] AC10: no copy and no private directory is left after an action passes, fails or is ended by a signal it can handle.
-- [ ] AC11: against stand-in services, the page's examples give the new host's name, push the image and leave no login,
+- [x] AC11: against stand-in services, the page's examples give the new host's name, push the image and leave no login,
   deploy the chosen commit to its fixed destination, and log in to a database through a tunnel.
 
 Checked once by hand before the release, outside these criteria: an action with Proton Pass, and one with a local OpenBao.
