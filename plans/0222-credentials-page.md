@@ -14,7 +14,8 @@ files:
 skills: []
 verify:
   - make lint
-  - go test -count=1 -run 'TestUse|TestBudget|TestRole|TestSetup' ./internal/cli
+  - go test -count=1 -run 'TestUse|TestBudget|TestRole|TestSetup|TestGuideLoading|TestNoSkillShipped' ./internal/cli
+  - make site-build
 ---
 
 <!-- SPDX-FileCopyrightText: 2026 Marshall Cody McCain (mccodeman@proton.me) -->
@@ -33,11 +34,13 @@ UC4, F5, AC11. No product code.
    - Rules for agents: run an action by its name; never run a vault's tool, print a credential or ask for one to be
      pasted; another command is another action, by a plan; when the exit status is not enough, ask the owner.
    - Writing an action: `files` names every helper; a credential goes on by the environment, standard input or a file in
-     `$KORYPH_RUN_DIR`, never as an argument and never printed; the target is fixed in the script.
+     `$KORYPH_RUN_DIR`, never as an argument and never printed; a script takes it out of its environment first, so that only the
+     tool that needs it gets it; the target is fixed in the script.
    - Connecting a vault: a table with the `credentials.toml` line and the form of a reference for Proton Pass, 1Password,
      AWS Secrets Manager and OpenBao; then the limit the vault itself must set: read access to one vault, with an end date.
    - The four examples of UC4, each a complete script in an `sh` block:
-     - Host: `tofu apply`, its token from the environment.
+     - Host: `tofu apply`, its token from the environment. An output of the configuration names the host, and seeing it
+       takes `show` and a vault with `run`.
      - Image: `skopeo login` by standard input and `skopeo copy`, both with `--authfile` in `$KORYPH_RUN_DIR`. The
        image is the project's own build, so the copy takes `--insecure-policy`; without it skopeo wants a policy file.
      - Deploy: `curl --config -`, the header and the commit on standard input, the address fixed.
@@ -55,7 +58,8 @@ UC4, F5, AC11. No product code.
    the page after compute.
 5. **`internal/cli/use_test.go`**: `TestUseExamples` takes the four scripts out of the page and runs each as an action
    through `koryph use` with stand-in tools, so that the page cannot go stale. The stand-ins succeed only with the
-   credential's value, and none finds it in its arguments. The test checks AC11: the host's name is shown; the image is
+   credential's value, given as the page says, and no stand-in finds it in its arguments, nor in its environment but
+   `tofu` and `psql`. The test checks AC11: the host's name is shown; the image is
    pushed with the login file in the run's directory, which is gone afterwards; the deploy sends the pushed commit to
    the fixed address; `psql` connects through the socket `ssh` made, and no `ssh` is left.
 6. **`specs/credentials.md`**: AC11 checked, and the status line says that everything is built.
