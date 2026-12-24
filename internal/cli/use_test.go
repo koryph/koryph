@@ -5,13 +5,17 @@ package cli
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/koryph/koryph/assets"
 )
 
 // actor is a project with actions on origin's main branch and a user whose vaults' tools are stand-ins. Each stand-in
@@ -22,10 +26,11 @@ type actor struct {
 }
 
 // The stand-ins; PROBE is replaced by the probe directory, as no variable of the test's reaches them. A value is its
-// reference with "value-of-" before it. nix and the action wait blocks until a signal ends it, nix when wait-nix is
-// there.
+// reference, which starts with ref for runner, with "value-of-" before it. nix and the action wait blocks until a signal
+// ends it, nix when wait-nix is there.
 const (
 	shellStub = `#!/bin/sh
+[ "$1" != build ] || exec nix-build "$@"
 [ "$1 $2 $3" = 'develop --no-update-lock-file --command' ] || exit 64
 shift 3
 { pwd; env; } >PROBE/nix
@@ -35,7 +40,7 @@ FROM_SHELL=yes exec "$@"
 	runStub = `#!/bin/sh
 { echo "args: $*"; env; cat; } >>PROBE/tool
 shift
-TOKEN=value-of-$TOKEN SECOND=value-of-$SECOND exec "$@"
+exec env $(env | sed -n 's/^\([A-Z_]*=\)ref/\1value-of-ref/p') "$@"
 `
 	readStub = `#!/bin/sh
 { echo "args: $*"; env; cat; } >>PROBE/tool
@@ -383,22 +388,107 @@ func TestUseSignal(t *testing.T) {
 	}
 }
 
-// TestUseLeft: a process the command leaves in the background is ended. It holds the FIFO started open to write, so
-// reading that to its end waits for the process's own.
-func TestUseLeft(t *testing.T) {
-	a := newActor(t)
+// background waits for a process that holds the FIFO started open to write: reading that to its end waits for the
+// process's own. The function it returns checks that the process has ended.
+func (a actor) background() func(t *testing.T) {
 	ended := make(chan string, 1)
 	go func() { ended <- a.got("started") }()
+	return func(t *testing.T) {
+		select {
+		case <-ended:
+		case <-time.After(time.Minute): // only a failing run waits for it
+			t.Error("the process is left")
+			// A writer that comes and goes ends its cat.
+			(&repo{t, a.probe}).write("never", "")
+		}
+	}
+}
+
+// TestUseLeft: a process the command leaves in the background is ended.
+func TestUseLeft(t *testing.T) {
+	a := newActor(t)
+	ended := a.background()
 	a.ok(t, a.koryph("use", "leave")...)
 	if t.Failed() {
 		return
 	}
-	select {
-	case <-ended:
-	case <-time.After(time.Minute): // only a failing run waits for it
-		t.Error("the process is left")
-		// A writer that comes and goes ends its cat.
-		(&repo{t, a.probe}).write("never", "")
-	}
+	ended(t)
 	a.gone(t, "command")
+}
+
+// exampleStub is each tool of the page's examples, by the name it is called with; nix-build stands for nix build. ssh
+// runs until it is killed.
+const exampleStub = `#!/bin/sh
+pwd >PROBE/copy
+call="${0##*/} $*"
+case "$call" in
+*value-of-*) echo "a credential in the arguments: $call" >&2; exit 65 ;;
+tofu\ * | psql\ *) ;;
+*) ! env | grep value-of- >&2 || { echo "a credential in the environment: $call" >&2; exit 65; } ;;
+esac
+case "$call" in
+'tofu -chdir=infra apply -input=false -auto-approve')
+	[ "$CLOUD_TOKEN" = value-of-ref ] && echo 'host = "new-host"' ;;
+'nix-build build --no-link --print-out-paths .#image')
+	echo /image.tar ;;
+"skopeo login --authfile $KORYPH_RUN_DIR/auth.json --username ci --password-stdin registry.example.com")
+	[ "$(cat)" = value-of-ref ] && echo 'logged in' | tee "$KORYPH_RUN_DIR/auth.json" ;;
+"skopeo --insecure-policy copy --authfile $KORYPH_RUN_DIR/auth.json "\
+'docker-archive:/image.tar docker://registry.example.com/app:latest')
+	[ -s "$KORYPH_RUN_DIR/auth.json" ] && echo pushed ;;
+'curl --fail --silent --show-error --config - https://deploy.example.com/hooks/app')
+	cat ;;
+"ssh -N -o ExitOnForwardFailure=yes -L $KORYPH_RUN_DIR/.s.PGSQL.5432:127.0.0.1:5432 db-host")
+	exec 3>PROBE/started
+	echo >"$KORYPH_RUN_DIR/.s.PGSQL.5432"
+	exec cat PROBE/never >/dev/null 2>&1 ;;
+"psql -h $KORYPH_RUN_DIR -U app -v ON_ERROR_STOP=1 -f migrations/next.sql app")
+	[ "$PGPASSWORD" = value-of-ref ] && [ -e "$KORYPH_RUN_DIR/.s.PGSQL.5432" ] && echo connected ;;
+'sleep 1') ;;
+*) echo "unexpected: $call" >&2; exit 64 ;;
+esac
+`
+
+// TestUseExamples: each script of the installed page, run as an action, does its work, and its tools get the credential
+// only as the page says.
+func TestUseExamples(t *testing.T) {
+	page, err := fs.ReadFile(assets.FS, "docs/credentials.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scripts := regexp.MustCompile("(?ms)^```sh\n(.*?)^```$").FindAllStringSubmatch(string(page), -1)
+	if len(scripts) != 4 {
+		t.Fatalf("the page has %d sh blocks, want 4", len(scripts))
+	}
+	a := newActor(t)
+	stubs := &repo{t, filepath.Dir(a.tool("nix"))}
+	for _, tool := range []string{"tofu", "nix-build", "skopeo", "curl", "ssh", "psql", "sleep"} {
+		stubs.script(tool, strings.ReplaceAll(exampleStub, "PROBE", a.probe))
+	}
+	ended := a.background()
+	for i, example := range []struct{ name, credential, want string }{
+		{"host", "CLOUD_TOKEN", "host = \"new-host\"\n"},
+		{"image", "REGISTRY_TOKEN", "logged in\npushed\n"},
+		{"deploy", "DEPLOY_TOKEN", "header = \"Authorization: Bearer value-of-ref\"\ndata = \"revision=COMMIT\"\n"},
+		{"database", "DB_PASSWORD", "connected\n"},
+	} {
+		t.Run(example.name, func(t *testing.T) {
+			script := "scripts/" + example.name + ".sh"
+			a.script(script, scripts[i][1])
+			a.git("add", script)
+			a.onMain("koryph.toml", fmt.Sprintf("[action.%s]\ncommand = [%q]\nfiles = [%q]\ncredentials = [%q]\n",
+				example.name, script, script, example.credential))
+			a.git("push", "-q", "origin", "main")
+			a.vaults(strings.NewReplacer(`"pass"`, `"`+example.name+`"`, "show = []", `show = ["`+example.name+`"]`,
+				"TOKEN", example.credential).Replace(a.entry(a.repo, "runner", "ref")))
+			out, errs, code := a.split(t, a.koryph("use", example.name)...)
+			if want := strings.Replace(example.want, "COMMIT", a.id(t, "main"), 1); code != 0 || out != want {
+				t.Errorf("status %d, standard output %q, want %q; standard error:\n%s", code, out, want, errs)
+			}
+			a.gone(t, "copy")
+		})
+	}
+	if !t.Failed() {
+		ended(t)
+	}
 }
