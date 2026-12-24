@@ -238,7 +238,8 @@ overrides off full access through the running Orca
 
 `~/.config/koryph/credentials.toml`, in the home directory the system records for the user whatever `XDG_CONFIG_HOME`
 says, holds how their vaults' tools are run and what each clone's [actions](#actions-with-credentials) may use. It holds
-references, never a value.
+references, never a value. [Credentials](../../assets/docs/credentials.md#connecting-a-vault) has the lines for four
+vaults.
 
 ```toml
 [vault.proton]

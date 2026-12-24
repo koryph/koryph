@@ -6,24 +6,13 @@
 
 ## Vault
 
-Secrets live in Proton Pass. They reach a process only through `pass-cli run`, with a
-`pass://<vault>/<item>/<field>` reference the owner gives:
+A credential is used only through `koryph use NAME`, by the rules of [credentials](../../assets/docs/credentials.md).
 
-```sh
-TOKEN=pass://<vault>/<item>/<field> pass-cli run -- <command>
-```
-
-- Agents never run `pass-cli`: the Claude baseline denies it, and AGENTS.md forbids it to
-  every harness. These are tool permissions, not an OS sandbox; the
-  owner runs commands that need secrets.
-- Never print, copy or store a secret value: no `.env` files, no config files, no logs, no
-  transcripts.
-- A command that needs a secret takes it from its environment or stdin, never from an argument.
+- AGENTS.md forbids every harness to run a vault's tool, and the Claude baseline denies `pass-cli`. Neither is an OS
+  sandbox.
 - Orca's runtime token is Orca's, not the project's: `koryph setup` reads it from Orca's runtime
   file, sends it only to that runtime's socket and never prints or stores it
   ([Orca spec](../../specs/orca.md) F21).
-
-**Status:** planned. Access will later be limited to a named set of vaults.
 
 ## Hosts
 

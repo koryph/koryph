@@ -56,8 +56,8 @@ Every session has one role and follows its page in [`.koryph/roles/`](roles/); e
 - No error handling, retry, logging, guard or single-use helper unless a step or the spec asks
   for it or the input is untrusted. No refactoring of code no step names.
 - After working on a branch, return the primary checkout to `main`.
-- Never run `pass-cli`, read `~/.ssh`, or create `.env` files. Secrets reach a process only
-  through an owner-run `pass-cli run` with a `pass://` reference the owner gives.
+- Never run a vault's tool, read `~/.ssh`, or create `.env` files. Use a credential only through
+  `koryph use NAME` ([credentials](docs/credentials.md)).
 - Never run harnesses or model calls on remote hosts. Remote hosts are compute only.
 - Format only with `koryph fmt`. Never format by hand and never `npx <tool>`.
 - Tests are deterministic: inject clocks, never sleep on real time, no host-dependent
