@@ -240,7 +240,9 @@ func TestUseValue(t *testing.T) {
 					}
 				}
 				if strings.Count(tool, "args: ") != len(asked) ||
-					!strings.Contains(tool, "\nTOKEN="+ref+"\n") || !strings.Contains(tool, "\nVAULT_ADDR=kept\n") {
+					strings.Contains(tool, "\nTOKEN="+ref+"\n") != (vault == "runner") ||
+					strings.Contains(tool, "\nSECOND=") != (vault == "runner") ||
+					strings.Contains(tool, value) || !strings.Contains(tool, "\nVAULT_ADDR=kept\n") {
 					t.Errorf("the tool got:\n%s", tool)
 				}
 				if nix := a.got("nix"); strings.Contains(nix, "TOKEN=") || strings.Contains(nix, "\nVAULT_ADDR=") {

@@ -41,12 +41,18 @@ read_value() {
 	shift $(($# - KORYPH_WORDS))
 	"$@" "$KORYPH_REFERENCE"
 }
+# The tool gets no credential's variable, which it could take for its own sign-in: unset ends a variable's export.
+for KORYPH_NAME in $KORYPH_NAMES; do
+	eval "KORYPH_REFERENCE=\$$KORYPH_NAME"
+	unset "$KORYPH_NAME"
+	eval "$KORYPH_NAME=\$KORYPH_REFERENCE"
+done
 for KORYPH_NAME in $KORYPH_NAMES; do
 	eval "KORYPH_REFERENCE=\$$KORYPH_NAME"
 	eval "$KORYPH_NAME=\$(read_value \"\$@\")"
-	export "$KORYPH_NAME"
 done
 unset $KORYPH_KEPT
+export $KORYPH_NAMES
 shift "$KORYPH_WORDS"
 exec "$@"
 `
