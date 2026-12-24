@@ -26,8 +26,8 @@ type actor struct {
 }
 
 // The stand-ins; PROBE is replaced by the probe directory, as no variable of the test's reaches them. A value is its
-// reference, which starts with ref for runner, with "value-of-" before it. nix and the action wait blocks until a signal
-// ends it, nix when wait-nix is there.
+// reference, which starts with ref for runner, with "value-of-" before it. nix and the action wait blocks until a
+// signal ends it, nix when wait-nix is there.
 const (
 	shellStub = `#!/bin/sh
 [ "$1" != build ] || exec nix-build "$@"
