@@ -1,7 +1,7 @@
 ---
 issue: none
 spec: specs/credentials.md
-status: approved
+status: done
 size: 8
 files:
   - VERSION
