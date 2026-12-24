@@ -6,7 +6,7 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   # The dev shell runs koryph's last release, with the nixpkgs it was released with.
-  inputs.release.url = "github:koryph/koryph/v1.2.0";
+  inputs.release.url = "github:koryph/koryph/v1.3.0";
   # Only that release's own dev shell uses its release input: without it the lock holds one release, not all of them.
   inputs.release.inputs.release.follows = "";
 

@@ -38,16 +38,16 @@
         "release": []
       },
       "locked": {
-        "lastModified": 1797967348,
-        "narHash": "sha256-o+WO0fzAXDBGJFMA++QwJTZY19KkxJhZaqb22yDqBJY=",
+        "lastModified": 1798138357,
+        "narHash": "sha256-nNKh2L6gA4rnXIKMNCAc+68iNEOA+Z8D5Ac1yOXFThk=",
         "owner": "koryph",
         "repo": "koryph",
-        "rev": "fddd7786b3a9a81a52bf768e37fa1781811ca4c4",
+        "rev": "8dc8792e0acd8b8a85e549d676c7703903216b01",
         "type": "github"
       },
       "original": {
         "owner": "koryph",
-        "ref": "v1.2.0",
+        "ref": "v1.3.0",
         "repo": "koryph",
         "type": "github"
       }
