@@ -5,8 +5,9 @@
 # Credentials
 
 Work that needs a credential is an **action**: a command the project defines and an approver signs. `koryph use NAME`
-runs it. The vault's own tool gives the value to the command; koryph and the agent do not get it. The settings are in
-[config](https://koryph.build/user/config/).
+runs it. The vault's own tool gives the value straight to the command. Output is hidden unless the user lists the action
+in `show`; then check what the command prints, as masking misses a value that is encoded or changed. The settings are
+in [config](https://koryph.build/user/config/).
 
 ## Rules for agents
 
@@ -20,7 +21,8 @@ runs it. The vault's own tool gives the value to the command; koryph and the age
 - The script reads a credential from its environment. It passes it on by standard input, the environment or a file in
   `$KORYPH_RUN_DIR`, never as an argument, and never prints it: no `set -x`.
 - It takes the credential out of its environment first, as the examples do, so that only the tool that needs it gets it.
-- `$KORYPH_RUN_DIR` is removed after the run. Point a tool that saves its login there.
+- `$KORYPH_RUN_DIR` is removed after the run. Point a tool that saves its login there, and store no copy anywhere else:
+  not in a configuration file, a log or a transcript.
 - The target is fixed in the script. Staging and production are two actions.
 
 ## Connecting a vault
