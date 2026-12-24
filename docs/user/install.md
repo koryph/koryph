@@ -178,6 +178,10 @@ delegates the merge, as `koryph rebase` follows the merge.
 It adds four more for the host pool, which is the owner's to change: `Bash(koryph host)`,
 `Bash(koryph host *)`, `Bash(make host)` and `Bash(make host *)`. Doctor requires them in every mode.
 
+From 1.3.0 the shared rules send agents to `koryph use` for every credential
+([credentials](../../assets/docs/credentials.md)). Where agents were given one in another way, define an action and allow it
+in `credentials.toml` first.
+
 In a release build, `koryph outdated` asks koryph's repository for its release tags and prints the
 running version, the newest release and whether a newer one exists.
 
