@@ -2,7 +2,7 @@
 issue: none
 spec: specs/credentials.md
 status: draft
-size: 0
+size: 1
 files:
   - assets/docs/credentials.md
   - assets/AGENTS.md
